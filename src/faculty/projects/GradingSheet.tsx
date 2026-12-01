@@ -14,11 +14,16 @@
 // their own not yet saved, which wins until it is. A read-only sheet simply
 // shows what's saved. If someone else starts writing to the same slot (two
 // graders both took "Grader 1"), the sheet says so and offers a free one.
+//
+// Taking a slot by mistake isn't a commitment. A sheet this visit opened and
+// then emptied again — a score tapped and untapped — is let go on the way
+// out, so the team shows nobody grading it. Any other sheet that isn't done
+// has "Remove grader", which gives the slot back, scores and all.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
-import { clearGrading, saveGraderName, saveScore, setGradingDone } from "@/projects/data";
+import { clearGrading, releaseGrading, saveGraderName, saveScore, setGradingDone } from "@/projects/data";
 import {
   earlierReasons,
   gradingOf,
@@ -52,6 +57,9 @@ type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { k
 
 const same = (a: Draft | undefined, b: Draft | undefined) =>
   (a?.score ?? null) === (b?.score ?? null) && (a?.reason ?? "") === (b?.reason ?? "");
+
+/** Nothing picked and nothing said. */
+const blank = (d: Pick<Draft, "score" | "reason"> | undefined) => !d || (d.score === null && !d.reason.trim());
 
 const draftsFrom = (rows: ProjectScore[]) =>
   new Map<string, Draft>(rows.map((r) => [r.category_id, { score: r.score, reason: r.reason }]));
@@ -116,6 +124,10 @@ export function GradingSheet({
   const savedName = useRef(grading?.grader_name ?? "");
   /** Whether the grading row exists yet. */
   const opened = useRef(Boolean(grading));
+  /** It existed before this visit: someone's, so leaving never lets it go. */
+  const foundOpen = useRef(Boolean(grading));
+  /** This visit wrote to it. */
+  const wrote = useRef(false);
 
   /** What's saved for this grading, as the project last read it. */
   const serverRows = useMemo(() => scoresOf(snap.scores, team.id, slot), [snap.scores, team.id, slot]);
@@ -196,6 +208,7 @@ export function GradingSheet({
     const row = await saveGraderName(key, want);
     savedName.current = row.grader_name;
     opened.current = true;
+    wrote.current = true;
     onGrading(row);
   }, [key, onGrading]);
 
@@ -212,6 +225,7 @@ export function GradingSheet({
         const row = await saveScore(key, categoryId, d);
         saved.current.set(categoryId, { score: row.score, reason: row.reason });
         opened.current = true;
+        wrote.current = true;
         onScore(row);
       }),
     [enqueue, key, onScore, writeName],
@@ -245,10 +259,44 @@ export function GradingSheet({
   const retryRef = useRef(retryFailed);
   retryRef.current = retryFailed;
 
+  // ------------------------------------------------------ letting it go
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const serverRowsRef = useRef(serverRows);
+  serverRowsRef.current = serverRows;
+
+  /**
+   * This visit opened the grading and has since emptied it again — a score
+   * tapped and tapped back, a reason typed and deleted. That isn't grading
+   * anyone, so the slot goes back to not started. Only once everything has
+   * saved, and only if the database agrees it's empty and still under this
+   * sheet's name: a slot that was already open, or that someone else has
+   * written to, stays as it is.
+   */
+  const letGoIfEmpty = async (): Promise<void> => {
+    if (!wrote.current || foundOpen.current || !opened.current || doneRef.current) return;
+    if (failed.current.size || inFlight.current > 0 || timers.current.size) return;
+    if (![...draftsRef.current.values()].every(blank) || !serverRowsRef.current.every(blank)) return;
+    wrote.current = false;
+    try {
+      if (!(await releaseGrading(key, savedName.current))) return;
+      opened.current = false;
+      savedName.current = "";
+      saved.current = new Map();
+      onGrading(null, { team_id: team.id, slot });
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      onError(new Error(`${team.name}, Grader ${slot} is still down as in progress: ${why}`));
+    }
+  };
+  const letGoRef = useRef(letGoIfEmpty);
+  letGoRef.current = letGoIfEmpty;
+
   // Leaving with something still waiting to be typed out, or not yet saved:
   // save it on the way. This is every way out that isn't the sheet's own Back
   // (the sidebar, the browser's Back, another slot), so a save that fails
-  // from here on is reported, not shown.
+  // from here on is reported, not shown. A sheet left empty is let go once
+  // those saves are in.
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -259,6 +307,7 @@ export function GradingSheet({
       }
       timers.current.clear();
       retryRef.current();
+      void Promise.all([...chains.current.values()]).then(() => letGoRef.current());
     };
   }, []);
 
@@ -419,15 +468,28 @@ export function GradingSheet({
     }
   };
 
-  const discard = async () => {
+  /**
+   * Give the slot back. Confirmed, it goes whatever is on it. Unconfirmed —
+   * the sheet looked empty, so there was nothing to ask about — it goes only
+   * if the database agrees; something written meanwhile, here or on another
+   * phone, is something to lose, and then they're asked.
+   */
+  const discard = async (confirmed: boolean) => {
     setBusy("clear");
     try {
       for (const { t } of timers.current.values()) clearTimeout(t);
       timers.current.clear();
       await settled();
-      await clearGrading(key);
+      if (confirmed) {
+        await clearGrading(key);
+      } else if (!(await releaseGrading(key))) {
+        setBusy(null);
+        setAsking(true);
+        return;
+      }
       // A failed save retried on the way out would write the grading back.
       failed.current.clear();
+      wrote.current = false;
       onGrading(null, { team_id: team.id, slot });
       onBack();
     } catch (e) {
@@ -497,6 +559,9 @@ export function GradingSheet({
   // Over the rubric as it is now: a category taken out keeps its draft here.
   const totalNow = categories.reduce((n, c) => n + (shown.get(c.id)?.score ?? 0), 0);
   const complete = categories.length - left.unscored.length - left.unexplained.length;
+  /** Nothing on this sheet, typed here or saved: removing the grader loses nothing. */
+  const empty = [...drafts.values()].every(blank) && serverRows.every(blank);
+  const removing = (serverName.trim() || name.trim()) || null;
 
   return (
     <div className="fv-panel te-fac pj">
@@ -507,10 +572,16 @@ export function GradingSheet({
         sub={team.members.length ? team.members.map((m) => m.name).join(", ") : undefined}
       >
         <SaveNote save={save} onRetry={retryFailed} />
-        {/* Up here, away from Mark done: it throws the sheet away. */}
+        {/* Up here, away from Mark done: it gives the slot back, sheet and all. */}
         {canGrade && !done && grading ? (
-          <button type="button" className="fv-btn ghost sm" disabled={busy !== null} onClick={() => setAsking(true)}>
-            Clear
+          <button
+            type="button"
+            className="fv-btn outline sm"
+            disabled={busy !== null}
+            title="Take this grader off the team, so the slot is free again"
+            onClick={() => (empty ? void discard(false) : setAsking(true))}
+          >
+            <FIcon name="close" size={14} /> {busy === "clear" && !asking ? "Removing…" : "Remove grader"}
           </button>
         ) : null}
       </TopBar>
@@ -649,12 +720,16 @@ export function GradingSheet({
 
       {asking ? (
         <ConfirmDialog
-          title={`Clear Grader ${slot}'s grading of ${team.name}?`}
-          body="Every score and reason on this sheet goes. This can't be undone."
-          confirmLabel="Clear grading"
+          title={
+            removing
+              ? `Remove ${removing} as Grader ${slot} for ${team.name}?`
+              : `Remove Grader ${slot} from ${team.name}?`
+          }
+          body="Every score and reason on this sheet goes with them, and the slot is free again. This can't be undone."
+          confirmLabel="Remove grader"
           busy={busy === "clear"}
-          busyLabel="Clearing…"
-          onConfirm={() => void discard()}
+          busyLabel="Removing…"
+          onConfirm={() => void discard(true)}
           onCancel={() => setAsking(false)}
         />
       ) : null}

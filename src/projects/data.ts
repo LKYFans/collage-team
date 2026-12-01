@@ -302,6 +302,36 @@ export function setGradingDone(k: GradingKey, done: boolean): Promise<ProjectGra
   });
 }
 
+/**
+ * Give a slot back if nothing has been graded on it: no score, no reason, not
+ * done — and, given a name, only while the slot is still under that name.
+ * Says whether it went. Anything written meanwhile, from another phone, keeps
+ * it; so does somebody else's name on it.
+ */
+export function releaseGrading(k: GradingKey, onlyIfNamed?: string): Promise<boolean> {
+  return guarded(async () => {
+    const scores = unwrap(
+      await db()
+        .from("project_scores")
+        .select("score,reason")
+        .eq("project_id", k.projectId)
+        .eq("team_id", k.teamId)
+        .eq("slot", k.slot),
+    ) as Pick<ProjectScore, "score" | "reason">[];
+    if (scores.some((s) => s.score !== null || (s.reason ?? "").trim())) return false;
+    let q = db()
+      .from("project_gradings")
+      .delete()
+      .eq("project_id", k.projectId)
+      .eq("team_id", k.teamId)
+      .eq("slot", k.slot)
+      .is("done_at", null);
+    if (onlyIfNamed !== undefined) q = q.eq("grader_name", onlyIfNamed.trim());
+    const gone = unwrap(await q.select("slot")) as unknown[];
+    return gone.length > 0;
+  });
+}
+
 /** Throw a grading away, scores and all. */
 export function clearGrading(k: GradingKey): Promise<void> {
   return guarded(async () => {

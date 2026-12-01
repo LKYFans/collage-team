@@ -58,6 +58,7 @@ const setGradingDone = vi.fn(
   }),
 );
 const clearGrading = vi.fn(async () => undefined);
+const releaseGrading = vi.fn(async (_k: GradingKey, _name?: string) => true);
 
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
@@ -75,6 +76,7 @@ vi.mock("@/projects/data", async (importOriginal) => {
       };
     }),
     clearGrading,
+    releaseGrading,
   };
 });
 
@@ -618,15 +620,119 @@ describe("leaving a sheet that isn't saved", () => {
     });
   });
 
-  it("doesn't bring a cleared grading back by saving on the way out", async () => {
+  it("doesn't bring a removed grader back by saving on the way out", async () => {
     networkDown();
     await click(section("Robustness").querySelector(".pj-opt.s4") as Element);
-    await click(button("Clear"));
+    await click(button("Remove grader"));
     const tries = saveScore.mock.calls.length;
 
-    await click(button("Clear grading"));
+    await click(dialog()!.querySelector(".fv-dialogbtns .danger") as Element);
     expect(clearGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", slot: 1 });
     expect(window.location.search).toBe("?s=projects&proj=p1&team=t1");
     expect(saveScore.mock.calls.length).toBe(tries);
+  });
+});
+
+// A grader who taps a team by mistake isn't stuck grading it.
+describe("giving a slot back", () => {
+  const backTo = (team: string) => host.querySelector(`[aria-label="Back to ${team}"]`) as Element;
+  const dialog = () => host.querySelector(".fv-dialog") as HTMLElement | null;
+  const graderRows = () =>
+    [...host.querySelectorAll(".pj-grader")].map((g) => g.className.replace(/.*pj-grader /, ""));
+
+  beforeEach(() => {
+    // A one-off answer a test didn't use up must not carry into the next.
+    releaseGrading.mockReset();
+    releaseGrading.mockImplementation(async () => true);
+  });
+
+  it("lets go of a slot when they tap a score, tap it back, and leave", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    const five = () => section("Robustness").querySelector(".pj-opt.s5") as Element;
+    await click(five());
+    await click(five());
+    // While they're on it, it's theirs.
+    expect(button("Remove grader")).toBeTruthy();
+
+    await click(backTo("Team 1"));
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t1");
+    // Only while it's still under their name and the database has nothing on it.
+    expect(releaseGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", slot: 1 }, "Will");
+    expect(graderRows()).toEqual(["empty", "empty"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the slot when something is still on the sheet", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    await click(section("Robustness").querySelector(".pj-opt.s4") as Element);
+    await click(backTo("Team 1"));
+    expect(releaseGrading).not.toHaveBeenCalled();
+    expect(graderRows()).toEqual(["started", "empty"]);
+  });
+
+  it("keeps the slot when the database says something landed meanwhile", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    releaseGrading.mockResolvedValueOnce(false);
+    const five = () => section("Robustness").querySelector(".pj-opt.s5") as Element;
+    await click(five());
+    await click(five());
+    await click(backTo("Team 1"));
+    expect(releaseGrading).toHaveBeenCalledTimes(1);
+    expect(graderRows()).toEqual(["started", "empty"]);
+  });
+
+  it("never lets go of a slot that was open before they looked", async () => {
+    // Kelly's slot on Team 2: open, nothing scored.
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=2");
+    await mount();
+    await click(backTo("Team 2"));
+    expect(releaseGrading).not.toHaveBeenCalled();
+    expect(graderRows()).toEqual(["done", "started"]);
+  });
+
+  it("removes a grader who hasn't scored anything without asking", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=2");
+    await mount();
+    await click(button("Remove grader"));
+    expect(dialog()).toBeNull();
+    expect(releaseGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t2", slot: 2 });
+    expect(clearGrading).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2");
+    expect(graderRows()).toEqual(["done", "empty"]);
+  });
+
+  it("asks before removing a grader with scores, and says whose", async () => {
+    snapshot.scores.push(row("t2", 2, "rob", 3, "Wobbly"));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=2");
+    await mount();
+    await click(button("Remove grader"));
+    expect(dialog()?.textContent).toContain("Remove Kelly as Grader 2 for Team 2?");
+
+    await click(button("Cancel"));
+    expect(clearGrading).not.toHaveBeenCalled();
+
+    await click(button("Remove grader"));
+    await click(dialog()!.querySelector(".fv-dialogbtns .danger") as Element);
+    expect(clearGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t2", slot: 2 });
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2");
+    expect(graderRows()).toEqual(["done", "empty"]);
+  });
+
+  it("asks after all when an empty-looking sheet turns out not to be", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=2");
+    await mount();
+    releaseGrading.mockResolvedValueOnce(false);
+    await click(button("Remove grader"));
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2&slot=2");
+    expect(dialog()?.textContent).toContain("Remove Kelly as Grader 2 for Team 2?");
+  });
+
+  it("can't remove a grader who's done", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=1");
+    await mount();
+    expect(buttons().some((b) => b.textContent?.includes("Remove grader"))).toBe(false);
   });
 });
