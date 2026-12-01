@@ -3,18 +3,22 @@
 // Making a project, or changing one: its title, how many graders each team
 // gets, and the rubric — categories, each a 1–5 scale with a sentence saying
 // what every point looks like. The grader sees those sentences in the room.
-// Categories are in the order they were added.
+// Categories are in the order they were added. A category can also take a
+// number (0062) — "Score + number" — in a unit set here, so a grader timing a
+// run types 18.4 and never the unit.
 //
 // Once teams have been graded the rubric can still change. Taking a category
-// out deletes its scores; adding one reopens every done grading (0059), so the
-// editor says both before it saves.
+// out deletes its scores; adding one reopens every done grading (0059), and
+// so does turning a measured one back into a score alone, for the gradings
+// that gave it a number and no reason (0062). The editor says so before it
+// saves.
 
 import { useMemo, useState } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { createProject, deleteProject, saveCategories, updateProject } from "@/projects/data";
 import { blankCategory, defaultCategories, problemWith, type CategoryDraft } from "@/projects/defaults";
-import { outOf } from "@/projects/model";
-import type { ProjectSnapshot } from "@/projects/types";
+import { isMeasured, outOf } from "@/projects/model";
+import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
@@ -25,6 +29,10 @@ const TITLE_MAX = 200;
 const NAME_MAX = 120;
 const LEVEL_MAX = 2000;
 const SCORES = [5, 4, 3, 2, 1] as const;
+const KINDS: [CategoryKind, string][] = [
+  ["scale", "Score"],
+  ["measured", "Score + number"],
+];
 
 export function ProjectEditor({
   data,
@@ -48,7 +56,9 @@ export function ProjectEditor({
   const [title, setTitle] = useState(snap?.project.title ?? "");
   const [graders, setGraders] = useState(String(snap?.project.graders_per_team ?? 2));
   const [categories, setCategories] = useState<CategoryDraft[]>(() =>
-    snap ? snap.categories.map((c) => ({ id: c.id, name: c.name, levels: [...c.levels] })) : defaultCategories(),
+    snap
+      ? snap.categories.map((c) => ({ id: c.id, name: c.name, levels: [...c.levels], kind: c.kind, unit: c.unit }))
+      : defaultCategories(),
   );
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"save" | "delete" | null>(null);
@@ -66,6 +76,18 @@ export function ProjectEditor({
     const was = new Set(snap.categories.map((c) => c.id));
     const added = categories.filter((c) => !was.has(c.id));
     const done = snap.gradings.filter((g) => g.done_at).length;
+    // Measured, and now a score alone: a number no longer stands in for a reason.
+    const unmeasured = categories.filter(
+      (c) => !isMeasured(c) && isMeasured(snap.categories.find((o) => o.id === c.id) ?? {}),
+    );
+    const reopened = snap.gradings.filter(
+      (g) =>
+        g.done_at &&
+        unmeasured.some((c) => {
+          const s = snap.scores.find((x) => x.team_id === g.team_id && x.slot === g.slot && x.category_id === c.id);
+          return !s?.reason.trim();
+        }),
+    ).length;
     const lines: string[] = [];
     if (lostScores.length) {
       lines.push(
@@ -79,6 +101,13 @@ export function ProjectEditor({
         `${done} ${done === 1 ? "grading is" : "gradings are"} marked done. ${
           done === 1 ? "It goes" : "They go"
         } back to in progress until the new ${added.length === 1 ? "category is" : "categories are"} scored.`,
+      );
+    } else if (reopened) {
+      // (A new category already reopens every done grading.)
+      lines.push(
+        `${unmeasured.map((c) => c.name || "A category").join(" and ")} will need a reason again, not just a number. ${reopened} done ${
+          reopened === 1 ? "grading goes" : "gradings go"
+        } back to in progress until ${reopened === 1 ? "it has one" : "they have one"}.`,
       );
     }
     return lines.length ? lines : null;
@@ -104,11 +133,7 @@ export function ProjectEditor({
         return;
       }
       await updateProject(snap.project.id, { title: title.trim(), graders_per_team: n });
-      await saveCategories(
-        snap.project.id,
-        categories,
-        snap.categories.map((c) => c.id),
-      );
+      await saveCategories(snap.project.id, categories, snap.categories);
       onSaved(snap.project.id);
     } catch (e) {
       onError(e);
@@ -214,6 +239,37 @@ export function ProjectEditor({
                   <FIcon name="close" size={14} />
                 </button>
               </div>
+              <div className="fv-seg pj-kindseg" role="group" aria-label={`${c.name || `Category ${i + 1}`}: what graders give`}>
+                {KINDS.map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={c.kind === kind ? "on" : ""}
+                    aria-pressed={c.kind === kind}
+                    onClick={() => setCat(c.id, { kind })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {isMeasured(c) ? (
+                <div className="pj-unitrow">
+                  <label className="pj-unitfield">
+                    <span className="fv-eyebrow">Unit</span>
+                    <input
+                      className="fv-in pj-unitin"
+                      value={c.unit}
+                      maxLength={UNIT_MAX}
+                      placeholder="seconds"
+                      aria-label={`${c.name || `Category ${i + 1}`}: unit`}
+                      onChange={(e) => setCat(c.id, { unit: e.target.value })}
+                    />
+                  </label>
+                  <p className="fv-sub pj-unithint">
+                    Graders type the number as well as picking a score. It counts as their reason.
+                  </p>
+                </div>
+              ) : null}
               <div className="te-levels">
                 {SCORES.map((score) => (
                   <label key={score} className="te-level">

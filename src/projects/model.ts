@@ -47,10 +47,24 @@ export function graderLabel(grading: Pick<ProjectGrading, "grader_name"> | undef
 
 export const outOf = (categories: unknown[]): number => POINTS_PER_CATEGORY * categories.length;
 
+/** A grader types a number in this category, as well as scoring it (0062). */
+export const isMeasured = (c: Partial<Pick<ProjectCategory, "kind">>): boolean => c.kind === "measured";
+
 /** One category as a grader has it on screen. */
 export interface Draft {
   score: number | null;
   reason: string;
+  /** A measured category's number; absent or null when there isn't one. */
+  value?: number | null;
+}
+
+/**
+ * Said why: a reason, or — in a measured category, where the number is the
+ * point — the number. A run that never finished has no number, and its
+ * reason says so. The database holds a grading to the same (0062).
+ */
+export function explained(c: Partial<Pick<ProjectCategory, "kind">>, d: Pick<Draft, "reason" | "value">): boolean {
+  return Boolean(d.reason.trim()) || (isMeasured(c) && d.value != null);
 }
 
 export interface Left {
@@ -58,13 +72,13 @@ export interface Left {
   name: boolean;
   /** Category ids with no score. */
   unscored: string[];
-  /** Category ids with a score but nothing said about why. */
+  /** Category ids with a score but nothing said about why (no reason, and no number where it's measured). */
   unexplained: string[];
 }
 
 /** What stands between a grading and marking it done. */
 export function whatsLeft(
-  categories: Pick<ProjectCategory, "id">[],
+  categories: (Pick<ProjectCategory, "id"> & Partial<Pick<ProjectCategory, "kind">>)[],
   drafts: ReadonlyMap<string, Draft>,
   graderName: string,
 ): Left {
@@ -73,7 +87,7 @@ export function whatsLeft(
   for (const c of categories) {
     const d = drafts.get(c.id);
     if (!d || d.score === null) unscored.push(c.id);
-    else if (!d.reason.trim()) unexplained.push(c.id);
+    else if (!explained(c, d)) unexplained.push(c.id);
   }
   return { name: !graderName.trim(), unscored, unexplained };
 }
@@ -91,6 +105,8 @@ export interface TeamResult {
   graders: number;
   /** Each category's average across them; null when none scored it. */
   byCategory: Map<string, number | null>;
+  /** Each measured category's number, averaged across them; null when none typed one. */
+  byValue: Map<string, number | null>;
   /** The sum of those averages; null until a grading is done. */
   total: number | null;
 }
@@ -105,13 +121,19 @@ const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a
 export function teamResult(snap: Pick<ProjectSnapshot, "categories" | "gradings" | "scores">, teamId: string): TeamResult {
   const done = snap.gradings.filter((g) => g.team_id === teamId && g.done_at);
   const slots = new Set(done.map((g) => g.slot));
-  const counted = snap.scores.filter((s) => s.team_id === teamId && slots.has(s.slot) && s.score !== null);
+  const theirs = snap.scores.filter((s) => s.team_id === teamId && slots.has(s.slot));
+  const counted = theirs.filter((s) => s.score !== null);
   const byCategory = new Map<string, number | null>();
+  const byValue = new Map<string, number | null>();
   for (const c of snap.categories) {
     byCategory.set(c.id, mean(counted.filter((s) => s.category_id === c.id).map((s) => s.score as number)));
+    if (isMeasured(c)) {
+      const values = theirs.filter((s) => s.category_id === c.id && s.value != null).map((s) => s.value as number);
+      byValue.set(c.id, mean(values));
+    }
   }
   const avgs = [...byCategory.values()].filter((v): v is number => v !== null);
-  return { graders: done.length, byCategory, total: done.length ? avgs.reduce((a, b) => a + b, 0) : null };
+  return { graders: done.length, byCategory, byValue, total: done.length ? avgs.reduce((a, b) => a + b, 0) : null };
 }
 
 /** 17.5, 18, 3.33 — at most two places, none when they'd be zeros. */
@@ -119,6 +141,23 @@ export function fmt(n: number | null): string {
   if (n === null) return "—";
   return String(Math.round(n * 100) / 100);
 }
+
+/** A measurement rounded for show: at most three places, as an average of 18.4 and 18.45 needs. */
+export const roundValue = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** 18.4 seconds, 45%, 12 — a measurement with its unit; "—" when there's none. */
+export function fmtMeasure(n: number | null | undefined, unit: string): string {
+  if (n == null) return "—";
+  const u = unit.trim();
+  const v = String(roundValue(n));
+  if (!u) return v;
+  // A sign hugs its number; a word gets a space.
+  return /^[%°′″'"]/.test(u) ? `${v}${u}` : `${v} ${u}`;
+}
+
+/** A measured category's column heading: "Run duration (seconds)". */
+export const measureHeading = (c: Pick<ProjectCategory, "name" | "unit">): string =>
+  `${c.name} (${c.unit.trim() || "measured"})`;
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -200,7 +239,8 @@ export function progressOf(
 
 /**
  * The results as spreadsheet rows: one per team, each category averaged over
- * the done gradings, and every done grader's reasons so the numbers can be
+ * the done gradings — a measured one's number too, in a column of its own
+ * beside its score — and every done grader's reasons so the numbers can be
  * explained later.
  */
 export function resultsRows(
@@ -208,7 +248,15 @@ export function resultsRows(
   teams: { id: string; name: string; members: { name: string }[] }[],
 ): (string | number | null)[][] {
   const cats = snap.categories;
-  const head = ["Team", "Members", "Graded by", ...cats.map((c) => c.name), "Total", "Out of", "Reasons"];
+  const head = [
+    "Team",
+    "Members",
+    "Graded by",
+    ...cats.flatMap((c) => (isMeasured(c) ? [c.name, measureHeading(c)] : [c.name])),
+    "Total",
+    "Out of",
+    "Reasons",
+  ];
   const rows = teams.map((t) => {
     const r = teamResult(snap, t.id);
     const done = snap.gradings
@@ -218,16 +266,21 @@ export function resultsRows(
       const mine = scoresOf(snap.scores, t.id, g.slot);
       const each = cats.map((c) => {
         const s = mine.find((x) => x.category_id === c.id);
-        return `${c.name} ${s?.score ?? "—"}: ${s?.reason.trim() || "—"}`;
+        const measured = isMeasured(c) ? ` (${fmtMeasure(s?.value, c.unit)})` : "";
+        return `${c.name} ${s?.score ?? "—"}${measured}: ${s?.reason.trim() || "—"}`;
       });
       return `${graderLabel(g, g.slot)} — ${each.join("; ")}`;
     });
     const round = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
+    const value = (n: number | null | undefined) => (n == null ? null : roundValue(n));
     return [
       t.name,
       t.members.map((m) => m.name).join("; "),
       done.map((g) => graderLabel(g, g.slot)).join("; "),
-      ...cats.map((c) => round(r.byCategory.get(c.id) ?? null)),
+      ...cats.flatMap((c) => {
+        const score = round(r.byCategory.get(c.id) ?? null);
+        return isMeasured(c) ? [score, value(r.byValue.get(c.id))] : [score];
+      }),
       round(r.total),
       outOf(cats),
       reasons.join(" | "),

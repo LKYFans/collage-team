@@ -2,10 +2,23 @@
 
 // One team on a project: its score, then its graders — a row each with a dot
 // for how far they've got. Press a grader to open their sheet, which is where
-// their scores and reasons are; or add another grader.
+// their scores and reasons are; or add another grader. A measured category
+// (0062) shows its number too: the average under the score, and each done
+// grader's on their row.
 
 import type { TeamWithMembers } from "@/checkins/types";
-import { fmt, gradingOf, outOf, scoresOf, slotsFor, stateOf, teamResult, total } from "@/projects/model";
+import {
+  fmt,
+  fmtMeasure,
+  gradingOf,
+  isMeasured,
+  outOf,
+  scoresOf,
+  slotsFor,
+  stateOf,
+  teamResult,
+  total,
+} from "@/projects/model";
 import { MAX_SLOTS, type ProjectSnapshot } from "@/projects/types";
 import { FIcon } from "../icons";
 import { TopBar } from "./TopBar";
@@ -27,6 +40,15 @@ export function TeamPage({
   const slots = slotsFor(project, snap.gradings, team.id);
   const result = teamResult(snap, team.id);
   const max = outOf(categories);
+  const measured = categories.filter(isMeasured);
+  /** A done grader's numbers, as they'd say them: "18.4 s". */
+  const numbersOf = (slot: number) => {
+    const theirs = scoresOf(snap.scores, team.id, slot);
+    return measured
+      .map((c) => theirs.find((s) => s.category_id === c.id)?.value)
+      .map((v, i) => (v == null ? null : fmtMeasure(v, measured[i].unit)))
+      .filter((v): v is string => v !== null);
+  };
 
   return (
     <div className="fv-panel te-fac pj">
@@ -57,6 +79,9 @@ export function TeamPage({
                 <div key={c.id}>
                   <dt>{c.name}</dt>
                   <dd>{fmt(result.byCategory.get(c.id) ?? null)}</dd>
+                  {isMeasured(c) ? (
+                    <dd className="pj-avgmeasure">{fmtMeasure(result.byValue.get(c.id), c.unit)}</dd>
+                  ) : null}
                 </div>
               ))}
             </dl>
@@ -78,7 +103,7 @@ export function TeamPage({
                   </span>
                   <span className="pj-graderstate">
                     {state === "done"
-                      ? `Done · ${total(scoresOf(snap.scores, team.id, slot))} / ${max}`
+                      ? [`Done · ${total(scoresOf(snap.scores, team.id, slot))} / ${max}`, ...numbersOf(slot)].join(" · ")
                       : state === "started"
                         ? "In progress"
                         : canGrade

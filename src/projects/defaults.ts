@@ -1,14 +1,19 @@
 // What a new project starts with: four categories a project fair is usually
 // judged on, each point a description rather than a number. All editable.
 
+import type { CategoryKind } from "./types";
+
 export interface CategoryDraft {
   id: string;
   name: string;
   /** levels[0] describes a 1, levels[4] a 5. */
   levels: string[];
+  kind: CategoryKind;
+  /** What a measured category's number is in. Kept while it's a scale, for if it's measured again. */
+  unit: string;
 }
 
-const DEFAULT_CATEGORIES: Omit<CategoryDraft, "id">[] = [
+const DEFAULT_CATEGORIES: Omit<CategoryDraft, "id" | "kind" | "unit">[] = [
   {
     name: "Robustness",
     levels: [
@@ -54,9 +59,15 @@ const DEFAULT_CATEGORIES: Omit<CategoryDraft, "id">[] = [
 const newId = (): string => crypto.randomUUID();
 
 export const defaultCategories = (): CategoryDraft[] =>
-  DEFAULT_CATEGORIES.map((c) => ({ ...c, levels: [...c.levels], id: newId() }));
+  DEFAULT_CATEGORIES.map((c) => ({ ...c, levels: [...c.levels], id: newId(), kind: "scale", unit: "" }));
 
-export const blankCategory = (): CategoryDraft => ({ id: newId(), name: "", levels: ["", "", "", "", ""] });
+export const blankCategory = (): CategoryDraft => ({
+  id: newId(),
+  name: "",
+  levels: ["", "", "", "", ""],
+  kind: "scale",
+  unit: "",
+});
 
 /** The first thing stopping these from being saved, in words, or null. */
 export function problemWith(title: string, graders: number, categories: CategoryDraft[]): string | null {

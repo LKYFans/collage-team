@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   earlierReasons,
+  explained,
   fmt,
+  fmtMeasure,
   graderLabel,
   nothingLeft,
   progressOf,
@@ -22,6 +24,8 @@ const cat = (id: string, name: string, position = 0): ProjectCategory => ({
   position,
   name,
   levels: ["1", "2", "3", "4", "5"],
+  kind: "scale",
+  unit: "",
   created_at: "",
 });
 
@@ -50,10 +54,19 @@ const score = (
   category_id: category,
   score: value,
   reason,
+  value: null,
   updated_at: at,
 });
 
 const project = { id: "p", graders_per_team: 2 };
+
+/** A measured category: scored 1–5, and a number in `unit`. */
+const measured = (id: string, name: string, unit: string, position = 0): ProjectCategory => ({
+  ...cat(id, name, position),
+  kind: "measured",
+  unit,
+});
+const withValue = (s: ProjectScore, value: number | null): ProjectScore => ({ ...s, value });
 
 describe("grader slots", () => {
   it("shows as many as the project asks for, and any used past that", () => {
@@ -103,6 +116,29 @@ describe("what's left before done", () => {
     const left = whatsLeft(cats, all, "Will");
     expect(nothingLeft(left)).toBe(true);
   });
+
+  it("takes a measured category's number in place of its reason, and only there", () => {
+    const run = measured("run", "Run duration", "seconds");
+    const rubric = [cat("r", "Robustness"), run];
+    const left = whatsLeft(
+      rubric,
+      drafts([
+        ["r", { score: 4, reason: "", value: 18.4 }],
+        ["run", { score: 4, reason: "", value: 18.4 }],
+      ]),
+      "Will",
+    );
+    expect(left.unexplained).toEqual(["r"]);
+  });
+
+  it("takes a reason for a measured category with no number: the run that never finished", () => {
+    const run = measured("run", "Run duration", "seconds");
+    expect(explained(run, { reason: "Stalled at the ramp", value: null })).toBe(true);
+    expect(explained(run, { reason: "  ", value: null })).toBe(false);
+    expect(explained(run, { reason: "", value: 0 })).toBe(true);
+    expect(explained(cat("r", "Robustness"), { reason: "", value: 3 })).toBe(false);
+    expect(whatsLeft([run], drafts([["run", { score: 1, reason: "" }]]), "Will").unexplained).toEqual(["run"]);
+  });
 });
 
 describe("a team's result", () => {
@@ -138,6 +174,42 @@ describe("a team's result", () => {
     expect(r.graders).toBe(0);
     expect(r.total).toBeNull();
     expect(r.byCategory.get("r")).toBeNull();
+  });
+
+  it("averages a measured category's number over the done gradings that typed one", () => {
+    const run = measured("run", "Run duration", "s", 1);
+    const r = teamResult(
+      {
+        categories: [cat("r", "Robustness"), run],
+        gradings: [
+          grading("t1", 1, { done_at: "x" }),
+          grading("t1", 2, { done_at: "x" }),
+          grading("t1", 3, { done_at: "x" }),
+          grading("t1", 4),
+        ],
+        scores: [
+          withValue(score("t1", 1, "run", 4), 18.4),
+          withValue(score("t1", 2, "run", 4), 18.5),
+          // Done, and said why instead: not a zero.
+          withValue(score("t1", 3, "run", 1, "Stalled"), null),
+          // In progress: left out.
+          withValue(score("t1", 4, "run", 5), 30),
+        ],
+      },
+      "t1",
+    );
+    expect(r.byValue.get("run")).toBeCloseTo(18.45);
+    expect(r.byValue.has("r")).toBe(false);
+    expect(r.byCategory.get("run")).toBe(3);
+  });
+
+  it("prints a measurement with its unit", () => {
+    expect(fmtMeasure(18.4, "seconds")).toBe("18.4 seconds");
+    expect(fmtMeasure(18.4, " s ")).toBe("18.4 s");
+    expect(fmtMeasure(45, "%")).toBe("45%");
+    expect(fmtMeasure(12, "")).toBe("12");
+    expect(fmtMeasure(1 / 3, "m")).toBe("0.333 m");
+    expect(fmtMeasure(null, "s")).toBe("—");
   });
 
   it("prints at most two places", () => {
@@ -266,7 +338,63 @@ describe("the editor's checks", () => {
     expect(problemWith("Fair", 0, cats)).toBe("Graders per team: 1 to 8");
     expect(problemWith("Fair", 2.5, cats)).toBe("Graders per team: 1 to 8");
     expect(problemWith("Fair", 2, [])).toBe("Add a category");
-    expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [] }])).toBe("Category 5 needs a name");
+    expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [], kind: "scale" as const, unit: "" }])).toBe("Category 5 needs a name");
     expect(problemWith("Fair", 2, cats)).toBeNull();
+  });
+});
+
+describe("the results spreadsheet with a measured category", () => {
+  it("puts the average number in its own column beside the score, and each grader's in the reasons", () => {
+    const snap: ProjectSnapshot = {
+      project: {
+        id: "p",
+        course_id: "c",
+        title: "Fair",
+        graders_per_team: 2,
+        team_set_id: null,
+        position: 0,
+        created_at: "",
+        updated_at: "",
+      },
+      categories: [measured("run", "Run duration", "seconds"), cat("r", "Robustness", 1)],
+      gradings: [
+        grading("t1", 1, { grader_name: "Will", done_at: "x" }),
+        grading("t1", 2, { grader_name: "Kelly", done_at: "x" }),
+      ],
+      scores: [
+        withValue(score("t1", 1, "run", 4, ""), 18.4),
+        score("t1", 1, "r", 5, "Solid"),
+        withValue(score("t1", 2, "run", 4, "Restarted once"), 18.5),
+        score("t1", 2, "r", 4, "Fine"),
+      ],
+    };
+    const rows = resultsRows(snap, [
+      { id: "t1", name: "Team 1", members: [] },
+      { id: "t2", name: "Team 2", members: [] },
+    ]);
+    expect(rows[0]).toEqual([
+      "Team",
+      "Members",
+      "Graded by",
+      "Run duration",
+      "Run duration (seconds)",
+      "Robustness",
+      "Total",
+      "Out of",
+      "Reasons",
+    ]);
+    expect(rows[1]).toEqual([
+      "Team 1",
+      "",
+      "Will; Kelly",
+      4,
+      18.45,
+      4.5,
+      8.5,
+      10,
+      "Will — Run duration 4 (18.4 seconds): —; Robustness 5: Solid | " +
+        "Kelly — Run duration 4 (18.5 seconds): Restarted once; Robustness 4: Fine",
+    ]);
+    expect(rows[2]).toEqual(["Team 2", "", "", null, null, null, null, 10, ""]);
   });
 });
