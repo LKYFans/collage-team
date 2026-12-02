@@ -736,3 +736,64 @@ describe("giving a slot back", () => {
     expect(buttons().some((b) => b.textContent?.includes("Remove grader"))).toBe(false);
   });
 });
+
+// The team page is where a stuck "In progress" is seen, so it's reset there.
+describe("resetting a grader from the team page", () => {
+  const dialog = () => host.querySelector(".fv-dialog") as HTMLElement | null;
+  const graderRows = () =>
+    [...host.querySelectorAll(".pj-grader")].map((g) => g.className.replace(/.*pj-grader /, ""));
+  const reset = (slot: number) => host.querySelector(`[aria-label="Reset Grader ${slot}"]`);
+
+  beforeEach(() => {
+    releaseGrading.mockReset();
+    releaseGrading.mockImplementation(async () => true);
+    clearGrading.mockClear();
+  });
+
+  it("offers it only on a grader who's in progress", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    expect(reset(1)).toBeNull();
+    expect(reset(2)).toBeTruthy();
+  });
+
+  it("puts an empty sheet back to not started without asking", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    await click(reset(2) as Element);
+    expect(dialog()).toBeNull();
+    expect(releaseGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t2", slot: 2 });
+    expect(clearGrading).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2");
+    expect(graderRows()).toEqual(["done", "empty"]);
+  });
+
+  it("asks before resetting a sheet with scores on it", async () => {
+    snapshot.scores.push(row("t2", 2, "rob", 3, "Wobbly"));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    await click(reset(2) as Element);
+    expect(dialog()?.textContent).toContain("Reset Kelly's grading of Team 2?");
+    expect(releaseGrading).not.toHaveBeenCalled();
+
+    await click(dialog()!.querySelector(".fv-dialogbtns .danger") as Element);
+    expect(clearGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t2", slot: 2 });
+    expect(dialog()).toBeNull();
+    expect(graderRows()).toEqual(["done", "empty"]);
+  });
+
+  it("asks after all when the database has something this page hasn't seen", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    releaseGrading.mockResolvedValueOnce(false);
+    await click(reset(2) as Element);
+    expect(dialog()?.textContent).toContain("Reset Kelly's grading of Team 2?");
+    expect(graderRows()).toEqual(["done", "started"]);
+  });
+
+  it("isn't there for someone who can't grade", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount(facultyData(false, false));
+    expect(reset(2)).toBeNull();
+  });
+});
