@@ -16,6 +16,7 @@ import {
   outOf,
   progressOf,
   resultsRows,
+  scoresOf,
   slotsFor,
   stateOf,
   teamResult,
@@ -128,7 +129,7 @@ export function ProjectPage({
                   <div className="pj-chips">
                     {slots.map((slot) => {
                       const g = gradingOf(snap.gradings, t.id, slot);
-                      const state = stateOf(g);
+                      const state = stateOf(g, scoresOf(snap.scores, t.id, slot));
                       const who = graderLabel(g, slot);
                       return (
                         <button
