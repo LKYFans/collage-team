@@ -364,9 +364,6 @@
 .pj-graderstate {
   font-size: var(--fv-xs);
 }
-.pj-addgrader {
-  flex: none;
-}
 
 /* ------------------------------------------------------- the editor */
 

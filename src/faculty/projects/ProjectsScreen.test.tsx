@@ -436,6 +436,24 @@ describe("the Projects tab", () => {
     expect(host.querySelector("h1")?.textContent).toBe("Team 1 — Grader 2");
   });
 
+  it("offers no extra slot when the team's graders are all taken", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    await elsewhere((s) => {
+      s.gradings.push({ project_id: "p1", team_id: "t1", slot: 1, grader_name: "Bo", done_at: null, updated_by: "u2", updated_at: "" });
+      s.gradings.push({ project_id: "p1", team_id: "t1", slot: 2, grader_name: "Cy", done_at: null, updated_by: "u3", updated_at: "" });
+    });
+    expect(host.querySelector(".pj-clash")?.textContent).toContain("Bo is grading this slot too");
+    expect(buttons().some((b) => b.textContent?.includes("Use Grader"))).toBe(false);
+  });
+
+  it("gives a team the graders the project asks for, with no way to add one", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1");
+    await mount();
+    expect(host.querySelectorAll(".pj-grader").length).toBe(2);
+    expect(buttons().some((b) => b.textContent?.includes("Add a grader"))).toBe(false);
+  });
+
   it("shows a read-only sheet as it's saved, even when it's saved after opening", async () => {
     window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
     await mount(facultyData(false));

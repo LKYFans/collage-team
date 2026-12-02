@@ -2,7 +2,8 @@
 
 // One team on a project: its score, then its graders — a row each with a dot
 // for how far they've got. Press a grader to open their sheet, which is where
-// their scores and reasons are; or add another grader. A grader is in progress
+// their scores and reasons are. A team has as many graders as the project
+// asks for: the instructor sets that on the project. A grader is in progress
 // only while there's something on their sheet, and then has "Reset" beside
 // them, which puts the slot back to not started.
 
@@ -10,7 +11,7 @@ import { useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
 import { clearGrading } from "@/projects/data";
 import { fmt, gradingOf, outOf, scoresOf, slotsFor, stateOf, teamResult, total } from "@/projects/model";
-import { MAX_SLOTS, type ProjectGrading, type ProjectSnapshot } from "@/projects/types";
+import { type ProjectGrading, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
 import { TopBar } from "./TopBar";
@@ -132,11 +133,6 @@ export function TeamPage({
           })}
         </ul>
 
-        {canGrade && slots.length < MAX_SLOTS ? (
-          <button type="button" className="fv-btn ghost sm pj-addgrader" onClick={() => onOpen(slots.length + 1)}>
-            <FIcon name="add" size={15} /> Add a grader
-          </button>
-        ) : null}
       </div>
 
       {asking !== null ? (
