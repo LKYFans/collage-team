@@ -886,7 +886,7 @@ function CategoryRow({
             rows={1}
             max={REASON_MAX}
             value={reason}
-            placeholder={measured ? "Anything to add?" : score ? `Why a ${score}?` : "Why?"}
+            placeholder={measured ? undefined : score ? `Why a ${score}?` : "Why?"}
             aria-label={
               measured
                 ? `Notes on ${category.name}`
