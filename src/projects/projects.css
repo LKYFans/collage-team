@@ -826,9 +826,10 @@
   background: var(--fv-cream-300);
 }
 
-/* The board fills what's left of the panel and its rows share that height,
-   so every team is on screen at once; past what can be read (34px a row) it
-   scrolls instead. The rows' size is worked out from the board's height
+/* The rows share the panel's height, so every team is on screen at once:
+   between 34px a row, below which it scrolls, and --max, above which a short
+   list would be all type — so a board of a few teams is as tall as its rows
+   and no taller. The rows' size is worked out from the board's height
    (container units), and the type from the rows'. */
 .pj-lbbox {
   flex: 1;
@@ -841,12 +842,15 @@
   --gold: #f2b53a;
   --silver: #cfd4da;
   --bronze: #d69a70;
+  --max: 48px;
+  --pad: 10px;
   flex: 1 0 auto;
-  min-height: calc(var(--rows) * 34px + 22px);
+  min-height: calc(var(--rows) * 34px + 2 * var(--pad) + 2px);
+  max-height: calc(var(--rows) * var(--max) + 2 * var(--pad) + 2px);
   container-type: size;
   display: flex;
   gap: 22px;
-  padding: 10px 12px;
+  padding: var(--pad) 12px;
   background: var(--fv-cream-100);
   border: 1px solid var(--fv-neutral-200);
   border-radius: var(--fv-r-xl);
@@ -855,7 +859,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pj-lbcol {
-  --h: clamp(34px, calc(100cqh / var(--rows)), 92px);
+  --h: clamp(34px, calc(100cqh / var(--rows)), var(--max));
   flex: 1;
   min-width: 0;
   list-style: none;
@@ -930,9 +934,9 @@
 .pj-lbrow.bronze .pj-lbpos {
   background: var(--bronze);
 }
-/* No time yet, or none coming. */
+/* No time yet, or none coming: quieter, still readable from the back. */
 .pj-lbrow.pending {
-  color: var(--fv-neutral-400);
+  color: var(--fv-muted);
 }
 .pj-lbrow.pending .pj-lbteam,
 .pj-lbrow.pending .pj-lbtime {
@@ -962,11 +966,10 @@
   background: var(--fv-cream-300);
 }
 .pj-lbbox.full .pj-lb {
+  --max: 110px;
+  --pad: 14px;
   gap: 28px;
-  padding: 14px 16px;
-}
-.pj-lbbox.full .pj-lbcol {
-  --h: clamp(34px, calc(100cqh / var(--rows)), 150px);
+  padding: var(--pad) 16px;
 }
 .pj-lbhead {
   display: flex;
