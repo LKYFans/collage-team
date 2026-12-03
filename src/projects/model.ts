@@ -24,10 +24,19 @@ export function scoresOf(scores: ProjectScore[], teamId: string, slot: number): 
   return scores.filter((s) => s.team_id === teamId && s.slot === slot);
 }
 
-/** No row: nobody has started. A row: started, or done once marked. */
-export function stateOf(grading: Pick<ProjectGrading, "done_at"> | undefined): GradingState {
+/**
+ * Done once marked; started once there's a score or a reason on the sheet.
+ * A slot somebody opened and left with nothing on it — a score tapped and
+ * tapped back — is still empty: "in progress" has to mean someone is grading,
+ * or a team nobody has graded looks covered. `scores` are that slot's rows.
+ */
+export function stateOf(
+  grading: Pick<ProjectGrading, "done_at"> | undefined,
+  scores: Pick<ProjectScore, "score" | "reason">[],
+): GradingState {
   if (!grading) return "empty";
-  return grading.done_at ? "done" : "started";
+  if (grading.done_at) return "done";
+  return scores.some((s) => s.score !== null || s.reason.trim() !== "") ? "started" : "empty";
 }
 
 /**

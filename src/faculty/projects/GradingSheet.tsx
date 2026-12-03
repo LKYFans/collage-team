@@ -13,7 +13,8 @@
 // copy takes those changes in — except where this grader has something of
 // their own not yet saved, which wins until it is. A read-only sheet simply
 // shows what's saved. If someone else starts writing to the same slot (two
-// graders both took "Grader 1"), the sheet says so and offers a free one.
+// graders both took "Grader 1"), the sheet says so and offers a free one,
+// if the team has one.
 //
 // Taking a slot by mistake isn't a commitment. A sheet this visit opened and
 // then emptied again — a score tapped and untapped — is let go on the way
@@ -30,6 +31,7 @@ import {
   nothingLeft,
   outOf,
   scoresOf,
+  slotsFor,
   whatsLeft,
   type Draft,
 } from "@/projects/model";
@@ -345,12 +347,11 @@ export function GradingSheet({
     norm(serverName) !== "" &&
     norm(serverName) !== norm(savedName.current) &&
     norm(serverName) !== norm(name);
+  /** A slot of this team's that nobody has taken, if there is one: a team gets no more than the project asks for. */
   const freeSlot = useMemo(() => {
     const used = new Set(snap.gradings.filter((g) => g.team_id === team.id).map((g) => g.slot));
-    let n = 1;
-    while (used.has(n) || n === slot) n += 1;
-    return n;
-  }, [snap.gradings, team.id, slot]);
+    return slotsFor(snap.project, snap.gradings, team.id).find((n) => n !== slot && !used.has(n)) ?? null;
+  }, [snap.project, snap.gradings, team.id, slot]);
 
   // --------------------------------------------------------------- edits
   // The ref is updated here, synchronously, not inside a state updater: the
@@ -626,11 +627,13 @@ export function GradingSheet({
           <div className="pj-note pj-clash" role="alert">
             <span>
               <strong>{serverName.trim()}</strong> is grading this slot too, so you&rsquo;d write over each
-              other. Take another one.
+              other.{freeSlot === null ? " Agree between you who grades it." : " Take another one."}
             </span>
-            <button type="button" className="fv-btn primary sm" onClick={() => onSlot(freeSlot)}>
-              Use Grader {freeSlot}
-            </button>
+            {freeSlot !== null ? (
+              <button type="button" className="fv-btn primary sm" onClick={() => onSlot(freeSlot)}>
+                Use Grader {freeSlot}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
