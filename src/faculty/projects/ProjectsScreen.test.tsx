@@ -291,11 +291,11 @@ describe("the Projects tab", () => {
     const rows = [...host.querySelectorAll(".pj-teamrow")];
     expect(rows.map((r) => r.querySelector(".pj-teamname")?.textContent)).toEqual(["Team 1", "Team 2"]);
 
-    // Team 1: nobody yet. Team 2: Will done, Kelly in progress, and a score
+    // Team 1: nobody yet. Team 2: Will done, Kelly with a slot open and nothing on it, and a score
     // from Will's done grading alone.
     const chips = (row: Element) => [...row.querySelectorAll(".pj-chip")].map((c) => c.getAttribute("aria-label"));
     expect(chips(rows[0])).toEqual(["Team 1, Grader 1: not started", "Team 1, Grader 2: not started"]);
-    expect(chips(rows[1])).toEqual(["Team 2, Will: done", "Team 2, Kelly: in progress"]);
+    expect(chips(rows[1])).toEqual(["Team 2, Will: done", "Team 2, Kelly: not started"]);
     expect(rows[1].querySelector(".pj-teamscore")?.textContent).toBe("9 / 10");
     expect(rows[0].querySelector(".pj-teamscore")?.textContent).toBe("—");
   });
@@ -453,6 +453,24 @@ describe("the Projects tab", () => {
     await click(button("Use Grader 2"));
     expect(window.location.search).toBe("?s=projects&proj=p1&team=t1&slot=2");
     expect(host.querySelector("h1")?.textContent).toBe("Team 1 — Grader 2");
+  });
+
+  it("offers no extra slot when the team's graders are all taken", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    await elsewhere((s) => {
+      s.gradings.push({ project_id: "p1", team_id: "t1", slot: 1, grader_name: "Bo", done_at: null, updated_by: "u2", updated_at: "" });
+      s.gradings.push({ project_id: "p1", team_id: "t1", slot: 2, grader_name: "Cy", done_at: null, updated_by: "u3", updated_at: "" });
+    });
+    expect(host.querySelector(".pj-clash")?.textContent).toContain("Bo is grading this slot too");
+    expect(buttons().some((b) => b.textContent?.includes("Use Grader"))).toBe(false);
+  });
+
+  it("gives a team the graders the project asks for, with no way to add one", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1");
+    await mount();
+    expect(host.querySelectorAll(".pj-grader").length).toBe(2);
+    expect(buttons().some((b) => b.textContent?.includes("Add a grader"))).toBe(false);
   });
 
   it("shows a read-only sheet as it's saved, even when it's saved after opening", async () => {
@@ -700,7 +718,9 @@ describe("giving a slot back", () => {
     await click(five());
     await click(backTo("Team 1"));
     expect(releaseGrading).toHaveBeenCalledTimes(1);
-    expect(graderRows()).toEqual(["started", "empty"]);
+    // Kept, but with nothing on it it doesn't read as someone grading.
+    expect(graderRows()).toEqual(["empty", "empty"]);
+    expect(host.querySelector(".pj-gradername")?.textContent).toContain("Will");
   });
 
   it("never lets go of a slot that was open before they looked", async () => {
@@ -709,7 +729,9 @@ describe("giving a slot back", () => {
     await mount();
     await click(backTo("Team 2"));
     expect(releaseGrading).not.toHaveBeenCalled();
-    expect(graderRows()).toEqual(["done", "started"]);
+    // Still Kelly's, though with nothing on it it isn't in progress.
+    expect(graderRows()).toEqual(["done", "empty"]);
+    expect(host.querySelectorAll(".pj-gradername")[1]?.textContent).toContain("Kelly");
   });
 
   it("removes a grader who hasn't scored anything without asking", async () => {
@@ -890,5 +912,55 @@ describe("making a category measured", () => {
       [expect.objectContaining({ id: "rob" }), expect.objectContaining({ id: "time", kind: "scale" })],
       snapshot.categories,
     );
+  });
+});
+
+// "In progress" means someone is grading: it's what tells the room a team is covered.
+describe("a grader in progress", () => {
+  const dialog = () => host.querySelector(".fv-dialog") as HTMLElement | null;
+  const graderRows = () =>
+    [...host.querySelectorAll(".pj-grader")].map((g) => g.className.replace(/.*pj-grader /, ""));
+  const reset = (slot: number) => host.querySelector(`[aria-label="Reset Grader ${slot}"]`);
+
+  beforeEach(() => {
+    clearGrading.mockClear();
+  });
+
+  it("isn't one who opened a slot and left nothing on it", async () => {
+    // Kelly's slot on Team 2 is open, with a score tapped and tapped back.
+    snapshot.scores.push(row("t2", 2, "rob", null, ""));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    expect(graderRows()).toEqual(["done", "empty"]);
+    expect(reset(2)).toBeNull();
+
+    await click(host.querySelector('[aria-label="Back to Project fair"]') as Element);
+    expect(host.querySelector('[aria-label="Team 2, Kelly: not started"]')).toBeTruthy();
+  });
+
+  it("is one with a score or a reason, and can be reset after asking", async () => {
+    snapshot.scores.push(row("t2", 2, "rob", 3, "Wobbly"));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    expect(graderRows()).toEqual(["done", "started"]);
+    expect(reset(1)).toBeNull();
+
+    await click(reset(2) as Element);
+    expect(dialog()?.textContent).toContain("Reset Kelly's grading of Team 2?");
+    await click(button("Cancel"));
+    expect(clearGrading).not.toHaveBeenCalled();
+
+    await click(reset(2) as Element);
+    await click(dialog()!.querySelector(".fv-dialogbtns .danger") as Element);
+    expect(clearGrading).toHaveBeenCalledWith({ projectId: "p1", teamId: "t2", slot: 2 });
+    expect(dialog()).toBeNull();
+    expect(graderRows()).toEqual(["done", "empty"]);
+  });
+
+  it("can't be reset by someone who can't grade", async () => {
+    snapshot.scores.push(row("t2", 2, "rob", 3, "Wobbly"));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount(facultyData(false, false));
+    expect(reset(2)).toBeNull();
   });
 });

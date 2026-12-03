@@ -76,9 +76,18 @@ describe("grader slots", () => {
   });
 
   it("is empty, started or done", () => {
-    expect(stateOf(undefined)).toBe("empty");
-    expect(stateOf(grading("t1", 1))).toBe("started");
-    expect(stateOf(grading("t1", 1, { done_at: "2026-01-01" }))).toBe("done");
+    expect(stateOf(undefined, [])).toBe("empty");
+    expect(stateOf(grading("t1", 1), [{ score: 4, reason: "" }])).toBe("started");
+    expect(stateOf(grading("t1", 1), [{ score: null, reason: "Wobbly" }])).toBe("started");
+    expect(stateOf(grading("t1", 1, { done_at: "2026-01-01" }), [])).toBe("done");
+  });
+
+  it("isn't started by a slot opened and left with nothing on it", () => {
+    expect(stateOf(grading("t1", 1), [])).toBe("empty");
+    expect(stateOf(grading("t1", 1), [{ score: null, reason: " " }])).toBe("empty");
+    // A measured category's number alone is grading too (0062).
+    expect(stateOf(grading("t1", 1), [{ score: null, reason: "", value: 18.4 }])).toBe("started");
+    expect(stateOf(grading("t1", 1), [{ score: null, reason: "", value: null }])).toBe("empty");
   });
 
   it("is called by its grader's name once it has one", () => {

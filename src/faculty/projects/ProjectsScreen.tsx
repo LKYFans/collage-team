@@ -362,6 +362,8 @@ export function ProjectsScreen({
           canGrade={can.grade}
           onBack={() => go({ ...AT_LIST, project: snap.project.id })}
           onOpen={(slot) => go({ ...AT_LIST, project: snap.project.id, team: team.id, slot })}
+          onGrading={patchGrading}
+          onError={fail}
         />
       );
     }
