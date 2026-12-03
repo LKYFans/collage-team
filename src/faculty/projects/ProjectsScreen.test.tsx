@@ -36,13 +36,18 @@ const saveGraderName = vi.fn(
   }),
 );
 const saveScore = vi.fn(
-  async (k: GradingKey, categoryId: string, v: { score: number | null; reason: string }): Promise<ProjectScore> => ({
+  async (
+    k: GradingKey,
+    categoryId: string,
+    v: { score: number | null; reason: string; value?: number | null },
+  ): Promise<ProjectScore> => ({
     project_id: k.projectId,
     team_id: k.teamId,
     slot: k.slot,
     category_id: categoryId,
     score: v.score,
     reason: v.reason,
+    value: v.value ?? null,
     updated_at: "2026-11-01T10:00:00Z",
   }),
 );
@@ -59,6 +64,8 @@ const setGradingDone = vi.fn(
 );
 const clearGrading = vi.fn(async () => undefined);
 const releaseGrading = vi.fn(async (_k: GradingKey, _name?: string) => true);
+const saveCategories = vi.fn(async (_p: string, _drafts: unknown[], _existing: unknown[]) => undefined);
+const updateProject = vi.fn(async () => undefined);
 
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
@@ -77,6 +84,8 @@ vi.mock("@/projects/data", async (importOriginal) => {
     }),
     clearGrading,
     releaseGrading,
+    saveCategories,
+    updateProject,
   };
 });
 
@@ -107,8 +116,8 @@ function freshSnapshot(): ProjectSnapshot {
       updated_at: "",
     },
     categories: [
-      { id: "rob", project_id: "p1", position: 0, name: "Robustness", levels: levels("Robust"), created_at: "" },
-      { id: "time", project_id: "p1", position: 1, name: "Time", levels: levels("Time"), created_at: "" },
+      { id: "rob", project_id: "p1", position: 0, name: "Robustness", levels: levels("Robust"), kind: "scale", unit: "", created_at: "" },
+      { id: "time", project_id: "p1", position: 1, name: "Time", levels: levels("Time"), kind: "scale", unit: "", created_at: "" },
     ],
     gradings: [
       // Team 2 already has a done grader and one who's started.
@@ -139,6 +148,7 @@ function freshSnapshot(): ProjectSnapshot {
         category_id: "rob",
         score: 5,
         reason: "7 parts, cool pulley that actuates",
+        value: null,
         updated_at: "2026-11-01T09:00:00Z",
       },
       {
@@ -148,6 +158,7 @@ function freshSnapshot(): ProjectSnapshot {
         category_id: "time",
         score: 4,
         reason: "6:47",
+        value: null,
         updated_at: "2026-11-01T09:00:00Z",
       },
     ],
@@ -165,13 +176,21 @@ async function elsewhere(change: (s: ProjectSnapshot) => void) {
   await settle();
 }
 
-const row = (team: string, slot: number, category: string, score: number | null, reason: string): ProjectScore => ({
+const row = (
+  team: string,
+  slot: number,
+  category: string,
+  score: number | null,
+  reason: string,
+  value: number | null = null,
+): ProjectScore => ({
   project_id: "p1",
   team_id: team,
   slot,
   category_id: category,
   score,
   reason,
+  value,
   updated_at: "2026-11-01T11:00:00Z",
 });
 
@@ -756,6 +775,143 @@ describe("giving a slot back", () => {
     window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2&slot=1");
     await mount();
     expect(buttons().some((b) => b.textContent?.includes("Remove grader"))).toBe(false);
+  });
+});
+
+describe("a measured category", () => {
+  // Time is timed: graders type the seconds, and pick the bucket it falls in.
+  const measureTime = () => {
+    snapshot.categories[1] = { ...snapshot.categories[1], kind: "measured", unit: "seconds" };
+  };
+  const number = () => section("Time").querySelector(".pj-measurein") as HTMLInputElement;
+  const notes = () => section("Time").querySelector("textarea") as HTMLTextAreaElement;
+
+  beforeEach(measureTime);
+
+  it("takes the number with its unit already there, and lets it stand in for the reason", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    expect(section("Time").querySelector(".pj-unit")?.textContent).toBe("seconds");
+    expect(number().getAttribute("aria-label")).toBe("Time in seconds");
+    // Old reasons aren't offered: here the number is the point.
+    expect(section("Time").querySelector(".pj-reuse")).toBeNull();
+
+    await click(section("Time").querySelector(".pj-opt.s4") as Element);
+    await typeInto(number(), "18.4");
+    await blur(number());
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "time", { score: 4, reason: "", value: 18.4 });
+
+    await click(section("Robustness").querySelector(".pj-opt.s5") as Element);
+    // A scale's write still carries no number.
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "rob", { score: 5, reason: "" });
+    const why = section("Robustness").querySelector("textarea") as HTMLTextAreaElement;
+    await typeInto(why, "Solid");
+    await blur(why);
+    expect(host.querySelector(".pj-left")?.textContent).toBe("2 of 2 categories complete");
+
+    await click(button(/Mark done/));
+    expect(setGradingDone).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", slot: 1 }, true);
+    expect(onError).not.toHaveBeenCalled();
+    // Done: the number, as it's said.
+    expect(section("Time").querySelector(".pj-measureread")?.textContent).toBe("18.4 seconds");
+    expect(number()).toBeNull();
+  });
+
+  it("needs a number or a reason, and takes only a number", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    await click(section("Time").querySelector(".pj-opt.s1") as Element);
+    await click(button(/Mark done/));
+    expect(setGradingDone).not.toHaveBeenCalled();
+    expect(section("Time").textContent).toContain("Type in the measurement, or say why there isn't one.");
+
+    await typeInto(number(), "18a");
+    expect(number().value).toBe("");
+    await typeInto(number(), "18,4");
+    expect(number().value).toBe("18.4");
+    await typeInto(number(), "18.");
+    expect(number().value).toBe("18.");
+    await typeInto(number(), "");
+    await blur(number());
+
+    // The run never finished: no number, and the reason says so.
+    await typeInto(notes(), "Stalled at the ramp");
+    await blur(notes());
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "time", {
+      score: 1,
+      reason: "Stalled at the ramp",
+      value: null,
+    });
+    expect(section("Time").textContent).not.toContain("Type in the measurement");
+  });
+
+  it("shows a number another phone saved", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    await elsewhere((s) => {
+      s.gradings.push({ ...s.gradings[0], team_id: "t1", slot: 1, done_at: null, grader_name: "Will" });
+      s.scores.push(row("t1", 1, "time", 4, "", 19.2));
+    });
+    expect(number().value).toBe("19.2");
+  });
+
+  it("shows the team's average number, and each done grader's", async () => {
+    snapshot.scores[1] = { ...snapshot.scores[1], value: 18.4 };
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
+    await mount();
+    expect(host.querySelector(".pj-avgmeasure")?.textContent).toBe("18.4 seconds");
+    expect(host.querySelector(".pj-grader.done")?.textContent).toContain("Done · 9 / 10 · 18.4 seconds");
+  });
+});
+
+describe("making a category measured", () => {
+  const card = (name: string) =>
+    [...host.querySelectorAll(".te-catcard")].find(
+      (c) => (c.querySelector(".te-catname") as HTMLTextAreaElement | null)?.value === name,
+    ) as HTMLElement;
+  const kind = (name: string, label: string) =>
+    [...card(name).querySelectorAll(".pj-kindseg button")].find((b) => b.textContent === label) as HTMLElement;
+  const dialog = () => host.querySelector(".fv-dialog") as HTMLElement | null;
+
+  it("sets a unit for the graders, and saves it with the rubric", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    expect(kind("Time", "Score").getAttribute("aria-pressed")).toBe("true");
+    expect(card("Time").querySelector(".pj-unitin")).toBeNull();
+
+    await click(kind("Time", "Score + number"));
+    const unit = card("Time").querySelector(".pj-unitin") as HTMLInputElement;
+    await typeInto(unit, "seconds");
+    await click(button("Save"));
+    expect(saveCategories).toHaveBeenCalledWith(
+      "p1",
+      [
+        expect.objectContaining({ id: "rob", kind: "scale" }),
+        expect.objectContaining({ id: "time", kind: "measured", unit: "seconds" }),
+      ],
+      snapshot.categories,
+    );
+  });
+
+  it("warns that turning it back needs reasons again, when a done grading gave only a number", async () => {
+    snapshot.categories[1] = { ...snapshot.categories[1], kind: "measured", unit: "seconds" };
+    snapshot.scores[1] = { ...snapshot.scores[1], reason: "", value: 18.4 };
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    expect((card("Time").querySelector(".pj-unitin") as HTMLInputElement).value).toBe("seconds");
+
+    await click(kind("Time", "Score"));
+    await click(button("Save"));
+    expect(saveCategories).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain(
+      "Time will need a reason again, not just a number. 1 done grading goes back to in progress until it has one.",
+    );
+    await click(dialog()!.querySelector(".fv-btn.primary") as Element);
+    expect(saveCategories).toHaveBeenCalledWith(
+      "p1",
+      [expect.objectContaining({ id: "rob" }), expect.objectContaining({ id: "time", kind: "scale" })],
+      snapshot.categories,
+    );
   });
 });
 

@@ -3,7 +3,9 @@
 // A project is a rubric the staff take round a project fair. It is not an
 // activity: students hand nothing in and see nothing. Each team gets graders
 // (slots 1, 2, …); each grader gives every category a 1–5 score and a reason,
-// then marks their grading done.
+// then marks their grading done. A measured category (0062) also takes a
+// number in the unit the instructor set — a run's time, say — and that number
+// can stand in for its reason.
 
 /** Each category is out of this many points. */
 export const POINTS_PER_CATEGORY = 5;
@@ -11,6 +13,14 @@ export const POINTS_PER_CATEGORY = 5;
 export const REASON_MAX = 4000;
 /** The most grader slots the database allows on one team (0059). */
 export const MAX_SLOTS = 20;
+/** The longest unit the database keeps (0062). */
+export const UNIT_MAX = 40;
+
+/**
+ * A scale is scored 1–5 with a reason. A measured category is scored 1–5 too,
+ * and its grader also types in a number, in the category's unit (0062).
+ */
+export type CategoryKind = "scale" | "measured";
 
 export interface Project {
   id: string;
@@ -35,6 +45,10 @@ export interface ProjectCategory {
   name: string;
   /** What each point means: levels[0] describes a 1, levels[4] a 5. */
   levels: string[];
+  /** "scale" on a database without 0062. */
+  kind: CategoryKind;
+  /** What a measured category's number is in ("seconds"); "" for a scale. */
+  unit: string;
   created_at: string;
 }
 
@@ -59,6 +73,8 @@ export interface ProjectScore {
   /** Null when a reason was written before a score was picked. */
   score: number | null;
   reason: string;
+  /** A measured category's number. Null until it's typed in, and on a database without 0062. */
+  value: number | null;
   updated_at: string;
 }
 

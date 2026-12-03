@@ -5,12 +5,25 @@
 // their scores and reasons are. A team has as many graders as the project
 // asks for: the instructor sets that on the project. A grader is in progress
 // only while there's something on their sheet, and then has "Reset" beside
-// them, which puts the slot back to not started.
+// them, which puts the slot back to not started. A measured category (0062)
+// shows its number too: the average under the score, and each done grader's
+// on their row.
 
 import { useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
 import { clearGrading } from "@/projects/data";
-import { fmt, gradingOf, outOf, scoresOf, slotsFor, stateOf, teamResult, total } from "@/projects/model";
+import {
+  fmt,
+  fmtMeasure,
+  gradingOf,
+  isMeasured,
+  outOf,
+  scoresOf,
+  slotsFor,
+  stateOf,
+  teamResult,
+  total,
+} from "@/projects/model";
 import { type ProjectGrading, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
@@ -38,6 +51,15 @@ export function TeamPage({
   const slots = slotsFor(project, snap.gradings, team.id);
   const result = teamResult(snap, team.id);
   const max = outOf(categories);
+  const measured = categories.filter(isMeasured);
+  /** A done grader's numbers, as they'd say them: "18.4 s". */
+  const numbersOf = (slot: number) => {
+    const theirs = scoresOf(snap.scores, team.id, slot);
+    return measured
+      .map((c) => theirs.find((s) => s.category_id === c.id)?.value)
+      .map((v, i) => (v == null ? null : fmtMeasure(v, measured[i].unit)))
+      .filter((v): v is string => v !== null);
+  };
 
   /** The slot they're being asked about, and whether it's going. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -87,6 +109,9 @@ export function TeamPage({
                 <div key={c.id}>
                   <dt>{c.name}</dt>
                   <dd>{fmt(result.byCategory.get(c.id) ?? null)}</dd>
+                  {isMeasured(c) ? (
+                    <dd className="pj-avgmeasure">{fmtMeasure(result.byValue.get(c.id), c.unit)}</dd>
+                  ) : null}
                 </div>
               ))}
             </dl>
@@ -108,7 +133,7 @@ export function TeamPage({
                   </span>
                   <span className="pj-graderstate">
                     {state === "done"
-                      ? `Done · ${total(scoresOf(snap.scores, team.id, slot))} / ${max}`
+                      ? [`Done · ${total(scoresOf(snap.scores, team.id, slot))} / ${max}`, ...numbersOf(slot)].join(" · ")
                       : state === "started"
                         ? "In progress"
                         : canGrade

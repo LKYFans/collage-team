@@ -8,6 +8,11 @@
 // reason in every category (0059 checks too); once done the sheet is locked
 // until it's reopened.
 //
+// A measured category (0062) has a box for the number too — the run's time —
+// with the unit the instructor set beside it. The number stands in for the
+// reason, which is there for anything else worth saying, or for why there's
+// no number at all.
+//
 // What's on screen is this sheet's own copy, saved from here in order, per
 // category. The project around it re-reads whenever anyone writes, and the
 // copy takes those changes in — except where this grader has something of
@@ -27,7 +32,9 @@ import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { clearGrading, releaseGrading, saveGraderName, saveScore, setGradingDone } from "@/projects/data";
 import {
   earlierReasons,
+  fmtMeasure,
   gradingOf,
+  isMeasured,
   nothingLeft,
   outOf,
   scoresOf,
@@ -46,6 +53,7 @@ import {
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
+import { MeasureField } from "./MeasureField";
 import { TopBar } from "./TopBar";
 
 /** Best first, left to right, the way the rubric is read. */
@@ -58,13 +66,20 @@ const BACK_WAIT_MS = 5000;
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "failed"; message: string };
 
 const same = (a: Draft | undefined, b: Draft | undefined) =>
-  (a?.score ?? null) === (b?.score ?? null) && (a?.reason ?? "") === (b?.reason ?? "");
+  (a?.score ?? null) === (b?.score ?? null) &&
+  (a?.reason ?? "") === (b?.reason ?? "") &&
+  (a?.value ?? null) === (b?.value ?? null);
 
-/** Nothing picked and nothing said. */
-const blank = (d: Pick<Draft, "score" | "reason"> | undefined) => !d || (d.score === null && !d.reason.trim());
+/** Nothing picked, nothing measured and nothing said. */
+const blank = (d: Draft | undefined) => !d || (d.score === null && !d.reason.trim() && (d.value ?? null) === null);
 
-const draftsFrom = (rows: ProjectScore[]) =>
-  new Map<string, Draft>(rows.map((r) => [r.category_id, { score: r.score, reason: r.reason }]));
+const draftOf = (r: Pick<ProjectScore, "score" | "reason" | "value">): Draft => ({
+  score: r.score,
+  reason: r.reason,
+  value: r.value ?? null,
+});
+
+const draftsFrom = (rows: ProjectScore[]) => new Map<string, Draft>(rows.map((r) => [r.category_id, draftOf(r)]));
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -224,8 +239,15 @@ export function GradingSheet({
         // The name goes first, so a grading never shows up on other phones as
         // somebody nameless.
         if (nameRef.current.trim() && nameRef.current.trim() !== savedName.current) await writeName();
-        const row = await saveScore(key, categoryId, d);
-        saved.current.set(categoryId, { score: row.score, reason: row.reason });
+        // Only a measured category's write carries its number: a scale's
+        // leaves whatever is there alone, and works on a database without 0062.
+        const measured = isMeasured(categoriesRef.current.find((c) => c.id === categoryId) ?? {});
+        const row = await saveScore(
+          key,
+          categoryId,
+          measured ? { score: d.score, reason: d.reason, value: d.value ?? null } : { score: d.score, reason: d.reason },
+        );
+        saved.current.set(categoryId, draftOf(row));
         opened.current = true;
         wrote.current = true;
         onScore(row);
@@ -320,7 +342,7 @@ export function GradingSheet({
   useEffect(() => {
     let next: Map<string, Draft> | null = null;
     for (const row of serverRows) {
-      const server = { score: row.score, reason: row.reason };
+      const server = draftOf(row);
       const was = saved.current.get(row.category_id);
       if (same(server, was)) continue;
       const mine = draftsRef.current.get(row.category_id);
@@ -386,6 +408,14 @@ export function GradingSheet({
     retryFailed();
   };
 
+  /** A measured category's number, saved once they stop typing, as a reason is. */
+  const measure = (categoryId: string, value: number | null) => {
+    if (readOnly) return;
+    setDraft(categoryId, { value });
+    later(categoryId, () => void saveCategory(categoryId));
+    retryFailed();
+  };
+
   const reuse = (categoryId: string, reason: string) => {
     if (readOnly) return;
     setDraft(categoryId, { reason });
@@ -421,7 +451,9 @@ export function GradingSheet({
     const el = target ? document.getElementById(target) : null;
     if (!el) return;
     el.scrollIntoView?.({ block: "center", behavior: "smooth" });
-    const field = left.name ? el : c && unexplained.has(c.id) ? document.getElementById(`pj-why-${c.id}`) : null;
+    // Unexplained and measured: the number is what's usually missing.
+    const missing = c && unexplained.has(c.id) ? `pj-${isMeasured(c) ? "measure" : "why"}-${c.id}` : null;
+    const field = left.name ? el : missing ? document.getElementById(missing) : null;
     (field as HTMLElement | null)?.focus({ preventScroll: true });
   };
 
@@ -655,7 +687,8 @@ export function GradingSheet({
             missingScore={tried && unscored.has(c.id)}
             missingReason={tried && unexplained.has(c.id)}
             suggestion={
-              readOnly
+              // A measured category's reason is the exception, not something to copy round.
+              readOnly || isMeasured(c)
                 ? null
                 : (earlierReasons(snap.scores, snap.gradings, {
                     categoryId: c.id,
@@ -668,6 +701,7 @@ export function GradingSheet({
                   })[0]?.reason ?? null)
             }
             onPick={(n) => pick(c.id, n)}
+            onMeasure={(v) => measure(c.id, v)}
             onWrite={(v) => write(c.id, v)}
             onBlur={() => now(c.id)}
             onReuse={(r) => reuse(c.id, r)}
@@ -771,7 +805,8 @@ function SaveNote({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
 
 /**
  * One category: its rubric row — what a 5 looks like down to a 1, side by
- * side as on paper — then why. Pressing a level is the score.
+ * side as on paper — then why. Pressing a level is the score. A measured
+ * category has its number first, beside the why.
  */
 function CategoryRow({
   category,
@@ -781,6 +816,7 @@ function CategoryRow({
   missingReason,
   suggestion,
   onPick,
+  onMeasure,
   onWrite,
   onBlur,
   onReuse,
@@ -789,16 +825,21 @@ function CategoryRow({
   draft: Draft | undefined;
   readOnly: boolean;
   missingScore: boolean;
+  /** No reason — and, measured, no number either. */
   missingReason: boolean;
   /** A reason given before in this category, to use again. */
   suggestion: string | null;
   onPick: (n: number) => void;
+  onMeasure: (v: number | null) => void;
   onWrite: (v: string) => void;
   onBlur: () => void;
   onReuse: (reason: string) => void;
 }) {
   const score = draft?.score ?? null;
   const reason = draft?.reason ?? "";
+  const measured = isMeasured(category);
+  const value = draft?.value ?? null;
+  const unit = category.unit.trim();
   return (
     <section
       id={`pj-cat-${category.id}`}
@@ -825,22 +866,48 @@ function CategoryRow({
       {missingScore ? <p className="pj-miss">Pick a score.</p> : null}
 
       {readOnly ? (
-        reason.trim() ? <p className="pj-whyread">{reason}</p> : null
+        <>
+          {measured ? <p className="pj-measureread">{fmtMeasure(value, unit)}</p> : null}
+          {reason.trim() ? <p className="pj-whyread">{reason}</p> : null}
+        </>
       ) : (
-        <AutoTextarea
-          id={`pj-why-${category.id}`}
-          className="fv-in pj-whyin"
-          rows={1}
-          max={REASON_MAX}
-          value={reason}
-          placeholder={score ? `Why a ${score}?` : "Why?"}
-          aria-label={`Why ${category.name} ${score ? `got a ${score}` : "got its score"}`}
-          aria-invalid={missingReason}
-          onChange={onWrite}
-          onBlur={onBlur}
-        />
+        <div className={measured ? "pj-whyrow" : undefined}>
+          {measured ? (
+            <MeasureField
+              id={`pj-measure-${category.id}`}
+              value={value}
+              unit={unit}
+              label={unit ? `${category.name} in ${unit}` : `${category.name}, measured`}
+              invalid={missingReason}
+              onChange={onMeasure}
+              onBlur={onBlur}
+            />
+          ) : null}
+          <AutoTextarea
+            id={`pj-why-${category.id}`}
+            className="fv-in pj-whyin"
+            rows={1}
+            max={REASON_MAX}
+            value={reason}
+            placeholder={measured ? undefined : score ? `Why a ${score}?` : "Why?"}
+            aria-label={
+              measured
+                ? `Notes on ${category.name}`
+                : `Why ${category.name} ${score ? `got a ${score}` : "got its score"}`
+            }
+            aria-invalid={missingReason && !measured}
+            onChange={onWrite}
+            onBlur={onBlur}
+          />
+        </div>
       )}
-      {missingReason ? <p className="pj-miss">Say why before marking it done.</p> : null}
+      {missingReason ? (
+        <p className="pj-miss">
+          {measured
+            ? "Type in the measurement, or say why there isn't one."
+            : "Say why before marking it done."}
+        </p>
+      ) : null}
 
       {/* A reason given before, while the box is empty: one tap to use it. */}
       {!readOnly && !reason.trim() && suggestion ? (

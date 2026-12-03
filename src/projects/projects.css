@@ -310,6 +310,12 @@
   font-size: var(--fv-base);
   font-variant-numeric: tabular-nums;
 }
+/* A measured category's average number, under its average score. */
+.pj-avgs dd.pj-avgmeasure {
+  font-weight: 600;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
 .pj-graders {
   list-style: none;
   margin: 0 0 12px;
@@ -531,6 +537,80 @@
   line-height: 1.4;
   resize: none;
 }
+/* A measured category: the number, with its unit beside it, then anything
+   else to say. Side by side while there's room. */
+.pj-whyrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+.pj-whyrow > .fv-in.pj-whyin {
+  flex: 1 1 220px;
+  width: auto;
+  margin-top: 0;
+}
+.pj-measure {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 0 12px 0 0;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.pj-measure:focus-within {
+  border-color: var(--fv-navy-700);
+}
+.pj-measure.invalid {
+  border-color: var(--te-s1);
+}
+.pj-measurein {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 0 0 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fv-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-navy);
+}
+.pj-measurein:focus {
+  outline: none;
+}
+.pj-measurein::placeholder {
+  font-weight: 400;
+  font-size: var(--fv-sm);
+  color: var(--fv-neutral-400);
+}
+.pj-unit {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fv-sm);
+  color: var(--fv-muted);
+}
+@container (max-width: 640px) {
+  .pj-measure {
+    width: 100%;
+  }
+}
+.pj-measureread {
+  margin: 10px 0 0;
+  font-size: var(--fv-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .pj-whyread {
   margin: 10px 0 0;
   font-size: var(--fv-sm);
@@ -678,4 +758,38 @@
   .fv-assisted:has(.pj-sheetfoot) .fv-as-launch {
     display: none;
   }
+}
+
+/* ------------------------------------------------- the editor's kind switch */
+
+/* Quiet, like a live question's type switch: the category's name and levels
+   are the card; this says what graders give. */
+.fv-seg.pj-kindseg {
+  padding: 2px;
+}
+.pj-kindseg > button {
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.pj-kindseg > button.on {
+  background: var(--fv-cream-100);
+  color: var(--fv-navy);
+  box-shadow: 0 0 0 1px var(--fv-neutral-300);
+}
+.pj-unitrow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pj-unitfield {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.pj-unithint {
+  margin: 0;
+  font-size: var(--fv-2xs);
+  line-height: 1.4;
 }

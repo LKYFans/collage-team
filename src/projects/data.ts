@@ -5,11 +5,17 @@
 // database keeps — a reason for every score before done, nothing cleared
 // while done, one team set per project — come back as errors worded for the
 // person who hit them, and are passed on as they are.
+//
+// Measured categories (0062) add three columns: a category's kind and unit,
+// and a score's value. They're written only when a rubric has, or had, a
+// measured category in it, so a rubric of scales saves on a database without
+// 0062 just as before; making a category measured there says to run it.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "@/checkins/data";
 import type { CategoryDraft } from "./defaults";
 import type {
+  CategoryKind,
   GradingKey,
   Project,
   ProjectCategory,
@@ -34,17 +40,34 @@ export class ProjectsNotInstalledError extends Error {
   }
 }
 
+/** A database with 0059 and not 0062: no measured categories. */
+export class MeasurementsNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database can't keep measurements yet — run supabase/migrations/0062_project_measurements.sql " +
+        "in the Supabase SQL editor.",
+    );
+    this.name = "MeasurementsNotInstalledError";
+  }
+}
+
 const TABLES = /\b(projects|project_categories|project_gradings|project_scores)\b/;
+const MISSING = /does not exist|schema cache|could not find/i;
+/** PostgREST: "Could not find the 'unit' column of …"; Postgres: 'column "unit" of relation … does not exist'. */
+const MEASURE_COLUMN = /['"](kind|unit|value)['"] (column|of relation)/i;
 
 function notInstalled(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e);
-  return TABLES.test(m) && /does not exist|schema cache|could not find/i.test(m);
+  return TABLES.test(m) && MISSING.test(m);
 }
 
 async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    // Before the tables check, which a missing column also matches.
+    if (MEASURE_COLUMN.test(m) && MISSING.test(m)) throw new MeasurementsNotInstalledError();
     if (notInstalled(e)) throw new ProjectsNotInstalledError();
     throw e;
   }
@@ -58,8 +81,23 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
 const asCategory = (row: Record<string, unknown>): ProjectCategory => {
   const levels = Array.isArray(row.levels) ? (row.levels as unknown[]).map((l) => String(l ?? "")) : [];
   while (levels.length < 5) levels.push("");
-  return { ...(row as unknown as ProjectCategory), levels: levels.slice(0, 5) };
+  // Without 0062 there's no kind or unit: every category is a scale.
+  const kind: CategoryKind = row.kind === "measured" ? "measured" : "scale";
+  const unit = typeof row.unit === "string" ? row.unit : "";
+  return { ...(row as unknown as ProjectCategory), levels: levels.slice(0, 5), kind, unit };
 };
+
+/** A number however PostgREST sends a numeric, or null — never NaN. */
+const asValue = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const asScore = (row: Record<string, unknown>): ProjectScore => ({
+  ...(row as unknown as ProjectScore),
+  value: asValue(row.value),
+});
 
 /**
  * Every row of one project's table, a page at a time. `order` is the table's
@@ -133,7 +171,7 @@ export function loadProject(projectId: string): Promise<ProjectSnapshot | null> 
     const [categories, gradings, scores] = await Promise.all([
       byProject<Record<string, unknown>>("project_categories", projectId, ["position", "id"]),
       byProject<ProjectGrading>("project_gradings", projectId, ["team_id", "slot"]),
-      byProject<ProjectScore>("project_scores", projectId, ["team_id", "slot", "category_id"]),
+      byProject<Record<string, unknown>>("project_scores", projectId, ["team_id", "slot", "category_id"]),
     ]);
     return {
       project: data as Project,
@@ -141,7 +179,7 @@ export function loadProject(projectId: string): Promise<ProjectSnapshot | null> 
         .map(asCategory)
         .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
       gradings,
-      scores,
+      scores: scores.map(asScore),
     };
   });
 }
@@ -166,13 +204,27 @@ export async function myTFName(courseId: string): Promise<string> {
 
 // ------------------------------------------------------- the owner's rows
 
-const categoryRow = (projectId: string, c: CategoryDraft, position: number) => ({
-  id: c.id,
-  project_id: projectId,
-  position,
-  name: c.name.trim(),
-  levels: c.levels.map((l) => l.trim()),
-});
+/**
+ * The rubric's rows, in the order shown. Kind and unit go on every row or on
+ * none — PostgREST fills a key one row of a batch leaves out with null — and
+ * on none only when no category is measured or was: a scale turned back from
+ * measured has to say so.
+ */
+export function categoryRows(
+  projectId: string,
+  drafts: CategoryDraft[],
+  previous: Pick<ProjectCategory, "kind">[] = [],
+): Record<string, unknown>[] {
+  const measuring = [...drafts, ...previous].some((c) => c.kind === "measured");
+  return drafts.map((c, position) => ({
+    id: c.id,
+    project_id: projectId,
+    position,
+    name: c.name.trim(),
+    levels: c.levels.map((l) => l.trim()),
+    ...(measuring ? { kind: c.kind, unit: c.unit.trim() } : {}),
+  }));
+}
 
 export function createProject(
   input: { courseId: string; title: string; gradersPerTeam: number; position: number },
@@ -192,9 +244,7 @@ export function createProject(
         .single(),
     ) as Project;
     if (categories.length) {
-      const { error } = await db()
-        .from("project_categories")
-        .insert(categories.map((c, i) => categoryRow(project.id, c, i)));
+      const { error } = await db().from("project_categories").insert(categoryRows(project.id, categories));
       if (error) {
         // Half a project is worse than none: the next try starts clean.
         await db().from("projects").delete().eq("id", project.id);
@@ -225,12 +275,17 @@ export function deleteProject(projectId: string): Promise<void> {
 /**
  * Make the rubric what the editor shows: categories taken out are deleted
  * (their scores with them), the rest written in the order shown. New ones
- * reopen any done grading, in the database.
+ * reopen any done grading, in the database, and so does a measured category
+ * turned back into a scale, for gradings that gave it a number and no reason.
  */
-export function saveCategories(projectId: string, drafts: CategoryDraft[], existing: string[]): Promise<void> {
+export function saveCategories(
+  projectId: string,
+  drafts: CategoryDraft[],
+  existing: Pick<ProjectCategory, "id" | "kind">[],
+): Promise<void> {
   return guarded(async () => {
     const keep = new Set(drafts.map((c) => c.id));
-    const gone = existing.filter((id) => !keep.has(id));
+    const gone = existing.filter((c) => !keep.has(c.id)).map((c) => c.id);
     if (gone.length) {
       const { error } = await db().from("project_categories").delete().in("id", gone);
       if (error) throw dbError(error);
@@ -238,7 +293,7 @@ export function saveCategories(projectId: string, drafts: CategoryDraft[], exist
     if (drafts.length) {
       const { error } = await db()
         .from("project_categories")
-        .upsert(drafts.map((c, i) => categoryRow(projectId, c, i)), { onConflict: "id" });
+        .upsert(categoryRows(projectId, drafts, existing), { onConflict: "id" });
       if (error) throw dbError(error);
     }
   });
@@ -263,25 +318,30 @@ export function saveGraderName(k: GradingKey, name: string): Promise<ProjectGrad
 
 /**
  * Write one category of a grading: its score and its reason, both, so an
- * existing row never has one blanked by a write about the other. The first
- * one opens the grading (0059).
+ * existing row never has one blanked by a write about the other — and, for a
+ * measured category, its number (0062), which a scale's write leaves out. The
+ * first one opens the grading (0059).
  */
 export function saveScore(
   k: GradingKey,
   categoryId: string,
-  value: { score: number | null; reason: string },
+  draft: { score: number | null; reason: string; value?: number | null },
 ): Promise<ProjectScore> {
   return guarded(async () => {
+    const row: Record<string, unknown> = {
+      ...keyOf(k),
+      category_id: categoryId,
+      score: draft.score,
+      reason: draft.reason,
+    };
+    if (draft.value !== undefined) row.value = draft.value;
     const rows = unwrap(
       await db()
         .from("project_scores")
-        .upsert(
-          { ...keyOf(k), category_id: categoryId, score: value.score, reason: value.reason },
-          { onConflict: "project_id,team_id,slot,category_id" },
-        )
+        .upsert(row, { onConflict: "project_id,team_id,slot,category_id" })
         .select(),
-    ) as ProjectScore[];
-    return rows[0];
+    ) as Record<string, unknown>[];
+    return asScore(rows[0]);
   });
 }
 
@@ -310,15 +370,18 @@ export function setGradingDone(k: GradingKey, done: boolean): Promise<ProjectGra
  */
 export function releaseGrading(k: GradingKey, onlyIfNamed?: string): Promise<boolean> {
   return guarded(async () => {
+    // Every column, not a list: a database without 0062 has no value to name.
     const scores = unwrap(
       await db()
         .from("project_scores")
-        .select("score,reason")
+        .select("*")
         .eq("project_id", k.projectId)
         .eq("team_id", k.teamId)
         .eq("slot", k.slot),
-    ) as Pick<ProjectScore, "score" | "reason">[];
-    if (scores.some((s) => s.score !== null || (s.reason ?? "").trim())) return false;
+    ) as Record<string, unknown>[];
+    if (scores.map(asScore).some((s) => s.score !== null || (s.reason ?? "").trim() || s.value !== null)) {
+      return false;
+    }
     let q = db()
       .from("project_gradings")
       .delete()
