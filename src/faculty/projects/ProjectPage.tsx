@@ -5,14 +5,20 @@
 // nobody has started. A team's score is its categories averaged over the done
 // gradings. Press a team for its graders; press a dot to go straight to that
 // grader's sheet.
+//
+// A project with a measured category (0062) has a second tab beside the
+// teams: its leaderboard (Leaderboard.tsx), which a TF leaves up on the big
+// screen. That tab is only the board — the title stays, the buttons and the
+// "Out of" line go, since none of them are for the room.
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
 import { downloadCsv } from "../exportTerm";
 import {
   fmt,
   graderLabel,
   gradingOf,
+  isMeasured,
   outOf,
   progressOf,
   resultsRows,
@@ -24,6 +30,7 @@ import {
 } from "@/projects/model";
 import type { ProjectSnapshot } from "@/projects/types";
 import { FIcon } from "../icons";
+import { Leaderboard } from "./Leaderboard";
 import { TopBar } from "./TopBar";
 
 const STATE_WORD = { empty: "not started", started: "in progress", done: "done" } as const;
@@ -33,6 +40,8 @@ export function ProjectPage({
   teams,
   canEdit,
   fixedToOtherSet,
+  board,
+  onBoard,
   onBack,
   onEdit,
   onTeam,
@@ -43,6 +52,9 @@ export function ProjectPage({
   canEdit: boolean;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
+  /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
+  board: boolean;
+  onBoard: (open: boolean) => void;
   onBack: () => void;
   onEdit: () => void;
   onTeam: (teamId: string) => void;
@@ -55,6 +67,51 @@ export function ProjectPage({
     [snap.gradings, project, teams],
   );
 
+  const measured = categories.filter(isMeasured);
+  const showBoard = board && measured.length > 0;
+  // More than one measured category: the board ranks one at a time.
+  const [rankBy, setRankBy] = useState<string | null>(null);
+  const ranked = measured.find((c) => c.id === rankBy) ?? measured[0];
+
+  // Full screen: the browser's own where it has one, which hides its toolbars
+  // too; the board covers the app regardless, so a browser without it (an
+  // iPhone's) still gets the board and nothing else.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const enterFull = () => {
+    setFull(true);
+    void boxRef.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  const exitFull = useCallback(() => {
+    setFull(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!full) return;
+    // Escape leaves the browser's full screen by itself; this hears that, and
+    // takes Escape where there's only the cover.
+    const onChange = () => {
+      if (!document.fullscreenElement) setFull(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") exitFull();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full, exitFull]);
+  // Leaving the page leaves full screen with it.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    },
+    [],
+  );
+  if (full && !showBoard) setFull(false);
+
   const exportCsv = () =>
     downloadCsv(
       `${project.title.replace(/[^\w\- ]+/g, "").trim() || "project"} - results.csv`,
@@ -63,109 +120,165 @@ export function ProjectPage({
 
   return (
     <div className="fv-panel te-fac pj">
-      <TopBar
-        onBack={onBack}
-        label="Back to projects"
-        title={project.title}
-        sub={`Out of ${total}`}
-      >
-        <button type="button" className="fv-btn outline sm" onClick={exportCsv} disabled={!teams.length}>
-          Download results
-        </button>
-        {canEdit ? (
-          <button type="button" className="fv-btn outline sm" onClick={onEdit}>
-            <FIcon name="edit" size={14} /> Edit
+      {showBoard ? (
+        <TopBar onBack={onBack} label="Back to projects" title={project.title} />
+      ) : (
+        <TopBar onBack={onBack} label="Back to projects" title={project.title} sub={`Out of ${total}`}>
+          <button type="button" className="fv-btn outline sm" onClick={exportCsv} disabled={!teams.length}>
+            Download results
           </button>
-        ) : null}
-      </TopBar>
+          {canEdit ? (
+            <button type="button" className="fv-btn outline sm" onClick={onEdit}>
+              <FIcon name="edit" size={14} /> Edit
+            </button>
+          ) : null}
+        </TopBar>
+      )}
 
-      <div className="pj-summary">
-        <span>
-          <b>{prog.teamsComplete}</b> of {teams.length} teams done
-        </span>
-        <span className="pj-legend" aria-hidden="true">
-          <span className="pj-dot done" /> done
-          <span className="pj-dot started" /> in progress
-          <span className="pj-dot empty" /> not started
-        </span>
-      </div>
-
-      {fixedToOtherSet ? (
-        <div className="pj-note" role="note">
-          <FIcon name="groups" size={15} />
-          <span>
-            These are the teams this project was graded with. The class has moved to different teams
-            since; grades stay with the teams that earned them.
-          </span>
-        </div>
-      ) : null}
-
-      {categories.length === 0 ? (
-        <div className="pj-note" role="note">
-          <FIcon name="assignment" size={15} />
-          <span>This project has no rubric yet{canEdit ? " — add a category before grading." : "."}</span>
-        </div>
-      ) : null}
-
-      <div className="fv-scroll">
-        {teams.length === 0 ? (
-          <div className="fv-card pj-empty">
-            <div className="pj-emptytitle">No teams yet</div>
-            <p className="fv-sub">Form them on the Teams tab and they&rsquo;ll appear here, one row each.</p>
+      {measured.length ? (
+        <div className="pj-tabs">
+          <div className="fv-seg pj-tabseg" role="tablist" aria-label="Show">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!showBoard}
+              className={showBoard ? "" : "on"}
+              onClick={() => onBoard(false)}
+            >
+              Teams
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={showBoard}
+              className={showBoard ? "on" : ""}
+              onClick={() => onBoard(true)}
+            >
+              Leaderboard
+            </button>
           </div>
-        ) : (
-          <ul className="pj-teams" aria-label="Teams">
-            {teams.map((t) => {
-              const slots = slotsFor(project, snap.gradings, t.id);
-              const r = teamResult(snap, t.id);
-              return (
-                <li key={t.id} className="fv-card pj-teamrow">
-                  <button type="button" className="pj-teamopen" onClick={() => onTeam(t.id)}>
-                    <span className="pj-teamname">{t.name}</span>
-                    <span className="pj-members">
-                      {t.members.length ? t.members.map((m) => m.name).join(", ") : "No members"}
-                    </span>
-                  </button>
-                  <div className="pj-chips">
-                    {slots.map((slot) => {
-                      const g = gradingOf(snap.gradings, t.id, slot);
-                      const state = stateOf(g, scoresOf(snap.scores, t.id, slot));
-                      const who = graderLabel(g, slot);
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          className={`pj-chip ${state}`}
-                          title={`${who}: ${STATE_WORD[state]}`}
-                          aria-label={`${t.name}, ${who}: ${STATE_WORD[state]}`}
-                          onClick={() => onGrade(t.id, slot)}
-                        >
-                          <span className={`pj-dot ${state}`} />
-                          <span className="pj-chipname">{g?.grader_name.trim() || `G${slot}`}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span
-                    className={`pj-teamscore${r.total === null ? " none" : ""}`}
-                    title={r.total === null ? "No grader is done yet" : `Average of ${r.graders}`}
-                  >
-                    {r.total === null ? (
-                      "—"
-                    ) : (
-                      <>
-                        {fmt(r.total)}
-                        <span className="pj-outof"> / {total}</span>
-                      </>
-                    )}
-                  </span>
-                  <FIcon name="chevronRight" size={16} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+          {showBoard && measured.length > 1 ? (
+            <div className="fv-seg pj-tabseg" role="group" aria-label="Rank by">
+              {measured.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={c.id === ranked.id}
+                  className={c.id === ranked.id ? "on" : ""}
+                  onClick={() => setRankBy(c.id)}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {showBoard ? (
+            <button
+              type="button"
+              className="pj-lbfull"
+              aria-label="Full screen"
+              title="Full screen"
+              onClick={enterFull}
+            >
+              <FIcon name="expand" size={17} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {showBoard ? (
+        <Leaderboard snap={snap} teams={teams} category={ranked} full={full} boxRef={boxRef} onExit={exitFull} />
+      ) : (
+        <>
+          <div className="pj-summary">
+            <span>
+              <b>{prog.teamsComplete}</b> of {teams.length} teams done
+            </span>
+            <span className="pj-legend" aria-hidden="true">
+              <span className="pj-dot done" /> done
+              <span className="pj-dot started" /> in progress
+              <span className="pj-dot empty" /> not started
+            </span>
+          </div>
+
+          {fixedToOtherSet ? (
+            <div className="pj-note" role="note">
+              <FIcon name="groups" size={15} />
+              <span>
+                These are the teams this project was graded with. The class has moved to different teams
+                since; grades stay with the teams that earned them.
+              </span>
+            </div>
+          ) : null}
+
+          {categories.length === 0 ? (
+            <div className="pj-note" role="note">
+              <FIcon name="assignment" size={15} />
+              <span>This project has no rubric yet{canEdit ? " — add a category before grading." : "."}</span>
+            </div>
+          ) : null}
+
+          <div className="fv-scroll">
+            {teams.length === 0 ? (
+              <div className="fv-card pj-empty">
+                <div className="pj-emptytitle">No teams yet</div>
+                <p className="fv-sub">Form them on the Teams tab and they&rsquo;ll appear here, one row each.</p>
+              </div>
+            ) : (
+              <ul className="pj-teams" aria-label="Teams">
+                {teams.map((t) => {
+                  const slots = slotsFor(project, snap.gradings, t.id);
+                  const r = teamResult(snap, t.id);
+                  return (
+                    <li key={t.id} className="fv-card pj-teamrow">
+                      <button type="button" className="pj-teamopen" onClick={() => onTeam(t.id)}>
+                        <span className="pj-teamname">{t.name}</span>
+                        <span className="pj-members">
+                          {t.members.length ? t.members.map((m) => m.name).join(", ") : "No members"}
+                        </span>
+                      </button>
+                      <div className="pj-chips">
+                        {slots.map((slot) => {
+                          const g = gradingOf(snap.gradings, t.id, slot);
+                          const state = stateOf(g, scoresOf(snap.scores, t.id, slot));
+                          const who = graderLabel(g, slot);
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              className={`pj-chip ${state}`}
+                              title={`${who}: ${STATE_WORD[state]}`}
+                              aria-label={`${t.name}, ${who}: ${STATE_WORD[state]}`}
+                              onClick={() => onGrade(t.id, slot)}
+                            >
+                              <span className={`pj-dot ${state}`} />
+                              <span className="pj-chipname">{g?.grader_name.trim() || `G${slot}`}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <span
+                        className={`pj-teamscore${r.total === null ? " none" : ""}`}
+                        title={r.total === null ? "No grader is done yet" : `Average of ${r.graders}`}
+                      >
+                        {r.total === null ? (
+                          "—"
+                        ) : (
+                          <>
+                            {fmt(r.total)}
+                            <span className="pj-outof"> / {total}</span>
+                          </>
+                        )}
+                      </span>
+                      <FIcon name="chevronRight" size={16} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

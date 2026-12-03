@@ -92,6 +92,7 @@ vi.mock("@/projects/data", async (importOriginal) => {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { ProjectsScreen } = await import("./ProjectsScreen");
+const { FRESH_MS } = await import("./Leaderboard");
 
 const member = (id: string, name: string) =>
   ({ id, name, avatar_tint: null, course_id: "c1", position: 0, email: null }) as never;
@@ -962,5 +963,124 @@ describe("a grader in progress", () => {
     window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t2");
     await mount(facultyData(false, false));
     expect(reset(2)).toBeNull();
+  });
+});
+
+describe("the leaderboard", () => {
+  const measureTime = () => {
+    snapshot.categories[1] = { ...snapshot.categories[1], kind: "measured", unit: "seconds" };
+  };
+  /** Each row as [place, team, time]. */
+  const board = () =>
+    [...host.querySelectorAll(".pj-lbrow")].map((r) => [
+      r.querySelector(".pj-lbpos")?.textContent,
+      r.querySelector(".pj-lbname")?.textContent,
+      r.querySelector(".pj-lbtime")?.textContent,
+    ]);
+  const tab = (name: string) =>
+    [...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === name) as HTMLElement | undefined;
+
+  it("isn't there without a measured category to rank by", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&board=1");
+    await mount();
+    expect(tab("Leaderboard")).toBeUndefined();
+    expect(host.querySelector(".pj-teams")).not.toBeNull();
+  });
+
+  it("ranks the teams by the average of their graders' numbers, with the unit, and nothing else on the page", async () => {
+    measureTime();
+    // Team 2: Will is done with 18.4; Kelly is still grading and has typed 18.6.
+    snapshot.scores[1] = { ...snapshot.scores[1], value: 18.4 };
+    snapshot.scores.push(row("t2", 2, "time", 4, "", 18.6));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount();
+    expect(tab("Teams")?.getAttribute("aria-selected")).toBe("true");
+
+    await click(tab("Leaderboard")!);
+    expect(window.location.search).toBe("?s=projects&proj=p1&board=1");
+    expect(board()).toEqual([
+      ["1", "Team 2", "18.5seconds"],
+      ["", "Team 1", "–"],
+    ]);
+    expect(host.querySelector(".pj-lbrow")?.className).toContain("gold");
+    // The title stays; the buttons and the "Out of" line are for the teams tab.
+    expect(host.querySelector(".pj-h1")?.textContent).toBe("Project fair");
+    expect(host.querySelector(".pj-sub")).toBeNull();
+    expect(buttons().some((b) => /Download results|Edit/.test(b.textContent ?? ""))).toBe(false);
+
+    await click(tab("Teams")!);
+    expect(window.location.search).toBe("?s=projects&proj=p1");
+    expect(host.querySelector(".pj-lb")).toBeNull();
+    expect(button("Download results")).toBeTruthy();
+  });
+
+  it("opens straight to the board from its link, and says DNF for a team scored with no number", async () => {
+    measureTime();
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&board=1");
+    await mount();
+    // Team 2's done grader scored Time with a reason and no number.
+    expect(board()).toEqual([
+      ["", "Team 2", "DNF"],
+      ["", "Team 1", "–"],
+    ]);
+  });
+
+  it("lights up a time as it comes in from a grader's phone, then lets it settle", async () => {
+    measureTime();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      window.history.replaceState(null, "", "/ck?s=projects&proj=p1&board=1");
+      await mount();
+      expect(host.querySelector(".pj-lbrow.fresh")).toBeNull();
+
+      await elsewhere((s) => {
+        s.gradings.push({ ...s.gradings[1], team_id: "t1", slot: 1, grader_name: "Will" });
+        s.scores.push(row("t1", 1, "time", 5, "", 21.07));
+      });
+      expect(board()[0]).toEqual(["1", "Team 1", "21.07seconds"]);
+      const lit = host.querySelector(".pj-lbrow.fresh");
+      expect(lit?.querySelector(".pj-lbname")?.textContent).toBe("Team 1");
+      expect(lit?.querySelector(".pj-lbnew")?.textContent).toBe("NEW");
+
+      await act(async () => {
+        vi.advanceTimersByTime(FRESH_MS);
+      });
+      expect(host.querySelector(".pj-lbrow.fresh")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes full screen with a heading, and Escape brings it back", async () => {
+    measureTime();
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&board=1");
+    await mount();
+    await click(host.querySelector('button[aria-label="Full screen"]')!);
+    expect(host.querySelector(".pj-lbbox.full .pj-lbtitle")?.textContent).toBe("Project fair · Time");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(host.querySelector(".pj-lbbox.full")).toBeNull();
+    expect(host.querySelector(".pj-lb")).not.toBeNull();
+
+    await click(host.querySelector('button[aria-label="Full screen"]')!);
+    await click(host.querySelector('button[aria-label="Leave full screen"]')!);
+    expect(host.querySelector(".pj-lbbox.full")).toBeNull();
+  });
+
+  it("ranks by one measured category at a time when there are several", async () => {
+    measureTime();
+    snapshot.categories[0] = { ...snapshot.categories[0], name: "Distance", kind: "measured", unit: "cm" };
+    snapshot.scores[0] = { ...snapshot.scores[0], value: 140 };
+    snapshot.scores[1] = { ...snapshot.scores[1], value: 18.4 };
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&board=1");
+    await mount();
+    const rankBy = host.querySelector('[aria-label="Rank by"]') as HTMLElement;
+    expect([...rankBy.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Distance", "Time"]);
+    expect(board()[0]).toEqual(["1", "Team 2", "140cm"]);
+
+    await click(button("Time"));
+    expect(board()[0]).toEqual(["1", "Team 2", "18.4seconds"]);
   });
 });

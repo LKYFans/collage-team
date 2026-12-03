@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardPlaces,
   earlierReasons,
   explained,
   fmt,
   fmtMeasure,
   graderLabel,
+  leaderboard,
   nothingLeft,
   progressOf,
   resultsRows,
@@ -12,6 +14,7 @@ import {
   stateOf,
   teamResult,
   toProjectCsv,
+  unitHugs,
   whatsLeft,
   type Draft,
 } from "./model";
@@ -405,5 +408,82 @@ describe("the results spreadsheet with a measured category", () => {
         "Kelly — Run duration 4 (18.5 seconds): Restarted once; Robustness 4: Fine",
     ]);
     expect(rows[2]).toEqual(["Team 2", "", "", null, null, null, null, 10, ""]);
+  });
+});
+
+describe("the leaderboard", () => {
+  /** A grader's time for the run, typed on their sheet (score 4 whatever the time). */
+  const timed = (team: string, slot: number, value: number | null, category = "run"): ProjectScore => ({
+    ...score(team, slot, category, 4),
+    value,
+  });
+  const teams = ["t1", "t2", "t3", "t4", "t5", "t6"];
+  const board = (scores: ProjectScore[], gradings: ProjectGrading[] = []) =>
+    leaderboard({ scores, gradings }, teams, "run");
+
+  it("ranks every team with a time, highest first, on the average of its graders' times", () => {
+    const rows = board([timed("t2", 1, 18.2), timed("t2", 2, 18.6), timed("t4", 1, 24.4), timed("t4", 2, 24.8), timed("t1", 1, 9.1)]);
+    expect(rows.slice(0, 3)).toEqual([
+      { teamId: "t4", state: "ranked", value: 24.6, rank: 1 },
+      { teamId: "t2", state: "ranked", value: 18.4, rank: 2 },
+      { teamId: "t1", state: "ranked", value: 9.1, rank: 3 },
+    ]);
+  });
+
+  it("puts a time up as soon as it's typed, before anyone marks their grading done", () => {
+    const rows = board([timed("t3", 1, 21.07)], [grading("t3", 1)]);
+    expect(rows[0]).toMatchObject({ teamId: "t3", value: 21.07, rank: 1 });
+  });
+
+  it("only counts the category it's for, and a grader with no number yet doesn't drag the average", () => {
+    const rows = board([timed("t1", 1, 20), timed("t1", 2, null), timed("t2", 1, 99, "distance")]);
+    expect(rows[0]).toMatchObject({ teamId: "t1", value: 20 });
+    expect(rows.find((r) => r.teamId === "t2")?.state).toBe("waiting");
+  });
+
+  it("gives times that read the same the same place, and the next one the place after", () => {
+    // t3's graders average 19.845, which reads 19.85 on a board of two places: t2's time.
+    const rows = board([
+      timed("t1", 1, 22),
+      timed("t3", 1, 19.84),
+      timed("t3", 2, 19.85),
+      timed("t2", 1, 19.85),
+      timed("t4", 1, 15),
+    ]);
+    expect(rows.slice(0, 4).map((r) => [r.teamId, r.value, r.rank])).toEqual([
+      ["t1", 22, 1],
+      ["t2", 19.85, 2],
+      ["t3", 19.85, 2],
+      ["t4", 15, 4],
+    ]);
+  });
+
+  it("puts teams scored with no time next, then the rest, each in the teams' own order", () => {
+    const rows = board([timed("t5", 1, 12)], [grading("t6", 1, { done_at: "x" }), grading("t2", 1, { done_at: "x" }), grading("t3", 1)]);
+    expect(rows.map((r) => [r.teamId, r.state])).toEqual([
+      ["t5", "ranked"],
+      ["t2", "dnf"],
+      ["t6", "dnf"],
+      ["t1", "waiting"],
+      ["t3", "waiting"],
+      ["t4", "waiting"],
+    ]);
+    expect(rows.slice(1).every((r) => r.rank === null && r.value === null)).toBe(true);
+  });
+
+  it("shows as many places as the most precise time typed, up to three", () => {
+    expect(boardPlaces([timed("t1", 1, 18), timed("t2", 1, 18.4)], "run")).toBe(1);
+    expect(boardPlaces([timed("t1", 1, 18.42), timed("t2", 1, 9.125)], "run")).toBe(3);
+    expect(boardPlaces([timed("t1", 1, 1.23456)], "run")).toBe(3);
+    expect(boardPlaces([timed("t1", 1, 18.42, "distance")], "run")).toBe(0);
+    // The average is rounded to them: 18.4 and 18.45 is 18.43 on a board of two places.
+    expect(board([timed("t1", 1, 18.4), timed("t1", 2, 18.45)])[0].value).toBe(18.43);
+  });
+
+  it("knows which units sit right against the number", () => {
+    expect(unitHugs("%")).toBe(true);
+    expect(unitHugs(" °C")).toBe(true);
+    expect(unitHugs("s")).toBe(false);
+    expect(unitHugs("seconds")).toBe(false);
   });
 });
