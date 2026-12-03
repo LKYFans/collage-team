@@ -374,6 +374,9 @@ export function ProjectsScreen({
         teams={teams}
         canEdit={can.author}
         fixedToOtherSet={needsOther}
+        board={where.board}
+        // A tab, not a page: Back from either goes to the list.
+        onBoard={(open) => go({ ...AT_LIST, project: snap.project.id, board: open }, "replace")}
         onBack={() => go(AT_LIST)}
         onEdit={() => openEditor({ ...AT_LIST, project: snap.project.id, edit: "edit" })}
         onTeam={(teamId) => go({ ...AT_LIST, project: snap.project.id, team: teamId })}

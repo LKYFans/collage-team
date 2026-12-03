@@ -11,6 +11,7 @@ describe("where the Projects tab is, on the URL", () => {
       team: "t1",
       slot: 2,
       edit: null,
+      board: false,
     });
     expect(readProjectWhere("?s=projects&edit=new")).toEqual({ ...AT_LIST, edit: "new" });
     expect(readProjectWhere("?s=projects&proj=p1&edit=edit")).toEqual({ ...AT_LIST, project: "p1", edit: "edit" });
@@ -27,11 +28,21 @@ describe("where the Projects tab is, on the URL", () => {
   });
 
   it("writes its own keys and leaves everyone else's", () => {
-    const at = { project: "p1", team: "t1", slot: 2, edit: null };
+    const at = { project: "p1", team: "t1", slot: 2, edit: null, board: false };
     expect(projectSearch("?s=projects&c=c1&join=ABC", at)).toBe(
       "?s=projects&c=c1&join=ABC&proj=p1&team=t1&slot=2",
     );
     expect(projectSearch("?s=projects&proj=p1&team=t1&slot=2", AT_LIST)).toBe("?s=projects");
     expect(projectSearch("", { ...AT_LIST, edit: "new" })).toBe("?edit=new");
+  });
+
+  it("keeps the leaderboard open across a reload, and only on the project's own page", () => {
+    expect(readProjectWhere("?proj=p1&board=1")).toEqual({ ...AT_LIST, project: "p1", board: true });
+    expect(readProjectWhere("?board=1")).toEqual(AT_LIST);
+    expect(readProjectWhere("?proj=p1&team=t1&board=1")).toEqual({ ...AT_LIST, project: "p1", team: "t1" });
+    expect(readProjectWhere("?proj=p1&edit=edit&board=1")).toEqual({ ...AT_LIST, project: "p1", edit: "edit" });
+    expect(projectSearch("?s=projects", { ...AT_LIST, project: "p1", board: true })).toBe("?s=projects&proj=p1&board=1");
+    // Going to a team leaves the board behind.
+    expect(projectSearch("?proj=p1&board=1", { ...AT_LIST, project: "p1", team: "t1" })).toBe("?proj=p1&team=t1");
   });
 });

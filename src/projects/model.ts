@@ -155,14 +155,16 @@ export function fmt(n: number | null): string {
 /** A measurement rounded for show: at most three places, as an average of 18.4 and 18.45 needs. */
 export const roundValue = (n: number): number => Math.round(n * 1000) / 1000;
 
+/** A unit that's a sign hugs its number (45%); a word gets a space (18.4 seconds). */
+export const unitHugs = (unit: string): boolean => /^[%°′″'"]/.test(unit.trim());
+
 /** 18.4 seconds, 45%, 12 — a measurement with its unit; "—" when there's none. */
 export function fmtMeasure(n: number | null | undefined, unit: string): string {
   if (n == null) return "—";
   const u = unit.trim();
   const v = String(roundValue(n));
   if (!u) return v;
-  // A sign hugs its number; a word gets a space.
-  return /^[%°′″'"]/.test(u) ? `${v}${u}` : `${v} ${u}`;
+  return unitHugs(u) ? `${v}${u}` : `${v} ${u}`;
 }
 
 /** A measured category's column heading: "Run duration (seconds)". */
@@ -314,4 +316,83 @@ function cell(v: string | number | null): string {
 /** Rows as CSV text: CRLF, a trailing newline. */
 export function toProjectCsv(rows: (string | number | null)[][]): string {
   return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+// ------------------------------------------------------------ leaderboard
+
+/** Where a team is on a leaderboard: ranked by its number, scored without one, or yet to go. */
+export type BoardState = "ranked" | "dnf" | "waiting";
+
+export interface BoardRow {
+  teamId: string;
+  state: BoardState;
+  /** The average of its graders' numbers, at the board's places; null unless ranked. */
+  value: number | null;
+  /** 1 for the highest. Equal numbers share a place (1, 2, 2, 4). Null unless ranked. */
+  rank: number | null;
+}
+
+const placesOf = (n: number): number => {
+  const m = /\.(\d+)/.exec(String(n));
+  return m ? m[1].length : 0;
+};
+
+/**
+ * How many decimal places a measured category's board shows: as many as the
+ * most precise number typed in it, up to three. A run timed to 18.42 shows
+ * every time on the board to two places, so the column lines up.
+ */
+export function boardPlaces(scores: Pick<ProjectScore, "category_id" | "value">[], categoryId: string): number {
+  let most = 0;
+  for (const s of scores) {
+    if (s.category_id === categoryId && s.value != null) most = Math.max(most, placesOf(s.value));
+  }
+  return Math.min(most, 3);
+}
+
+/**
+ * A measured category as a leaderboard, for the screen at the front of the
+ * room: every team, highest number first.
+ *
+ * A team's number is the average of every one its graders have typed so far,
+ * done or not. That's unlike its score (teamResult), which waits for a grading
+ * to be done — but a time is one number, typed once, and the board is there to
+ * show it the moment it's in. Averages are rounded to the places the board
+ * shows (boardPlaces) before they're compared, so two times that read the same
+ * share a place.
+ *
+ * Below the ranked teams: those a grader marked done with no number — their
+ * run didn't finish, and the reason says so (0062) — then everyone yet to go,
+ * each in the order the teams come in.
+ */
+export function leaderboard(
+  snap: Pick<ProjectSnapshot, "gradings" | "scores">,
+  teamIds: string[],
+  categoryId: string,
+): BoardRow[] {
+  const places = boardPlaces(snap.scores, categoryId);
+  // Through the decimal string, so an average that's 18.425 on paper and
+  // 18.424999… in binary still rounds up, as anyone checking it by hand would.
+  const round = (n: number) => Number(`${Math.round(Number(`${Number(n.toPrecision(12))}e${places}`))}e-${places}`);
+  const typed = new Map<string, number[]>();
+  for (const s of snap.scores) {
+    if (s.category_id !== categoryId || s.value == null) continue;
+    typed.set(s.team_id, [...(typed.get(s.team_id) ?? []), s.value]);
+  }
+  const ranked: BoardRow[] = [];
+  const dnf: BoardRow[] = [];
+  const waiting: BoardRow[] = [];
+  for (const teamId of teamIds) {
+    const avg = mean(typed.get(teamId) ?? []);
+    if (avg !== null) ranked.push({ teamId, state: "ranked", value: round(avg), rank: null });
+    else if (snap.gradings.some((g) => g.team_id === teamId && g.done_at)) {
+      dnf.push({ teamId, state: "dnf", value: null, rank: null });
+    } else waiting.push({ teamId, state: "waiting", value: null, rank: null });
+  }
+  // Stable, so a tie keeps the teams' own order.
+  ranked.sort((a, b) => (b.value as number) - (a.value as number));
+  ranked.forEach((r, i) => {
+    r.rank = i > 0 && ranked[i - 1].value === r.value ? (ranked[i - 1].rank as number) : i + 1;
+  });
+  return [...ranked, ...dnf, ...waiting];
 }

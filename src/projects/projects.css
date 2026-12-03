@@ -793,3 +793,214 @@
   font-size: var(--fv-2xs);
   line-height: 1.4;
 }
+
+/* ---------------------------------------------------------- leaderboard */
+
+/* Teams | Leaderboard, under the title. Only there with a measured category. */
+.pj-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  flex: none;
+}
+.pj-tabseg > button {
+  flex: none;
+  padding: 6px 16px;
+  font-size: var(--fv-sm);
+}
+.pj-lbfull {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: transparent;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.pj-lbfull:hover {
+  background: var(--fv-cream-300);
+}
+
+/* The board fills what's left of the panel and its rows share that height,
+   so every team is on screen at once; past what can be read (34px a row) it
+   scrolls instead. The rows' size is worked out from the board's height
+   (container units), and the type from the rows'. */
+.pj-lbbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.pj-lb {
+  --gold: #f2b53a;
+  --silver: #cfd4da;
+  --bronze: #d69a70;
+  flex: 1 0 auto;
+  min-height: calc(var(--rows) * 34px + 22px);
+  container-type: size;
+  display: flex;
+  gap: 22px;
+  padding: 10px 12px;
+  background: var(--fv-cream-100);
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-xl);
+  box-shadow: var(--fv-shadow);
+  color: var(--fv-navy);
+  font-variant-numeric: tabular-nums;
+}
+.pj-lbcol {
+  --h: clamp(34px, calc(100cqh / var(--rows)), 92px);
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), var(--h));
+  align-content: start;
+}
+.pj-lbrow {
+  display: grid;
+  grid-template-columns: calc(var(--h) * 1.25) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: calc(var(--h) * 0.45);
+  padding: 0 calc(var(--h) * 0.35) 0 calc(var(--h) * 0.12);
+  font-size: calc(var(--h) * 0.48);
+  line-height: 1.1;
+  border-radius: calc(var(--h) * 0.16);
+  transition: background 400ms ease;
+}
+.pj-lbrow:nth-child(even) {
+  background: var(--fv-cream-300);
+}
+.pj-lbpos {
+  height: calc(var(--h) * 0.74);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--h) * 0.14);
+  font-weight: 700;
+  color: var(--fv-muted);
+}
+.pj-lbteam {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--h) * 0.3);
+  min-width: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pj-lbname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-lbtime {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pj-lbunit {
+  margin-left: 0.2em;
+  font-size: 0.74em;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.pj-lbunit.hug {
+  margin-left: 0;
+}
+/* The top three: the medal square says which, and the row is a step larger. */
+.pj-lbrow.top {
+  font-size: calc(var(--h) * 0.54);
+}
+.pj-lbrow.top .pj-lbpos {
+  color: var(--fv-navy);
+}
+.pj-lbrow.gold .pj-lbpos {
+  background: var(--gold);
+}
+.pj-lbrow.silver .pj-lbpos {
+  background: var(--silver);
+}
+.pj-lbrow.bronze .pj-lbpos {
+  background: var(--bronze);
+}
+/* No time yet, or none coming. */
+.pj-lbrow.pending {
+  color: var(--fv-neutral-400);
+}
+.pj-lbrow.pending .pj-lbteam,
+.pj-lbrow.pending .pj-lbtime {
+  font-weight: 500;
+}
+/* A time that just came in: the app's selected colour, for FRESH_MS. */
+.pj-lbrow.fresh {
+  background: var(--fv-cream-400);
+}
+.pj-lbnew {
+  flex: none;
+  padding: 0.2em 0.55em;
+  border-radius: 999px;
+  background: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-size: 0.46em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* Full screen: over everything, the browser's or not. */
+.pj-lbbox.full {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  padding: 28px 32px 32px;
+  background: var(--fv-cream-300);
+}
+.pj-lbbox.full .pj-lb {
+  gap: 28px;
+  padding: 14px 16px;
+}
+.pj-lbbox.full .pj-lbcol {
+  --h: clamp(34px, calc(100cqh / var(--rows)), 150px);
+}
+.pj-lbhead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex: none;
+}
+.pj-lbtitle {
+  margin: 0;
+  font-family: var(--fv-serif);
+  font-size: clamp(20px, 2.4vw, 40px);
+  letter-spacing: var(--fv-tight);
+  color: var(--fv-navy);
+}
+.pj-lbexit {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-lg);
+  background: transparent;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .pj-lbbox.full {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pj-lbrow {
+    transition: none;
+  }
+}

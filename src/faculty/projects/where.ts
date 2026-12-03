@@ -12,12 +12,14 @@ export interface ProjectWhere {
   slot: number | null;
   /** The editor: a new project, or the open one's rubric. */
   edit: "new" | "edit" | null;
+  /** The open project's leaderboard, in place of its teams. */
+  board: boolean;
 }
 
 /** The query keys this tab owns. FacultyApp drops them on every other screen. */
-export const PROJECT_PARAMS = ["proj", "team", "slot", "edit"] as const;
+export const PROJECT_PARAMS = ["proj", "team", "slot", "edit", "board"] as const;
 
-export const AT_LIST: ProjectWhere = { project: null, team: null, slot: null, edit: null };
+export const AT_LIST: ProjectWhere = { project: null, team: null, slot: null, edit: null, board: false };
 
 export function readProjectWhere(search: string): ProjectWhere {
   const q = new URLSearchParams(search);
@@ -27,7 +29,10 @@ export function readProjectWhere(search: string): ProjectWhere {
   const slot = team && Number.isInteger(n) && n >= 1 ? n : null;
   const e = q.get("edit");
   const edit = e === "new" ? "new" : e === "edit" && project ? "edit" : null;
-  return { project: edit === "new" ? null : project, team: edit ? null : team, slot: edit ? null : slot, edit };
+  // The board is the project's own page with its other tab open, so it's only
+  // there when nothing deeper is.
+  const board = Boolean(project && !team && !edit && q.get("board") === "1");
+  return { project: edit === "new" ? null : project, team: edit ? null : team, slot: edit ? null : slot, edit, board };
 }
 
 /** The query string for `w`, keeping every key this tab doesn't own. */
@@ -38,6 +43,7 @@ export function projectSearch(search: string, w: ProjectWhere): string {
   if (w.project && w.team) q.set("team", w.team);
   if (w.project && w.team && w.slot) q.set("slot", String(w.slot));
   if (w.edit) q.set("edit", w.edit);
+  if (w.project && w.board && !w.team && !w.edit) q.set("board", "1");
   const qs = q.toString();
   return qs ? `?${qs}` : "";
 }
