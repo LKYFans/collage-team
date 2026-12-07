@@ -314,15 +314,21 @@ function Results({
             ))}
           </ul>
 
-          {category.levels.some((l) => l.trim()) ? (
-            <details className="sv-pjlevels">
-              <summary>What each score means</summary>
-              <Levels category={category} />
-            </details>
-          ) : null}
+          {category.levels.some((l) => l.trim()) ? <FoldedRubric category={category} /> : null}
         </section>
       ))}
     </>
+  );
+}
+
+/** One category's rubric under its results, folded until asked for. */
+function FoldedRubric({ category }: { category: ProjectCategory }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="sv-pjlevels" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{open ? "Hide Rubric" : "Show Rubric"}</summary>
+      <Levels category={category} />
+    </details>
   );
 }
 
