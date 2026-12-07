@@ -17,6 +17,9 @@ const P: Record<string, string> = {
   check: '<path d="M4.5 12.5l5 5L20 6.5"/>',
   // A cup, for Projects: a fair is judged.
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  eyeOff:
+    '<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M6.3 7.6A15.7 15.7 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 3.9-.9"/>',
   // The sidebar toggle. A bare chevron here read as "back" — it is the same
   // glyph every back button in the app uses, sitting in the top-left corner
   // where a back button lives. These draw the PANEL instead, so the button

@@ -10,6 +10,11 @@
 // and a score's value. They're written only when a rubric has, or had, a
 // measured category in it, so a rubric of scales saves on a database without
 // 0062 just as before; making a category measured there says to run it.
+//
+// Release (0063) adds projects.released_at, which only the owner sets, and
+// the student side: a student reads their course's projects and rubrics
+// straight from the tables, and their own team's results only through
+// project_results(), which says nothing until the project is released.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "@/checkins/data";
@@ -20,9 +25,12 @@ import type {
   Project,
   ProjectCategory,
   ProjectGrading,
+  ProjectResults,
   ProjectScore,
   ProjectSnapshot,
   ProjectsOverview,
+  ReleasedScore,
+  StudentProject,
 } from "./types";
 
 const db = () => requireSupabase();
@@ -51,10 +59,23 @@ export class MeasurementsNotInstalledError extends Error {
   }
 }
 
+/** A database with 0062 and not 0063: no releasing, nothing for students. */
+export class ReleaseNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database can't release project results yet — run supabase/migrations/0063_project_release.sql " +
+        "in the Supabase SQL editor.",
+    );
+    this.name = "ReleaseNotInstalledError";
+  }
+}
+
 const TABLES = /\b(projects|project_categories|project_gradings|project_scores)\b/;
 const MISSING = /does not exist|schema cache|could not find/i;
 /** PostgREST: "Could not find the 'unit' column of …"; Postgres: 'column "unit" of relation … does not exist'. */
 const MEASURE_COLUMN = /['"](kind|unit|value)['"] (column|of relation)/i;
+/** The release column, or the function a student reads results through (0063). */
+const RELEASE_THING = /\breleased_at\b|\bproject_results\b/i;
 
 function notInstalled(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e);
@@ -68,6 +89,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
     const m = String((e as Error)?.message ?? e);
     // Before the tables check, which a missing column also matches.
     if (MEASURE_COLUMN.test(m) && MISSING.test(m)) throw new MeasurementsNotInstalledError();
+    if (RELEASE_THING.test(m) && MISSING.test(m)) throw new ReleaseNotInstalledError();
     if (notInstalled(e)) throw new ProjectsNotInstalledError();
     throw e;
   }
@@ -77,6 +99,12 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   if (res.error) throw dbError(res.error);
   return res.data as T;
 }
+
+/** Without 0063 there's no released_at: nothing is released. */
+const asProject = (row: Record<string, unknown>): Project => ({
+  ...(row as unknown as Project),
+  released_at: typeof row.released_at === "string" ? row.released_at : null,
+});
 
 const asCategory = (row: Record<string, unknown>): ProjectCategory => {
   const levels = Array.isArray(row.levels) ? (row.levels as unknown[]).map((l) => String(l ?? "")) : [];
@@ -114,20 +142,25 @@ function byProject<Row>(table: string, projectId: string, order: string[]): Prom
 
 // ------------------------------------------------------------------ reads
 
+/** A course's project rows, in the order the list shows them. */
+function courseProjects(courseId: string): Promise<Record<string, unknown>[]> {
+  return selectAll<Record<string, unknown>>(
+    (from, to) =>
+      db()
+        .from("projects")
+        .select("*")
+        .eq("course_id", courseId)
+        .order("position")
+        .order("created_at")
+        .order("id")
+        .range(from, to) as unknown as Paged<Record<string, unknown>>,
+  );
+}
+
 /** A course's projects, with what the list shows about each. */
 export function listProjects(courseId: string): Promise<ProjectsOverview> {
   return guarded(async () => {
-    const projects = await selectAll<Project>(
-      (from, to) =>
-        db()
-          .from("projects")
-          .select("*")
-          .eq("course_id", courseId)
-          .order("position")
-          .order("created_at")
-          .order("id")
-          .range(from, to) as unknown as Paged<Project>,
-    );
+    const projects = (await courseProjects(courseId)).map(asProject);
     const ids = projects.map((p) => p.id);
     const [cats, gradings] = ids.length
       ? await Promise.all([
@@ -174,7 +207,7 @@ export function loadProject(projectId: string): Promise<ProjectSnapshot | null> 
       byProject<Record<string, unknown>>("project_scores", projectId, ["team_id", "slot", "category_id"]),
     ]);
     return {
-      project: data as Project,
+      project: asProject(data as Record<string, unknown>),
       categories: categories
         .map(asCategory)
         .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
@@ -200,6 +233,74 @@ export async function myTFName(courseId: string): Promise<string> {
     .limit(1);
   if (error) return "";
   return ((data?.[0] as { name?: string | null } | undefined)?.name ?? "").trim();
+}
+
+// ------------------------------------------------------------ for students
+
+/**
+ * A student's course's projects (0063), each with its rubric once its results
+ * are released: before that the database sends no categories, so `categories`
+ * is empty. On a database without 0063 a student reads no rows, so this is
+ * simply empty.
+ */
+export function listStudentProjects(courseId: string): Promise<StudentProject[]> {
+  return guarded(async () => {
+    const projects = (await courseProjects(courseId)).map(asProject);
+    const ids = projects.map((p) => p.id);
+    const cats = ids.length
+      ? await selectAllIn<Record<string, unknown>>(
+          ids,
+          (chunk, from, to) =>
+            db()
+              .from("project_categories")
+              .select("*")
+              .in("project_id", chunk)
+              .order("project_id")
+              .order("position")
+              .order("id")
+              .range(from, to) as unknown as Paged<Record<string, unknown>>,
+        )
+      : [];
+    const categories = cats.map(asCategory);
+    return projects.map((project) => ({
+      project,
+      categories: categories
+        .filter((c) => c.project_id === project.id)
+        .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
+    }));
+  });
+}
+
+const asReleasedScore = (row: Record<string, unknown>): ReleasedScore => ({
+  grader: Number(row.grader),
+  category_id: String(row.category_id),
+  score: row.score === null || row.score === undefined ? null : Number(row.score),
+  value: asValue(row.value),
+  reason: typeof row.reason === "string" ? row.reason : "",
+});
+
+/**
+ * The signed-in student's own team's results on this project: nothing until
+ * the instructor releases it, then each done grading's scores and reasons,
+ * graders numbered rather than named (0063).
+ */
+export function myProjectResults(projectId: string): Promise<ProjectResults> {
+  return guarded(async () => {
+    const { data, error } = await db().rpc("project_results", { pid: projectId });
+    if (error) throw dbError(error);
+    const r = (data ?? { released: false }) as Record<string, unknown>;
+    if (!r.released) return { released: false };
+    const releasedAt = String(r.released_at ?? "");
+    const team = r.team as { id?: unknown; name?: unknown } | null | undefined;
+    if (!team) return { released: true, released_at: releasedAt, team: null };
+    return {
+      released: true,
+      released_at: releasedAt,
+      team: { id: String(team.id), name: String(team.name ?? "") },
+      graders: Number(r.graders ?? 0),
+      scores: Array.isArray(r.scores) ? (r.scores as Record<string, unknown>[]).map(asReleasedScore) : [],
+    };
+  });
 }
 
 // ------------------------------------------------------- the owner's rows
@@ -231,18 +332,20 @@ export function createProject(
   categories: CategoryDraft[],
 ): Promise<Project> {
   return guarded(async () => {
-    const project = unwrap(
-      await db()
-        .from("projects")
-        .insert({
-          course_id: input.courseId,
-          title: input.title.trim(),
-          graders_per_team: input.gradersPerTeam,
-          position: input.position,
-        })
-        .select()
-        .single(),
-    ) as Project;
+    const project = asProject(
+      unwrap(
+        await db()
+          .from("projects")
+          .insert({
+            course_id: input.courseId,
+            title: input.title.trim(),
+            graders_per_team: input.gradersPerTeam,
+            position: input.position,
+          })
+          .select()
+          .single(),
+      ) as Record<string, unknown>,
+    );
     if (categories.length) {
       const { error } = await db().from("project_categories").insert(categoryRows(project.id, categories));
       if (error) {
@@ -262,6 +365,25 @@ export function updateProject(
   return guarded(async () => {
     const { error } = await db().from("projects").update(patch).eq("id", projectId);
     if (error) throw dbError(error);
+  });
+}
+
+/**
+ * Let students see their team's results on this project, or hide them again
+ * (0063). The owner's alone: the database refuses anyone else's write.
+ */
+export function setProjectReleased(projectId: string, released: boolean): Promise<Project> {
+  return guarded(async () => {
+    const rows = unwrap(
+      await db()
+        .from("projects")
+        .update({ released_at: released ? new Date().toISOString() : null })
+        .eq("id", projectId)
+        .select(),
+    ) as Record<string, unknown>[];
+    // RLS turns somebody else's update into no rows rather than an error.
+    if (!rows.length) throw new Error("Only the instructor can release a project's results.");
+    return asProject(rows[0]);
   });
 }
 

@@ -1,7 +1,9 @@
 // Projects (0059): the rows as the app reads them.
 //
 // A project is a rubric the staff take round a project fair. It is not an
-// activity: students hand nothing in and see nothing. Each team gets graders
+// activity: students hand nothing in. They see their course's projects and
+// rubrics, and — once the instructor releases one (0063) — their own team's
+// scores and the graders' reasons, never who graded. Each team gets graders
 // (slots 1, 2, …); each grader gives every category a 1–5 score and a reason,
 // then marks their grading done. A measured category (0062) also takes a
 // number in the unit the instructor set — a run's time, say — and that number
@@ -34,6 +36,11 @@ export interface Project {
    */
   team_set_id: string | null;
   position: number;
+  /**
+   * When the instructor let students see their results (0063). Null until
+   * then, and on a database without 0063.
+   */
+  released_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -100,3 +107,43 @@ export interface GradingKey {
   teamId: string;
   slot: number;
 }
+
+// ------------------------------------------------------------ for students
+
+/** A project as a student's Projects tab lists it: the project and its rubric (0063). */
+export interface StudentProject {
+  project: Project;
+  categories: ProjectCategory[];
+}
+
+/**
+ * One category of one done grading, as a student reads it once results are
+ * released (project_results, 0063). Graders are numbered 1, 2, … in slot
+ * order; their names never leave the staff.
+ */
+export interface ReleasedScore {
+  grader: number;
+  category_id: string;
+  score: number | null;
+  /** A measured category's number, or null. */
+  value: number | null;
+  reason: string;
+}
+
+/** What project_results (0063) hands a student about their own team. */
+export type ProjectResults =
+  | { released: false }
+  | {
+      released: true;
+      released_at: string;
+      /** Null: they weren't on any of the teams this project graded. */
+      team: null;
+    }
+  | {
+      released: true;
+      released_at: string;
+      team: { id: string; name: string };
+      /** Gradings marked done; only those count. */
+      graders: number;
+      scores: ReleasedScore[];
+    };

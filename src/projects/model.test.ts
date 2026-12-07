@@ -9,6 +9,7 @@ import {
   leaderboard,
   nothingLeft,
   progressOf,
+  releasedResult,
   resultsRows,
   slotsFor,
   stateOf,
@@ -307,6 +308,7 @@ describe("the results spreadsheet", () => {
         graders_per_team: 2,
         team_set_id: null,
         position: 0,
+        released_at: null,
         created_at: "",
         updated_at: "",
       },
@@ -365,6 +367,7 @@ describe("the results spreadsheet with a measured category", () => {
         graders_per_team: 2,
         team_set_id: null,
         position: 0,
+        released_at: null,
         created_at: "",
         updated_at: "",
       },
@@ -485,5 +488,53 @@ describe("the leaderboard", () => {
     expect(unitHugs(" °C")).toBe(true);
     expect(unitHugs("s")).toBe(false);
     expect(unitHugs("seconds")).toBe(false);
+  });
+});
+
+describe("a team's released results, as its students see them", () => {
+  const run: ProjectCategory = { ...cat("run", "Run", 1), kind: "measured", unit: "seconds" };
+  const cats = [cat("rob", "Robustness"), run];
+  const scores = [
+    { grader: 2, category_id: "rob", score: 2, value: null, reason: "Wobbled" },
+    { grader: 1, category_id: "rob", score: 5, value: null, reason: "Held up" },
+    { grader: 1, category_id: "run", score: 5, value: 18.4, reason: "" },
+    { grader: 2, category_id: "run", score: 4, value: 18.9, reason: "Close call" },
+  ];
+
+  it("averages each category over the graders and totals them, as the staff's team page does", () => {
+    const r = releasedResult(cats, { graders: 2, scores });
+    expect(r.graders).toBe(2);
+    expect(r.outOf).toBe(10);
+    expect(r.categories.map((c) => c.average)).toEqual([3.5, 4.5]);
+    expect(r.total).toBe(8);
+    expect(r.categories[1].valueAverage).toBeCloseTo(18.65);
+    expect(r.categories[0].valueAverage).toBeNull();
+  });
+
+  it("lists each grader's score and reason under its category, Grader 1 first", () => {
+    const r = releasedResult(cats, { graders: 2, scores });
+    expect(r.categories[0].entries.map((e) => `${e.grader}:${e.score}:${e.reason}`)).toEqual([
+      "1:5:Held up",
+      "2:2:Wobbled",
+    ]);
+  });
+
+  it("has no total until a grader is done", () => {
+    const r = releasedResult(cats, { graders: 0, scores: [] });
+    expect(r.total).toBeNull();
+    expect(r.categories.map((c) => c.average)).toEqual([null, null]);
+  });
+
+  it("matches teamResult on the same gradings", () => {
+    const snap = {
+      categories: cats,
+      gradings: [grading("t", 1, { done_at: "x" }), grading("t", 3, { done_at: "x" })],
+      // Slots 1 and 3 on the staff's side are Graders 1 and 2 on the student's.
+      scores: scores.map((x) => ({ ...score("t", x.grader === 2 ? 3 : 1, x.category_id, x.score, x.reason), value: x.value })),
+    };
+    const staff = teamResult(snap, "t");
+    const student = releasedResult(cats, { graders: 2, scores });
+    expect(student.total).toBe(staff.total);
+    expect(student.categories.map((c) => c.average)).toEqual(cats.map((c) => staff.byCategory.get(c.id)));
   });
 });
