@@ -203,7 +203,19 @@ describe("the student's Projects tab", () => {
     ]);
     // The rubric is there now, folded under each category: 5 down to 1, each
     // saying what it means.
-    expect(rob.querySelector("details summary")?.textContent).toBe("What each score means");
+    const summary = rob.querySelector("details summary") as HTMLElement;
+    expect(summary.textContent).toBe("Show Rubric");
+    // Open, it says how to fold it away again; closed, back to Show.
+    const details = summary.parentElement as HTMLDetailsElement;
+    const toggle = async (open: boolean) =>
+      act(async () => {
+        details.open = open;
+        details.dispatchEvent(new Event("toggle"));
+      });
+    await toggle(true);
+    expect(summary.textContent).toBe("Hide Rubric");
+    await toggle(false);
+    expect(summary.textContent).toBe("Show Rubric");
     expect([...rob.querySelectorAll(".sv-pjlevellist li")].map((li) => li.textContent)).toEqual([
       "5Robustness 5",
       "4Robustness 4",
