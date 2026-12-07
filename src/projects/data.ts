@@ -238,8 +238,10 @@ export async function myTFName(courseId: string): Promise<string> {
 // ------------------------------------------------------------ for students
 
 /**
- * A student's course's projects, each with its rubric (0063). On a database
- * without 0063 a student reads no rows, so this is simply empty.
+ * A student's course's projects (0063), each with its rubric once its results
+ * are released: before that the database sends no categories, so `categories`
+ * is empty. On a database without 0063 a student reads no rows, so this is
+ * simply empty.
  */
 export function listStudentProjects(courseId: string): Promise<StudentProject[]> {
   return guarded(async () => {

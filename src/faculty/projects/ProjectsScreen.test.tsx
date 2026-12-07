@@ -1105,6 +1105,8 @@ describe("releasing results to students", () => {
     // Team 2 has Will's done grading; Team 1 has nothing.
     expect(dialog()?.textContent).toContain("1 of 2 teams has no grading done yet");
     expect(dialog()?.textContent).toContain("not who gave it");
+    // Releasing is also what shows students the rubric.
+    expect(dialog()?.textContent).toContain("Each student will see the rubric");
 
     const confirm = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Release results")!;
     await click(confirm);

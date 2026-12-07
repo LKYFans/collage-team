@@ -2,13 +2,14 @@
 
 // Projects, from the student's side (0063).
 //
-// The list is every project on their course. Each opens to its rubric — what
-// every category is and what a 5 down to a 1 looks like — and, once the
-// instructor releases the results, their own team's: the score in each
-// category averaged over the graders who finished, the total, and every
-// grader's score and reason. Graders are numbered, never named; the database
-// never sends a name (project_results). Until release there's no grade here
-// at all, not even a hint of one.
+// The list is every project on their course. Until the instructor releases a
+// project's results it's only a title: no grade, not even a hint of one, and
+// no rubric either — the database doesn't send a project's categories before
+// release, and this page wouldn't show them if it did. Once released, a
+// project opens to their own team's results: the score in each category
+// averaged over the graders who finished, the total, every grader's score and
+// reason, and what a 5 down to a 1 means in each category. Graders are
+// numbered, never named; the database never sends a name (project_results).
 
 import { useCallback, useEffect, useState } from "react";
 import type { Enrolment } from "@/checkins/studentData";
@@ -135,7 +136,7 @@ export function StudentProjects({
       <div className="sv-head">
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap", marginBottom: 18 }}>
           <h1 className="sv-h1">Projects</h1>
-          <span className="sv-sub">What your team&rsquo;s projects are graded on, and how you did.</span>
+          <span className="sv-sub">How your team did, once your instructor releases the results.</span>
         </div>
       </div>
       <div className="sv-scroll">
@@ -168,9 +169,11 @@ export function StudentProjects({
                       <span className="sv-rowhead">
                         <span className="sv-rowtitle">{p.project.title}</span>
                       </span>
-                      <span className="sv-rowdue">
-                        {n ? `${n} ${n === 1 ? "category" : "categories"} · out of ${outOf(p.categories)}` : "No rubric yet"}
-                      </span>
+                      {released ? (
+                        <span className="sv-rowdue">
+                          {n ? `${n} ${n === 1 ? "category" : "categories"} · out of ${outOf(p.categories)}` : "No rubric yet"}
+                        </span>
+                      ) : null}
                     </span>
                     <span className={`sv-badge ${released ? "success" : "secondary"} sv-rowstatus`}>
                       {released ? "Results released" : "Not released yet"}
@@ -211,7 +214,8 @@ function ProjectDetail({
       <h1 className="sv-h1">{project.title}</h1>
       <div className="sv-sub" style={{ marginTop: 5 }}>
         {[
-          categories.length ? `Out of ${outOf(categories)}` : null,
+          // Nothing of the rubric before release, not even its size.
+          released && categories.length ? `Out of ${outOf(categories)}` : null,
           team ? team.name : null,
           released ? `Results released ${fmtDay(project.released_at)}`.trim() : null,
         ]
@@ -220,13 +224,10 @@ function ProjectDetail({
       </div>
 
       {!released ? (
-        <>
-          <Note>
-            Your instructor hasn&rsquo;t released this project&rsquo;s results yet. When they do, your team&rsquo;s
-            scores and the graders&rsquo; comments will appear here.
-          </Note>
-          <Rubric categories={categories} />
-        </>
+        <Note>
+          Your instructor hasn&rsquo;t released this project&rsquo;s results yet. When they do, your team&rsquo;s
+          scores, the graders&rsquo; comments and the rubric will appear here.
+        </Note>
       ) : !results && failed !== null ? (
         <Note>Your results didn&rsquo;t load{failed ? `: ${failed}` : ""}. Try again in a moment.</Note>
       ) : !results ? (
@@ -325,7 +326,7 @@ function Results({
   );
 }
 
-/** Before results: what the project is graded on. */
+/** Released, with no results to show: what the project was graded on. */
 function Rubric({ categories }: { categories: ProjectCategory[] }) {
   if (!categories.length) return null;
   return (

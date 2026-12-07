@@ -1,10 +1,10 @@
 -- What 0059 promises: staff read a course's projects and students read
--- nothing (0063 since shows them their course's projects and rubric); only
--- the owner writes projects and their rubric; whoever may grade the course
--- grades; a grading is marked done only with a grader's name and a
--- score and a reason in every category, and while done nothing can be cleared;
--- a new category reopens done gradings; and a project keeps the team set its
--- first grade was in.
+-- nothing (0063 since shows them their course's projects, and a project's
+-- rubric once it's released); only the owner writes projects and their
+-- rubric; whoever may grade the course grades; a grading is marked done only
+-- with a grader's name and a score and a reason in every category, and while
+-- done nothing can be cleared; a new category reopens done gradings; and a
+-- project keeps the team set its first grade was in.
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0059_projects.sql
 --
@@ -157,8 +157,8 @@ begin
 
   perform pg_temp.sees(o, 'select * from projects', 1, 'the owner sees their project, not the other course''s');
   perform pg_temp.sees(t, 'select * from projects', 1, 'their TF sees it too');
-  -- 0063 lets a student read their own course's projects and rubric (never a
-  -- grade); before it they read nothing.
+  -- 0063 lets a student read their own course's projects (never a grade);
+  -- before it they read nothing.
   perform pg_temp.sees(s, 'select * from projects',
     case when to_regprocedure('public.project_results(uuid)') is null then 0 else 1 end,
     'a student sees no projects (with 0063, only their own course''s)');
@@ -177,9 +177,8 @@ begin
     values (%L, 'Short', '["a","b"]')$q$, pj), 'a category has five levels');
   perform pg_temp.sees(t, format('select * from project_categories where project_id = %L', pj), 2,
     'a TF reads the rubric');
-  perform pg_temp.sees(s, 'select * from project_categories',
-    case when to_regprocedure('public.project_results(uuid)') is null then 0 else 2 end,
-    'a student doesn''t (with 0063, only their own course''s)');
+  perform pg_temp.sees(s, 'select * from project_categories', 0,
+    'a student doesn''t (with 0063, only once the project is released)');
 
   -- Grading.
   perform pg_temp.eq((select team_set_id::text from projects where id = pj::uuid), null,

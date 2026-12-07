@@ -1,7 +1,8 @@
--- What 0063 promises: a student on the course reads its projects and their
--- rubric, and nothing graded; only the owner releases; project_results gives
--- a student nothing until release, then only their own team's done gradings,
--- numbered rather than named; hiding the results again takes them back.
+-- What 0063 promises: a student on the course reads its projects, and
+-- nothing graded; the rubric only once a project is released; only the owner
+-- releases; project_results gives a student nothing until release, then only
+-- their own team's done gradings, numbered rather than named; hiding the
+-- results again takes them, and the rubric, back.
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0063_project_release.sql
 --
@@ -176,7 +177,7 @@ begin
 
   -- What a student reads straight from the tables.
   perform pg_temp.sees(s1, 'select 1 from projects', 1, 'a student on the course reads its project');
-  perform pg_temp.sees(s1, 'select 1 from project_categories', 2, 'and its rubric');
+  perform pg_temp.sees(s1, 'select 1 from project_categories', 0, 'but not its rubric, before release');
   perform pg_temp.sees(s1, 'select 1 from project_gradings', 0, 'but no gradings');
   perform pg_temp.sees(s1, 'select 1 from project_scores', 0, 'and no scores');
   perform pg_temp.sees(x, 'select 1 from projects', 0, 'a student on another course reads none of it');
@@ -209,6 +210,10 @@ begin
     'the instructor releases it');
   perform pg_temp.sees(s1, 'select 1 from projects where released_at is not null', 1,
     'and a student can see that it is');
+  perform pg_temp.sees(s1, 'select 1 from project_categories', 2, 'and read its rubric now');
+  perform pg_temp.sees(x, 'select 1 from project_categories', 0, 'not a student on another course');
+  perform pg_temp.sees(s1, 'select 1 from project_gradings', 0, 'still no gradings');
+  perform pg_temp.sees(s1, 'select 1 from project_scores', 0, 'and still no scores');
 
   r := pg_temp.results(s1, pj::uuid);
   perform pg_temp.eq(r ->> 'released', 'true', 'released, S1 gets results');
@@ -257,6 +262,10 @@ begin
   perform pg_temp.ok(o, format($q$update projects set released_at = null where id = %L$q$, pj),
     'the instructor hides the results again');
   perform pg_temp.eq(pg_temp.results(s1, pj::uuid)::text, '{"released": false}', 'and they''re gone');
+  perform pg_temp.sees(s1, format('select 1 from project_categories where project_id = %L', pj), 0,
+    'the rubric with them');
+  perform pg_temp.sees(t, format('select 1 from project_categories where project_id = %L', pj), 2,
+    'while the TF still reads it');
 
   perform pg_temp.ok(o, format($q$update projects set title = 'Fair, renamed' where id = %L$q$, pj),
     '(an edit to the project)');

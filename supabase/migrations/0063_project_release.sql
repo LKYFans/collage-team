@@ -3,17 +3,19 @@
 -- Run in Supabase → SQL Editor, after 0062. Safe to re-run.
 --
 -- Until now a project was staff-only (0059): students read none of it. They
--- get a Projects tab now. On it they see each project on their course, with
--- its rubric — what they'll be graded on — and, once the instructor releases
--- a project, how their own team did: its score in each category and the
+-- get a Projects tab now. On it they see that each project on their course
+-- exists, and nothing more until the instructor releases it. Then they see
+-- its rubric and how their own team did: its score in each category and the
 -- reason every grader gave for it.
 --
 -- What changes:
 --   - projects.released_at: when the instructor let students see the results.
 --     Null: not yet. Set through the ordinary project update, so only the
 --     owner can set it (guard_project, 0059). Clearing it hides them again.
---   - A student on the course reads its projects and their categories. Never
---     the gradings or the scores: those tables keep 0059's staff-only reads.
+--   - A student on the course reads its projects, and a project's categories
+--     (the rubric) only once it's released: hiding the results hides the
+--     rubric again. Never the gradings or the scores: those tables keep
+--     0059's staff-only reads.
 --   - project_results(pid) is the only way a student reads a grade. It hands
 --     back nothing until the project is released, and then only the caller's
 --     own team, only gradings marked done, and never who graded: graders are
@@ -45,10 +47,18 @@ create policy "students read projects" on projects
   for select to authenticated
   using (course_id in (select my_course_ids()));
 
+-- The rubric only once the results are out. Before that a student sees the
+-- project's title on their list and nothing of how it's graded. (Re-running
+-- this file over its first version, which showed the rubric from the start,
+-- replaces that policy with this one.)
 drop policy if exists "students read project_categories" on project_categories;
 create policy "students read project_categories" on project_categories
   for select to authenticated
-  using (project_course(project_id) in (select my_course_ids()));
+  using (exists (
+    select 1 from projects p
+     where p.id = project_categories.project_id
+       and p.released_at is not null
+       and p.course_id in (select my_course_ids())));
 
 -- ----------------------------------------------------------- the results
 /**

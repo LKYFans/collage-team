@@ -1,7 +1,7 @@
-// A student's Projects tab (0063): their course's projects, each with its
-// rubric — and, only once the instructor releases it, their team's scores and
-// every grader's reason, numbered rather than named. The data layer is
-// mocked; what's pinned is what a student is and isn't shown.
+// A student's Projects tab (0063): their course's projects, and only once the
+// instructor releases one, its rubric, their team's scores and every grader's
+// reason, numbered rather than named. The data layer is mocked; what's pinned
+// is what a student is and isn't shown.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -137,33 +137,32 @@ describe("the student's Projects tab", () => {
     expect(host.textContent).toContain("No projects yet");
   });
 
-  it("lists a project that isn't released with no score, and never asks for one", async () => {
+  // These hand the page an unreleased project WITH its categories, which the
+  // database no longer sends before release: the page mustn't show them even
+  // so — a database still on 0063's first version did send them.
+  it("lists a project that isn't released with no score or rubric, and never asks for a score", async () => {
     projects = [fair(null)];
     await mount();
     const row = host.querySelector(".sv-row") as HTMLElement;
     expect(row.textContent).toContain("Project fair");
-    expect(row.textContent).toContain("2 categories · out of 10");
+    expect(row.textContent).not.toContain("categor");
+    expect(row.textContent).not.toContain("out of");
     expect(row.textContent).toContain("Not released yet");
     expect(row.querySelector(".sv-rowgrade")?.textContent).toBe("");
     expect(myProjectResults).not.toHaveBeenCalled();
   });
 
-  it("opens to the rubric, and says the results aren't out", async () => {
+  it("opens to say the results aren't out, and shows nothing of the rubric", async () => {
     projects = [fair(null)];
     await mount();
     await click(host.querySelector(".sv-row") as Element);
     expect(onOpen).toHaveBeenCalledWith("p1");
     expect(host.textContent).toContain("hasn’t released this project’s results yet");
-    expect(host.textContent).toContain("How it’s graded");
-    // 5 down to 1, each saying what it means.
-    expect([...section("Robustness").querySelectorAll(".sv-pjlevellist li")].map((li) => li.textContent)).toEqual([
-      "5Robustness 5",
-      "4Robustness 4",
-      "3Robustness 3",
-      "2Robustness 2",
-      "1Robustness 1",
-    ]);
-    expect(section("Run").textContent).toContain("Measured in seconds, then scored");
+    expect(host.textContent).not.toContain("How it’s graded");
+    expect(host.textContent).not.toContain("Robustness");
+    expect(host.textContent).not.toContain("Measured in");
+    expect(host.textContent).not.toContain("Out of");
+    expect(host.querySelector(".sv-pjcat, .sv-pjlevellist")).toBeNull();
     expect(host.textContent).not.toContain("Team score");
     expect(host.querySelector(".sv-pjcomments")).toBeNull();
   });
@@ -202,8 +201,16 @@ describe("the student's Projects tab", () => {
       "Grader 15 / 518.4 secondsNo comment",
       "Grader 24 / 518.9 secondsClose call",
     ]);
-    // The rubric is still there, folded under each category.
+    // The rubric is there now, folded under each category: 5 down to 1, each
+    // saying what it means.
     expect(rob.querySelector("details summary")?.textContent).toBe("What each score means");
+    expect([...rob.querySelectorAll(".sv-pjlevellist li")].map((li) => li.textContent)).toEqual([
+      "5Robustness 5",
+      "4Robustness 4",
+      "3Robustness 3",
+      "2Robustness 2",
+      "1Robustness 1",
+    ]);
   });
 
   it("says when the team hasn't been graded yet", async () => {
@@ -212,7 +219,9 @@ describe("the student's Projects tab", () => {
     await mount("p1");
     expect(host.textContent).toContain("Team 1 hasn’t been graded yet");
     expect(host.textContent).not.toContain("Team score");
+    // Released, so the rubric's theirs to read.
     expect(host.textContent).toContain("How it’s graded");
+    expect(section("Run").textContent).toContain("Measured in seconds, then scored");
   });
 
   it("says when they weren't on a graded team", async () => {

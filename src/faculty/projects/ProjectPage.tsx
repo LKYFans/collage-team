@@ -341,9 +341,9 @@ export function ProjectPage({
           title={`Release ${project.title} results to students?`}
           body={
             <>
-              Each student will see their own team&rsquo;s score in every category and the reason each
-              grader gave &mdash; not who gave it. Only gradings marked done are shown, and anything a
-              grader changes afterwards shows up for students too.
+              Each student will see the rubric, their own team&rsquo;s score in every category and the
+              reason each grader gave &mdash; not who gave it. Only gradings marked done are shown, and
+              anything a grader changes afterwards shows up for students too.
               {ungraded > 0 ? (
                 <>
                   {" "}
