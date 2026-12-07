@@ -10,9 +10,14 @@
 // teams: its leaderboard (Leaderboard.tsx), which a TF leaves up on the big
 // screen. That tab is only the board — the title stays, the buttons and the
 // "Out of" line go, since none of them are for the room.
+//
+// Releasing (0063) is the instructor's: it lets each student see their own
+// team's scores and the graders' reasons on their Projects tab, never who
+// graded. Everyone on the staff sees whether it's out, beside "Out of".
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
+import { setProjectReleased } from "@/projects/data";
 import { downloadCsv } from "../exportTerm";
 import {
   fmt,
@@ -28,8 +33,10 @@ import {
   teamResult,
   toProjectCsv,
 } from "@/projects/model";
-import type { ProjectSnapshot } from "@/projects/types";
+import type { Project, ProjectSnapshot } from "@/projects/types";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
+import { fmtDay } from "../teameval/format";
 import { Leaderboard } from "./Leaderboard";
 import { TopBar } from "./TopBar";
 
@@ -39,6 +46,7 @@ export function ProjectPage({
   snap,
   teams,
   canEdit,
+  canRelease,
   fixedToOtherSet,
   board,
   onBoard,
@@ -46,10 +54,14 @@ export function ProjectPage({
   onEdit,
   onTeam,
   onGrade,
+  onReleased,
+  onError,
 }: {
   snap: ProjectSnapshot;
   teams: TeamWithMembers[];
   canEdit: boolean;
+  /** Only the instructor releases results to students (0063). */
+  canRelease: boolean;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
   /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
@@ -59,6 +71,9 @@ export function ProjectPage({
   onEdit: () => void;
   onTeam: (teamId: string) => void;
   onGrade: (teamId: string, slot: number) => void;
+  /** The project as it is after releasing or hiding its results. */
+  onReleased: (project: Project) => void;
+  onError: (e: unknown) => void;
 }) {
   const { project, categories } = snap;
   const total = outOf(categories);
@@ -112,6 +127,27 @@ export function ProjectPage({
   );
   if (full && !showBoard) setFull(false);
 
+  // Releasing asks first — students see it the moment it's out. Hiding doesn't.
+  const released = Boolean(project.released_at);
+  const [askRelease, setAskRelease] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const release = async (on: boolean) => {
+    setReleasing(true);
+    try {
+      onReleased(await setProjectReleased(project.id, on));
+    } catch (e) {
+      onError(e);
+    } finally {
+      setReleasing(false);
+      setAskRelease(false);
+    }
+  };
+  /** Teams nobody has finished grading: their students will see nothing yet. */
+  const ungraded = teams.filter((t) => !snap.gradings.some((g) => g.team_id === t.id && g.done_at)).length;
+  const releaseLine = released
+    ? `Results released to students ${fmtDay(project.released_at) ?? ""}`.trim()
+    : "Results not released to students";
+
   const exportCsv = () =>
     downloadCsv(
       `${project.title.replace(/[^\w\- ]+/g, "").trim() || "project"} - results.csv`,
@@ -123,10 +159,30 @@ export function ProjectPage({
       {showBoard ? (
         <TopBar onBack={onBack} label="Back to projects" title={project.title} />
       ) : (
-        <TopBar onBack={onBack} label="Back to projects" title={project.title} sub={`Out of ${total}`}>
+        <TopBar
+          onBack={onBack}
+          label="Back to projects"
+          title={project.title}
+          sub={
+            <>
+              Out of {total} · <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
+            </>
+          }
+        >
           <button type="button" className="fv-btn outline sm" onClick={exportCsv} disabled={!teams.length}>
             Download results
           </button>
+          {canRelease ? (
+            <button
+              type="button"
+              className={`fv-btn ${released ? "outline" : "primary"} sm`}
+              disabled={releasing}
+              onClick={() => (released ? void release(false) : setAskRelease(true))}
+            >
+              <FIcon name={released ? "eyeOff" : "eye"} size={14} />
+              {released ? "Hide results" : "Release results"}
+            </button>
+          ) : null}
           {canEdit ? (
             <button type="button" className="fv-btn outline sm" onClick={onEdit}>
               <FIcon name="edit" size={14} /> Edit
@@ -279,6 +335,36 @@ export function ProjectPage({
           </div>
         </>
       )}
+
+      {askRelease ? (
+        <ConfirmDialog
+          title={`Release ${project.title} results to students?`}
+          body={
+            <>
+              Each student will see their own team&rsquo;s score in every category and the reason each
+              grader gave &mdash; not who gave it. Only gradings marked done are shown, and anything a
+              grader changes afterwards shows up for students too.
+              {ungraded > 0 ? (
+                <>
+                  {" "}
+                  <strong>
+                    {ungraded} of {teams.length} {teams.length === 1 ? "team" : "teams"}{" "}
+                    {ungraded === 1 ? "has" : "have"} no grading done yet
+                  </strong>
+                  ; {ungraded === 1 ? "its" : "their"} students will see that nothing is graded.
+                </>
+              ) : null}{" "}
+              You can hide the results again at any time.
+            </>
+          }
+          confirmLabel="Release results"
+          busy={releasing}
+          busyLabel="Releasing…"
+          tone="primary"
+          onConfirm={() => void release(true)}
+          onCancel={() => setAskRelease(false)}
+        />
+      ) : null}
     </div>
   );
 }

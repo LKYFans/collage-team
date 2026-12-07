@@ -66,6 +66,10 @@ const clearGrading = vi.fn(async () => undefined);
 const releaseGrading = vi.fn(async (_k: GradingKey, _name?: string) => true);
 const saveCategories = vi.fn(async (_p: string, _drafts: unknown[], _existing: unknown[]) => undefined);
 const updateProject = vi.fn(async () => undefined);
+const setProjectReleased = vi.fn(async (_id: string, on: boolean) => ({
+  ...snapshot.project,
+  released_at: on ? "2026-11-02T15:00:00Z" : null,
+}));
 
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
@@ -86,6 +90,7 @@ vi.mock("@/projects/data", async (importOriginal) => {
     releaseGrading,
     saveCategories,
     updateProject,
+    setProjectReleased,
   };
 });
 
@@ -113,6 +118,7 @@ function freshSnapshot(): ProjectSnapshot {
       graders_per_team: 2,
       team_set_id: null,
       position: 0,
+      released_at: null,
       created_at: "",
       updated_at: "",
     },
@@ -1082,5 +1088,63 @@ describe("the leaderboard", () => {
 
     await click(button("Time"));
     expect(board()[0]).toEqual(["1", "Team 2", "18.4seconds"]);
+  });
+});
+
+describe("releasing results to students", () => {
+  const dialog = () => host.querySelector('[role="alertdialog"]') as HTMLElement | null;
+  const sub = () => host.querySelector(".pj-sub")?.textContent ?? "";
+
+  it("asks first, says which teams have nothing done, then releases", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount();
+    expect(sub()).toBe("Out of 10 · Results not released to students");
+
+    await click(button("Release results"));
+    expect(setProjectReleased).not.toHaveBeenCalled();
+    // Team 2 has Will's done grading; Team 1 has nothing.
+    expect(dialog()?.textContent).toContain("1 of 2 teams has no grading done yet");
+    expect(dialog()?.textContent).toContain("not who gave it");
+
+    const confirm = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Release results")!;
+    await click(confirm);
+    expect(setProjectReleased).toHaveBeenCalledWith("p1", true);
+    expect(dialog()).toBeNull();
+    expect(sub()).toMatch(/^Out of 10 · Results released to students \S+/);
+    expect(button("Hide results")).toBeTruthy();
+  });
+
+  it("hides them again without asking", async () => {
+    snapshot.project.released_at = "2026-11-02T15:00:00Z";
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount();
+    await click(button("Hide results"));
+    expect(dialog()).toBeNull();
+    expect(setProjectReleased).toHaveBeenCalledWith("p1", false);
+    expect(sub()).toBe("Out of 10 · Results not released to students");
+  });
+
+  it("shows a TF whether they're out, with no button to change it", async () => {
+    snapshot.project.released_at = "2026-11-02T15:00:00Z";
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount(facultyData(true, false));
+    expect(sub()).toMatch(/Results released to students/);
+    expect(buttons().some((b) => /Release results|Hide results/.test(b.textContent ?? ""))).toBe(false);
+  });
+
+  it("says so on the project's card in the list", async () => {
+    snapshot.project.released_at = "2026-11-02T15:00:00Z";
+    await mount();
+    expect(button(/Project fair/).textContent).toContain("Results released");
+  });
+
+  it("passes on what the database says when it refuses", async () => {
+    setProjectReleased.mockRejectedValueOnce(new Error("Only the instructor can release a project's results."));
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount();
+    await click(button("Release results"));
+    await click([...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Release results")!);
+    expect(onError).toHaveBeenCalledWith(new Error("Only the instructor can release a project's results."));
+    expect(sub()).toBe("Out of 10 · Results not released to students");
   });
 });

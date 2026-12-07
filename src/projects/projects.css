@@ -35,6 +35,11 @@
   margin-top: 4px;
   line-height: 1.45;
 }
+/* "Results released to students": out where students can see it (0063). */
+.pj-released {
+  color: var(--te-accent);
+  font-weight: 600;
+}
 .pj-topacts {
   display: flex;
   align-items: center;

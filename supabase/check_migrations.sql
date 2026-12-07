@@ -372,6 +372,14 @@ select '0062 project measurements',
              and to_regprocedure('public.project_category_kind_changed()') is not null
             then 'applied'
             else 'NOT APPLIED — run 0062_project_measurements.sql' end
+union all
+select '0063 project results released to students',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'projects'
+                            and column_name = 'released_at')
+             and to_regprocedure('public.project_results(uuid)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0063_project_release.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

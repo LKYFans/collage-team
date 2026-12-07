@@ -7,7 +7,9 @@
 // grader's sheet, where every category gets a score from 5 down to 1 and a
 // reason. Plus the editor for a project's title and rubric.
 //
-// Nothing here is an activity and nothing reaches students. Like the check-in
+// Nothing here is an activity. What reaches students is only what the
+// instructor releases (0063): each team's own scores and reasons, on the
+// students' Projects tab. Like the check-in
 // sheet it's filled in standing up, often by several people at once, so the
 // open project follows what the others write (0059's realtime) and every
 // level is on the URL — see where.ts.
@@ -17,7 +19,7 @@ import { listTeams } from "@/checkins/data";
 import type { TeamWithMembers } from "@/checkins/types";
 import { listProjects, loadProject, myTFName, watchProject, ProjectsNotInstalledError } from "@/projects/data";
 import { progressOf } from "@/projects/model";
-import type { ProjectGrading, ProjectScore, ProjectSnapshot, ProjectsOverview } from "@/projects/types";
+import type { Project, ProjectGrading, ProjectScore, ProjectSnapshot, ProjectsOverview } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
@@ -206,6 +208,10 @@ export function ProjectsScreen({
       return { ...s, gradings: row ? [...rest, row] : rest, scores };
     });
   }, []);
+  const patchProject = useCallback((row: Project) => {
+    version.current += 1;
+    setSnap((s) => (s && s.project.id === row.id ? { ...s, project: row } : s));
+  }, []);
   const patchScore = useCallback((row: ProjectScore) => {
     version.current += 1;
     setSnap((s) => {
@@ -373,6 +379,7 @@ export function ProjectsScreen({
         snap={snap}
         teams={teams}
         canEdit={can.author}
+        canRelease={can.author}
         fixedToOtherSet={needsOther}
         board={where.board}
         // A tab, not a page: Back from either goes to the list.
@@ -381,6 +388,8 @@ export function ProjectsScreen({
         onEdit={() => openEditor({ ...AT_LIST, project: snap.project.id, edit: "edit" })}
         onTeam={(teamId) => go({ ...AT_LIST, project: snap.project.id, team: teamId })}
         onGrade={(teamId, slot) => go({ ...AT_LIST, project: snap.project.id, team: teamId, slot })}
+        onReleased={patchProject}
+        onError={fail}
       />
     );
   }
@@ -476,6 +485,7 @@ function ProjectList({
                 <li key={p.id}>
                   <button type="button" className="fv-card pj-card" onClick={() => onOpen(p.id)}>
                     <span className="pj-cardtitle">{p.title}</span>
+                    {p.released_at ? <span className="fv-badge secondary">Results released</span> : null}
                     {!cats ? (
                       <span className="fv-sub">No rubric yet</span>
                     ) : current && teamIds.length ? (

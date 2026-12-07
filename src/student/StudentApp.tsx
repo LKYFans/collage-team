@@ -29,12 +29,13 @@ import "./student.css";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
+import { StudentProjects } from "./projects/StudentProjects";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail";
+type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
 
-const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail"];
+const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail", "projects"];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -50,30 +51,50 @@ const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
  *
  * Params this app does not own are left alone — AuthGate parks a class code at
  * ?join= across sign-in, and rebuilding the query from scratch would eat it.
+ *
+ * Projects (0063) are ?s=projects&proj=<project>, the faculty app's own
+ * spelling again: one link opens the project's grading for the staff and its
+ * rubric and released results for a student.
  */
 function readWhere(): {
   screen: Screen | null;
   id: string | null;
   workMode: "indiv" | "team" | null;
+  projId: string | null;
 } {
   const q = new URLSearchParams(window.location.search);
   const s = q.get("s") ?? "";
   const m = q.get("m");
+  const screen = SCREENS.includes(s) ? (s as Screen) : null;
   return {
-    screen: SCREENS.includes(s) ? (s as Screen) : null,
+    screen,
     id: q.get("a"),
     workMode: m === "indiv" || m === "team" ? m : null,
+    projId: screen === "projects" ? q.get("proj") || null : null,
   };
 }
 
 /** The page identity a history entry is worth having for: the screen and what is on it. */
-function pageOf(screen: Screen, selId: string | null, trId: string | null): string {
-  const id = screen === "trDetail" ? trId : OF_ASSIGNMENT.includes(screen) ? selId : null;
+function pageOf(screen: Screen, selId: string | null, trId: string | null, projId: string | null = null): string {
+  const id =
+    screen === "trDetail"
+      ? trId
+      : screen === "projects"
+        ? projId
+        : OF_ASSIGNMENT.includes(screen)
+          ? selId
+          : null;
   return `${screen}|${id ?? ""}`;
 }
 
 function writeWhere(
-  at: { screen: Screen; selId: string | null; trId: string | null; workMode: "indiv" | "team" },
+  at: {
+    screen: Screen;
+    selId: string | null;
+    trId: string | null;
+    workMode: "indiv" | "team";
+    projId: string | null;
+  },
   mode: "push" | "replace",
 ) {
   const q = new URLSearchParams(window.location.search);
@@ -89,6 +110,8 @@ function writeWhere(
   // the wrong one half the time.
   if (at.screen === "work") q.set("m", at.workMode);
   else q.delete("m");
+  if (at.screen === "projects" && at.projId) q.set("proj", at.projId);
+  else q.delete("proj");
   const qs = q.toString();
   const url = window.location.pathname + (qs ? "?" + qs : "");
   const state: unknown = window.history.state;
@@ -618,6 +641,8 @@ export function StudentApp({
   const [screen, setScreen] = useState<Screen>("list");
   const [selId, setSelId] = useState<string | null>(null);
   const [trId, setTrId] = useState<string | null>(null);
+  /** The project open on the Projects tab, or null for its list. */
+  const [projId, setProjId] = useState<string | null>(null);
   const [tab, setTab] = useState<"indiv" | "team">("indiv");
   // Which half of a check-in the work screen is editing.
   const [workMode, setWorkMode] = useState<"indiv" | "team">("indiv");
@@ -648,6 +673,11 @@ export function StudentApp({
         // meant that assignment.
         const target = url.screen ?? "detail";
         setScreen(target);
+        if (target === "projects") {
+          setProjId(url.projId);
+          landing.current = pageOf(target, null, null, url.projId);
+          return;
+        }
         if (target === "trDetail") setTrId(url.id);
         else setSelId(url.id);
         if (url.workMode) setWorkMode(url.workMode);
@@ -666,15 +696,17 @@ export function StudentApp({
         screen: Screen;
         selId: string | null;
         trId: string | null;
+        projId: string | null;
         tab: "indiv" | "team";
         workMode: "indiv" | "team";
       }>;
       if (at.screen) setScreen(at.screen);
       if (at.selId !== undefined) setSelId(at.selId);
       if (at.trId !== undefined) setTrId(at.trId);
+      if (at.projId !== undefined) setProjId(at.projId);
       if (at.tab) setTab(at.tab);
       if (at.workMode) setWorkMode(at.workMode);
-      landing.current = pageOf(at.screen ?? "list", at.selId ?? null, at.trId ?? null);
+      landing.current = pageOf(at.screen ?? "list", at.selId ?? null, at.trId ?? null, at.projId ?? null);
     } catch {
       // Unparseable or refused storage: start on the list, which is where the
       // app started before any of this.
@@ -694,7 +726,8 @@ export function StudentApp({
       popped.current = true;
       setScreen(target);
       setTrId(target === "trDetail" ? at.id : null);
-      if (target !== "trDetail") setSelId(at.id);
+      setProjId(at.projId);
+      if (target !== "trDetail" && target !== "projects") setSelId(at.id);
       if (at.workMode) setWorkMode(at.workMode);
     };
     window.addEventListener("popstate", onPop);
@@ -711,13 +744,13 @@ export function StudentApp({
     try {
       window.sessionStorage.setItem(
         "sv-where",
-        JSON.stringify({ screen, selId, trId, tab, workMode }),
+        JSON.stringify({ screen, selId, trId, projId, tab, workMode }),
       );
     } catch {
       // A browser refusing storage just means a reload starts at the list.
     }
 
-    const page = pageOf(screen, selId, trId);
+    const page = pageOf(screen, selId, trId, projId);
 
     // A state change that CAME from the URL is not written back to it — that is
     // how back turns into a loop that cannot leave the page.
@@ -736,7 +769,7 @@ export function StudentApp({
       // and it must not become somewhere to go back to.
       if (page !== landing.current) return;
       lastPage.current = page;
-      writeWhere({ screen, selId, trId, workMode }, "replace");
+      writeWhere({ screen, selId, trId, workMode, projId }, "replace");
       return;
     }
 
@@ -746,12 +779,12 @@ export function StudentApp({
     // turned out not to be there.
     const moved = page !== lastPage.current;
     writeWhere(
-      { screen, selId, trId, workMode },
+      { screen, selId, trId, workMode, projId },
       moved && !replaceNext.current ? "push" : "replace",
     );
     lastPage.current = page;
     replaceNext.current = false;
-  }, [screen, selId, trId, tab, workMode]);
+  }, [screen, selId, trId, projId, tab, workMode]);
 
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -900,7 +933,9 @@ export function StudentApp({
 
         <nav className="sv-nav">
           <button
-            className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? "" : " on")}
+            className={
+              "sv-navbtn" + (screen === "tr" || screen === "trDetail" || screen === "projects" ? "" : " on")
+            }
             onClick={() => {
               setScreen("list");
               setSelId(null);
@@ -926,6 +961,16 @@ export function StudentApp({
           >
             <SIcon name="groups" size={18} />
             <span className="lbl">Team files</span>
+          </button>
+          <button
+            className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
+            onClick={() => {
+              setScreen("projects");
+              setProjId(null);
+            }}
+          >
+            <SIcon name="trophy" size={18} />
+            <span className="lbl">Projects</span>
           </button>
         </nav>
 
@@ -1203,6 +1248,17 @@ export function StudentApp({
             setError(String((e as Error)?.message ?? e));
           }
         }}
+      />,
+    );
+  }
+
+  if (screen === "projects") {
+    return shell(
+      <StudentProjects
+        enrolment={enrolment}
+        openId={projId}
+        onOpen={(id) => setProjId(id)}
+        onBack={() => setProjId(null)}
       />,
     );
   }

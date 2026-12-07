@@ -10,6 +10,7 @@ import {
   type ProjectGrading,
   type ProjectScore,
   type ProjectSnapshot,
+  type ReleasedScore,
 } from "./types";
 
 export type GradingState = "empty" | "started" | "done";
@@ -128,7 +129,14 @@ const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a
  * grading done. Gradings still in progress don't count — half a grading
  * would drag an average about while somebody is still standing at the table.
  */
-export function teamResult(snap: Pick<ProjectSnapshot, "categories" | "gradings" | "scores">, teamId: string): TeamResult {
+export function teamResult(
+  snap: {
+    categories: (Pick<ProjectCategory, "id"> & Partial<Pick<ProjectCategory, "kind">>)[];
+    gradings: Pick<ProjectGrading, "team_id" | "slot" | "done_at">[];
+    scores: Pick<ProjectScore, "team_id" | "slot" | "category_id" | "score" | "value">[];
+  },
+  teamId: string,
+): TeamResult {
   const done = snap.gradings.filter((g) => g.team_id === teamId && g.done_at);
   const slots = new Set(done.map((g) => g.slot));
   const theirs = snap.scores.filter((s) => s.team_id === teamId && slots.has(s.slot));
@@ -395,4 +403,59 @@ export function leaderboard(
     r.rank = i > 0 && ranked[i - 1].value === r.value ? (ranked[i - 1].rank as number) : i + 1;
   });
   return [...ranked, ...dnf, ...waiting];
+}
+
+// ------------------------------------------------------------ for students
+
+/** One category of a team's released results, as its students see it. */
+export interface ReleasedCategory {
+  category: ProjectCategory;
+  /** The average score across the done graders; null when none scored it. */
+  average: number | null;
+  /** A measured category's number, averaged; null when there isn't one. */
+  valueAverage: number | null;
+  /** Each grader's score, number and reason, Grader 1 first. */
+  entries: ReleasedScore[];
+}
+
+export interface ReleasedResult {
+  /** Done gradings: the only ones a student is shown. */
+  graders: number;
+  /** The sum of the category averages; null until a grading is done. */
+  total: number | null;
+  outOf: number;
+  categories: ReleasedCategory[];
+}
+
+/**
+ * A team's released results (project_results, 0063) worked out exactly as the
+ * staff's team page works them out: each category averaged over the done
+ * gradings, the total their sum. Graders come numbered, not named.
+ */
+export function releasedResult(
+  categories: ProjectCategory[],
+  released: { graders: number; scores: ReleasedScore[] },
+): ReleasedResult {
+  // teamResult's shape, for one team: a done grading per grader number.
+  const team = "team";
+  const gradings = Array.from({ length: released.graders }, (_, i) => ({
+    team_id: team,
+    slot: i + 1,
+    done_at: "done",
+  }));
+  const scores = released.scores.map((s) => ({ ...s, team_id: team, slot: s.grader }));
+  const r = teamResult({ categories, gradings, scores }, team);
+  return {
+    graders: r.graders,
+    total: r.total,
+    outOf: outOf(categories),
+    categories: categories.map((category) => ({
+      category,
+      average: r.byCategory.get(category.id) ?? null,
+      valueAverage: r.byValue.get(category.id) ?? null,
+      entries: released.scores
+        .filter((s) => s.category_id === category.id)
+        .sort((a, b) => a.grader - b.grader),
+    })),
+  };
 }

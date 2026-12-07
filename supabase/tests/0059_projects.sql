@@ -1,6 +1,7 @@
 -- What 0059 promises: staff read a course's projects and students read
--- nothing; only the owner writes projects and their rubric; whoever may grade
--- the course grades; a grading is marked done only with a grader's name and a
+-- nothing (0063 since shows them their course's projects and rubric); only
+-- the owner writes projects and their rubric; whoever may grade the course
+-- grades; a grading is marked done only with a grader's name and a
 -- score and a reason in every category, and while done nothing can be cleared;
 -- a new category reopens done gradings; and a project keeps the team set its
 -- first grade was in.
@@ -156,7 +157,11 @@ begin
 
   perform pg_temp.sees(o, 'select * from projects', 1, 'the owner sees their project, not the other course''s');
   perform pg_temp.sees(t, 'select * from projects', 1, 'their TF sees it too');
-  perform pg_temp.sees(s, 'select * from projects', 0, 'a student sees no projects');
+  -- 0063 lets a student read their own course's projects and rubric (never a
+  -- grade); before it they read nothing.
+  perform pg_temp.sees(s, 'select * from projects',
+    case when to_regprocedure('public.project_results(uuid)') is null then 0 else 1 end,
+    'a student sees no projects (with 0063, only their own course''s)');
   perform pg_temp.sees(z, 'select * from projects', 0, 'nor does anyone else');
   perform pg_temp.ok(t, format($q$update projects set title = 'Renamed' where id = %L$q$, pj),
     '(a TF tries to rename it)');
@@ -172,7 +177,9 @@ begin
     values (%L, 'Short', '["a","b"]')$q$, pj), 'a category has five levels');
   perform pg_temp.sees(t, format('select * from project_categories where project_id = %L', pj), 2,
     'a TF reads the rubric');
-  perform pg_temp.sees(s, 'select * from project_categories', 0, 'a student doesn''t');
+  perform pg_temp.sees(s, 'select * from project_categories',
+    case when to_regprocedure('public.project_results(uuid)') is null then 0 else 2 end,
+    'a student doesn''t (with 0063, only their own course''s)');
 
   -- Grading.
   perform pg_temp.eq((select team_set_id::text from projects where id = pj::uuid), null,
