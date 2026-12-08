@@ -26,6 +26,9 @@ export interface RawMessage {
   at: string;
   text: string;
   redactedAt: string | null;
+  /** Set when the message came from claude.ai with its own id (capture paths), with the sha256 of its text as recorded. */
+  claudeMessageId?: string;
+  contentHash?: string;
 }
 export interface RawPart {
   capturedAt: string;
@@ -46,6 +49,8 @@ export interface RawChat {
   claudeUrl?: string;
   /** False simulates a recorded copy that no longer verifies. */
   verifies: boolean;
+  /** claude.ai's conversation id, for chats recorded through a capture path. */
+  claudeConversationId?: string;
 }
 export interface RawSource {
   id: string;
@@ -83,6 +88,8 @@ export interface RawStore {
   milestones: RawMilestone[];
   insights: { teamId: string; entryId: string; text: string }[];
   lastScanAt: Record<string, string | null>;
+  /** Conversations a student said no to: ids only, never content. */
+  excludedConversations?: { studentId: string; claudeConversationId: string }[];
 }
 
 const P = {

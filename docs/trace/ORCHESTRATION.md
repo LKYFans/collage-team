@@ -37,10 +37,14 @@ screens (src/student/trace, src/faculty/trace, app/trace-preview/*)
 @/trace  types.ts (read model) · data.ts (TraceData) · model.ts (grouping, labels, status)
          registry.ts (kinds) · bibliography.ts (→ engine) · flags.ts
    │
+   │     capture.ts (StudentCapture: the write side for chats; parser, diff, guard → engine)
    ├── fixtureAdapter.ts      demo team, in memory; the reference implementation
-   └── supabase/ (to come)    rows.ts + student.ts (student session), staff.ts (faculty session)
-                                  └── local DB: 0064 (+ 0065)
-engine/  read-only copy of collage-trace's progress engine
+   ├── fixtureCapture.ts      StudentCapture on the same in-memory store
+   └── supabase/              rows.ts + student.ts (student session), staff.ts (faculty session),
+                              capture.ts (student session)
+                                  └── local DB: 0064 (+ 0065, 0066)
+engine/  read-only copy of collage-trace's progress engine, export parser,
+         re-upload diff, capture guard and rule classifier
          (scripts/sync-trace-engine.mjs; MANIFEST.json; never edit here)
 ```
 
@@ -146,6 +150,28 @@ work leaves room for it.
 ## 8. Contract log
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
+
+- **`StudentCapture`, the write side for chats** (`src/trace/capture.ts`).
+  Separate from `TraceData`, which stays read-only. `captureState()` gives the
+  student's own recorded claude.ai chats (message ids and text hashes) and the
+  conversation ids they said no to; `includeChats(via, chats)` records only
+  what was ticked, append-only, one part per chat per call, and returns an
+  `ImportResult` per chat (`new` / `grew` / `unchanged` / `changed` /
+  `refused`); `excludeChats(ids)` remembers ids only and refuses a chat already
+  on the record (redact instead). Every adapter decides outcomes with the same
+  `compareToRecord()`, built on collage-trace's synced diff and capture guard,
+  so a re-upload is recorded identically in both repos. Two deliberate
+  differences from collage-trace: the guard runs on every path, the export
+  upload included (a part per upload is what faculty read), and a changed
+  message is counted and marks the chat changed instead of being appended a
+  second time (`ChatThread` has no place for a second version yet). The
+  fixture gains optional `claudeConversationId`, `claudeMessageId`,
+  `contentHash` and `excludedConversations`; redaction keeps `contentHash`.
+  `getTraceCapture()` refuses in database mode until the student session's
+  adapter lands. Evals A6, A6-db, A6-export. The engine sync now copies
+  collage-trace's `capture/`, `ledger/` and `classify/` modules and its
+  export fixtures, rewriting `@/lib` imports; `fflate` 0.8.4 is added for the
+  in-browser zip reader.
 
 - **`Course.targets` and no invented citations.** `Course` gains optional
   `targets: { ownEvidenceShare?: number }`, so course-set targets are data
