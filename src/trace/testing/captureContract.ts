@@ -161,6 +161,20 @@ export function runStudentCaptureContract(name: string, s: CaptureSetup): void {
       expect((await w.staff.staffChat(s.teamId, chatId!))?.integrity).toBe("changed");
     });
 
+    it("uploading the same changed chat again writes nothing more", async () => {
+      const w = await s.world();
+      const a = testChat([unique("Q1"), "A1", "Q2", "A2"]);
+      const { chatId } = await one(w.capture, a);
+      const edited = again(a, [a.messages[0].text, "A1 (edited)", "Q2", "A2"]);
+      expect(await one(w.capture, edited)).toMatchObject({ outcome: "changed", added: 0, changed: 1 });
+      const state = await w.capture.captureState();
+      const thread = await w.student.studentChat(chatId!);
+      // claude.ai's copy still differs, so it still says so, but the record doesn't grow.
+      expect(await one(w.capture, edited)).toMatchObject({ outcome: "changed", added: 0, changed: 1 });
+      expect(await w.capture.captureState()).toEqual(state);
+      expect(await w.student.studentChat(chatId!)).toEqual(thread);
+    });
+
     it("a message gone from claude.ai stays on the record", async () => {
       const w = await s.world();
       const a = testChat([unique("Q1"), "A1", "Q2", "A2"]);

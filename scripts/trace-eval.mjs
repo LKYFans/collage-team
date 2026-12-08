@@ -59,6 +59,7 @@ const CHECKS = [
   { id: "S3", area: "ux", label: "Student: redact a message, with a clear warning (≤3)", tag: "S3", e2e: true, owner: "student session" },
   { id: "S4", area: "ux", label: "Student: copy the reference list in Harvard (≤3)", tag: "S4", e2e: true, owner: "student session" },
   { id: "S5", area: "ux", label: "Student: ask what's weak, open a cited entry (≤3)", tag: "S5", e2e: true, owner: "student session" },
+  { id: "S6", area: "ux", label: "Student: upload a claude.ai export, review suggestions, add chats (≤3)", tag: "S6", e2e: true, owner: "student session" },
   { id: "F1", area: "ux", label: "Staff: spot the team that needs attention (≤1)", tag: "F1", e2e: true, owner: "faculty session" },
   { id: "F2", area: "ux", label: "Staff: open a team's timeline from the overview (≤1)", tag: "F2", e2e: true, owner: "faculty session" },
   { id: "F3", area: "ux", label: "Staff: read a team chat; redacted shows only that it was (≤2)", tag: "F3", e2e: true, owner: "faculty session" },
