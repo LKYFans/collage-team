@@ -7,11 +7,12 @@
 // docs/trace/ORCHESTRATION.md). Until a half exists, that half serves the
 // fixture, so the other side's screens keep working.
 
-import { CaptureError, type StudentCapture } from "./capture";
+import type { StudentCapture } from "./capture";
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
 import { traceDataMode } from "./flags";
+import { createSupabaseCapture } from "./supabase/capture";
 import { createSupabaseStudentReads } from "./supabase/student";
 
 export * from "./types";
@@ -53,13 +54,9 @@ export function getTraceData(as: TraceIdentity): TraceData {
 export function getTraceCapture(as: TraceIdentity): StudentCapture {
   switch (traceDataMode()) {
     case "supabase":
-      // Student session: replace with createSupabaseCapture(...) from ./supabase/capture.
-      // Until then it refuses rather than pretend to record.
-      return {
-        captureState: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
-        includeChats: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
-        excludeChats: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
-      };
+      // The signed-in student's own record (0066). A staff identity has no
+      // enrolment to add to, so every method refuses.
+      return createSupabaseCapture({ studentId: as.role === "student" ? as.personId : null });
     case "fixture":
       return createFixtureCapture(as);
   }
