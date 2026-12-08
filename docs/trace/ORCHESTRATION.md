@@ -19,14 +19,30 @@ hosted Supabase or Vercel project (costs money, so the user decides).
 
 ## 2. Dev environment
 
+**Which database is whose.** collage-trace and collage-team never share a
+database. Their schemas clash (both have a `projects` table that means
+different things), and collage-team's live project holds real students.
+
+| Project | Whose | What may go in it |
+|---|---|---|
+| "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` (0001–0063 now; Trace's 0064+ from `trace-dev`) and `supabase/seed/trace_demo.sql`. **Never collage-trace's migrations or data.** |
+| collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
+
+collage-trace's app and scripts refuse both collage-team refs
+(`web/lib/supabase/env.ts`, `COLLAGE_TEAM_PROJECT_REFS`). Trace in collage-team
+syncs collage-trace's *code* (`src/trace/engine/`), never its database. When
+collage-trace's project exists, add its ref here, and to anything in
+collage-team that connects to a hosted database.
+
 - **Database:** each session runs its own local Supabase in Docker:
   `scripts/local-db.sh` (applies every migration, never touches the live
   project), then `scripts/dev-local.sh` (app on :5181 against it).
 - **No database at all:** `NEXT_PUBLIC_TRACE_DEV=1 npm run dev`, then open
   `/trace-preview`. Screens run on the design's demo team (fixture adapter).
   This is what the UX journeys use.
-- **Shared dev site (pending the user):** a hosted dev Supabase plus a Vercel
-  project deploying `trace-dev`. Not created; costs money.
+- **Shared dev site:** the hosted dev database is collage-team-dev (above). A
+  Vercel project deploying `trace-dev` is still the user's call.
 
 ## 3. Shape of the code
 
