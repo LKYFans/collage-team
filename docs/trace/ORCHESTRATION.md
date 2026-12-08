@@ -26,7 +26,7 @@ different things), and collage-team's live project holds real students.
 | Project | Whose | What may go in it |
 |---|---|---|
 | "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
-| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` (0001–0063 now; Trace's 0064+ from `trace-dev`) and `supabase/seed/trace_demo.sql`. **Never collage-trace's migrations or data.** |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far (8 Dec, by the faculty session, at the user's request): 0001–0064, plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (the shifted copy is not in the repo). **Not yet: 0066** (merged in #47). Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
 | collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
 
 collage-trace's app and scripts refuse both collage-team refs
