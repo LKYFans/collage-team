@@ -70,6 +70,8 @@ export interface RawMilestone {
   doneAt: string | null;
   summary?: string;
   claim?: string;
+  /** For a milestone the team hands something in for: who submitted the newest version (a roster id). */
+  byId?: string;
   related: string[];
 }
 export interface RawStore {
@@ -134,7 +136,7 @@ export function fixtureStore(): RawStore {
     ],
     milestones: [
       {
-        id: "m1", teamId: "alpha", deliverable: "claim", title: "Claim registered", due: "2027-01-25T23:59:00Z", doneAt: "2027-01-25T15:00:00Z",
+        id: "m1", teamId: "alpha", deliverable: "claim", title: "Claim registered", due: "2027-01-25T23:59:00Z", doneAt: "2027-01-25T15:00:00Z", byId: "ba",
         claim: "“Zendesk should price AI-resolved tickets per resolution, and keep seats for human agents until at least 2028.”",
         summary: "Unchanged since.", related: ["c2", "c4"],
       },
