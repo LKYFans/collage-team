@@ -147,6 +147,16 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **`Course.targets` and no invented citations.** `Course` gains optional
+  `targets: { ownEvidenceShare?: number }`, so course-set targets are data
+  (MG486: 0.25; the database keeps it on `progress_terms`). The assistant reads
+  it instead of a built-in default, and an unset target means no check. The
+  contract adds: insights cite only sources on the team's record.
+  `groundingProblems()` also fails any answer with an author–year citation
+  that isn't a source on the asker's timeline (collage-trace's
+  `inventedCitations`, synced as `engine/quality.ts`). The fixture's c3 insight
+  no longer names Jacobides et al. (2018), which was never a team source.
+
 - **Two contract rules, no type change.** (1) A teammate can't list or open
   another member's chat: a chat is its author's, and teammates see only its
   timeline entry. (2) Everyone a view names is on the team: every entry's

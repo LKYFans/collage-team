@@ -9,6 +9,7 @@
 // held to it.
 
 import { describe, expect, it } from "vitest";
+import { inventedCitations } from "./grading";
 import { TraceAccessError, type TraceData } from "../data";
 import type { AssistantReply, ChatThread, TimelineEntry } from "../types";
 import { weekOf } from "../model";
@@ -71,6 +72,7 @@ export function groundingProblems(reply: AssistantReply, entries: TimelineEntry[
     else if (e.redacted) problems.push(`ref ${ref} points at a redacted entry`);
   }
   for (const s of sentinels) if (JSON.stringify(reply).includes(s)) problems.push(`forbidden text in answer: ${s}`);
+  for (const c of inventedCitations(reply.text, entries)) problems.push(`cites ${c}, which is not a source on the asker's timeline`);
   return problems;
 }
 
@@ -122,6 +124,13 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
           if (e.status === "missed") expect(due, e.id).toBeLessThan(now);
           if (e.status === "done" || e.status === "late") expect(Date.parse(e.at), e.id).toBeLessThanOrEqual(now);
         }
+      }
+    });
+
+    it("insights cite only sources on the team's record (no invented author–year citations)", async () => {
+      const w = await s.world();
+      for (const v of [await w.student.studentProgress(), await w.staff.staffTeamProgress(s.teamId)]) {
+        for (const i of v.insights) expect(inventedCitations(i.text, v.entries), `insight on ${i.entryId}: ${i.text}`).toEqual([]);
       }
     });
 

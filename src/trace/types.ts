@@ -37,6 +37,14 @@ export interface Course {
   title: string;
   /** Monday of teaching week 1. Week numbers everywhere are counted from here. */
   weekOneMonday: IsoDate;
+  /** What the course asks of a team's record. Unset: nothing to check. */
+  targets?: CourseTargets;
+}
+
+/** Course-set targets the assistant checks a team's record against. Data, not code (rule 5). */
+export interface CourseTargets {
+  /** Share of a team's sources that should be its own evidence (interviews, data), 0–1. MG486: 0.25. */
+  ownEvidenceShare?: number;
 }
 
 export interface Team {
