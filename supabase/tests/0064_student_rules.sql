@@ -281,6 +281,21 @@ begin
     perform pg_temp.sees(who.uid, format('select 1 from progress_messages where chat_id = %L', inc), 2,
       format('%s reads an included chat in full', who.name));
   end loop;
+  -- A teammate reads zero rows of another member's messages and captures,
+  -- whatever state each chat is in (ORCHESTRATION.md rule 13). Both ways round,
+  -- and only after making sure those rows exist, so a zero means "refused".
+  for who in select * from (values (s2, s1, 'S2', 'S1'), (s1, s2, 'S1', 'S2')) v(reader, author, rname, aname) loop
+    foreach tbl in array array['progress_messages', 'progress_uploads'] loop
+      perform pg_temp.eq(pg_temp.val(null, format(
+        'select count(*) > 0 from %I x join progress_chats c on c.id = x.chat_id join students s on s.id = c.student_id'
+        ' where s.user_id = %L', tbl, who.author)), 'true',
+        format('%s has %s on record', who.aname, tbl));
+      perform pg_temp.sees(who.reader, format(
+        'select 1 from %I where chat_id in (select c.id from progress_chats c join students s on s.id = c.student_id'
+        ' where s.user_id = %L)', tbl, who.author), 0,
+        format('so a teammate, %s, reads none of %s''s %s', who.rname, who.aname, tbl));
+    end loop;
+  end loop;
 
   -- ------------------------------------------------ include / exclude
   perform pg_temp.refused(s2, format('select decide_progress_chat(%L, true)', keep),
@@ -312,6 +327,25 @@ begin
   perform pg_temp.refused(null, format($q$insert into progress_chats (team_id, student_id, title, started_at)
     values (%L, 'b0000000-0000-4000-8000-000000000003', 'Planted', now())$q$, e1),
     'a chat can''t be filed under somebody off the team', 'somebody on the team');
+
+  -- ------------------------------------------------ course targets
+  -- The share of own evidence a course asks for is the course's to set, between 0 and 1.
+  perform pg_temp.ok(o, $q$update progress_terms set own_evidence_share = 0.25 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'the owner sets the course''s own-evidence target');
+  perform pg_temp.eq(pg_temp.val(s1, $q$select own_evidence_share::text from progress_terms where course_id = 'c0000000-0000-4000-8000-000000000001'$q$),
+    '0.25', 'a student on the course reads it');
+  perform pg_temp.refused(o, $q$update progress_terms set own_evidence_share = 1.5 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'a target above 1 is refused', 'own_evidence_share');
+  perform pg_temp.refused(o, $q$update progress_terms set own_evidence_share = -0.1 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'a target below 0 is refused', 'own_evidence_share');
+  begin
+    perform pg_temp.as_user(s1);
+    update progress_terms set own_evidence_share = 0 where course_id = 'c0000000-0000-4000-8000-000000000001';
+  exception when others then null;
+  end;
+  perform pg_temp.as_admin();
+  perform pg_temp.eq(pg_temp.val(null, $q$select own_evidence_share::text from progress_terms where course_id = 'c0000000-0000-4000-8000-000000000001'$q$),
+    '0.25', 'a student can''t change it');
 
   -- ------------------------------------------------ redaction
   hash_before := pg_temp.val(null, format('select content_hash from progress_messages where id = %L', msg));

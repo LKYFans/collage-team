@@ -44,13 +44,13 @@ const readsAs = (c: SupabaseClient) => createSupabaseStudentReads({ client: () =
 const fixtureAs = (personId: string) => createFixtureTraceData({ role: "student", personId });
 
 /** An entry as a person reads it, with ids replaced by what they point at, so the fixture and the database compare. */
-function readable(v: StudentProgressView, e: TimelineEntry, opts: { milestoneAuthor: boolean }) {
+function readable(v: StudentProgressView, e: TimelineEntry) {
   const label = new Map(v.entries.map((x) => [x.id, `${x.kind}:${x.title || "(redacted)"}`]));
   const name = (pid?: string) => v.team.members.find((m) => m.id === pid)?.name;
   const { id: _id, related, byId, ...rest } = e;
   const out: Record<string, unknown> = { ...rest, related: related.map((r) => label.get(r)).sort() };
   if (e.kind === "chat") delete out.chatId;
-  if (e.kind !== "milestone" || opts.milestoneAuthor) out.by = name(byId);
+  out.by = name(byId);
   return out;
 }
 
@@ -75,9 +75,7 @@ describe.skipIf(!db)("Trace student half: supabase", () => {
     for (const who of ["ba", "ml"]) {
       const fx = await fixtureAs(who).studentProgress();
       const dbv = await readsAs(as[who]).studentProgress();
-      expect(dbv.entries.map((e) => readable(dbv, e, { milestoneAuthor: false }))).toEqual(
-        fx.entries.map((e) => readable(fx, e, { milestoneAuthor: false })),
-      );
+      expect(dbv.entries.map((e) => readable(dbv, e))).toEqual(fx.entries.map((e) => readable(fx, e)));
       expect({ ...dbv.course, id: "" }).toEqual({ ...fx.course, id: "" });
       expect(dbv.team.members.map(({ id: _i, ...p }) => p)).toEqual(fx.team.members.map(({ id: _i, ...p }) => p));
       expect([dbv.team.name, dbv.team.project, dbv.me.name]).toEqual([fx.team.name, fx.team.project, fx.me.name]);
@@ -250,6 +248,25 @@ describe.skipIf(!db)("Trace student half: supabase", () => {
     }
     const { data: staff } = await as.staff1.from("progress_messages").select("id").eq("chat_id", id("chat", "c1"));
     expect(staff?.length).toBe(2);
+  });
+
+  it("[A5] a teammate reads zero rows of another member's messages and captures", async () => {
+    const { data: chats } = await admin.from("progress_chats").select("id,student_id").eq("team_id", ALPHA);
+    const chatsOf = (p: string) => chats!.filter((c) => c.student_id === id("student", p)).map((c) => c.id as string);
+    for (const [reader, author] of [["ml", "ba"], ["ba", "ml"]]) {
+      const theirs = chatsOf(author);
+      const mine = new Set(chatsOf(reader));
+      for (const t of ["progress_messages", "progress_uploads"]) {
+        const { data: onRecord } = await admin.from(t).select("id").in("chat_id", theirs);
+        expect(onRecord!.length, `${author}'s ${t} exist`).toBeGreaterThan(0);
+        const { data, error } = await as[reader].from(t).select("id").in("chat_id", theirs);
+        expect(error, t).toBeNull();
+        expect(data, `${reader} reads ${author}'s ${t}`).toEqual([]);
+        // And nothing slips through by another route: every row they can read is from a chat of their own.
+        const { data: all } = await as[reader].from(t).select("chat_id");
+        expect(all!.filter((r) => !mine.has(r.chat_id)), `${reader}'s ${t}`).toEqual([]);
+      }
+    }
   });
 
   it("[A5] a member hands in for their own team, as themselves; nobody changes it afterwards", async () => {

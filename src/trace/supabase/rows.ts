@@ -46,6 +46,8 @@ export interface ProgressTermRow {
   course_id: string;
   /** The Monday of teaching week 1, as YYYY-MM-DD. */
   week1_starts_on: IsoDate;
+  /** Share of a team's sources that should be its own evidence, 0–1; null when the course sets none. */
+  own_evidence_share: number | string | null;
 }
 
 export interface ProgressMilestoneRow {
@@ -162,7 +164,7 @@ export interface RosterRow {
 /** Column lists, so both halves read the same shapes. */
 export const COLUMNS = {
   course: "id,name,code,current_team_set_id",
-  term: "course_id,week1_starts_on",
+  term: "course_id,week1_starts_on,own_evidence_share",
   milestone: "id,course_id,deliverable,title,asks,due_at,position",
   submission: "id,milestone_id,team_id,body,content_hash,file_name,file_sha256,submitted_by,submitted_at",
   mark: "milestone_id,team_id,done_at,note,submission_id,decision,decided_at",
@@ -264,7 +266,8 @@ function mondayOf(at: number): IsoDate {
 /**
  * The course as the screens know it. Week 1 is the course's own setting
  * (progress_terms); a course without one counts weeks from the Monday of its
- * first deadline, or this week, so the timeline still groups.
+ * first deadline, or this week, so the timeline still groups. Its targets come
+ * from the same row; a course that sets none has none.
  */
 export function courseOf(c: CourseRow, term: ProgressTermRow | null, milestones: ProgressMilestoneRow[], now: IsoTime): Course {
   const firstDue = milestones.flatMap((m) => (m.due_at ? [Date.parse(m.due_at)] : [])).sort((a, b) => a - b)[0];
@@ -273,7 +276,13 @@ export function courseOf(c: CourseRow, term: ProgressTermRow | null, milestones:
     code: c.code ?? "",
     title: c.name,
     weekOneMonday: term?.week1_starts_on ?? mondayOf(firstDue ?? Date.parse(now)),
+    ...targetsOf(term),
   };
+}
+
+function targetsOf(term: ProgressTermRow | null): Pick<Course, "targets"> {
+  const share = term?.own_evidence_share;
+  return share === null || share === undefined ? {} : { targets: { ownEvidenceShare: Number(share) } };
 }
 
 /** A team with its members in roster order (`roster` already ordered). */

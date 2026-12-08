@@ -20,7 +20,11 @@ const milestones: StaffCourse["milestones"] = [
   { id: "m5", course_id: "c1", deliverable: "a-thing-this-course-made-up", title: "Final paper", asks: "", due_at: "2027-01-15T17:00:00Z", position: 5 },
 ];
 const courseRow = { id: "c1", name: "Digital Innovation", code: "MG486", current_team_set_id: "set1" };
-const course: StaffCourse = { course: courseOf(courseRow, { course_id: "c1", week1_starts_on: "2026-11-02" }, milestones, NOW), milestones };
+// PostgREST sends a numeric column as a string.
+const course: StaffCourse = {
+  course: courseOf(courseRow, { course_id: "c1", week1_starts_on: "2026-11-02", own_evidence_share: "0.25" }, milestones, NOW),
+  milestones,
+};
 
 const person = (id: string, name: string, avatar_tint: string | null = null): RosterRow => ({ id, name, avatar_tint, user_id: `u-${id}` });
 
@@ -239,6 +243,10 @@ describe("timeline", () => {
     const v = teamProgressView(course, alpha, NOW);
     expect([v.lastScanAt, v.asOf, v.insights]).toEqual(["2026-11-18T12:00:00Z", NOW, []]);
     expect(teamProgressView(course, empty, NOW).lastScanAt).toBeNull();
+  });
+
+  it("carries the course's own-evidence target, as the student sees it", () => {
+    expect(teamProgressView(course, alpha, NOW).course.targets).toEqual({ ownEvidenceShare: 0.25 });
   });
 });
 

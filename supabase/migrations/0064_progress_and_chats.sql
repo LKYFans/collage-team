@@ -7,7 +7,7 @@
 -- dev copy. Run after 0063, on a local Supabase (scripts/local-db.sh). Safe to
 -- re-run.
 --
---   progress_terms            when a course's week 1 starts (weeks group the timeline)
+--   progress_terms            when a course's week 1 starts (weeks group the timeline), and its own-evidence target
 --   progress_projects         what a team is working on ("Zendesk: seats or resolutions?")
 --   progress_milestones       the course's deliverables and their deadlines
 --   progress_submissions      what a team hands in for one (its claim, later drafts). Add-only
@@ -110,6 +110,8 @@ create table if not exists progress_terms (
   course_id       uuid primary key references courses(id) on delete cascade,
   /** The Monday of teaching week 1. Week n is the seven days from week 1 + 7(n-1). */
   week1_starts_on date not null,
+  /** The share of a team's sources that should be its own evidence (interviews, own data), 0 to 1. MG486: 0.25. Null: the course sets none. */
+  own_evidence_share numeric null check (own_evidence_share between 0 and 1),
   updated_at      timestamptz not null default now()
 );
 

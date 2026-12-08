@@ -36,7 +36,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fixtureStore, type RawStore } from "../src/trace/fixture.ts";
+import type { RawStore } from "../src/trace/fixture";
+
+// Node runs this file as it is, and Node loads a .ts module only by its full file
+// name, which the repo's TypeScript settings don't allow in an import line. So
+// the fixture is loaded by URL; its type still comes from the module itself.
+const { fixtureStore }: typeof import("../src/trace/fixture") = await import(
+  new URL("../src/trace/fixture.ts", import.meta.url).href
+);
 
 export const SEED_PATH = "supabase/seed/trace_demo.sql";
 export const SEED_PASSWORD = "trace-demo";
@@ -133,7 +140,10 @@ export function seedSql(store: RawStore = fixtureStore()): string {
     }
     line(`insert into team_sets (id, course_id, name) values (${q(seedId("team_set", c.id))}, ${q(seedId("course", c.id))}, 'Project teams');`);
     line(`update courses set current_team_set_id = ${q(seedId("team_set", c.id))} where id = ${q(seedId("course", c.id))};`);
-    line(`insert into progress_terms (course_id, week1_starts_on) values (${q(seedId("course", c.id))}, ${q(c.weekOneMonday)});`);
+    const share = c.targets?.ownEvidenceShare;
+    line(
+      `insert into progress_terms (course_id, week1_starts_on, own_evidence_share) values (${q(seedId("course", c.id))}, ${q(c.weekOneMonday)}, ${share === undefined ? "null" : String(share)});`,
+    );
   }
   for (const s of students) {
     const full = FULL_NAMES[s.id];

@@ -3,7 +3,7 @@
   "checks": {
     "A1": {
       "status": "pass",
-      "tests": 15
+      "tests": 18
     },
     "A1-db": {
       "status": "missing",
@@ -26,12 +26,12 @@
       "tests": 2
     },
     "A4": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 62
     },
     "A5": {
       "status": "pass",
-      "tests": 75
+      "tests": 162
     },
     "U1": {
       "status": "pass",
@@ -46,47 +46,49 @@
       "tests": 2
     },
     "S1": {
-      "status": "missing",
-      "tests": 0
-    },
-    "S2": {
-      "status": "missing",
-      "tests": 0
-    },
-    "S3": {
-      "status": "missing",
-      "tests": 0
-    },
-    "S4": {
-      "status": "missing",
-      "tests": 0
-    },
-    "S5": {
-      "status": "missing",
-      "tests": 0
-    },
-    "F1": {
-      "status": "pass",
-      "tests": 2,
-      "actions": 0
-    },
-    "F2": {
       "status": "pass",
       "tests": 2,
       "actions": 1
     },
-    "F3": {
+    "S2": {
       "status": "pass",
       "tests": 2,
       "actions": 2
     },
-    "F4": {
+    "S3": {
       "status": "pass",
-      "tests": 2
+      "tests": 2,
+      "actions": 2
+    },
+    "S4": {
+      "status": "pass",
+      "tests": 2,
+      "actions": 3
+    },
+    "S5": {
+      "status": "pass",
+      "tests": 2,
+      "actions": 2
+    },
+    "F1": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F2": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F3": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F4": {
+      "status": "missing",
+      "tests": 0
     }
   },
   "metrics": {
     "a11ySerious": 0,
-    "screensChecked": 4
+    "screensChecked": 7
   }
 }

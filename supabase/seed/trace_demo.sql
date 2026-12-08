@@ -33,11 +33,11 @@ insert into auth.identities (id, user_id, provider_id, identity_data, provider, 
 insert into courses (id, name, code, owner_id) values ('1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', 'Digital Innovation: Strategy in the Age of AI', 'MG486', 'f9027136-69b7-4de0-8bc4-52755b45a2f5');
 insert into team_sets (id, course_id, name) values ('6931cb27-0807-48c7-8de5-8b09773a959a', '1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', 'Project teams');
 update courses set current_team_set_id = '6931cb27-0807-48c7-8de5-8b09773a959a' where id = '1e8a3b5f-13fe-48cc-81ae-53e111aaa65a';
-insert into progress_terms (course_id, week1_starts_on) values ('1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', '2027-01-11');
+insert into progress_terms (course_id, week1_starts_on, own_evidence_share) values ('1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', '2027-01-11', 0.25);
 insert into courses (id, name, code, owner_id) values ('6c66e474-fa27-4278-8447-23180e8f6af6', 'Another course', 'MG401', 'e5e6bdbb-b8ed-428d-8565-3509383b6e55');
 insert into team_sets (id, course_id, name) values ('94f8b5af-4d67-42a7-8606-fe1c4e7cd8aa', '6c66e474-fa27-4278-8447-23180e8f6af6', 'Project teams');
 update courses set current_team_set_id = '94f8b5af-4d67-42a7-8606-fe1c4e7cd8aa' where id = '6c66e474-fa27-4278-8447-23180e8f6af6';
-insert into progress_terms (course_id, week1_starts_on) values ('6c66e474-fa27-4278-8447-23180e8f6af6', '2027-01-11');
+insert into progress_terms (course_id, week1_starts_on, own_evidence_share) values ('6c66e474-fa27-4278-8447-23180e8f6af6', '2027-01-11', null);
 insert into students (id, course_id, name, email, user_id, position, avatar_tint) values ('1ca5ff79-60fc-4286-8478-0aefddeb6844', '1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', 'Bilal Ahmed', 'ba@trace.test', 'a908d3d7-acf8-4586-8a81-bf55e88e4333', 1, '#1f66a3');
 insert into students (id, course_id, name, email, user_id, position, avatar_tint) values ('356c70e2-ad2a-420b-8cd6-cee272a2a58d', '1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', 'Mei Lin', 'ml@trace.test', 'd813b261-3f71-4d5e-8563-8546e738980c', 2, '#0e7c57');
 insert into students (id, course_id, name, email, user_id, position, avatar_tint) values ('d90a9f93-1c57-4ff4-8507-f035c930cc92', '1e8a3b5f-13fe-48cc-81ae-53e111aaa65a', 'Sam Okafor', 'so@trace.test', '4f92e1ad-009c-4c90-87b4-a5d8f55ff09c', 3, '#b45309');
