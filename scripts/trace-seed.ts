@@ -36,7 +36,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fixtureStore, type RawStore } from "../src/trace/fixture.ts";
+import type { RawStore } from "../src/trace/fixture";
+
+// Node runs this file as it is, and Node loads a .ts module only by its full file
+// name, which the repo's TypeScript settings don't allow in an import line. So
+// the fixture is loaded by URL; its type still comes from the module itself.
+const { fixtureStore }: typeof import("../src/trace/fixture") = await import(
+  new URL("../src/trace/fixture.ts", import.meta.url).href
+);
 
 export const SEED_PATH = "supabase/seed/trace_demo.sql";
 export const SEED_PASSWORD = "trace-demo";
