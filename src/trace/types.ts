@@ -147,6 +147,10 @@ export interface ChatSummary {
   startedAt: IsoTime;
   lastMessageAt: IsoTime;
   messageCount: number;
+  /** How many of those messages the student redacted. */
+  redactedCount: number;
+  /** How many captures (scans or uploads) added to this chat. */
+  captureCount: number;
   /** Source/evidence entry ids this chat used. */
   sourceIds: string[];
 }
@@ -179,13 +183,32 @@ export interface StaffTeamProgressView {
   lastScanAt: IsoTime | null;
 }
 
-/** One row in the teaching team's list of teams. */
+/** A milestone as the course overview shows it. */
+export type MilestoneMark = Pick<MilestoneEntry, "id" | "title" | "deliverable" | "due" | "status">;
+
+/** One row of the teaching team's course overview. */
 export interface StaffTeamSummary {
   team: Team;
-  chatCount: number;
+  counts: {
+    chats: number;
+    messages: number;
+    redacted: number;
+    sources: number;
+    evidence: number;
+  };
   lastActivityAt: IsoTime | null;
-  /** The next milestone not yet done, if any. */
-  next?: Pick<MilestoneEntry, "id" | "title" | "due" | "status">;
+  /** Whole days since lastActivityAt; null if nothing yet. A quiet team stands out. */
+  quietDays: number | null;
+  /** Every milestone, oldest first. */
+  milestones: MilestoneMark[];
+  /** The first milestone not yet done or late, if any. */
+  next?: MilestoneMark;
+}
+
+/** The teaching team's course overview: every team they can see in one course. */
+export interface StaffCourseProgress {
+  course: Course;
+  teams: StaffTeamSummary[];
 }
 
 /** An assistant answer. Every ref must be the id of an entry the asker can see. */

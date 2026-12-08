@@ -47,7 +47,7 @@ export async function allViews(w: ContractWorld, s: ContractSetup): Promise<unkn
     views.push(chats);
     for (const c of chats) views.push(await who.studentChat(c.id));
   }
-  views.push(await w.staff.staffTeams(s.courseId));
+  views.push(await w.staff.staffCourseProgress(s.courseId));
   views.push(await w.staff.staffTeamProgress(s.teamId));
   const staffChats = await w.staff.staffTeamChats(s.teamId);
   views.push(staffChats);
@@ -188,19 +188,44 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
 
     it("the teaching team sees every member's included chats, only in courses they teach", async () => {
       const w = await s.world();
-      const teams = await w.staff.staffTeams(s.courseId);
-      expect(teams.map((t) => t.team.id)).toContain(s.teamId);
+      const overview = await w.staff.staffCourseProgress(s.courseId);
+      expect(overview.teams.map((t) => t.team.id)).toContain(s.teamId);
       const authors = new Set((await w.staff.staffTeamChats(s.teamId)).map((c) => c.authorId));
       expect(authors.size).toBeGreaterThan(1);
       await expect(w.staff.staffTeamProgress(s.foreignTeamId)).rejects.toBeInstanceOf(TraceAccessError);
       await expect(w.staff.staffTeamChats(s.foreignTeamId)).rejects.toBeInstanceOf(TraceAccessError);
     });
 
+    it("the course overview agrees with the team's own views", async () => {
+      const w = await s.world();
+      const row = (await w.staff.staffCourseProgress(s.courseId)).teams.find((t) => t.team.id === s.teamId)!;
+      const progress = await w.staff.staffTeamProgress(s.teamId);
+      const chats = await w.staff.staffTeamChats(s.teamId);
+      expect(row.counts.chats).toBe(chats.length);
+      expect(row.counts.messages).toBe(chats.reduce((n, c) => n + c.messageCount, 0));
+      expect(row.counts.redacted).toBe(chats.reduce((n, c) => n + c.redactedCount, 0));
+      expect(row.counts.sources).toBe(progress.entries.filter((e) => e.kind === "source").length);
+      expect(row.counts.evidence).toBe(progress.entries.filter((e) => e.kind === "evidence").length);
+      const ms = progress.entries.filter((e) => e.kind === "milestone");
+      expect(row.milestones.map((m) => [m.id, m.status])).toEqual(ms.map((m) => [m.id, m.kind === "milestone" ? m.status : ""]));
+      if (row.next) expect(["upcoming", "due_soon", "missed"]).toContain(row.next.status);
+      if (row.lastActivityAt) expect(Date.parse(row.lastActivityAt)).toBeLessThanOrEqual(Date.parse(s.now));
+    });
+
+    it("chat summaries count captures and redactions the same way the thread does", async () => {
+      const w = await s.world();
+      for (const c of await w.staff.staffTeamChats(s.teamId)) {
+        const t = (await w.staff.staffChat(s.teamId, c.id))!;
+        expect(c.captureCount).toBe(t.parts.length);
+        expect(c.redactedCount).toBe(messagesOf(t).filter((m) => m.redactedAt !== null).length);
+      }
+    });
+
     it("roles stay separate", async () => {
       const w = await s.world();
       await expect(w.staff.studentProgress()).rejects.toBeInstanceOf(TraceAccessError);
       await expect(w.student.staffTeamProgress(s.teamId)).rejects.toBeInstanceOf(TraceAccessError);
-      await expect(w.student.staffTeams(s.courseId)).rejects.toBeInstanceOf(TraceAccessError);
+      await expect(w.student.staffCourseProgress(s.courseId)).rejects.toBeInstanceOf(TraceAccessError);
     });
   });
 }

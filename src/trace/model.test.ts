@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkpointStatus, chipLabel, sortEntries, weekOf } from "./model";
+import { FIXTURE_NOW } from "./fixture";
+import { createFixtureTraceData } from "./fixtureAdapter";
+import { checkpointStatus, chipLabel, entryMeta, formatDay, groupTimeline, linksOf, sortEntries, threadItems, weekOf } from "./model";
 
 describe("weekOf", () => {
   it("counts teaching weeks from the Monday of week 1", () => {
@@ -43,5 +45,50 @@ describe("sortEntries and chipLabel", () => {
     expect(chipLabel({ title: "secret", short: "s", redacted: true })).toBe("Redacted by student");
     expect(chipLabel({ title: "Full title", short: "Short", redacted: false })).toBe("Short");
     expect(chipLabel({ title: "Full title", redacted: false })).toBe("Full title");
+  });
+});
+
+describe("shared display helpers", () => {
+  it("dates in London time", () => {
+    expect(formatDay("2027-01-14T10:00:00Z")).toBe("Thu 14 Jan");
+    // Clocks change 28 Mar 2027: 23:30 UTC on the 27th is still Saturday in London;
+    // 23:30 UTC on 1 Jun is 00:30 BST, already Wednesday.
+    expect(formatDay("2027-03-27T23:30:00Z")).toBe("Sat 27 Mar");
+    expect(formatDay("2027-06-01T23:30:00Z")).toBe("Wed 2 Jun");
+  });
+
+  it("groups the design's timeline: Coming up, This week, then earlier weeks newest first", async () => {
+    const v = await createFixtureTraceData({ role: "student", personId: "ba" }).studentProgress();
+    const groups = groupTimeline(v.entries, FIXTURE_NOW, v.course.weekOneMonday);
+    expect(groups.map((g) => g.title)).toEqual(["Coming up", "This week", "Week 6", "Week 5", "Week 4", "Week 3", "Week 2", "Week 1"]);
+    expect(groups[0].entries.map((e) => e.id)).toEqual(["m4", "m5", "m6"]);
+    expect(groups[1].entries.map((e) => e.id)).toEqual(["s5", "c6"]);
+    expect(groups.flatMap((g) => g.entries)).toHaveLength(v.entries.length);
+  });
+
+  it("labels milestones by status and evidence as own evidence", async () => {
+    const v = await createFixtureTraceData({ role: "student", personId: "ba" }).studentProgress();
+    const by = (id: string) => v.entries.find((e) => e.id === id)!;
+    expect(entryMeta(by("m4"))).toBe("Due Fri 5 Mar");
+    expect(entryMeta(by("m1"))).toBe("Mon 25 Jan");
+    expect(entryMeta(by("e1"))).toBe("Fri 5 Feb · Own evidence");
+    expect(entryMeta(by("c1"))).toBe("Thu 14 Jan");
+  });
+
+  it("links a source to the chats that used it, and a chat to what it builds on", async () => {
+    const v = await createFixtureTraceData({ role: "student", personId: "ba" }).studentProgress();
+    const by = (id: string) => v.entries.find((e) => e.id === id)!;
+    expect(linksOf(by("s1"), v.entries).map((l) => l.key)).toEqual(["c1", "m2", "c3"]);
+    expect(linksOf(by("c4"), v.entries).map((l) => l.label)).toEqual(["Brynjolfsson et al. (2025)", "Interview"]);
+  });
+
+  it("puts a marker before each capture in a thread", async () => {
+    const t = (await createFixtureTraceData({ role: "student", personId: "ba" }).studentChat("c6"))!;
+    const items = threadItems(t);
+    expect(items.filter((i) => i.type === "capture").map((i) => (i.type === "capture" ? [i.index, i.via, i.newMessages] : []))).toEqual([
+      [1, "Collage Capture", 4],
+      [2, "Collage Capture", 2],
+    ]);
+    expect(items).toHaveLength(8);
   });
 });

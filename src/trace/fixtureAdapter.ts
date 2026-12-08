@@ -10,6 +10,7 @@ import type {
   ChatThread,
   Course,
   Insight,
+  MilestoneMark,
   SourceRecord,
   StaffTeamSummary,
   Team,
@@ -112,7 +113,10 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
   function summary(c: RawChat, visibleSources: Set<string>): ChatSummary {
     return {
       id: c.id, title: c.title, authorId: c.authorId, startedAt: firstAt(c), lastMessageAt: lastAt(c),
-      messageCount: c.parts.reduce((n, p) => n + p.messages.length, 0), sourceIds: c.sourceIds.filter((id) => visibleSources.has(id)),
+      messageCount: c.parts.reduce((n, p) => n + p.messages.length, 0),
+      redactedCount: c.parts.reduce((n, p) => n + p.messages.filter((x) => x.redactedAt).length, 0),
+      captureCount: c.parts.length,
+      sourceIds: c.sourceIds.filter((id) => visibleSources.has(id)),
     };
   }
   const visibleSourceIds = (teamId: string) => new Set(store.sources.filter((s) => s.teamId === teamId && !s.redacted).map((s) => s.id));
@@ -158,24 +162,37 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
         msg.text = "";
       }
     },
-    async staffTeams(courseId) {
+    async staffCourseProgress(courseId) {
       if (as.role !== "staff") throw new TraceAccessError();
-      const me = store.staff.find((s) => s.id === as.personId);
+      const me = store.staff.find((x) => x.id === as.personId);
       if (!me || !me.courseIds.includes(courseId)) throw new TraceAccessError("You don't teach this course.");
-      return store.teams
+      const teams = store.teams
         .filter((t) => t.courseId === courseId)
         .map((t): StaffTeamSummary => {
           const chats = included(t.id);
           const entries = entriesFor(t.id);
-          const last = entries.filter((e) => e.kind !== "milestone" || e.status === "done" || e.status === "late").at(-1);
-          const next = entries.find((e) => e.kind === "milestone" && e.status !== "done" && e.status !== "late");
+          const happened = entries.filter((e) => Date.parse(e.at) <= Date.parse(now) && (e.kind !== "milestone" || e.status === "done" || e.status === "late"));
+          const lastActivityAt = happened.at(-1)?.at ?? null;
+          const milestones: MilestoneMark[] = entries.flatMap((e) =>
+            e.kind === "milestone" ? [{ id: e.id, title: e.title, deliverable: e.deliverable, due: e.due, status: e.status }] : [],
+          );
+          const msgs = chats.flatMap((c) => c.parts.flatMap((p) => p.messages));
           return {
             team: publicTeam(t),
-            chatCount: chats.length,
-            lastActivityAt: last?.at ?? null,
-            next: next && next.kind === "milestone" ? { id: next.id, title: next.title, due: next.due, status: next.status } : undefined,
+            counts: {
+              chats: chats.length,
+              messages: msgs.length,
+              redacted: msgs.filter((x) => x.redactedAt).length,
+              sources: entries.filter((e) => e.kind === "source").length,
+              evidence: entries.filter((e) => e.kind === "evidence").length,
+            },
+            lastActivityAt,
+            quietDays: lastActivityAt ? Math.floor((Date.parse(now) - Date.parse(lastActivityAt)) / 86_400_000) : null,
+            milestones,
+            next: milestones.find((x) => x.status !== "done" && x.status !== "late"),
           };
         });
+      return { course: courseOf(courseId), teams };
     },
     async staffTeamProgress(teamId) {
       const t = staffTeam(teamId);

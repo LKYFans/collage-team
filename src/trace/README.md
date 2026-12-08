@@ -1,7 +1,7 @@
 # src/trace — Progress and Chats (MG486 trace), shared module
 
 Screens import from `@/trace` only. Nothing here touches the existing app until
-`NEXT_PUBLIC_TRACE_ENABLED=1`.
+`NEXT_PUBLIC_TRACE_DEV=1`.
 
 | File | What it is | Who changes it |
 |---|---|---|

@@ -18,8 +18,8 @@ import type {
   AssistantReply,
   ChatSummary,
   ChatThread,
+  StaffCourseProgress,
   StaffTeamProgressView,
-  StaffTeamSummary,
   StudentProgressView,
 } from "./types";
 
@@ -34,7 +34,8 @@ export interface TraceData {
   redactMessage(chatId: string, messageId: string): Promise<void>;
 
   // Teaching team (read-only)
-  staffTeams(courseId: string): Promise<StaffTeamSummary[]>;
+  /** Course overview: one row per team, with counts and every milestone's status. */
+  staffCourseProgress(courseId: string): Promise<StaffCourseProgress>;
   staffTeamProgress(teamId: string): Promise<StaffTeamProgressView>;
   /** The team's included chats from every member, newest first. */
   staffTeamChats(teamId: string): Promise<ChatSummary[]>;
