@@ -182,16 +182,16 @@ describe("Chats", () => {
 
   it("reads like a claude.ai chat: mine on the right in bubbles, Claude's as text, and who said each one", async () => {
     await chats(bilal(), "c5");
-    const mine = host.querySelectorAll(".sv-ch-msg.you");
-    const claude = host.querySelectorAll(".sv-ch-msg.claude");
+    const mine = host.querySelectorAll(".tu-msg.you");
+    const claude = host.querySelectorAll(".tu-msg.claude");
     expect(mine.length).toBeGreaterThan(0);
     expect(claude.length).toBeGreaterThan(0);
     // A screen reader hears who said it before what was said.
     expect(mine[0].textContent).toMatch(/^You said: /);
     expect(claude[0].textContent).toMatch(/^Claude said: /);
     // Where claude.ai has its message box, a record says it takes no replies.
-    expect(host.querySelector(".sv-ch-reply")?.textContent).toContain("That’s everything recorded so far.");
-    expect(host.querySelector(".sv-ch-reply textarea, .sv-ch-reply input")).toBeNull();
+    expect(host.querySelector(".tu-reply")?.textContent).toContain("That’s everything recorded so far.");
+    expect(host.querySelector(".tu-reply textarea, .tu-reply input")).toBeNull();
   });
 
   it("on a narrow screen, folds the list behind a button that closes again once I pick a chat", async () => {

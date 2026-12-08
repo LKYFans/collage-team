@@ -1,0 +1,95 @@
+/* A chat as claude.ai shows it (ChatView.tsx). Shared by the student and staff
+   screens, so it carries its own tokens: the same values as .sv and .fv. */
+
+.tu-chat {
+  --tu-navy: rgb(0, 35, 65);
+  --tu-muted: rgb(93, 114, 136);
+  --tu-line: rgb(229, 229, 229);
+  --tu-dash: rgb(196, 196, 196);
+  --tu-panel: rgb(255, 250, 236);
+  --tu-card: rgb(255, 252, 242);
+  --tu-inset: rgb(252, 248, 236);
+  --tu-focus: rgb(31, 102, 163);
+  --tu-amber: #b45309;
+  --tu-spark: #ff6713;
+  /* claude.ai's own warm bubble for what the student wrote. */
+  --tu-bubble: rgb(243, 236, 216);
+  --tu-hover: rgba(0, 35, 65, 0.05);
+  --tu-serif: "Copernicus Trial", "Iowan Old Style", Georgia, serif;
+  display: flex; flex-direction: column; gap: 18px;
+}
+/* Everything in one centred column, as in a claude.ai conversation. */
+.tu-chat > * { width: 100%; max-width: 720px; margin-inline: auto; }
+
+.tu-msgs { display: flex; flex-direction: column; gap: 22px; }
+.tu-marker { display: flex; align-items: center; gap: 12px; }
+.tu-marker .rule { flex: 1 1 16px; height: 1px; background: var(--tu-line); }
+.tu-marker .label { flex: 0 1 auto; min-width: 0; font-size: 11.5px; line-height: 1.4; color: var(--tu-muted); text-align: center; }
+
+.tu-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tu-msg.you { align-items: flex-end; }
+.tu-say { min-width: 0; max-width: 100%; }
+.tu-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--tu-navy); }
+/* The student's: a warm bubble on the right, in the interface font. */
+.tu-msg.you .tu-say {
+  max-width: min(85%, 600px); padding: 10px 16px; border-radius: 18px;
+  background: var(--tu-bubble); font-size: 15px; line-height: 1.55;
+}
+/* Claude's: plain text across the column, in the reading serif. */
+.tu-msg.claude .tu-text { font-family: var(--tu-serif); font-size: 16.5px; line-height: 1.65; }
+.tu-msg.redacted .tu-say { background: transparent; border: 1px dashed var(--tu-dash); border-radius: 18px; padding: 10px 16px; }
+.tu-gone { margin: 0; font-size: 13px; line-height: 1.5; font-style: italic; color: var(--tu-muted); }
+.tu-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Under each message, where claude.ai puts its actions: when it was sent, and Redact on the student's own screen. */
+.tu-acts { display: flex; align-items: center; gap: 2px; min-height: 28px; color: var(--tu-muted); }
+.tu-msg.you .tu-acts { flex-direction: row-reverse; }
+.tu-acts .when { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; }
+.tu-spark { color: var(--tu-spark); display: inline-flex; }
+.tu-act {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+  border: 0; border-radius: 8px; background: transparent;
+  font: inherit; font-size: 12px; color: var(--tu-muted); cursor: pointer;
+}
+.tu-act:hover { background: var(--tu-hover); color: var(--tu-navy); }
+.tu-act:focus-visible, .tu-btn:focus-visible, .tu-continue:focus-visible { outline: 2px solid var(--tu-focus); outline-offset: 2px; }
+
+.tu-confirm {
+  align-self: stretch; margin-top: 2px; padding: 10px 12px; border-radius: 10px;
+  background: var(--tu-inset); border: 1px solid var(--tu-line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  scroll-margin-bottom: 120px;
+}
+.tu-confirm span { flex: 1 1 280px; font-size: 13px; line-height: 1.5; color: var(--tu-navy); }
+.tu-btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px;
+  border: 1px solid var(--tu-line); border-radius: 8px; background: transparent;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--tu-navy); cursor: pointer;
+}
+.tu-btn:hover:not(:disabled) { background: var(--tu-inset); }
+/* The destructive answer. Never the one that holds focus. */
+.tu-btn.danger { background: var(--tu-amber); border-color: var(--tu-amber); color: var(--tu-card); }
+.tu-btn.danger:hover:not(:disabled) { filter: brightness(1.08); }
+.tu-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* Where claude.ai's message box is: pinned to the bottom, the chat fading out
+   above it. A record takes no reply, so it says where the chat goes on. */
+.tu-replywrap {
+  position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: 18px 0 16px;
+  background: linear-gradient(to bottom, rgba(255, 250, 236, 0), var(--tu-panel) 18px);
+}
+.tu-reply {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 12px 12px 18px;
+  border: 1px solid var(--tu-line); border-radius: 20px; background: var(--tu-card);
+  box-shadow: 0 4px 16px rgba(0, 35, 65, 0.07);
+}
+.tu-reply p { flex: 1 1 260px; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--tu-muted); }
+.tu-continue {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+  border-radius: 10px; background: var(--tu-navy); color: var(--tu-card);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.tu-continue:hover { background: rgb(0, 50, 92); }
