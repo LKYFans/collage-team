@@ -404,7 +404,9 @@ begin
   perform pg_temp.sees(s1, format('select 1 from progress_submissions where team_id = %L and milestone_id = %L', e1, m1), 2,
     'and both versions stay on record');
   perform pg_temp.refused(null, format('delete from progress_milestones where id = %L', m1),
-    'a milestone with work handed in can''t be deleted', 'violates foreign key');
+    'a milestone with work handed in can''t be deleted', 'handed work in');
+  perform pg_temp.refused(o, format('delete from progress_milestones where id = %L', m1),
+    'not even by the owner', 'handed work in');
 
   -- ------------------------------------------------ marks
   perform pg_temp.refused(o, format($q$insert into progress_marks (milestone_id, team_id, submission_id, decision)
@@ -437,6 +439,20 @@ begin
   perform pg_temp.eq(pg_temp.val(t, format($q$with u as (update progress_projects set title = 'Renamed' where team_id = %L returning 1)
     select count(*) from u$q$, e1)), '0', 'a TF can''t rename a team''s project (no rows change)');
 
+  -- ------------------------------------------------ people removed
+  perform pg_temp.ok(null, format('delete from auth.users where id = %L', s1), 'S1''s account can be deleted');
+  perform pg_temp.eq(pg_temp.val(null, format('select body || '' / '' || coalesce(submitted_by::text, ''nobody'') from progress_submissions where id = %L', sub1)),
+    'Price AI-resolved tickets per resolution. / nobody', 'their submission stays, without their name');
+  perform pg_temp.eq(pg_temp.val(null, format('select (body is null) || '' / '' || content_hash || '' / '' || coalesce(redacted_by::text, ''nobody'') from progress_messages where id = %L', msg)),
+    'true / ' || hash_before || ' / nobody', 'a message they redacted stays redacted, fingerprint kept');
+  perform pg_temp.eq(pg_temp.val(null, format('select count(*) from progress_sources where id = %L and recorded is null and redacted_at is not null', src)), '1',
+    'a source they redacted stays redacted');
+  perform pg_temp.ok(null, format('delete from students where id = %L', 'b0000000-0000-4000-8000-000000000002'), 'S2 can be taken off the roster');
+  perform pg_temp.eq(pg_temp.val(null, format('select recorded || '' / '' || coalesce(added_by::text, ''nobody'') from progress_sources where id = %L', ev)),
+    'Interview: support lead, UK fintech / nobody', 'the evidence they added stays, without their name');
+  perform pg_temp.eq(pg_temp.val(null, format('select count(*) from progress_chats where id = %L', mei)), '0',
+    'their own chats go with them (a chat is its author''s)');
+
   -- ------------------------------------------------ whole-team removal
   perform pg_temp.ok(null, format('delete from teams where id = %L', e2), 'deleting a whole team still works');
   perform pg_temp.eq(pg_temp.val(null, format('select count(*) from progress_submissions where team_id = %L', e2)), '0',
@@ -444,6 +460,12 @@ begin
   perform pg_temp.ok(null, format('delete from teams where id = %L', e1), 'even a team with included chats and redactions');
   perform pg_temp.eq(pg_temp.val(null, format('select count(*) from progress_messages where chat_id = %L', inc)), '0',
     '(everything of it goes)');
+  perform pg_temp.ok(null, $q$insert into progress_submissions (milestone_id, team_id, body)
+    values ('f0000000-0000-4000-8000-000000000004', 'e0000000-0000-4000-8000-000000000004', 'C2 claim')$q$, '(Team 4 hands in on C2)');
+  perform pg_temp.ok(null, format('delete from courses where id = %L', 'c0000000-0000-4000-8000-000000000002'),
+    'deleting a whole course still works, work handed in and all');
+  perform pg_temp.eq(pg_temp.val(null, format('select count(*) from progress_milestones where id = %L', m4)), '0',
+    '(its milestones go with it)');
 end $$;
 
 rollback;

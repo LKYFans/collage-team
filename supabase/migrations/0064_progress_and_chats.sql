@@ -140,13 +140,13 @@ create index if not exists progress_milestones_course_idx on progress_milestones
 
 /**
  * What a team hands in for a milestone, in its own words. Add-only: the newest
- * per (milestone, team) is current, and every version stays. milestone_id is
- * NO ACTION on purpose: a milestone a team has handed something in for can't
- * be deleted out from under it.
+ * per (milestone, team) is current, and every version stays. A milestone a team
+ * has handed something in for can't be deleted out from under it
+ * (guard_progress_milestone); it goes only with its whole course.
  */
 create table if not exists progress_submissions (
   id           uuid primary key default gen_random_uuid(),
-  milestone_id uuid not null references progress_milestones(id),
+  milestone_id uuid not null references progress_milestones(id) on delete cascade,
   team_id      uuid not null references teams(id) on delete cascade,
   body         text not null check (length(btrim(body)) > 0 and length(body) <= 5000),
   /** sha256 of body as handed in. Set by the database. */
@@ -154,8 +154,8 @@ create table if not exists progress_submissions (
   /** Later: a draft or an artifact version handed in as a file. */
   file_name    text check (file_name is null or length(file_name) <= 300),
   file_sha256  text check (file_sha256 is null or file_sha256 ~ '^[0-9a-f]{64}$'),
-  /** The auth user who handed it in. */
-  submitted_by uuid not null default auth.uid() references auth.users(id),
+  /** The auth user who handed it in. Cleared if their account is deleted; the words stay. */
+  submitted_by uuid default auth.uid() references auth.users(id) on delete set null,
   submitted_at timestamptz not null default now()
 );
 create index if not exists progress_submissions_team_idx on progress_submissions (team_id, milestone_id, submitted_at);
@@ -297,6 +297,19 @@ language sql stable security definer set search_path = public as $$
             or (c.decision = 'include' and progress_staff(progress_team_course(c.team_id)))));
 $$;
 
+/**
+ * Is this update only a removed person's link being cleared (a roster row or an
+ * account deleted, and the foreign key setting its columns to null)? That runs
+ * inside the foreign key's own trigger, so pg_trigger_depth() > 1, and nothing
+ * but the named columns changes, each to null.
+ */
+create or replace function progress_person_removed(old_row jsonb, new_row jsonb, cols text[]) returns boolean
+language sql immutable set search_path = public as $$
+  select pg_trigger_depth() > 1
+     and (old_row - cols) = (new_row - cols)
+     and not exists (select 1 from unnest(cols) c where new_row -> c <> 'null'::jsonb and new_row -> c is distinct from old_row -> c);
+$$;
+
 -- ------------------------------------------------------------- consistency
 -- What the foreign keys can't say: things that point at each other belong to
 -- the same team (or course, or chat).
@@ -361,17 +374,26 @@ drop trigger if exists trg_guard_progress_marks on progress_marks;
 create trigger trg_guard_progress_marks before insert or update on progress_marks
   for each row execute function guard_progress_links();
 
-/** A milestone stays in the course it was made for. */
+/**
+ * A milestone stays in the course it was made for, and one a team has handed
+ * work in for isn't deleted on its own (only with its whole course, a cascade).
+ */
 create or replace function guard_progress_milestone() returns trigger
-language plpgsql set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 begin
+  if tg_op = 'DELETE' then
+    if pg_trigger_depth() <= 1 and exists (select 1 from progress_submissions s where s.milestone_id = old.id) then
+      raise exception 'Teams have handed work in for this milestone, so it can''t be deleted';
+    end if;
+    return old;
+  end if;
   if new.course_id is distinct from old.course_id then
     raise exception 'A milestone stays in its course';
   end if;
   return new;
 end $$;
 drop trigger if exists trg_guard_progress_milestone on progress_milestones;
-create trigger trg_guard_progress_milestone before update on progress_milestones
+create trigger trg_guard_progress_milestone before update or delete on progress_milestones
   for each row execute function guard_progress_milestone();
 
 /** Who decided, and when: stamped by the database whenever a signed-in person sets or changes the decision. */
@@ -418,6 +440,9 @@ begin
   if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
     return old;
   end if;
+  if tg_op = 'UPDATE' and progress_person_removed(to_jsonb(old), to_jsonb(new), array['submitted_by']) then
+    return new;
+  end if;
   raise exception 'A submission can''t be changed or removed. Hand in a new version instead.';
 end $$;
 
@@ -446,6 +471,9 @@ begin
       return old;
     end if;
     raise exception 'A recorded message can be redacted, not removed';
+  end if;
+  if progress_person_removed(to_jsonb(old), to_jsonb(new), array['redacted_by']) then
+    return new;
   end if;
   if new.chat_id is distinct from old.chat_id
   or new.upload_id is distinct from old.upload_id
@@ -496,6 +524,9 @@ create trigger trg_guard_progress_chat before update or delete on progress_chats
 create or replace function guard_progress_source() returns trigger
 language plpgsql set search_path = public as $$
 begin
+  if progress_person_removed(to_jsonb(old), to_jsonb(new), array['added_by', 'redacted_by']) then
+    return new;
+  end if;
   if new.team_id is distinct from old.team_id or new.kind is distinct from old.kind
   or new.added_by is distinct from old.added_by or new.added_at is distinct from old.added_at then
     raise exception 'A source can be redacted, not changed';

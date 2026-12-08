@@ -10,6 +10,7 @@
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { traceDataMode } from "./flags";
+import { createSupabaseStudentReads } from "./supabase/student";
 
 export * from "./types";
 export * from "./registry";
@@ -27,8 +28,10 @@ export const FIXTURE_COURSE_ID = "mg486";
 export function getTraceData(as: TraceIdentity): TraceData {
   switch (traceDataMode()) {
     case "supabase": {
-      // Student session: replace with createSupabaseStudentReads(...) from ./supabase/student.
-      const student = createFixtureTraceData(as);
+      // The signed-in student's own data. `as.personId` picks the enrolment (a
+      // roster id) for someone on more than one course; a staff identity has
+      // none, so its student methods refuse.
+      const student = createSupabaseStudentReads(as.role === "student" ? { studentId: as.personId } : {});
 
       // Faculty session: replace with createSupabaseStaffReads(...) from ./supabase/staff.
       const staff = createFixtureTraceData(as);
