@@ -114,6 +114,7 @@ declare
   fresh    jsonb[];
   differs  text[];
   missing  text[];
+  noted    text[];
   is_new   boolean;
   result   jsonb := '[]'::jsonb;
 begin
@@ -183,8 +184,15 @@ begin
     select coalesce(array_agg(claude_message_id order by position), '{}') into missing from progress_messages
      where chat_id = cid and claude_message_id is not null and not (claude_message_id = any(seen));
 
+    -- What differs, already noted on an earlier upload of this chat, isn't noted again:
+    -- the record never changes, so the same export would otherwise add an
+    -- empty upload every time.
+    select coalesce(array_agg(x), '{}') into noted
+      from progress_uploads u, unnest(u.changed_message_ids || u.missing_message_ids) x
+     where u.chat_id = cid;
+
     -- One upload for this capture, if it found anything: the new messages, and what differs.
-    if cardinality(fresh) > 0 or cardinality(differs) > 0 or cardinality(missing) > 0 then
+    if cardinality(fresh) > 0 or not (differs <@ noted and missing <@ noted) then
       insert into progress_uploads (chat_id, captured_at, via, changed_message_ids, missing_message_ids)
       values (cid, stamp, via, differs, missing)
       returning id into upl;

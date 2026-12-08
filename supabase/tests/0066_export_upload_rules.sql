@@ -240,6 +240,14 @@ begin
     from progress_uploads u join progress_chats c on c.id = u.chat_id
     where c.claude_conversation_id = 'conv-dossier' and (u.changed_message_ids <> '{}' or u.missing_message_ids <> '{}')$q$),
     '{m-d1} {m-d2} 0', 'the difference is listed on one upload of its own, which adds no messages');
+  res := pg_temp.val(s1, format('select record_progress_export(%L, ''export_upload'', %L)::text', e1, jsonb_build_array(
+    pg_temp.chat('conv-dossier', 'Building the dossier', jsonb_build_array(
+      pg_temp.msg('m-d1', 'student', 1, 'Which sources back our claim? (edited)'),
+      pg_temp.msg('m-d3', 'student', 3, 'Add Parker, Van Alstyne and Choudary (2016).'))))));
+  perform pg_temp.eq(format('%s added=%s uploads=%s', res::jsonb->0->>'outcome', res::jsonb->0->>'added',
+    pg_temp.val(null, $q$select count(*) from progress_uploads u join progress_chats c on c.id = u.chat_id
+      where c.claude_conversation_id = 'conv-dossier'$q$)), 'changed added=0 uploads=3',
+    'the same export again: still reported as changed, and nothing more is written');
 
   -- Redaction survives a re-upload: the same message id is already recorded.
   redacted_msg := pg_temp.val(null, $q$select m.id from progress_messages m join progress_chats c on c.id = m.chat_id

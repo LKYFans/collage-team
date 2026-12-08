@@ -38,7 +38,7 @@ import {
 import "./trace.css";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; record: CaptureState };
-type Phase = "pick" | "reading" | "review" | "saving";
+type Phase = "pick" | "reading" | "review" | "saving" | "done";
 
 interface Parsed {
   fileName: string;
@@ -160,10 +160,14 @@ export function TraceImport({
       const results = plan.include.length ? await capture.includeChats("export_upload", plan.include) : [];
       if (plan.exclude.length) await capture.excludeChats(plan.exclude);
       setResult(resultSummary(results, leftOff));
+      // Done with this file: the next one is compared with the record as it is now.
+      await readRecord();
+      setPhase("done");
+      return;
     } catch (e) {
       setSaveError(sayError(e, "Your choices weren't all saved. Check your connection and try again; chats already saved stay saved."));
     }
-    // Show the export against the record as it is now.
+    // Some may have been saved: show the export against the record as it is now.
     const record = await readRecord();
     if (record) {
       const fresh = await reviewExport([...parsed.byId.values()], record, teamProject);
@@ -175,6 +179,8 @@ export function TraceImport({
 
   const review = useMemo(() => grouped(rows), [rows]);
   const plan = useMemo(() => savePlan(rows), [rows]);
+  const toAdd = rows.filter((r) => r.ticked && (r.outcome === "new" || r.newCount > 0)).length;
+  const toNote = rows.filter((r) => r.ticked && r.outcome === "changed" && r.newCount === 0).length;
 
   const back = (
     <button type="button" className="sv-btn link sv-ch-back" onClick={onBack}>
@@ -276,7 +282,16 @@ export function TraceImport({
           )}
         </section>
 
-        {parsed && phase !== "reading" && (
+        {parsed && phase === "done" && result && (
+          <div className="sv-im-result" role="status" data-testid="import-result">
+            <p>{result}</p>
+            <button type="button" className="sv-btn outline sm" onClick={onOpenChats}>
+              See your chats
+            </button>
+          </div>
+        )}
+
+        {parsed && phase !== "reading" && phase !== "done" && (
           <>
             <p className="sv-im-summary" data-testid="import-summary">
               {reviewSummary(review, parsed.byId.size)}
@@ -366,27 +381,23 @@ export function TraceImport({
                 <span className="sv-pg-scan" role={phase === "saving" ? "status" : undefined}>
                   {phase === "saving"
                     ? "Saving your choices…"
-                    : `${plural(plan.include.length, "chat")} to add${
-                        plan.exclude.length ? ` · ${plural(plan.exclude.length, "chat")} to leave off` : ""
-                      }`}
+                    : [
+                        `${plural(toAdd, "chat")} to add`,
+                        toNote ? `${toNote} to note as reading differently` : null,
+                        plan.exclude.length ? `${plural(plan.exclude.length, "chat")} to leave off` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </span>
               </div>
             ) : (
-              !result && <p className="sv-pg-empty">Nothing in this export is new to your record.</p>
+              <p className="sv-pg-empty">Nothing in this export is new to your record.</p>
             )}
 
             {saveError && (
               <p className="sv-pg-error" role="alert">
                 {saveError}
               </p>
-            )}
-            {result && (
-              <div className="sv-im-result" role="status" data-testid="import-result">
-                <p>{result}</p>
-                <button type="button" className="sv-btn outline sm" onClick={onOpenChats}>
-                  See your chats
-                </button>
-              </div>
             )}
           </>
         )}
@@ -402,7 +413,10 @@ function Row({ row: r, disabled, onToggle }: { row: ReviewRow; disabled: boolean
     r.outcome === "grew"
       ? `${plural(r.newCount, "new message")}`
       : r.outcome === "changed"
-        ? [r.newCount ? plural(r.newCount, "new message") : null, `${plural(r.changedCount, "message")} ${r.changedCount === 1 ? "reads" : "read"} differently on claude.ai`]
+        ? [
+            r.newCount ? plural(r.newCount, "new message") : "No new messages",
+            `${plural(r.changedCount, "message")} ${r.changedCount === 1 ? "reads" : "read"} differently on claude.ai`,
+          ]
             .filter(Boolean)
             .join(" · ")
         : plural(r.chat.messages.length, "message");

@@ -290,7 +290,9 @@
    The review list follows the design's Collage Capture popup ("To review",
    a hint per chat, the student decides); a checkbox per chat here, because an
    export brings dozens at once. */
-.sv-im-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 24px; max-width: 760px; }
+.sv-im-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.sv-im-body > :last-child { margin-bottom: 24px; }
+.sv-im-body > .sv-im-save:last-child { margin-bottom: 0; }
 .sv-im-card {
   border: 1px solid var(--neutral-200); background: var(--cream-100); border-radius: var(--radius-lg);
   padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow);
@@ -336,9 +338,11 @@
 .sv-im-row.refused .ico { flex: none; color: var(--amber-700); margin-top: 1px; }
 .sv-im-row.refused .txt { cursor: default; }
 .sv-im-row .why { font-size: 13px; line-height: 1.5; color: var(--amber-700); }
+/* Stays in view while the list scrolls under it (the list has no bottom padding to show through). */
 .sv-im-save {
-  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-  padding: 12px 0; background: var(--cream-200); border-top: 1px solid var(--neutral-200);
+  position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 12px 0 16px; background: var(--cream-200); border-top: 1px solid var(--neutral-200);
+  box-shadow: 0 -8px 12px -10px rgba(0, 35, 65, 0.18);
 }
 .sv-im-result {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px;

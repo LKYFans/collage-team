@@ -167,6 +167,9 @@ describe("Add chats from claude.ai", () => {
     expect(titles).not.toContain("Letter for my visa appointment");
     expect(JSON.stringify(store)).not.toContain("student visa appointment");
     expect((await capture.captureState()).excluded.sort()).toEqual([DEMO.dossier, DEMO.lisbon, DEMO.visa, DEMO.dissertation].sort());
+    // Done with this file: the review is gone, so nothing looks unsaved.
+    expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    expect(text()).toContain("Choose another file");
 
     await click(button("See your chats"));
     expect(openChats).toHaveBeenCalled();
@@ -178,6 +181,7 @@ describe("Add chats from claude.ai", () => {
     await upload(demoExportZip());
     expect(text()).toContain("Chats on your record with something new");
     expect(text()).toContain("1 message reads differently on claude.ai");
+    expect(text()).toContain("3 chats to add · 1 to note as reading differently · 3 chats to leave off");
     await click(button("Save my choices"));
     const zendesk = (await createFixtureTraceData(BILAL, { store }).studentChats()).find((c) => c.title === "Zendesk: seat vs resolution pricing");
     expect(zendesk).toMatchObject({ messageCount: 4, captureCount: 2 });
