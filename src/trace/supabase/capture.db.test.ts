@@ -37,29 +37,46 @@ async function signIn(personId: string): Promise<SupabaseClient> {
   return c;
 }
 
-const as: Record<string, SupabaseClient> = {};
-const reads = (c: SupabaseClient): TraceData => composeTraceData(
-  createSupabaseStudentReads({ client: () => c, now: () => FIXTURE_NOW }),
-  createSupabaseStaffReads({ client: () => c, now: () => FIXTURE_NOW }),
-);
+const reads = (c: SupabaseClient): TraceData =>
+  composeTraceData(
+    createSupabaseStudentReads({ client: () => c, now: () => FIXTURE_NOW }),
+    createSupabaseStaffReads({ client: () => c, now: () => FIXTURE_NOW }),
+  );
 
-describe.skipIf(!db)("Trace capture: supabase", () => {
-  beforeAll(async () => {
+/** Signed in once per run; the seed keeps everyone's ids. */
+const as: Record<string, SupabaseClient> = {};
+let people: Promise<void> | null = null;
+const signedIn = () =>
+  (people ??= (async () => {
     reseed();
     for (const p of ["ba", "ml", "jt", "staff1", "staff2"]) as[p] = await signIn(p);
-  });
+  })());
 
+// At the top level, so the eval finds it as A6-db ("StudentCapture contract: supabase").
+if (db) {
   runStudentCaptureContract("supabase", {
     teamId: ALPHA,
-    world: () => ({
-      capture: createSupabaseCapture({ client: () => as.ba }),
-      student: reads(as.ba),
-      teammateCapture: createSupabaseCapture({ client: () => as.ml }),
-      teammate: reads(as.ml),
-      staff: reads(as.staff1),
-      staffCapture: createSupabaseCapture({ client: () => as.staff1 }),
-    }),
+    world: async () => {
+      await signedIn();
+      return {
+        capture: createSupabaseCapture({ client: () => as.ba }),
+        student: reads(as.ba),
+        teammateCapture: createSupabaseCapture({ client: () => as.ml }),
+        teammate: reads(as.ml),
+        staff: reads(as.staff1),
+        staffCapture: createSupabaseCapture({ client: () => as.staff1 }),
+      };
+    },
   });
+} else {
+  // Same name, so the eval files it under A6-db and shows it as waiting on a database.
+  describe.skip("StudentCapture contract: supabase", () => {
+    it("runs on a seeded local database (scripts/local-db.sh)", () => {});
+  });
+}
+
+describe.skipIf(!db)("Trace capture: supabase", () => {
+  beforeAll(signedIn);
 
   // ------------------------------------------------------- [A5] the 0066 rules
 

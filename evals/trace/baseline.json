@@ -31,15 +31,15 @@
     },
     "A5": {
       "status": "pass",
-      "tests": 268
+      "tests": 320
     },
     "A6": {
       "status": "pass",
-      "tests": 19
+      "tests": 20
     },
     "A6-db": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 16
     },
     "A6-export": {
       "status": "pass",
@@ -82,6 +82,11 @@
       "tests": 2,
       "actions": 2
     },
+    "S6": {
+      "status": "pass",
+      "tests": 2,
+      "actions": 3
+    },
     "F1": {
       "status": "pass",
       "tests": 2,
@@ -104,6 +109,6 @@
   },
   "metrics": {
     "a11ySerious": 0,
-    "screensChecked": 10
+    "screensChecked": 12
   }
 }
