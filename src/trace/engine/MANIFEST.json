@@ -1,8 +1,10 @@
 {
   "source": "calebynhan/collage-trace",
-  "commit": "5ebe76d1bee977006c7e35d3db7a35dd5e28c828",
+  "commit": "ac9c0aecaa06511eabaea05d7eca17475cc6b14a",
   "files": {
-    "bibliography.ts": "a10fb7cb53f16464c0bc1af786066ef597506719f16e45191d5d2136e27c67da",
-    "__golden__/bibliography.golden.jsonl": "589d6d8203a5783cc817cd037d804413c56161c9611e69ed6c2c25f1fb809d01"
+    "bibliography.ts": "f71f4634cd869eca5714a0e443e9768c91b3ccd2d396de7550bddba83c9cc43a",
+    "__golden__/bibliography.golden.jsonl": "589d6d8203a5783cc817cd037d804413c56161c9611e69ed6c2c25f1fb809d01",
+    "quality.ts": "05ae3cc7f15692f707ce78c1f36938a9c8d884e2852479740aaaad088540e47f",
+    "__golden__/assistant.cases.jsonl": "b43b5f44c83a8ce9376446692f0be881c9751c4df6c49617bdcf7a86d9480d3a"
   }
 }
