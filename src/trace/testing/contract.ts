@@ -164,6 +164,26 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
       expect(t).toEqual([...t].sort((a, b) => b - a));
     });
 
+    it("a teammate can't open or list another member's chat (chats are their author's)", async () => {
+      const w = await s.world();
+      const { chatId } = s.redactable;
+      expect(await w.teammate.studentChat(chatId)).toBeNull();
+      expect((await w.teammate.studentChats()).map((c) => c.id)).not.toContain(chatId);
+    });
+
+    it("everyone a view names is on the team: entry authors, chat authors, me", async () => {
+      const w = await s.world();
+      const sv = await w.student.studentProgress();
+      const tv = await w.staff.staffTeamProgress(s.teamId);
+      for (const v of [sv, tv]) {
+        const members = new Set(v.team.members.map((m) => m.id));
+        for (const e of v.entries) if (e.byId) expect(members.has(e.byId), `${e.id} by ${e.byId}`).toBe(true);
+      }
+      expect(new Set(sv.team.members.map((m) => m.id)).has(sv.me.id)).toBe(true);
+      const members = new Set(tv.team.members.map((m) => m.id));
+      for (const c of await w.staff.staffTeamChats(s.teamId)) expect(members.has(c.authorId), `${c.id} by ${c.authorId}`).toBe(true);
+    });
+
     it("threads are complete: counts add up, messages in order, redacted ⇔ no text", async () => {
       const w = await s.world();
       for (const c of await w.staff.staffTeamChats(s.teamId)) {
