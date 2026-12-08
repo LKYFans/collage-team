@@ -5,33 +5,21 @@
 // "[A5]" checks of the 0066 rules as each person reaches them through the API.
 // Skips itself without a local database (src/trace/testing/localDb.ts).
 //
-// Staff reads: the teaching team's adapter (createSupabaseStaffReads) is the
-// faculty session's and not on trace-dev yet, so `staff` here is a small
-// stand-in that opens a chat through the staff member's own signed-in client,
-// under RLS, with the same row helpers. Swap it for createSupabaseStaffReads
-// once that merges.
+// Staff reads go through the teaching team's own adapter
+// (createSupabaseStaffReads), signed in as a staff member, under RLS.
 
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SEED_PASSWORD, SEED_PATH, emailOf, seedId } from "../../../scripts/trace-seed";
-import { composeTraceData, TraceAccessError, type StaffTraceReads, type TraceData } from "../data";
+import { composeTraceData, TraceAccessError, type TraceData } from "../data";
 import { FIXTURE_NOW } from "../fixture";
 import { localTraceDb } from "../testing/localDb";
 import { runStudentCaptureContract, testChat } from "../testing/captureContract";
-import type { ChatThread } from "../types";
 import { createSupabaseCapture } from "./capture";
-import {
-  COLUMNS,
-  chatSummaryOf,
-  integrityOf,
-  partsOf,
-  rowsOf,
-  type ProgressChatRow,
-  type ProgressMessageRow,
-  type ProgressUploadRow,
-} from "./rows";
+import { rowsOf } from "./rows";
+import { createSupabaseStaffReads } from "./staff";
 import { createSupabaseStudentReads } from "./student";
 
 const db = localTraceDb();
@@ -49,30 +37,11 @@ async function signIn(personId: string): Promise<SupabaseClient> {
   return c;
 }
 
-const refuse = () => Promise.reject(new Error("Not used by the capture contract."));
-
-/** The teaching team's chat reader, through their own session (see the note at the top). */
-function staffStandIn(c: SupabaseClient): StaffTraceReads {
-  return {
-    staffCourseProgress: refuse,
-    staffTeamProgress: refuse,
-    staffTeamChats: refuse,
-    async staffChat(teamId: string, chatId: string): Promise<ChatThread | null> {
-      const chat = await rowsOf<ProgressChatRow | null>(
-        c.from("progress_chats").select(COLUMNS.chat).eq("id", chatId).eq("team_id", teamId).eq("decision", "include").maybeSingle(),
-      );
-      if (!chat) return null;
-      const [uploads, messages] = await Promise.all([
-        rowsOf<ProgressUploadRow[]>(c.from("progress_uploads").select(COLUMNS.upload).eq("chat_id", chatId).order("captured_at").order("id")),
-        rowsOf<ProgressMessageRow[]>(c.from("progress_messages").select(COLUMNS.message).eq("chat_id", chatId).order("position")),
-      ]);
-      return { ...chatSummaryOf(chat, messages, [], new Set()), parts: partsOf(uploads, messages), integrity: await integrityOf(messages, uploads) };
-    },
-  };
-}
-
 const as: Record<string, SupabaseClient> = {};
-const reads = (c: SupabaseClient): TraceData => composeTraceData(createSupabaseStudentReads({ client: () => c, now: () => FIXTURE_NOW }), staffStandIn(c));
+const reads = (c: SupabaseClient): TraceData => composeTraceData(
+  createSupabaseStudentReads({ client: () => c, now: () => FIXTURE_NOW }),
+  createSupabaseStaffReads({ client: () => c, now: () => FIXTURE_NOW }),
+);
 
 describe.skipIf(!db)("Trace capture: supabase", () => {
   beforeAll(async () => {

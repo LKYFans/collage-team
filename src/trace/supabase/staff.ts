@@ -231,7 +231,7 @@ export function createSupabaseStaffReads(opts: SupabaseStaffOptions = {}): Staff
           ...chatSummaryOf(chat, messages, chatSources, visibleSourceIds(trail.sources)),
           parts: partsOf(uploads, messages),
           ...(chat.claude_url ? { claudeUrl: chat.claude_url } : {}),
-          integrity: await integrityOf(messages),
+          integrity: await integrityOf(messages, uploads),
         };
       }),
   };
