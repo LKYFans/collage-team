@@ -141,6 +141,16 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **Two contract rules, no type change.** (1) A teammate can't list or open
+  another member's chat: a chat is its author's, and teammates see only its
+  timeline entry. (2) Everyone a view names is on the team: every entry's
+  `byId`, every chat's `authorId` and `me` are ids from `team.members`. A
+  database adapter must map auth user ids to the roster ids `Person.id` uses
+  before returning them. The database version (A1-db) gets both halves with an
+  injected client: the student half ships it first, then the faculty session
+  adds `client` to the staff half and lands
+  `src/trace/supabase/contract.db.test.ts`.
+
 - **`asOf` on progress views.** `StudentProgressView`, `StaffTeamProgressView`
   and `StaffCourseProgress` gain `asOf: IsoTime`. Adapters set it to the `now`
   they computed statuses with; screens use it instead of the browser clock
