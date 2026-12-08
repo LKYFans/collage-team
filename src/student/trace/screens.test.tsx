@@ -180,6 +180,35 @@ describe("Chats", () => {
     noSentinels();
   });
 
+  it("reads like a claude.ai chat: mine on the right in bubbles, Claude's as text, and who said each one", async () => {
+    await chats(bilal(), "c5");
+    const mine = host.querySelectorAll(".sv-ch-msg.you");
+    const claude = host.querySelectorAll(".sv-ch-msg.claude");
+    expect(mine.length).toBeGreaterThan(0);
+    expect(claude.length).toBeGreaterThan(0);
+    // A screen reader hears who said it before what was said.
+    expect(mine[0].textContent).toMatch(/^You said: /);
+    expect(claude[0].textContent).toMatch(/^Claude said: /);
+    // Where claude.ai has its message box, a record says it takes no replies.
+    expect(host.querySelector(".sv-ch-reply")?.textContent).toContain("That’s everything recorded so far.");
+    expect(host.querySelector(".sv-ch-reply textarea, .sv-ch-reply input")).toBeNull();
+  });
+
+  it("on a narrow screen, folds the list behind a button that closes again once I pick a chat", async () => {
+    const onPick = vi.fn();
+    await render(<TraceChats data={bilal()} chatId={null} onPick={onPick} onBack={vi.fn()} />);
+    const toggle = host.querySelector<HTMLButtonElement>(".sv-ch-listtoggle")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe("tr-chat-list");
+    expect(toggle.textContent).toMatch(/All your chats \(\d+\)/);
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector("#tr-chat-list")?.classList.contains("open")).toBe(true);
+    await click([...host.querySelectorAll(".sv-ch-item")].find((b) => b.textContent?.startsWith("Stress-testing the claim"))!);
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("won't open a teammate's chat", async () => {
     await chats(bilal(), "cm1");
     expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/isn’t one of yours/);

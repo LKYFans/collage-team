@@ -7,6 +7,10 @@
 // message was there.
 //
 // A teammate's chats aren't listed: a chat is its author's (ORCHESTRATION rule 13).
+//
+// It reads like a chat in claude.ai, where students had it: a list of chats on
+// the left, one centred conversation, the student's messages in bubbles on the
+// right, Claude's as plain text, and a bar where claude.ai's message box is.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -47,6 +51,8 @@ export function TraceChats({
   const [confirming, setConfirming] = useState<string | null>(null);
   const [redacting, setRedacting] = useState<string | null>(null);
   const [redactError, setRedactError] = useState<string | null>(null);
+  // On a narrow screen the list folds away behind a button, as in the claude.ai app.
+  const [listOpen, setListOpen] = useState(false);
 
   const readList = useCallback(async () => {
     try {
@@ -166,7 +172,20 @@ export function TraceChats({
         </p>
       ) : (
         <div className="sv-ch-body">
-          <nav className="sv-ch-list" aria-label="Your chats, newest first">
+          <button
+            type="button"
+            className="sv-ch-listtoggle"
+            aria-expanded={listOpen}
+            aria-controls="tr-chat-list"
+            onClick={() => setListOpen((o) => !o)}
+          >
+            <SIcon name="chat" size={16} />
+            {listOpen ? "Hide your chats" : `All your chats (${chats.length})`}
+            <span className={"chev" + (listOpen ? " open" : "")} aria-hidden="true">
+              <SIcon name="chevronRight" size={16} />
+            </span>
+          </button>
+          <nav id="tr-chat-list" className={"sv-ch-list" + (listOpen ? " open" : "")} aria-label="Your chats, newest first">
             <h2>{plural(chats.length, "chat")}</h2>
             {chats.map((c) => (
               <button
@@ -174,11 +193,11 @@ export function TraceChats({
                 type="button"
                 className="sv-ch-item"
                 aria-current={c.id === currentId ? "true" : undefined}
-                onClick={() => onPick(c.id)}
+                onClick={() => {
+                  setListOpen(false);
+                  onPick(c.id);
+                }}
               >
-                <span className="ico" aria-hidden="true">
-                  <SIcon name="chat" size={16} />
-                </span>
                 <span className="txt">
                   <span className="t">{c.title}</span>
                   <span className="m">
@@ -216,38 +235,29 @@ export function TraceChats({
             )}
             {t && (
               <>
-                <div className="sv-ch-titlerow">
-                  <div className="sv-pg-headtext">
-                    <div className="sv-eyebrow">Your chat · started {formatDay(t.startedAt)}</div>
-                    <h2 id="tr-chat-title">{t.title}</h2>
-                    <div className="sv-pg-scan">
-                      {[
-                        plural(t.messageCount, "message"),
-                        plural(t.captureCount, "upload"),
-                        t.redactedCount ? `${t.redactedCount} redacted` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                <header className="sv-ch-top">
+                  <h2 id="tr-chat-title">{t.title}</h2>
+                  <div className="sv-pg-scan">
+                    {[
+                      `Started ${formatDay(t.startedAt)}`,
+                      plural(t.messageCount, "message"),
+                      plural(t.captureCount, "upload"),
+                      t.redactedCount ? `${t.redactedCount} redacted` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                  {t.sourceIds.length > 0 && (
+                    <div className="sv-pg-links">
+                      <span className="sv-eyebrow">Sources</span>
+                      {t.sourceIds.map((id) => (
+                        <span key={id} className="sv-pg-chip static">
+                          {labelOf.get(id) ?? "A source"}
+                        </span>
+                      ))}
                     </div>
-                  </div>
-                  {t.claudeUrl && (
-                    <a className="sv-btn outline sm" href={t.claudeUrl} target="_blank" rel="noreferrer">
-                      <SIcon name="openInNew" size={15} />
-                      Open in claude.ai
-                    </a>
                   )}
-                </div>
-
-                {t.sourceIds.length > 0 && (
-                  <div className="sv-pg-links">
-                    <span className="sv-eyebrow">Sources</span>
-                    {t.sourceIds.map((id) => (
-                      <span key={id} className="sv-pg-chip static">
-                        {labelOf.get(id) ?? "A source"}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                </header>
 
                 {redactError && (
                   <p className="sv-pg-error" role="alert">
@@ -260,7 +270,7 @@ export function TraceChats({
                     item.type === "capture" ? (
                       <div key={item.key} className="sv-ch-marker">
                         <span className="rule" />
-                        <span className="pill">
+                        <span className="label">
                           {`Upload ${item.index} · ${formatDay(item.at)} · ${item.via} · ${plural(item.newMessages, item.index === 1 ? "message" : "new message")}`}
                         </span>
                         <span className="rule" />
@@ -280,7 +290,20 @@ export function TraceChats({
                       />
                     ),
                   )}
-                  <p className="sv-ch-end">That&rsquo;s everything recorded so far. New messages appear after the next upload.</p>
+                </div>
+
+                {/* Where claude.ai has its message box. This is a record, so instead of
+                    taking a reply it says where the chat carries on. */}
+                <div className="sv-ch-replywrap">
+                  <div className="sv-ch-reply">
+                    <p>That&rsquo;s everything recorded so far. New messages appear here after your next upload.</p>
+                    {t.claudeUrl && (
+                      <a className="sv-ch-continue" href={t.claudeUrl} target="_blank" rel="noreferrer">
+                        Continue in claude.ai
+                        <SIcon name="openInNew" size={15} />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </>
             )}
@@ -306,7 +329,6 @@ function MessageCard({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const author = m.role === "claude" ? "Claude" : "You";
   // The question opens under the message, which for the last one on screen is
   // below the fold: bring it into view, or Redact looks like it did nothing.
   const confirmRef = useRef<HTMLDivElement | null>(null);
@@ -314,40 +336,54 @@ function MessageCard({
     if (confirming) confirmRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   }, [confirming]);
 
+  const side = m.role === "claude" ? "claude" : "you";
+  // Read first by a screen reader; the bubble and its side say it to everyone else.
+  const said = <span className="sv-visually-hidden">{m.role === "claude" ? "Claude said:" : "You said:"} </span>;
+  const when = (
+    <span className="when">
+      {m.role === "claude" && (
+        <span className="sv-ch-spark" aria-hidden="true">
+          <SIcon name="sparkle" size={14} />
+        </span>
+      )}
+      {formatDay(m.at)}, {formatTime(m.at)}
+    </span>
+  );
+
   if (m.redactedAt || m.text === null) {
     return (
-      <div className="sv-ch-msg redacted">
-        <div className="sv-ch-msghead">
-          <span className="who">{author}</span>
-          <span className="when">{formatTime(m.at)}</span>
+      <div className={`sv-ch-msg ${side} redacted`}>
+        <div className="sv-ch-say">
+          {said}
+          <p className="sv-ch-gone">
+            Redacted by you{m.redactedAt ? ` on ${formatDay(m.redactedAt)}` : ""}. Your teaching team sees that a message
+            was here, not what it said.
+          </p>
         </div>
-        <p className="sv-ch-gone">
-          Redacted by you{m.redactedAt ? ` on ${formatDay(m.redactedAt)}` : ""}. Your teaching team sees that a message
-          was here, not what it said.
-        </p>
+        <div className="sv-ch-acts">{when}</div>
       </div>
     );
   }
   return (
-    <div className={"sv-ch-msg" + (m.role === "student" ? " student" : "")}>
-      <div className="sv-ch-msghead">
-        <span className="who">{author}</span>
-        <span className="when">
-          {formatDay(m.at)}, {formatTime(m.at)}
-        </span>
-        <span className="gap" />
+    <div className={`sv-ch-msg ${side}`}>
+      <div className="sv-ch-say">
+        {said}
+        <p className="sv-ch-text">{m.text}</p>
+      </div>
+      <div className="sv-ch-acts">
+        {when}
         {!confirming && (
           <button
             type="button"
-            className="sv-btn link sm"
+            className="sv-ch-act"
             onClick={onAsk}
             aria-label={`Redact ${m.role === "claude" ? "Claude’s" : "your"} message from ${formatTime(m.at)}`}
           >
+            <SIcon name="trash" size={14} />
             Redact
           </button>
         )}
       </div>
-      <p className="sv-ch-text">{m.text}</p>
       {confirming && (
         <div ref={confirmRef} className="sv-ch-confirm" role="group" aria-label="Confirm redaction">
           <span>
