@@ -32,12 +32,15 @@ export function TraceChats({
   chatId,
   onPick,
   onBack,
+  onAddChats,
 }: {
   data: Pick<TraceData, "studentChats" | "studentChat" | "redactMessage" | "studentProgress">;
   /** The chat to open; null opens the newest. */
   chatId: string | null;
   onPick: (chatId: string) => void;
   onBack: () => void;
+  /** Opens "Add chats from claude.ai". Without it, the button isn't shown. */
+  onAddChats?: () => void;
 }) {
   const [list, setList] = useState<List>({ state: "loading" });
   const [open, setOpen] = useState<Open>({ state: "none" });
@@ -149,6 +152,12 @@ export function TraceChats({
           <h1 className="sv-h1">Your chats</h1>
         </div>
         <span className="sv-pg-scan">Only you and your teaching team can read these.</span>
+        {onAddChats && (
+          <button type="button" className="sv-btn outline sm" onClick={onAddChats}>
+            <SIcon name="upload" size={15} />
+            Add chats from claude.ai
+          </button>
+        )}
       </div>
 
       {chats.length === 0 ? (

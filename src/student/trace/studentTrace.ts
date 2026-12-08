@@ -1,21 +1,36 @@
 // What the student app hands the Trace screens: the signed-in student's
-// TraceData and the assistant. Behind isTraceEnabled() (NEXT_PUBLIC_TRACE_DEV=1).
+// TraceData, the assistant, and where chats they tick in a claude.ai export go
+// (StudentCapture). Behind isTraceEnabled() (NEXT_PUBLIC_TRACE_DEV=1).
 //
 // In fixture mode (NEXT_PUBLIC_TRACE_DATA unset) every student sees the demo
 // team as Bilal A.: a dev copy with no database tables to read.
 
-import { FIXTURE_STUDENT, getTraceData, traceDataMode, type TraceAssistant, type TraceData } from "@/trace";
+import {
+  FIXTURE_STUDENT,
+  getTraceCapture,
+  getTraceData,
+  traceDataMode,
+  type StudentCapture,
+  type TraceAssistant,
+  type TraceData,
+} from "@/trace";
 import { createOfflineAssistant } from "./assistant";
 
-const cache = new Map<string, { data: TraceData; assistant: TraceAssistant }>();
+interface StudentTrace {
+  data: TraceData;
+  assistant: TraceAssistant;
+  capture: StudentCapture;
+}
+
+const cache = new Map<string, StudentTrace>();
 
 /** One adapter per enrolment (roster id), kept for the session so it resolves who you are once. */
-export function studentTrace(studentId: string): { data: TraceData; assistant: TraceAssistant } {
+export function studentTrace(studentId: string): StudentTrace {
   const key = `${traceDataMode()}:${studentId}`;
   let t = cache.get(key);
   if (!t) {
     const as = traceDataMode() === "fixture" ? FIXTURE_STUDENT : { role: "student" as const, personId: studentId };
-    t = { data: getTraceData(as), assistant: createOfflineAssistant() };
+    t = { data: getTraceData(as), assistant: createOfflineAssistant(), capture: getTraceCapture(as) };
     cache.set(key, t);
   }
   return t;
