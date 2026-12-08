@@ -66,24 +66,27 @@
       "tests": 0
     },
     "F1": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 2,
+      "actions": 0
     },
     "F2": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 2,
+      "actions": 1
     },
     "F3": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 2,
+      "actions": 2
     },
     "F4": {
-      "status": "missing",
-      "tests": 0
+      "status": "pass",
+      "tests": 2
     }
   },
   "metrics": {
     "a11ySerious": 0,
-    "screensChecked": 1
+    "screensChecked": 4
   }
 }
