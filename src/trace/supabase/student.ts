@@ -253,7 +253,7 @@ export function createSupabaseStudentReads(opts: SupabaseStudentOptions = {}): S
           ...chatSummaryOf(chat, messages, chatSources, visibleSourceIds(sources)),
           parts: partsOf(uploads, messages),
           ...(chat.claude_url ? { claudeUrl: chat.claude_url } : {}),
-          integrity: await integrityOf(messages),
+          integrity: await integrityOf(messages, uploads),
         };
       }),
 
