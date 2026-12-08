@@ -138,7 +138,13 @@ if (dbRan) {
 // 2. UX journeys.
 let e2eRan = false;
 if (!args.has("--no-e2e")) {
+  // The journeys' dev server writes route types into .next-trace and may
+  // rewrite next-env.d.ts and tsconfig.json. None of it is ours to keep: put it
+  // back afterwards so a later `tsc` checks the code, not a stale dev build.
+  const keep = ["next-env.d.ts", "tsconfig.json"].map((f) => [f, readFileSync(join(root, f), "utf8")]);
   run("npx", ["playwright", "test", "-c", "playwright.trace.config.ts"]);
+  for (const [f, text] of keep) if (readFileSync(join(root, f), "utf8") !== text) writeFileSync(join(root, f), text);
+  for (const d of [".next-trace/types", ".next-trace/dev/types"]) rmSync(join(root, d), { recursive: true, force: true });
   const pj = join(OUT, "playwright.json");
   if (existsSync(pj)) {
     e2eRan = true;
