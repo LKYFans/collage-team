@@ -1,0 +1,223 @@
+// The student Trace screens on the fixture adapter: what Bilal sees, what he
+// can do, and what never reaches the page (redacted and excluded text).
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TraceAccessError, type StudentProgressView, type TraceData } from "@/trace";
+import { SENTINELS } from "@/trace/fixture";
+import { createFixtureTraceData } from "@/trace/fixtureAdapter";
+import { createOfflineAssistant } from "./assistant";
+import { TraceChats } from "./TraceChats";
+import { TraceProgress } from "./TraceProgress";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  });
+async function render(ui: React.ReactElement) {
+  await act(async () => root.render(ui));
+  await settle();
+}
+const buttons = (re: RegExp | string) =>
+  [...host.querySelectorAll("button")].filter((b) => (typeof re === "string" ? b.textContent?.trim() === re : re.test(b.textContent ?? "")));
+const button = (re: RegExp | string) => {
+  const found = buttons(re);
+  expect(found.length, `button ${re}`).toBeGreaterThan(0);
+  return found[0];
+};
+async function click(el: Element) {
+  await act(async () => (el as HTMLElement).click());
+  await settle();
+}
+const text = () => host.textContent ?? "";
+const noSentinels = () => {
+  for (const s of SENTINELS) expect(host.innerHTML).not.toContain(s);
+};
+const timeline = () => host.querySelector('[aria-label="Timeline"]')!;
+const row = (title: string) => [...timeline().querySelectorAll<HTMLButtonElement>("button.sv-pg-row")].find((b) => b.textContent?.startsWith(title))!;
+
+const bilal = () => createFixtureTraceData({ role: "student", personId: "ba" });
+const progress = (data: Pick<TraceData, "studentProgress"> = bilal(), onOpenChat = vi.fn()) =>
+  render(<TraceProgress data={data} assistant={createOfflineAssistant()} onOpenChat={onOpenChat} />);
+
+describe("Progress", () => {
+  it("groups the timeline: coming up first, then this week and back", async () => {
+    await progress();
+    const groups = [...host.querySelectorAll(".sv-pg-group h2")].map((h) => h.textContent);
+    expect(groups.slice(0, 3)).toEqual(["Coming up", "This week", "Week 6"]);
+    expect(groups.at(-1)).toBe("Week 1");
+    expect(text()).toContain("MG486 · Team Alpha");
+    expect(text()).toContain("Collage Capture last checked Wed 24 Feb, 07:00");
+    noSentinels();
+  });
+
+  it("shows what to do next and why on the next milestone", async () => {
+    await progress();
+    await click(row("Red-team findings"));
+    expect(row("Red-team findings").getAttribute("aria-expanded")).toBe("true");
+    expect(text()).toContain("Record what the other team found.");
+    expect(text()).toContain("Pick a resolution definition, back 2028 or drop it, add week 6.");
+  });
+
+  it("opens my own chat; a teammate's chat says only its author can open it", async () => {
+    const onOpenChat = vi.fn();
+    await progress(bilal(), onOpenChat);
+    await click(row("Red-team prep"));
+    await click(button("Read the whole chat"));
+    expect(onOpenChat).toHaveBeenCalledWith("c6");
+
+    await click(row("Interview notes: three findings"));
+    expect(text()).toContain("Only Mei L. can open this chat.");
+    expect(buttons("Read the whole chat")).toHaveLength(0);
+  });
+
+  it("shows a redacted source as redacted, with nothing of what it said", async () => {
+    await progress();
+    await click(row("Redacted by Sam O."));
+    expect(text()).toContain("Nobody can see what it said");
+    expect(buttons(/Ask about this/)).toHaveLength(0);
+    noSentinels();
+  });
+
+  it("answers 'How am I doing?' on arrival, with entries to open", async () => {
+    await progress();
+    const log = host.querySelector('[role="log"]')!;
+    expect(log.textContent).toContain("How am I doing?");
+    expect(log.textContent).toContain("Still open: Red-team findings, due Fri 5 Mar.");
+    const chip = [...log.querySelectorAll("button")].find((b) => b.textContent === "Red-team findings")!;
+    await click(chip);
+    expect(row("Red-team findings").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("builds the reference list and copies it in Harvard", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await progress();
+    await click(button("Bibliography"));
+    const list = host.querySelector('[aria-label="Reference list"]')!;
+    expect(list.querySelectorAll("li")).toHaveLength(7);
+    expect(list.textContent).toContain("1 redacted source is left out.");
+    await click(button("Harvard"));
+    await click(button("Copy Harvard list"));
+    const copied = writeText.mock.calls[0]?.[0] ?? "";
+    expect(copied.startsWith("Reference list\n\n")).toBe(true);
+    expect(copied).toContain("Goldfarb and Tucker (2019) ‘Digital economics’");
+    expect(text()).toContain("Copied to your clipboard.");
+    for (const s of SENTINELS) expect(copied).not.toContain(s);
+  });
+
+  it("answers 'What's weak?' with entries it can point to", async () => {
+    await progress();
+    await click(button("What’s weak?"));
+    const turns = host.querySelectorAll(".sv-pg-turn");
+    const last = turns[turns.length - 1];
+    expect(last.textContent).toMatch(/own evidence/);
+    expect(last.querySelectorAll("button.sv-pg-chip").length).toBeGreaterThan(0);
+    noSentinels();
+  });
+
+  it("says when nothing is recorded yet", async () => {
+    const v = await bilal().studentProgress();
+    const empty: StudentProgressView = { ...v, entries: v.entries.filter((e) => e.kind === "milestone"), insights: [], lastScanAt: null };
+    await progress({ studentProgress: async () => empty });
+    expect(text()).toContain("Nothing recorded yet.");
+    expect(text()).not.toContain("Collage Capture last checked");
+  });
+
+  it("explains a failed load and offers to try again", async () => {
+    let fail = true;
+    const real = bilal();
+    await progress({ studentProgress: async () => (fail ? Promise.reject(new Error("network")) : real.studentProgress()) });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Your progress didn't load. Check your connection and try again.");
+    fail = false;
+    await click(button("Try again"));
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(text()).toContain("Coming up");
+  });
+
+  it("passes on who-can-see-what refusals as they are, with no retry", async () => {
+    await progress({ studentProgress: async () => Promise.reject(new TraceAccessError("You're not on a team yet.")) });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("You're not on a team yet.");
+    expect(buttons("Try again")).toHaveLength(0);
+  });
+
+  it("shows a loading state first", async () => {
+    await act(async () => root.render(<TraceProgress data={{ studentProgress: () => new Promise(() => {}) }} assistant={createOfflineAssistant()} onOpenChat={vi.fn()} />));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Loading your progress…");
+  });
+});
+
+describe("Chats", () => {
+  const chats = (data: Parameters<typeof TraceChats>[0]["data"] = bilal(), chatId: string | null = null) =>
+    render(<TraceChats data={data} chatId={chatId} onPick={vi.fn()} onBack={vi.fn()} />);
+
+  it("lists only my own chats, newest first, and opens the newest", async () => {
+    await chats();
+    const items = [...host.querySelectorAll(".sv-ch-item .t")].map((t) => t.textContent);
+    expect(items[0]).toBe("Red-team prep");
+    expect(items).not.toContain("Interview notes: three findings");
+    expect(host.querySelector("#tr-chat-title")?.textContent).toBe("Red-team prep");
+    expect(text()).toContain("Upload 1 · Mon 22 Feb · Collage Capture · 4 messages");
+    expect(text()).toContain("Upload 2 · Tue 23 Feb · Collage Capture · 2 new messages");
+    expect(text()).toContain("Redacted by you on Mon 22 Feb.");
+    noSentinels();
+  });
+
+  it("won't open a teammate's chat", async () => {
+    await chats(bilal(), "cm1");
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/isn’t one of yours/);
+    expect(text()).not.toContain("support lead interview. Pull out");
+  });
+
+  it("redacts a message only after I confirm, and says what the teaching team will see", async () => {
+    const data = bilal();
+    const redact = vi.spyOn(data, "redactMessage");
+    await chats(data, "c5");
+    const msg = "Play devil's advocate. What's the strongest case against our claim?";
+    expect(text()).toContain(msg);
+
+    await click(host.querySelector('button[aria-label^="Redact your message"]')!);
+    const confirm = host.querySelector('[aria-label="Confirm redaction"]')!;
+    expect(confirm.textContent).toContain("You can’t undo this. Your teaching team will see that a message was here, not what it said.");
+    await click(button("Keep it"));
+    expect(host.querySelector('[aria-label="Confirm redaction"]')).toBeNull();
+    expect(redact).not.toHaveBeenCalled();
+
+    await click(host.querySelector('button[aria-label^="Redact your message"]')!);
+    const yes = [...host.querySelector('[aria-label="Confirm redaction"]')!.querySelectorAll("button")].find((b) => b.textContent === "Redact")!;
+    await click(yes);
+    expect(redact).toHaveBeenCalledWith("c5", "c5a");
+    expect(text()).not.toContain(msg);
+    expect(text()).toMatch(/Redacted by you on .*Your teaching team sees that a message was here, not what it said\./);
+    expect(text()).toContain("1 redacted");
+  });
+
+  it("says so when there are no chats yet", async () => {
+    const real = bilal();
+    await chats({ ...real, studentChats: async () => [], studentChat: real.studentChat, redactMessage: real.redactMessage, studentProgress: real.studentProgress });
+    expect(text()).toContain("No chats on your record yet.");
+  });
+
+  it("explains a failed load", async () => {
+    const real = bilal();
+    await chats({ ...real, studentChats: () => Promise.reject(new Error("x")), studentChat: real.studentChat, redactMessage: real.redactMessage, studentProgress: real.studentProgress });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Your chats didn't load. Check your connection and try again.");
+  });
+});

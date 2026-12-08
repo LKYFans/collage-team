@@ -30,20 +30,22 @@ import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
-import { StudentProgress } from "./progress/StudentProgress";
-import { StudentChats } from "./progress/StudentChats";
+import { isTraceEnabled } from "@/trace";
+import { TraceProgress } from "./trace/TraceProgress";
+import { TraceChats } from "./trace/TraceChats";
+import { studentTrace } from "./trace/studentTrace";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats";
 
 /**
- * Progress and its chat reader (0064) are in development and switched off
- * unless NEXT_PUBLIC_PROGRESS_TAB is "1" (a dev copy only). Off, the tab is not
- * in the sidebar and ?s=progress / ?s=chats are not screens, so a link to one
- * lands on the assignment list like any other unknown screen.
+ * Progress and its chat reader (Trace, src/student/trace) are in development
+ * and switched off unless NEXT_PUBLIC_TRACE_DEV is "1" (a dev copy only). Off,
+ * the tab is not in the sidebar and ?s=progress / ?s=chats are not screens, so
+ * a link to one lands on the assignment list like any other unknown screen.
  */
-const PROGRESS_TAB = process.env.NEXT_PUBLIC_PROGRESS_TAB === "1";
+const PROGRESS_TAB = isTraceEnabled();
 
 const SCREENS: string[] = [
   "list",
@@ -1337,8 +1339,8 @@ export function StudentApp({
 
   if (PROGRESS_TAB && screen === "progress") {
     return shell(
-      <StudentProgress
-        enrolment={enrolment}
+      <TraceProgress
+        {...studentTrace(enrolment.student.id)}
         onOpenChat={(id) => {
           setChatId(id);
           setScreen("chats");
@@ -1349,8 +1351,8 @@ export function StudentApp({
 
   if (PROGRESS_TAB && screen === "chats") {
     return shell(
-      <StudentChats
-        enrolment={enrolment}
+      <TraceChats
+        data={studentTrace(enrolment.student.id).data}
         chatId={chatId}
         onPick={(id) => setChatId(id)}
         onBack={() => {
