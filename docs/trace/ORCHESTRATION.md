@@ -94,6 +94,12 @@ engine/  read-only copy of collage-trace's progress engine
     submission they are about. Staff can change their decision but never the
     team's words. The read model doesn't change: `MilestoneEntry.claim` is the
     newest submission's text. Details are in section 9.
+13. **A chat is its author's.** (Decided by the user, 8 Dec.) Teammates see a
+    teammate's chat on the timeline (title, summary, when) but can't open its
+    messages. Staff read every included chat. Only the author redacts. The
+    reasoning: students are likelier to say yes to capture if teammates can't
+    read every message. A "share with my team" choice for one chat can come
+    later as an opt-in, not a default. The contract and A5 enforce it.
 
 ## 5. Merge flow
 
