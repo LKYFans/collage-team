@@ -1,0 +1,55 @@
+// TraceData: everything the Progress and Chats screens may ask for.
+//
+// Implementations ("adapters"):
+//   - fixtureAdapter.ts: the design's demo team, in memory. Default on trace-dev,
+//     and what UI tests and Playwright journeys run against (no database).
+//   - supabaseAdapter.ts (student session, with 0064/0065): the dev database,
+//     under RLS. Staff methods depend on 0065.
+//
+// Every adapter must pass `runTraceDataContract` (./contract.ts). That suite is
+// where the visibility rules live as tests: excluded chats never appear,
+// redacted text never appears, every link resolves.
+//
+// Identity: the adapter knows who is signed in. Student methods answer for that
+// student; staff methods return only teams the signed-in staff member teaches,
+// and reject (TraceAccessError) otherwise.
+
+import type {
+  AssistantReply,
+  ChatSummary,
+  ChatThread,
+  StaffTeamProgressView,
+  StaffTeamSummary,
+  StudentProgressView,
+} from "./types";
+
+export interface TraceData {
+  // Student
+  studentProgress(): Promise<StudentProgressView>;
+  /** The signed-in student's own included chats, newest first. */
+  studentChats(): Promise<ChatSummary[]>;
+  /** One of the student's own chats; null if not theirs or not included. */
+  studentChat(chatId: string): Promise<ChatThread | null>;
+  /** Irreversible. Afterwards every view shows the message as redacted, never its text. */
+  redactMessage(chatId: string, messageId: string): Promise<void>;
+
+  // Teaching team (read-only)
+  staffTeams(courseId: string): Promise<StaffTeamSummary[]>;
+  staffTeamProgress(teamId: string): Promise<StaffTeamProgressView>;
+  /** The team's included chats from every member, newest first. */
+  staffTeamChats(teamId: string): Promise<ChatSummary[]>;
+  staffChat(teamId: string, chatId: string): Promise<ChatThread | null>;
+}
+
+/** The Progress assistant. Separate from TraceData so the AI layer can be swapped or switched off. */
+export interface TraceAssistant {
+  /** Answers about what the asker can see. Every ref in the reply must resolve to a visible entry. */
+  ask(question: string, view: Pick<StudentProgressView, "entries" | "insights">): Promise<AssistantReply>;
+}
+
+export class TraceAccessError extends Error {
+  constructor(message = "You don't have access to this team.") {
+    super(message);
+    this.name = "TraceAccessError";
+  }
+}
