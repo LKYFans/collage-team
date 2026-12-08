@@ -57,12 +57,51 @@ export interface SupabaseStudentOptions {
 }
 
 /** Who is asking: their roster row, course and current team. */
-interface Me {
+export interface Me {
   student: RosterRow;
   course: CourseRow;
   team: { id: string; name: string };
   /** The team's roster rows, in roster order. */
   roster: RosterRow[];
+}
+
+/**
+ * The signed-in person's roster row, course and current team, or
+ * TraceAccessError. `studentId` picks one enrolment for someone on more than
+ * one course; by default, their most recent one with a team. The database
+ * checks the session again on every read (RLS): this only decides whose
+ * record to build or add to.
+ */
+export async function signedInStudent(db: SupabaseClient, studentId?: string, notStudent = "Only students have a Progress tab."): Promise<Me> {
+  const { data, error } = await db.auth.getSession();
+  const uid = data?.session?.user?.id;
+  if (error || !uid) throw new TraceAccessError("Sign in to see your progress.");
+
+  let q = db.from("students").select(`${COLUMNS.roster},course_id,created_at`).eq("user_id", uid);
+  if (studentId) q = q.eq("id", studentId);
+  const enrolments = await rowsOf<(RosterRow & { course_id: string; created_at: string })[]>(q.order("created_at", { ascending: false }).order("id"));
+  if (!enrolments?.length) throw new TraceAccessError(notStudent);
+
+  for (const s of enrolments) {
+    const course = await rowsOf<CourseRow | null>(db.from("courses").select(COLUMNS.course).eq("id", s.course_id).maybeSingle());
+    if (!course?.current_team_set_id) continue;
+    const teams = await rowsOf<{ id: string; name: string }[]>(
+      db.from("teams").select("id,name").eq("team_set_id", course.current_team_set_id).order("position").order("id"),
+    );
+    const mine = await rowsOf<{ team_id: string }[]>(
+      db.from("team_members").select("team_id").eq("student_id", s.id).in("team_id", teams.map((t) => t.id)),
+    );
+    const team = teams.find((t) => mine.some((m) => m.team_id === t.id));
+    if (!team) continue;
+    const memberIds = (await rowsOf<{ student_id: string }[]>(db.from("team_members").select("student_id").eq("team_id", team.id))).map(
+      (m) => m.student_id,
+    );
+    const roster = await rowsOf<RosterRow[]>(
+      db.from("students").select(COLUMNS.roster).in("id", memberIds).order("position").order("id"),
+    );
+    return { student: s, course, team, roster };
+  }
+  throw new TraceAccessError("You're not on a team yet.");
 }
 
 export function createSupabaseStudentReads(opts: SupabaseStudentOptions = {}): StudentTraceReads {
@@ -72,46 +111,13 @@ export function createSupabaseStudentReads(opts: SupabaseStudentOptions = {}): S
 
   /** The signed-in student, worked out once per adapter. */
   function whoAmI(): Promise<Me> {
-    me ??= resolve().catch((e: unknown) => {
+    me ??= signedInStudent(db(), opts.studentId).catch((e: unknown) => {
       me = null;
       throw e;
     });
     return me;
   }
 
-  async function resolve(): Promise<Me> {
-    // The session the client holds. The database checks it again on every read
-    // (RLS), so this only decides whose Progress tab to build.
-    const { data, error } = await db().auth.getSession();
-    const uid = data?.session?.user?.id;
-    if (error || !uid) throw new TraceAccessError("Sign in to see your progress.");
-
-    let q = db().from("students").select(`${COLUMNS.roster},course_id,created_at`).eq("user_id", uid);
-    if (opts.studentId) q = q.eq("id", opts.studentId);
-    const enrolments = await rowsOf<(RosterRow & { course_id: string; created_at: string })[]>(q.order("created_at", { ascending: false }).order("id"));
-    if (!enrolments?.length) throw new TraceAccessError("Only students have a Progress tab.");
-
-    for (const s of enrolments) {
-      const course = await rowsOf<CourseRow | null>(db().from("courses").select(COLUMNS.course).eq("id", s.course_id).maybeSingle());
-      if (!course?.current_team_set_id) continue;
-      const teams = await rowsOf<{ id: string; name: string }[]>(
-        db().from("teams").select("id,name").eq("team_set_id", course.current_team_set_id).order("position").order("id"),
-      );
-      const mine = await rowsOf<{ team_id: string }[]>(
-        db().from("team_members").select("team_id").eq("student_id", s.id).in("team_id", teams.map((t) => t.id)),
-      );
-      const team = teams.find((t) => mine.some((m) => m.team_id === t.id));
-      if (!team) continue;
-      const memberIds = (await rowsOf<{ student_id: string }[]>(db().from("team_members").select("student_id").eq("team_id", team.id))).map(
-        (m) => m.student_id,
-      );
-      const roster = await rowsOf<RosterRow[]>(
-        db().from("students").select(COLUMNS.roster).in("id", memberIds).order("position").order("id"),
-      );
-      return { student: s, course, team, roster };
-    }
-    throw new TraceAccessError("You're not on a team yet.");
-  }
 
   /** The team's sources (to know which a chat may still point at). */
   const teamSources = (teamId: string) =>
@@ -253,7 +259,7 @@ export function createSupabaseStudentReads(opts: SupabaseStudentOptions = {}): S
           ...chatSummaryOf(chat, messages, chatSources, visibleSourceIds(sources)),
           parts: partsOf(uploads, messages),
           ...(chat.claude_url ? { claudeUrl: chat.claude_url } : {}),
-          integrity: await integrityOf(messages),
+          integrity: await integrityOf(messages, uploads),
         };
       }),
 

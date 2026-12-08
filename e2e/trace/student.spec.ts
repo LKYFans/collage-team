@@ -1,7 +1,8 @@
-// Student journeys S1–S5 (docs/trace/EVALS.md): the preview screens on demo
+// Student journeys S1–S6 (docs/trace/EVALS.md): the preview screens on demo
 // data, as Bilal A. Each counts the actions a student takes and checks the
 // screen with axe. Going to the start page is free.
 import { expect, test, type Page } from "@playwright/test";
+import { DEMO_EXPORT_FILE_NAME, demoExportZip } from "../../src/student/trace/testing/demoExport";
 import { expectAccessible, journey } from "./helpers";
 
 const timeline = (page: Page) => page.getByRole("region", { name: "Timeline" });
@@ -12,7 +13,8 @@ const entry = (page: Page, title: string) =>
     .filter({ hasText: new RegExp(`^${title}`) });
 const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith("[S6]")) return;
   await page.goto("/trace-preview/student");
   // The assistant opens with an answer to "How am I doing?".
   await expect(assistant(page).getByText("Still open: Red-team findings")).toBeVisible();
@@ -86,4 +88,27 @@ test("[S5] student asks what's weak, then opens an entry the answer cites", asyn
   await expect(open).toBeFocused();
   await j.done();
   await expectAccessible(page, "student assistant");
+});
+
+test("[S6] student uploads a claude.ai export, reviews the suggestions and adds the group-work chats", async ({ page }) => {
+  // The preview starts with Bilal's export from a week earlier on his record.
+  await page.goto("/trace-preview/student/import");
+  await expect(page.getByRole("heading", { level: 1, name: "Add chats from claude.ai" })).toBeVisible();
+  const j = journey(page, "S6 add chats from an export", 3);
+  await j.act("choose the export file", () =>
+    page.locator('input[type="file"]').setInputFiles({ name: DEMO_EXPORT_FILE_NAME, mimeType: "application/zip", buffer: Buffer.from(demoExportZip()) }),
+  );
+  await expect(page.getByTestId("import-summary")).toHaveText(
+    "10 chats in this export: 5 new chats, 2 chats on your record with something new, 1 already on your record with nothing new, 1 that needs a look, 1 empty chat skipped.",
+  );
+  await j.act("say which Claude Project is the team's", () => page.getByLabel("Your team’s Claude Project").selectOption({ label: "MG486 Team Alpha: Zendesk" }));
+  await expect(page.getByRole("checkbox", { name: "Include “Intercom Fin vs Zendesk pricing”" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Include “Letter for my visa appointment”" })).not.toBeChecked();
+  await expect(page.getByText("claude.ai’s copy has no text Collage can read")).toBeVisible();
+  await expectAccessible(page, "student add chats (review)");
+  await j.act("save", () => page.getByRole("button", { name: "Save my choices" }).click());
+  await expect(page.getByTestId("import-result")).toContainText("Added 2 chats to your record. Added 2 new messages to 1 chat already on it.");
+  await expect(page.getByTestId("import-result")).toContainText("3 chats you left unticked stay off your record.");
+  await j.done();
+  await expectAccessible(page, "student add chats (saved)");
 });

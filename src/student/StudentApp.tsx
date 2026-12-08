@@ -33,11 +33,12 @@ import { StudentProjects } from "./projects/StudentProjects";
 import { isTraceEnabled } from "@/trace";
 import { TraceProgress } from "./trace/TraceProgress";
 import { TraceChats } from "./trace/TraceChats";
+import { TraceImport } from "./trace/TraceImport";
 import { studentTrace } from "./trace/studentTrace";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats";
+type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats" | "addChats";
 
 /**
  * Progress and its chat reader (Trace, src/student/trace) are in development
@@ -55,7 +56,7 @@ const SCREENS: string[] = [
   "tr",
   "trDetail",
   "projects",
-  ...(PROGRESS_TAB ? ["progress", "chats"] : []),
+  ...(PROGRESS_TAB ? ["progress", "chats", "addChats"] : []),
 ];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
@@ -78,6 +79,7 @@ const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
  * rubric and released results for a student.
  *
  * The chat reader is ?s=chats&chat=<chat>: one chat of the team's, open.
+ * Adding chats from a claude.ai export is ?s=addChats.
  */
 function readWhere(): {
   screen: Screen | null;
@@ -716,7 +718,7 @@ export function StudentApp({
           landing.current = pageOf(target, null, null, url.projId);
           return;
         }
-        if (target === "progress" || target === "chats") {
+        if (target === "progress" || target === "chats" || target === "addChats") {
           setChatId(url.chatId);
           landing.current = pageOf(target, null, null, null, url.chatId);
           return;
@@ -994,7 +996,8 @@ export function StudentApp({
               screen === "trDetail" ||
               screen === "projects" ||
               screen === "progress" ||
-              screen === "chats"
+              screen === "chats" ||
+              screen === "addChats"
                 ? ""
                 : " on")
             }
@@ -1036,7 +1039,7 @@ export function StudentApp({
           </button>
           {PROGRESS_TAB && (
             <button
-              className={"sv-navbtn" + (screen === "progress" || screen === "chats" ? " on" : "")}
+              className={"sv-navbtn" + (screen === "progress" || screen === "chats" || screen === "addChats" ? " on" : "")}
               onClick={() => {
                 setScreen("progress");
                 setChatId(null);
@@ -1340,11 +1343,13 @@ export function StudentApp({
   if (PROGRESS_TAB && screen === "progress") {
     return shell(
       <TraceProgress
-        {...studentTrace(enrolment.student.id)}
+        data={studentTrace(enrolment.student.id).data}
+        assistant={studentTrace(enrolment.student.id).assistant}
         onOpenChat={(id) => {
           setChatId(id);
           setScreen("chats");
         }}
+        onAddChats={() => setScreen("addChats")}
       />,
     );
   }
@@ -1359,6 +1364,23 @@ export function StudentApp({
           setChatId(null);
           setScreen("progress");
         }}
+        onAddChats={() => {
+          setChatId(null);
+          setScreen("addChats");
+        }}
+      />,
+    );
+  }
+
+  if (PROGRESS_TAB && screen === "addChats") {
+    return shell(
+      <TraceImport
+        capture={studentTrace(enrolment.student.id).capture}
+        onOpenChats={() => {
+          setChatId(null);
+          setScreen("chats");
+        }}
+        onBack={() => setScreen("progress")}
       />,
     );
   }

@@ -123,6 +123,10 @@ export interface ProgressUploadRow {
   chat_id: string;
   captured_at: IsoTime;
   via: CaptureSource;
+  /** claude.ai message ids this capture found reading differently from the record (0066). */
+  changed_message_ids?: string[];
+  /** claude.ai message ids on the record that this capture no longer had (0066). */
+  missing_message_ids?: string[];
 }
 
 export interface ProgressMessageRow {
@@ -136,6 +140,8 @@ export interface ProgressMessageRow {
   body: string | null;
   content_hash: string;
   redacted_at: IsoTime | null;
+  /** claude.ai's id for the message, when it arrived from an export (0066). */
+  claude_message_id?: string | null;
 }
 
 /** A message without its text: for counts and dates. */
@@ -170,7 +176,7 @@ export const COLUMNS = {
   mark: "milestone_id,team_id,done_at,note,submission_id,decision,decided_at",
   source: "id,team_id,kind,recorded,doi,url,note,short,summary,file_name,file_sha256,added_by,added_at,redacted_at",
   chat: "id,team_id,student_id,title,short,summary,claude_url,decision,started_at",
-  upload: "id,chat_id,captured_at,via",
+  upload: "id,chat_id,captured_at,via,changed_message_ids,missing_message_ids",
   /** Without the text: for counts and dates. */
   messageStub: "id,chat_id,upload_id,position,role,sent_at,content_hash,redacted_at",
   message: "id,chat_id,upload_id,position,role,sent_at,body,content_hash,redacted_at",
@@ -462,9 +468,13 @@ async function sha256Hex(s: string): Promise<string> {
  * Does the recorded copy still match what was captured? Every message's text
  * is checked against the fingerprint the database took when it arrived. A
  * redacted message has no text left to check and doesn't count against it.
- * "unchecked" where this browser can't compute a fingerprint.
+ * A later capture that found claude.ai's copy reading differently, or missing
+ * messages, also makes it "changed": the record keeps the first copy, and the
+ * teaching team should know the two disagree. "unchecked" where this browser
+ * can't compute a fingerprint.
  */
-export async function integrityOf(messages: ProgressMessageRow[]): Promise<IntegrityState> {
+export async function integrityOf(messages: ProgressMessageRow[], uploads: ProgressUploadRow[] = []): Promise<IntegrityState> {
+  if (uploads.some((u) => (u.changed_message_ids?.length ?? 0) > 0 || (u.missing_message_ids?.length ?? 0) > 0)) return "changed";
   if (!globalThis.crypto?.subtle) return "unchecked";
   for (const m of messages) {
     if (m.redacted_at || m.body === null) continue;

@@ -1,0 +1,451 @@
+"use client";
+
+// "Add chats from claude.ai": the student picks the export claude.ai emailed
+// them, Collage reads it in this browser, suggests which chats belong to the
+// group project, and the student ticks what goes on their record.
+//
+// Nothing in the file leaves the browser until the student saves. Then only
+// the ticked chats are sent; for a new chat left unticked, only its claude.ai
+// id, so it stays unticked on the next upload. The record is append-only: a
+// chat already on it gets only its new messages, and text that reads
+// differently on claude.ai now never overwrites what was saved first.
+
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  CaptureError,
+  ExportError,
+  MAX_EXPORT_BYTES,
+  TraceAccessError,
+  formatDay,
+  parseClaudeExport,
+  type CaptureState,
+  type ExportProject,
+  type NormalizedConversation,
+  type StudentCapture,
+} from "@/trace";
+import { SIcon } from "../icons";
+import { plural } from "./format";
+import {
+  grouped,
+  resuggest,
+  refusedText,
+  resultSummary,
+  reviewExport,
+  reviewSummary,
+  savePlan,
+  type ReviewRow,
+} from "./importModel";
+import "./trace.css";
+
+type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; record: CaptureState };
+type Phase = "pick" | "reading" | "review" | "saving" | "done";
+
+interface Parsed {
+  fileName: string;
+  byId: Map<string, NormalizedConversation>;
+  projects: ExportProject[];
+  warnings: string[];
+}
+
+const MB = 1024 * 1024;
+
+/** A message a student can act on, for anything that went wrong. */
+function sayError(e: unknown, fallback: string): string {
+  return e instanceof TraceAccessError || e instanceof CaptureError || e instanceof ExportError ? e.message : fallback;
+}
+
+/** The file's bytes. FileReader where Blob.arrayBuffer is missing (older Safari). */
+function bytesOf(file: Blob): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === "function") return file.arrayBuffer().then((b) => new Uint8Array(b));
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(new Uint8Array(r.result as ArrayBuffer));
+    r.onerror = () => reject(r.error ?? new Error("The file couldn't be read."));
+    r.readAsArrayBuffer(file);
+  });
+}
+
+/** Let React paint a status line before work that holds the main thread. */
+const nextFrame = () => new Promise<void>((r) => setTimeout(r, 0));
+
+export function TraceImport({
+  capture,
+  sample,
+  onOpenChats,
+  onBack,
+}: {
+  capture: StudentCapture;
+  /** A demo export to try the screen with (preview routes only). */
+  sample?: { fileName: string; bytes: () => Uint8Array };
+  /** After saving: open the student's chats. */
+  onOpenChats: () => void;
+  onBack: () => void;
+}) {
+  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [phase, setPhase] = useState<Phase>("pick");
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
+  const [teamProject, setTeamProject] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const fileId = useId();
+
+  const readRecord = useCallback(async (): Promise<CaptureState | null> => {
+    try {
+      const record = await capture.captureState();
+      setLoad({ state: "ready", record });
+      return record;
+    } catch (e) {
+      setLoad({ state: "error", message: sayError(e, "Your record didn't load. Check your connection and try again.") });
+      return null;
+    }
+  }, [capture]);
+
+  useEffect(() => {
+    void readRecord();
+  }, [readRecord]);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file || load.state !== "ready") return;
+    setFileError(null);
+    setSaveError(null);
+    setResult(null);
+    if (file.size > MAX_EXPORT_BYTES) {
+      setFileError(`That file is ${Math.round(file.size / MB)} MB. Collage reads exports up to ${Math.round(MAX_EXPORT_BYTES / MB)} MB.`);
+      return;
+    }
+    setPhase("reading");
+    await nextFrame();
+    try {
+      const bytes = await bytesOf(file);
+      const exp = parseClaudeExport(bytes, file.name);
+      const byId = new Map(exp.conversations.map((c) => [c.claude_conversation_id, c]));
+      const next: Parsed = { fileName: file.name, byId, projects: exp.projects, warnings: exp.warnings };
+      setParsed(next);
+      setTouched(new Set());
+      setTeamProject(null);
+      setRows(await reviewExport(exp.conversations, load.record, null));
+      setPhase("review");
+    } catch (e) {
+      setParsed(null);
+      setRows([]);
+      setPhase("pick");
+      setFileError(
+        sayError(e, "Collage couldn't read that file. Choose the .zip file claude.ai emailed you a link to, or the conversations.json inside it."),
+      );
+    }
+  };
+
+  const changeProject = (id: string | null) => {
+    if (!parsed) return;
+    setTeamProject(id);
+    setRows((rs) => resuggest(rs, parsed.byId, id, touched));
+  };
+
+  const toggle = (id: string, ticked: boolean) => {
+    setTouched((t) => new Set(t).add(id));
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ticked } : r)));
+  };
+
+  const save = async () => {
+    if (!parsed) return;
+    const plan = savePlan(rows);
+    const leftOff = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new").length;
+    setPhase("saving");
+    setSaveError(null);
+    setResult(null);
+    try {
+      const results = plan.include.length ? await capture.includeChats("export_upload", plan.include) : [];
+      if (plan.exclude.length) await capture.excludeChats(plan.exclude);
+      setResult(resultSummary(results, leftOff));
+      // Done with this file: the next one is compared with the record as it is now.
+      await readRecord();
+      setPhase("done");
+      return;
+    } catch (e) {
+      setSaveError(sayError(e, "Your choices weren't all saved. Check your connection and try again; chats already saved stay saved."));
+    }
+    // Some may have been saved: show the export against the record as it is now.
+    const record = await readRecord();
+    if (record) {
+      const fresh = await reviewExport([...parsed.byId.values()], record, teamProject);
+      const ticks = new Map(rows.map((r) => [r.id, r.ticked]));
+      setRows(fresh.map((r) => (touched.has(r.id) && ticks.has(r.id) && r.outcome === "new" ? { ...r, ticked: ticks.get(r.id)! } : r)));
+    }
+    setPhase("review");
+  };
+
+  const review = useMemo(() => grouped(rows), [rows]);
+  const plan = useMemo(() => savePlan(rows), [rows]);
+  const toAdd = rows.filter((r) => r.ticked && (r.outcome === "new" || r.newCount > 0)).length;
+  const toNote = rows.filter((r) => r.ticked && r.outcome === "changed" && r.newCount === 0).length;
+
+  const back = (
+    <button type="button" className="sv-btn link sv-ch-back" onClick={onBack}>
+      <SIcon name="chevronLeft" size={16} />
+      Progress
+    </button>
+  );
+  const head = (
+    <div className="sv-head sv-pg-head">
+      <div className="sv-pg-headtext">
+        {back}
+        <h1 className="sv-h1">Add chats from claude.ai</h1>
+      </div>
+      <span className="sv-pg-scan">Only you and your teaching team can read the chats you add.</span>
+    </div>
+  );
+
+  if (load.state !== "ready") {
+    return (
+      <section className="sv-screen" aria-label="Add chats from claude.ai" aria-busy={load.state === "loading"}>
+        {head}
+        {load.state === "loading" ? (
+          <p className="sv-pg-empty" role="status">
+            Loading your record…
+          </p>
+        ) : (
+          <>
+            <p className="sv-pg-error" role="alert">
+              {load.message}
+            </p>
+            <div>
+              <button type="button" className="sv-btn outline sm" onClick={() => void readRecord()}>
+                Try again
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const busy = phase === "reading" || phase === "saving";
+  const decided = review.fresh.length + review.updates.length;
+
+  return (
+    <section className="sv-screen sv-im-screen" aria-label="Add chats from claude.ai" aria-busy={busy}>
+      {head}
+
+      <div className="sv-im-body">
+        <section className="sv-im-card" aria-labelledby="tr-im-file">
+          <h2 id="tr-im-file">Your claude.ai export</h2>
+          <ol className="sv-im-steps">
+            <li>In claude.ai, open Settings, then Privacy, and choose Export data.</li>
+            <li>claude.ai emails you a link. Download the .zip file.</li>
+            <li>Choose that file here.</li>
+          </ol>
+          <div className="sv-im-pick">
+            {/* The input stays in the tab order (visually hidden); its label is the button you see. */}
+            <input
+              id={fileId}
+              className="sv-im-file"
+              type="file"
+              accept=".zip,.json,application/zip,application/json"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                void onFile(f);
+              }}
+            />
+            <label htmlFor={fileId} className={"sv-btn primary" + (busy ? " disabled" : "")}>
+              <SIcon name="upload" size={16} />
+              {parsed ? "Choose another file" : "Choose the export file"}
+            </label>
+            {parsed && phase !== "reading" && <span className="sv-pg-scan">{parsed.fileName}</span>}
+            {sample && !parsed && (
+              <button
+                type="button"
+                className="sv-btn link sm"
+                disabled={busy}
+                onClick={() => void onFile(new File([sample.bytes().slice()], sample.fileName, { type: "application/zip" }))}
+              >
+                No export to hand? Use the demo export
+              </button>
+            )}
+          </div>
+          <p className="sv-pg-scan">
+            The file is opened in this browser. Nothing leaves your computer until you save, and then only the chats you tick.
+          </p>
+          {phase === "reading" && (
+            <p className="sv-im-status" role="status">
+              Reading the export…
+            </p>
+          )}
+          {fileError && (
+            <p className="sv-pg-error" role="alert">
+              {fileError}
+            </p>
+          )}
+        </section>
+
+        {parsed && phase === "done" && result && (
+          <div className="sv-im-result" role="status" data-testid="import-result">
+            <p>{result}</p>
+            <button type="button" className="sv-btn outline sm" onClick={onOpenChats}>
+              See your chats
+            </button>
+          </div>
+        )}
+
+        {parsed && phase !== "reading" && phase !== "done" && (
+          <>
+            <p className="sv-im-summary" data-testid="import-summary">
+              {reviewSummary(review, parsed.byId.size)}
+            </p>
+
+            {parsed.projects.length > 0 && review.fresh.length > 0 && (
+              <label className="sv-im-project">
+                <span className="sv-eyebrow">Your team&rsquo;s Claude Project</span>
+                <select value={teamProject ?? ""} disabled={busy} onChange={(e) => changeProject(e.target.value || null)}>
+                  <option value="">None of these</option>
+                  {parsed.projects.map((p) => (
+                    <option key={p.claude_project_id} value={p.claude_project_id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="sv-pg-scan">Chats in it are more likely to be group work. Changing it redoes the suggestions you haven&rsquo;t changed.</span>
+              </label>
+            )}
+
+            {parsed.warnings.length > 0 && (
+              <details className="sv-im-notes">
+                <summary>{plural(parsed.warnings.length, "note")} about this export</summary>
+                <ul>
+                  {parsed.warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {review.fresh.length > 0 && (
+              <section className="sv-im-group" aria-labelledby="tr-im-fresh">
+                <h2 id="tr-im-fresh">New chats</h2>
+                <p className="sv-im-note">
+                  Ticked chats go on your record: your teaching team can read them, and your team sees their titles on the
+                  trail. Unticked chats stay off it; Collage keeps only a note that you said no, so they stay unticked next
+                  time.
+                </p>
+                <ul className="sv-im-list">
+                  {review.fresh.map((r) => (
+                    <Row key={r.id} row={r} disabled={busy} onToggle={toggle} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {review.updates.length > 0 && (
+              <section className="sv-im-group" aria-labelledby="tr-im-updates">
+                <h2 id="tr-im-updates">Chats on your record with something new</h2>
+                <p className="sv-im-note">
+                  Ticked, the new messages are added as a new upload. What&rsquo;s on your record already stays exactly as it
+                  is, even where claude.ai&rsquo;s copy reads differently now.
+                </p>
+                <ul className="sv-im-list">
+                  {review.updates.map((r) => (
+                    <Row key={r.id} row={r} disabled={busy} onToggle={toggle} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {review.needsLook.length > 0 && (
+              <section className="sv-im-group" aria-labelledby="tr-im-look">
+                <h2 id="tr-im-look">Needs a look</h2>
+                <ul className="sv-im-list">
+                  {review.needsLook.map((r) => (
+                    <li key={r.id} className="sv-im-row refused">
+                      <span className="ico" aria-hidden="true">
+                        <SIcon name="flag" size={16} />
+                      </span>
+                      <span className="txt">
+                        <span className="t">{r.chat.title}</span>
+                        <span className="why">{refusedText(r)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {decided > 0 ? (
+              <div className="sv-im-save">
+                <button type="button" className="sv-btn primary" disabled={busy} onClick={() => void save()}>
+                  {phase === "saving" ? "Saving…" : "Save my choices"}
+                </button>
+                <span className="sv-pg-scan" role={phase === "saving" ? "status" : undefined}>
+                  {phase === "saving"
+                    ? "Saving your choices…"
+                    : [
+                        `${plural(toAdd, "chat")} to add`,
+                        toNote ? `${toNote} to note as reading differently` : null,
+                        plan.exclude.length ? `${plural(plan.exclude.length, "chat")} to leave off` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                </span>
+              </div>
+            ) : (
+              <p className="sv-pg-empty">Nothing in this export is new to your record.</p>
+            )}
+
+            {saveError && (
+              <p className="sv-pg-error" role="alert">
+                {saveError}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Row({ row: r, disabled, onToggle }: { row: ReviewRow; disabled: boolean; onToggle: (id: string, ticked: boolean) => void }) {
+  const id = useId();
+  const about = `${id}-about`;
+  const status =
+    r.outcome === "grew"
+      ? `${plural(r.newCount, "new message")}`
+      : r.outcome === "changed"
+        ? [
+            r.newCount ? plural(r.newCount, "new message") : "No new messages",
+            `${plural(r.changedCount, "message")} ${r.changedCount === 1 ? "reads" : "read"} differently on claude.ai`,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : plural(r.chat.messages.length, "message");
+  const hint = r.saidNoBefore
+    ? { cls: "", text: "You said no to this chat on an earlier upload." }
+    : r.suggestion
+      ? { cls: r.suggestion.label === "on_task" ? " on" : "", text: r.suggestion.reason }
+      : null;
+  return (
+    <li className={"sv-im-row" + (r.ticked ? " ticked" : "")}>
+      <input
+        id={id}
+        type="checkbox"
+        checked={r.ticked}
+        disabled={disabled}
+        aria-label={`Include “${r.chat.title}”`}
+        aria-describedby={about}
+        onChange={(e) => onToggle(r.id, e.target.checked)}
+      />
+      <label htmlFor={id} className="txt">
+        <span className="t">{r.chat.title}</span>
+        <span className="m" id={about}>{[`Started ${formatDay(r.chat.startedAt)}`, status].join(" · ")}</span>
+        {hint && (
+          <span className={"hint" + hint.cls}>
+            <SIcon name="sparkle" size={13} />
+            {hint.text}
+          </span>
+        )}
+      </label>
+    </li>
+  );
+}

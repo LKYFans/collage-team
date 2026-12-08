@@ -52,10 +52,13 @@ export function TraceProgress({
   data,
   assistant,
   onOpenChat,
+  onAddChats,
 }: {
   data: Pick<TraceData, "studentProgress">;
   assistant: TraceAssistant;
   onOpenChat: (chatId: string) => void;
+  /** Opens "Add chats from claude.ai". Without it, the button isn't shown. */
+  onAddChats?: () => void;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
@@ -78,7 +81,7 @@ export function TraceProgress({
   if (load.state === "loading") {
     return (
       <section className="sv-screen" aria-label="Progress" aria-busy="true">
-        <Head eyebrow="" scan={null} />
+        <Head eyebrow="" scan={null} onAddChats={onAddChats} />
         <p className="sv-pg-empty" role="status">
           Loading your progress…
         </p>
@@ -88,7 +91,7 @@ export function TraceProgress({
   if (load.state === "error") {
     return (
       <section className="sv-screen" aria-label="Progress">
-        <Head eyebrow="" scan={null} />
+        <Head eyebrow="" scan={null} onAddChats={onAddChats} />
         <p className="sv-pg-error" role="alert">
           {load.message}
         </p>
@@ -102,10 +105,10 @@ export function TraceProgress({
       </section>
     );
   }
-  return <ProgressBody key={load.view.team.id} view={load.view} assistant={assistant} onOpenChat={onOpenChat} />;
+  return <ProgressBody key={load.view.team.id} view={load.view} assistant={assistant} onOpenChat={onOpenChat} onAddChats={onAddChats} />;
 }
 
-function Head({ eyebrow, scan }: { eyebrow: string; scan: string | null }) {
+function Head({ eyebrow, scan, onAddChats }: { eyebrow: string; scan: string | null; onAddChats?: () => void }) {
   return (
     <div className="sv-head sv-pg-head">
       <div className="sv-pg-headtext">
@@ -113,6 +116,12 @@ function Head({ eyebrow, scan }: { eyebrow: string; scan: string | null }) {
         <h1 className="sv-h1">Progress</h1>
       </div>
       {scan && <span className="sv-pg-scan">{scan}</span>}
+      {onAddChats && (
+        <button type="button" className="sv-btn outline sm" onClick={onAddChats}>
+          <SIcon name="upload" size={15} />
+          Add chats from claude.ai
+        </button>
+      )}
     </div>
   );
 }
@@ -123,10 +132,12 @@ function ProgressBody({
   view,
   assistant,
   onOpenChat,
+  onAddChats,
 }: {
   view: StudentProgressView;
   assistant: TraceAssistant;
   onOpenChat: (chatId: string) => void;
+  onAddChats?: () => void;
 }) {
   const groups = useMemo(() => groupTimeline(view.entries, view.asOf, view.course.weekOneMonday), [view]);
   const byId = useMemo(() => new Map(view.entries.map((e) => [e.id, e])), [view.entries]);
@@ -247,7 +258,7 @@ function ProgressBody({
 
   return (
     <section className="sv-screen sv-pg-screen" aria-label="Progress">
-      <Head eyebrow={`${view.course.code} · ${view.team.name} · ${view.team.project}`} scan={scan} />
+      <Head eyebrow={`${view.course.code} · ${view.team.name} · ${view.team.project}`} scan={scan} onAddChats={onAddChats} />
       <div className="sv-pg-body">
         <div className="sv-pg-tl" role="region" aria-label="Timeline" tabIndex={-1}>
           {empty && (

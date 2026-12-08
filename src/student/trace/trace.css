@@ -285,3 +285,68 @@
   .sv-ch-body { flex-direction: column; overflow-y: auto; }
   .sv-ch-list, .sv-ch-article { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
+
+/* ------------------------------------------------- add chats from claude.ai
+   The review list follows the design's Collage Capture popup ("To review",
+   a hint per chat, the student decides); a checkbox per chat here, because an
+   export brings dozens at once. */
+.sv-im-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.sv-im-body > :last-child { margin-bottom: 24px; }
+.sv-im-body > .sv-im-save:last-child { margin-bottom: 0; }
+.sv-im-card {
+  border: 1px solid var(--neutral-200); background: var(--cream-100); border-radius: var(--radius-lg);
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow);
+}
+.sv-im-card h2, .sv-im-group h2 {
+  margin: 0; font-family: var(--font-serif); font-size: var(--text-base);
+  font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight);
+}
+.sv-im-steps { margin: 0; padding-left: 20px; font-size: var(--text-sm); line-height: 1.6; }
+.sv-im-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sv-im-pick .sv-btn { cursor: pointer; }
+.sv-im-pick .sv-btn.disabled { opacity: 0.55; cursor: default; }
+.sv-im-file { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sv-im-file:focus-visible + label { outline: 2px solid var(--navy-700); outline-offset: 2px; }
+.sv-im-status { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.sv-im-summary {
+  margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--cream-300);
+  font-size: var(--text-sm); line-height: 1.55;
+}
+.sv-im-project { display: flex; flex-direction: column; gap: 5px; max-width: 460px; }
+.sv-im-project select {
+  height: 34px; border: 1px solid var(--neutral-200); border-radius: var(--radius-md);
+  background: var(--cream-100); padding: 0 8px; font: inherit; font-size: 13px; color: var(--navy);
+}
+.sv-im-notes { font-size: var(--text-xs); color: var(--muted-foreground); }
+.sv-im-notes ul { margin: 6px 0 0; padding-left: 18px; }
+.sv-im-group { display: flex; flex-direction: column; gap: 8px; }
+.sv-im-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted-foreground); max-width: 68ch; }
+.sv-im-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sv-im-row {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); background: var(--cream-100);
+}
+.sv-im-row.ticked { border-color: var(--navy); }
+.sv-im-row input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--navy); cursor: pointer; }
+.sv-im-row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.sv-im-row .t { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.sv-im-row .m { font-size: var(--text-xs); color: var(--muted-foreground); }
+.sv-im-row .hint { display: inline-flex; align-items: flex-start; gap: 5px; font-size: var(--text-xs); line-height: 1.45; color: var(--muted-foreground); }
+.sv-im-row .hint svg { flex: none; margin-top: 1px; }
+.sv-im-row .hint.on { color: var(--pg-milestone-fg); }
+.sv-im-row.refused { background: var(--cream-200); }
+.sv-im-row.refused .ico { flex: none; color: var(--amber-700); margin-top: 1px; }
+.sv-im-row.refused .txt { cursor: default; }
+.sv-im-row .why { font-size: 13px; line-height: 1.5; color: var(--amber-700); }
+/* Stays in view while the list scrolls under it (the list has no bottom padding to show through). */
+.sv-im-save {
+  position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 12px 0 16px; background: var(--cream-200); border-top: 1px solid var(--neutral-200);
+  box-shadow: 0 -8px 12px -10px rgba(0, 35, 65, 0.18);
+}
+.sv-im-result {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px;
+  border-radius: var(--radius-md); background: var(--pg-milestone-bg); color: var(--pg-milestone-fg);
+  font-size: var(--text-sm); line-height: 1.55;
+}
+.sv-im-result p { margin: 0; flex: 1 1 320px; }
