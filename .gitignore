@@ -21,3 +21,7 @@ tsconfig.tsbuildinfo
 
 # Supabase CLI cache
 supabase/.temp/
+
+# Trace eval loop output and its dev server's build folder
+.trace-eval
+.next-trace
