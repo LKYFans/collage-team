@@ -1,0 +1,319 @@
+// The Trace demo, as SQL for a LOCAL Supabase: the design's MG486 course (Team
+// Alpha, Team Beta) and a second course (Team Gamma) that MG486's teaching team
+// must not be able to open. Generated from src/trace/fixture.ts, the same demo
+// the screens and their tests use, so the two can't drift apart.
+//
+//   node scripts/trace-seed.ts            rewrite supabase/seed/trace_demo.sql
+//   node scripts/trace-seed.ts --apply    rewrite it, then run it on the local database
+//
+// The SQL is re-runnable: it deletes the demo courses (everything else hangs
+// off them) and builds them again, and creates or resets the @trace.test
+// accounts. It touches nothing else. --apply refuses any database that isn't on
+// this machine.
+//
+// Sign in with <id>@trace.test and the password trace-demo, where <id> is a
+// fixture person: ba (Bilal A., Team Alpha), ml, so, jt (Team Beta), rk (Team
+// Gamma, another course), staff1 (MG486's teaching team), staff2 (the other
+// course's). Local only: these accounts never exist anywhere else.
+//
+// How the fixture maps onto 0064:
+//   - a fixture milestone is per team; in the database a course has one set of
+//     milestones and each team has its own progress on them. MG486's come from
+//     Team Alpha's. A done milestone's line is the teaching team's note on it,
+//     an open one's is what it asks for.
+//   - a registered claim is the team's submission (handed in by the student
+//     the fixture signs in as); other done milestones are the teaching team's
+//     mark.
+//   - an excluded chat is captured undecided and then excluded by its author,
+//     through decide_progress_chat, which deletes it: it leaves no rows.
+//   - a redacted message is recorded with its text and then redacted, so its
+//     fingerprint is of what was captured. A redacted source has no text left.
+//   - a team's last scan is a capture that found nothing new, on its newest chat.
+//   - insights come from the assistant layer: none in the database.
+
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { RawStore } from "../src/trace/fixture";
+
+// Node runs this file as it is, and Node loads a .ts module only by its full file
+// name, which the repo's TypeScript settings don't allow in an import line. So
+// the fixture is loaded by URL; its type still comes from the module itself.
+const { fixtureStore }: typeof import("../src/trace/fixture") = await import(
+  new URL("../src/trace/fixture.ts", import.meta.url).href
+);
+
+export const SEED_PATH = "supabase/seed/trace_demo.sql";
+export const SEED_PASSWORD = "trace-demo";
+export const SEED_EMAIL_DOMAIN = "trace.test";
+
+/** Full names: the screens show "Bilal A." / "BA", worked out from these. */
+export const FULL_NAMES: Record<string, string> = {
+  ba: "Bilal Ahmed",
+  ml: "Mei Lin",
+  so: "Sam Okafor",
+  jt: "Jo Taylor",
+  rk: "Ravi Kumar",
+};
+
+/** The fixture person who hands in a team's claim: the student the demo signs in as, where on the team. */
+const CLAIM_BY = "ba";
+
+/** A stable UUID for a fixture id, so tests and links can name rows. */
+export function seedId(kind: string, key: string): string {
+  const h = createHash("md5").update(`trace-demo:${kind}:${key}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+export const emailOf = (personId: string) => `${personId}@${SEED_EMAIL_DOMAIN}`;
+
+const q = (v: string | null | undefined): string => (v === null || v === undefined ? "null" : `'${v.replace(/'/g, "''")}'`);
+
+interface Staff {
+  id: string;
+  name: string;
+  courseIds: string[];
+}
+
+/** The fixture's staff, plus an owner for every course nobody in it teaches (staff2, staff3, …). */
+export function seedStaff(store: RawStore): Staff[] {
+  const staff: Staff[] = store.staff.map((s) => ({ id: s.id, name: s.name, courseIds: [...s.courseIds] }));
+  for (const c of store.courses) {
+    if (!staff.some((s) => s.courseIds.includes(c.id))) {
+      staff.push({ id: `staff${staff.length + 1}`, name: `${c.code} teaching team`, courseIds: [c.id] });
+    }
+  }
+  return staff;
+}
+
+export function seedSql(store: RawStore = fixtureStore()): string {
+  const out: string[] = [];
+  const line = (s: string) => out.push(s);
+  const staff = seedStaff(store);
+  const students = store.teams.flatMap((t) => t.members.map((p, i) => ({ ...p, teamId: t.id, courseId: t.courseId, position: i + 1 })));
+  const user = (personId: string) => seedId("user", personId);
+  const student = (personId: string) => seedId("student", personId);
+  const as = (personId: string) =>
+    `select set_config('request.jwt.claims', ${q(JSON.stringify({ sub: user(personId), role: "authenticated" }))}, true);\nset local role authenticated;`;
+
+  line("-- GENERATED by scripts/trace-seed.ts from src/trace/fixture.ts. Do not edit: change the");
+  line("-- fixture and run `node scripts/trace-seed.ts`.");
+  line("--");
+  line("-- The Trace demo for a LOCAL Supabase only (scripts/local-db.sh, then");
+  line("-- `node scripts/trace-seed.ts --apply`). Re-runnable: it replaces the demo");
+  line(`-- courses and the @${SEED_EMAIL_DOMAIN} accounts and touches nothing else.`);
+  line(`-- Sign in as <id>@${SEED_EMAIL_DOMAIN} with the password ${SEED_PASSWORD}.`);
+  line("");
+  line("\\set ON_ERROR_STOP 1");
+  line("begin;");
+  line("");
+  line("-- Start again: the demo courses (everything hangs off them). Accounts are kept,");
+  line("-- so anyone signed in stays signed in, and their password is reset.");
+  line(`delete from courses where id in (${store.courses.map((c) => q(seedId("course", c.id))).join(", ")});`);
+  line("");
+
+  line("-- Accounts (email + password, confirmed).");
+  const people = [...students.map((s) => s.id), ...staff.map((s) => s.id)];
+  for (const id of people) {
+    line(
+      `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)` +
+        ` values ('00000000-0000-0000-0000-000000000000', ${q(user(id))}, 'authenticated', 'authenticated', ${q(emailOf(id))},` +
+        ` extensions.crypt(${q(SEED_PASSWORD)}, extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '')` +
+        ` on conflict (id) do update set email = excluded.email, encrypted_password = excluded.encrypted_password, email_confirmed_at = excluded.email_confirmed_at;`,
+    );
+    line(
+      `insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)` +
+        ` values (${q(seedId("identity", id))}, ${q(user(id))}, ${q(user(id))}, ${q(JSON.stringify({ sub: user(id), email: emailOf(id), email_verified: true }))}, 'email', now(), now(), now())` +
+        ` on conflict (id) do nothing;`,
+    );
+  }
+  line("");
+
+  line("-- Courses, rosters, teams.");
+  for (const c of store.courses) {
+    const owner = staff.find((s) => s.courseIds.includes(c.id))!;
+    line(`insert into courses (id, name, code, owner_id) values (${q(seedId("course", c.id))}, ${q(c.title)}, ${q(c.code)}, ${q(user(owner.id))});`);
+    for (const tf of staff.filter((s) => s !== owner && s.courseIds.includes(c.id))) {
+      line(`insert into course_tfs (course_id, name, email, user_id) values (${q(seedId("course", c.id))}, ${q(tf.name)}, ${q(emailOf(tf.id))}, ${q(user(tf.id))});`);
+    }
+    line(`insert into team_sets (id, course_id, name) values (${q(seedId("team_set", c.id))}, ${q(seedId("course", c.id))}, 'Project teams');`);
+    line(`update courses set current_team_set_id = ${q(seedId("team_set", c.id))} where id = ${q(seedId("course", c.id))};`);
+    const share = c.targets?.ownEvidenceShare;
+    line(
+      `insert into progress_terms (course_id, week1_starts_on, own_evidence_share) values (${q(seedId("course", c.id))}, ${q(c.weekOneMonday)}, ${share === undefined ? "null" : String(share)});`,
+    );
+  }
+  for (const s of students) {
+    const full = FULL_NAMES[s.id];
+    if (!full) throw new Error(`No full name for fixture person ${s.id}: add one to FULL_NAMES.`);
+    line(
+      `insert into students (id, course_id, name, email, user_id, position, avatar_tint) values (${q(student(s.id))}, ${q(seedId("course", s.courseId))},` +
+        ` ${q(full)}, ${q(emailOf(s.id))}, ${q(user(s.id))}, ${s.position}, ${q(s.tint ?? null)});`,
+    );
+  }
+  store.teams.forEach((t, i) => {
+    line(`insert into teams (id, team_set_id, name, position) values (${q(seedId("team", t.id))}, ${q(seedId("team_set", t.courseId))}, ${q(t.name)}, ${i});`);
+    for (const p of t.members) line(`insert into team_members (team_id, student_id) values (${q(seedId("team", t.id))}, ${q(student(p.id))});`);
+    line(`insert into progress_projects (team_id, title) values (${q(seedId("team", t.id))}, ${q(t.project)});`);
+  });
+  line("");
+
+  // A course's milestones: from its first team that has any.
+  line("-- Each course's milestones (from its first team in the fixture that has some).");
+  const courseOfTeam = (teamId: string) => store.teams.find((t) => t.id === teamId)!.courseId;
+  const milestoneSource = new Map<string, string>();
+  for (const t of store.teams) {
+    if (!milestoneSource.has(t.courseId) && store.milestones.some((m) => m.teamId === t.id)) milestoneSource.set(t.courseId, t.id);
+  }
+  const courseMilestones = store.milestones.filter((m) => milestoneSource.get(courseOfTeam(m.teamId)) === m.teamId);
+  courseMilestones.forEach((m, i) => {
+    const asks = m.doneAt ? "" : (m.summary ?? "");
+    line(
+      `insert into progress_milestones (id, course_id, deliverable, title, asks, due_at, position) values (${q(seedId("milestone", m.id))},` +
+        ` ${q(seedId("course", courseOfTeam(m.teamId)))}, ${q(m.deliverable)}, ${q(m.title)}, ${q(asks)}, ${q(m.due ?? null)}, ${i});`,
+    );
+  });
+  /** A team's milestone in the database: the course's one with the same deliverable and title. */
+  const dbMilestone = (m: RawStore["milestones"][number]) =>
+    courseMilestones.find((x) => courseOfTeam(x.teamId) === courseOfTeam(m.teamId) && x.deliverable === m.deliverable && x.title === m.title);
+  line("");
+
+  line("-- Sources and own evidence.");
+  for (const s of store.sources) {
+    const recorded = s.redacted ? null : s.kind === "evidence" ? (s.title ?? "") : (s.record?.recorded ?? "");
+    line(
+      `insert into progress_sources (id, team_id, kind, recorded, doi, url, note, short, summary, file_name, file_sha256, added_by, added_at, redacted_at, redacted_by) values (` +
+        `${q(seedId("source", s.id))}, ${q(seedId("team", s.teamId))}, ${q(s.kind)}, ${q(recorded)},` +
+        ` ${q(s.redacted ? null : (s.record?.doi ?? null))}, ${q(s.redacted ? null : (s.record?.url ?? null))}, ${q(s.redacted ? null : (s.record?.note ?? null))},` +
+        ` ${q(s.redacted || s.kind === "source" ? null : (s.short ?? null))}, ${q(s.redacted || s.kind === "source" ? null : (s.summary ?? null))},` +
+        ` ${q(s.redacted ? null : (s.fileName ?? null))}, ${q(s.redacted ? null : (s.sha256 ?? null))}, ${q(student(s.byId))}, ${q(s.at)},` +
+        ` ${s.redacted ? `${q(s.at)}::timestamptz + interval '1 day'` : "null"}, ${s.redacted ? q(user(s.byId)) : "null"});`,
+    );
+  }
+  line("");
+
+  line("-- Chats: captured undecided; the author includes or excludes each.");
+  const allIds = (c: RawStore["chats"][number]) => c.parts.flatMap((p) => p.messages);
+  for (const c of store.chats) {
+    const first = allIds(c)[0]?.at ?? c.parts[0]?.capturedAt;
+    line(
+      `insert into progress_chats (id, team_id, student_id, claude_conversation_id, title, short, summary, claude_url, decision, started_at) values (` +
+        `${q(seedId("chat", c.id))}, ${q(seedId("team", c.teamId))}, ${q(student(c.authorId))}, ${q(c.id)}, ${q(c.title)}, ${q(c.short ?? null)},` +
+        ` ${q(c.summary ?? null)}, ${q(c.claudeUrl ?? null)}, 'undecided', ${q(first)});`,
+    );
+    let position = 0;
+    c.parts.forEach((p, i) => {
+      const up = seedId("upload", `${c.id}:${i}`);
+      line(`insert into progress_uploads (id, chat_id, captured_at, via) values (${q(up)}, ${q(seedId("chat", c.id))}, ${q(p.capturedAt)}, ${q(p.via)});`);
+      for (const m of p.messages) {
+        line(
+          `insert into progress_messages (id, chat_id, upload_id, position, role, sent_at, body) values (${q(seedId("message", m.id))}, ${q(seedId("chat", c.id))},` +
+            ` ${q(up)}, ${position++}, ${q(m.role)}, ${q(m.at)}, ${q(m.text)});`,
+        );
+      }
+    });
+    for (const sid of c.sourceIds) {
+      if (store.sources.some((s) => s.id === sid && s.teamId === c.teamId)) {
+        line(`insert into progress_chat_sources (chat_id, source_id) values (${q(seedId("chat", c.id))}, ${q(seedId("source", sid))});`);
+      }
+    }
+  }
+  line("");
+
+  line("-- Each team's last scan: a capture that found nothing new, on its newest included chat.");
+  for (const t of store.teams) {
+    const at = store.lastScanAt[t.id];
+    if (!at) continue;
+    const newest = store.chats
+      .filter((c) => c.teamId === t.id && c.decision === "include")
+      .sort((a, b) => Date.parse(b.parts[b.parts.length - 1]?.capturedAt ?? "") - Date.parse(a.parts[a.parts.length - 1]?.capturedAt ?? ""))[0];
+    if (!newest) continue;
+    line(`insert into progress_uploads (id, chat_id, captured_at, via) values (${q(seedId("upload", `${newest.id}:scan`))}, ${q(seedId("chat", newest.id))}, ${q(at)}, 'capture_extension');`);
+  }
+  line("");
+
+  line("-- What each team's milestones built on, and how far each team got.");
+  for (const m of store.milestones) {
+    const dbm = dbMilestone(m);
+    if (!dbm) continue;
+    for (const r of m.related) {
+      const isChat = store.chats.some((c) => c.id === r && c.teamId === m.teamId);
+      const isSource = store.sources.some((s) => s.id === r && s.teamId === m.teamId);
+      if (!isChat && !isSource) continue;
+      line(
+        `insert into progress_milestone_links (milestone_id, team_id, chat_id, source_id) values (${q(seedId("milestone", dbm.id))}, ${q(seedId("team", m.teamId))},` +
+          ` ${isChat ? q(seedId("chat", r)) : "null"}, ${isSource ? q(seedId("source", r)) : "null"});`,
+      );
+    }
+    if (!m.doneAt) continue;
+    const team = store.teams.find((t) => t.id === m.teamId)!;
+    const owner = staff.find((s) => s.courseIds.includes(team.courseId))!;
+    const note = m.summary ?? "";
+    if (m.claim) {
+      const by = team.members.some((p) => p.id === CLAIM_BY) ? CLAIM_BY : team.members[0].id;
+      const sub = seedId("submission", `${m.id}:${m.teamId}`);
+      line(
+        `insert into progress_submissions (id, milestone_id, team_id, body, submitted_by, submitted_at) values (${q(sub)}, ${q(seedId("milestone", dbm.id))},` +
+          ` ${q(seedId("team", m.teamId))}, ${q(m.claim)}, ${q(user(by))}, ${q(m.doneAt)});`,
+      );
+      line(
+        `insert into progress_marks (milestone_id, team_id, note, submission_id, decision, decided_by, decided_at) values (${q(seedId("milestone", dbm.id))},` +
+          ` ${q(seedId("team", m.teamId))}, ${q(note)}, ${q(sub)}, 'received', ${q(user(owner.id))}, ${q(m.doneAt)});`,
+      );
+    } else {
+      line(
+        `insert into progress_marks (milestone_id, team_id, done_at, note, decision, decided_by, decided_at) values (${q(seedId("milestone", dbm.id))},` +
+          ` ${q(seedId("team", m.teamId))}, ${q(m.doneAt)}, ${q(note)}, 'received', ${q(user(owner.id))}, ${q(m.doneAt)});`,
+      );
+    }
+  }
+  line("");
+
+  line("-- Each student decides on their captured chats, and redacts what they took back.");
+  for (const c of store.chats) {
+    if (c.decision === "undecided") continue;
+    line(as(c.authorId));
+    line(`select decide_progress_chat(${q(seedId("chat", c.id))}, ${c.decision === "include"});`);
+    line("reset role;");
+    const redacted = c.parts.flatMap((p) => p.messages).filter((m) => m.redactedAt);
+    for (const m of redacted) {
+      // As the author would (redact_progress_message), but at the fixture's time.
+      line(
+        `update progress_messages set body = null, redacted_at = ${q(m.redactedAt)}, redacted_by = ${q(user(c.authorId))} where id = ${q(seedId("message", m.id))};`,
+      );
+    }
+  }
+  line("select set_config('request.jwt.claims', '', true);");
+  line("");
+  line("commit;");
+  return out.join("\n") + "\n";
+}
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function isLocal(url: string): boolean {
+  try {
+    return ["127.0.0.1", "localhost"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function main(argv: string[]): void {
+  const path = join(root, SEED_PATH);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, seedSql());
+  console.log(`Wrote ${SEED_PATH}.`);
+  if (!argv.includes("--apply")) return;
+  const dbUrl = process.env.TRACE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  if (!isLocal(dbUrl)) {
+    console.error("Refused: the demo seed only ever runs on a database on this machine (127.0.0.1 or localhost).");
+    process.exit(1);
+  }
+  execFileSync("psql", [dbUrl, "-q", "-v", "ON_ERROR_STOP=1", "-f", path], { stdio: ["ignore", "ignore", "inherit"] });
+  console.log(`Seeded the Trace demo. Sign in as ba@${SEED_EMAIL_DOMAIN} (password ${SEED_PASSWORD}).`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

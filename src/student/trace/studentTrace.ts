@@ -1,0 +1,22 @@
+// What the student app hands the Trace screens: the signed-in student's
+// TraceData and the assistant. Behind isTraceEnabled() (NEXT_PUBLIC_TRACE_DEV=1).
+//
+// In fixture mode (NEXT_PUBLIC_TRACE_DATA unset) every student sees the demo
+// team as Bilal A.: a dev copy with no database tables to read.
+
+import { FIXTURE_STUDENT, getTraceData, traceDataMode, type TraceAssistant, type TraceData } from "@/trace";
+import { createOfflineAssistant } from "./assistant";
+
+const cache = new Map<string, { data: TraceData; assistant: TraceAssistant }>();
+
+/** One adapter per enrolment (roster id), kept for the session so it resolves who you are once. */
+export function studentTrace(studentId: string): { data: TraceData; assistant: TraceAssistant } {
+  const key = `${traceDataMode()}:${studentId}`;
+  let t = cache.get(key);
+  if (!t) {
+    const as = traceDataMode() === "fixture" ? FIXTURE_STUDENT : { role: "student" as const, personId: studentId };
+    t = { data: getTraceData(as), assistant: createOfflineAssistant() };
+    cache.set(key, t);
+  }
+  return t;
+}
