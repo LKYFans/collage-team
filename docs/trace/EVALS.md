@@ -33,7 +33,8 @@ which must still be local; a hosted URL is refused) and then:
   as a failure. This is the repo's existing SQL test style; add a prefix to the
   check's `sql` list in `scripts/trace-eval.mjs` when a later migration adds
   Trace tables.
-- passes the local API URL and keys to Vitest. Database suites guard
+- runs Vitest's test files one at a time (each database suite reseeds the
+  same database), and passes it the local API URL and keys. Database suites guard
   themselves with `describe.skipIf(!localTraceDb())` from
   `src/trace/testing/localDb.ts`, which also refuses anything not on
   127.0.0.1/localhost.
@@ -53,7 +54,7 @@ vouch for them.
 | A2 | Reference list vs collage-trace's 17 hand-checked APA 7 / Harvard references: reference text, in-text citation, and the gaps it flags (it must never invent a missing part) | 100% | synced; fix in collage-trace |
 | A2-sync | Engine files are byte-identical to the synced copy | 100% | orchestrator |
 | A3 | Weeks, checkpoint status, grouping, labels, capture markers | 100% | anyone touching `model.ts` |
-| A4 | Assistant: on a fixed case set (port collage-trace's `evals/student/cases.jsonl`), every answer passes `groundingProblems()` (every ref is a visible, unredacted entry; no forbidden text) for the offline fallback and for the model. With a key, also collage-trace's LLM judge (specific, actionable, accurate, honest, concise) at its thresholds. Tag tests `[A4]`. | 100% grounded | student session |
+| A4 | Assistant: on collage-trace's case set (synced to `src/trace/engine/__golden__/assistant.cases.jsonl`), every answer passes `groundingProblems()`: every ref is a visible, unredacted entry, no forbidden text, and no author–year citation that isn't a source on the asker's timeline. Soft checks (actionable, admits a gap, length) use `src/trace/testing/grading.ts`, which wraps collage-trace's synced `quality.ts`, so what is measured here is what collage-trace measures. This applies to the offline fallback and to the model; with a key, also collage-trace's LLM judge. Tag tests `[A4]`. | 100% grounded | student session |
 | A5 | Database rules on the local DB, as real signed-in users: a student on team B reads zero rows of team A; redacted message bodies are NULL in the table; an excluded chat has no rows at all; staff of another course read nothing. SQL tests in `supabase/tests/0064_*.sql`, or Vitest tests tagged `[A5]`. | 100% | student session (staff rules: faculty) |
 
 Planned, as features arrive: readings extracted from the syllabus vs a hand

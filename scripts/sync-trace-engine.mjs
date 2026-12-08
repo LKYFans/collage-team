@@ -22,6 +22,10 @@ import { fileURLToPath } from "node:url";
 const FILES = [
   ["web/lib/progress/bibliography.ts", "bibliography.ts"],
   ["evals/student/bibliography.golden.jsonl", "__golden__/bibliography.golden.jsonl"],
+  // The assistant's answer checks and the case set they grade (A4): what is
+  // measured here is what collage-trace measures.
+  ["web/lib/progress/quality.ts", "quality.ts"],
+  ["evals/student/cases.jsonl", "__golden__/assistant.cases.jsonl"],
 ];
 
 const src = process.argv[2];

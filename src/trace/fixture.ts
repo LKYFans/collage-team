@@ -105,7 +105,7 @@ const m = (id: string, role: "student" | "claude", at: string, text: string, red
 export function fixtureStore(): RawStore {
   return {
     courses: [
-      { id: "mg486", code: "MG486", title: "Digital Innovation: Strategy in the Age of AI", weekOneMonday: "2027-01-11" },
+      { id: "mg486", code: "MG486", title: "Digital Innovation: Strategy in the Age of AI", weekOneMonday: "2027-01-11", targets: { ownEvidenceShare: 0.25 } },
       { id: "other", code: "MG401", title: "Another course", weekOneMonday: "2027-01-11" },
     ],
     teams: [
@@ -215,7 +215,7 @@ export function fixtureStore(): RawStore {
       { teamId: "alpha", entryId: "c2", text: "You drafted three definitions and never picked one." },
       { teamId: "alpha", entryId: "m1", text: "Specific and clear. Nothing yet supports 2028." },
       { teamId: "alpha", entryId: "m2", text: "Add a source on how buyers react to outcome pricing." },
-      { teamId: "alpha", entryId: "c3", text: "Your capture argument. Jacobides et al. (2018) would strengthen it." },
+      { teamId: "alpha", entryId: "c3", text: "Your capture argument. A source on platform ecosystems would strengthen it." },
       { teamId: "alpha", entryId: "e1", text: "Your only own evidence. A second interview would help." },
       { teamId: "alpha", entryId: "c4", text: "Coherent. The 2028 cut-off is the weakest branch." },
       { teamId: "alpha", entryId: "m3", text: "On time, but missing the week 6 counter-argument." },

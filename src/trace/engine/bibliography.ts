@@ -1,4 +1,4 @@
-// SYNCED from calebynhan/collage-trace@5ebe76d1bee9:web/lib/progress/bibliography.ts
+// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/progress/bibliography.ts
 // Do not edit here. Change it in collage-trace, pass its evals, then run
 // scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
 // A reference list from the team's dossier, in APA 7 or Harvard (Cite Them
