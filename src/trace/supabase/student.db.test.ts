@@ -44,13 +44,13 @@ const readsAs = (c: SupabaseClient) => createSupabaseStudentReads({ client: () =
 const fixtureAs = (personId: string) => createFixtureTraceData({ role: "student", personId });
 
 /** An entry as a person reads it, with ids replaced by what they point at, so the fixture and the database compare. */
-function readable(v: StudentProgressView, e: TimelineEntry, opts: { milestoneAuthor: boolean }) {
+function readable(v: StudentProgressView, e: TimelineEntry) {
   const label = new Map(v.entries.map((x) => [x.id, `${x.kind}:${x.title || "(redacted)"}`]));
   const name = (pid?: string) => v.team.members.find((m) => m.id === pid)?.name;
   const { id: _id, related, byId, ...rest } = e;
   const out: Record<string, unknown> = { ...rest, related: related.map((r) => label.get(r)).sort() };
   if (e.kind === "chat") delete out.chatId;
-  if (e.kind !== "milestone" || opts.milestoneAuthor) out.by = name(byId);
+  out.by = name(byId);
   return out;
 }
 
@@ -75,9 +75,7 @@ describe.skipIf(!db)("Trace student half: supabase", () => {
     for (const who of ["ba", "ml"]) {
       const fx = await fixtureAs(who).studentProgress();
       const dbv = await readsAs(as[who]).studentProgress();
-      expect(dbv.entries.map((e) => readable(dbv, e, { milestoneAuthor: false }))).toEqual(
-        fx.entries.map((e) => readable(fx, e, { milestoneAuthor: false })),
-      );
+      expect(dbv.entries.map((e) => readable(dbv, e))).toEqual(fx.entries.map((e) => readable(fx, e)));
       expect({ ...dbv.course, id: "" }).toEqual({ ...fx.course, id: "" });
       expect(dbv.team.members.map(({ id: _i, ...p }) => p)).toEqual(fx.team.members.map(({ id: _i, ...p }) => p));
       expect([dbv.team.name, dbv.team.project, dbv.me.name]).toEqual([fx.team.name, fx.team.project, fx.me.name]);
