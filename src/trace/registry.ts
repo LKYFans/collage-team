@@ -35,6 +35,7 @@ export const ENTRY_KIND_INFO: Record<EntryKind, EntryKindInfo> = {
  * its own (an individual paper's approval / draft / revision, a weekly memo).
  */
 export const DELIVERABLE_TYPES = [
+  "checkpoint",
   "claim",
   "dossier",
   "artifact_version",
@@ -53,6 +54,8 @@ export interface DeliverableInfo {
 }
 
 export const DELIVERABLE_INFO: Record<DeliverableType, DeliverableInfo> = {
+  /** A milestone the course defined with no more specific type (a row without one maps here). */
+  checkpoint: { label: "Milestone", scope: "team", graded: false },
   claim: { label: "Claim", scope: "team", graded: false },
   dossier: { label: "Dossier", scope: "team", graded: false },
   artifact_version: { label: "Artifact version", scope: "team", graded: false },

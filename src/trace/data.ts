@@ -42,6 +42,29 @@ export interface TraceData {
   staffChat(teamId: string, chatId: string): Promise<ChatThread | null>;
 }
 
+/** The student half of TraceData. */
+export type StudentTraceReads = Pick<TraceData, "studentProgress" | "studentChats" | "studentChat" | "redactMessage">;
+/** The teaching-team half of TraceData (read-only). */
+export type StaffTraceReads = Pick<TraceData, "staffCourseProgress" | "staffTeamProgress" | "staffTeamChats" | "staffChat">;
+
+/**
+ * One TraceData from two halves, so the student and staff sides of an adapter
+ * can be written (and owned) separately: src/trace/supabase/student.ts and
+ * src/trace/supabase/staff.ts.
+ */
+export function composeTraceData(student: StudentTraceReads, staff: StaffTraceReads): TraceData {
+  return {
+    studentProgress: () => student.studentProgress(),
+    studentChats: () => student.studentChats(),
+    studentChat: (chatId) => student.studentChat(chatId),
+    redactMessage: (chatId, messageId) => student.redactMessage(chatId, messageId),
+    staffCourseProgress: (courseId) => staff.staffCourseProgress(courseId),
+    staffTeamProgress: (teamId) => staff.staffTeamProgress(teamId),
+    staffTeamChats: (teamId) => staff.staffTeamChats(teamId),
+    staffChat: (teamId, chatId) => staff.staffChat(teamId, chatId),
+  };
+}
+
 /** The Progress assistant. Separate from TraceData so the AI layer can be swapped or switched off. */
 export interface TraceAssistant {
   /** Answers about what the asker can see. Every ref in the reply must resolve to a visible entry. */

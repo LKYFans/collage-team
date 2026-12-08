@@ -84,9 +84,9 @@ export interface RawStore {
 }
 
 const P = {
-  ba: { id: "ba", name: "Bilal A.", initials: "BA" },
-  ml: { id: "ml", name: "Mei L.", initials: "ML" },
-  so: { id: "so", name: "Sam O.", initials: "SO" },
+  ba: { id: "ba", name: "Bilal A.", initials: "BA", tint: "#1f66a3" },
+  ml: { id: "ml", name: "Mei L.", initials: "ML", tint: "#0e7c57" },
+  so: { id: "so", name: "Sam O.", initials: "SO", tint: "#b45309" },
   jt: { id: "jt", name: "Jo T.", initials: "JT" },
   rk: { id: "rk", name: "Ravi K.", initials: "RK" },
 } satisfies Record<string, Person>;
