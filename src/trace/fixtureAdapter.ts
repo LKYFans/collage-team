@@ -2,6 +2,7 @@
 // database must (who sees what, redaction, exclusion), so it doubles as the
 // reference implementation the Supabase adapter is checked against.
 
+import { sourceShortName, sourceTitle } from "./bibliography";
 import { TraceAccessError, type TraceData } from "./data";
 import { type RawChat, type RawSource, type RawStore, FIXTURE_NOW, fixtureStore } from "./fixture";
 import { checkpointStatus, sortEntries, weekOf } from "./model";
@@ -11,7 +12,6 @@ import type {
   Course,
   Insight,
   MilestoneMark,
-  SourceRecord,
   StaffTeamSummary,
   Team,
   TimelineEntry,
@@ -22,12 +22,6 @@ export type TraceIdentity = { role: "student"; personId: string } | { role: "sta
 export interface FixtureOptions {
   now?: string;
   store?: RawStore;
-}
-
-export function shortName(s: Pick<SourceRecord, "authors" | "year">): string {
-  const sn = s.authors.map((a) => a.split(",")[0]);
-  const who = sn.length === 1 ? sn[0] : sn.length === 2 ? `${sn[0]} & ${sn[1]}` : `${sn[0]} et al.`;
-  return `${who} (${s.year})`;
 }
 
 export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions = {}): TraceData {
@@ -102,7 +96,7 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
       return { ...base, kind: "evidence", title: s.title ?? "", short: s.short, summary: s.summary, redacted: false, fileName: s.fileName, sha256: s.sha256 };
     }
     const r = s.record!;
-    return { ...base, kind: "source", title: `${shortName(r)}. ${r.title}`, short: shortName(r), redacted: false, source: r };
+    return { ...base, kind: "source", title: sourceTitle(r), short: sourceShortName(r), redacted: false, source: r };
   }
 
   function insightsFor(teamId: string, entries: TimelineEntry[]): Insight[] {

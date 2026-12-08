@@ -45,19 +45,18 @@ export interface Team {
   members: Person[];
 }
 
-/** A published or web source, as stored. Formatting (APA, Harvard) is the engine's job, not the screen's. */
+/**
+ * A source as the student recorded it. Free text on purpose (as in
+ * collage-trace): the engine (engine/bibliography.ts) parses it into APA 7 or
+ * Harvard and names any part that is missing instead of guessing it. Screens
+ * format with `traceBibliography()`, never by hand.
+ */
 export interface SourceRecord {
-  authors: string[];
-  year: number;
-  title: string;
-  venue?: string;
-  volume?: string;
-  issue?: string;
-  pages?: string;
-  /** Publisher for a web source ("Anthropic"). */
-  web?: string;
-  url?: string;
+  /** "Goldfarb & Tucker (2019). Digital economics. Journal of Economic Literature 57(1), 3–43." */
+  recorded: string;
   doi?: string;
+  url?: string;
+  note?: string;
 }
 
 interface EntryBase {
