@@ -20,18 +20,41 @@ change → npm run eval:trace → scoreboard (paste into PR) → CI runs it agai
 - `-- --strict` turns "not yet" into a failure. Use it before `trace-dev` is
   ever proposed for `main`.
 - In a cloud session, set `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+- `-- --no-db` skips the database checks.
+
+### Database checks (A1-db, A5)
+
+They run only against a **local** Supabase (`scripts/local-db.sh`, then the
+seed). The eval finds it on `127.0.0.1:54322` (override with `TRACE_DB_URL`,
+which must still be local; a hosted URL is refused) and then:
+
+- runs every `supabase/tests/0064_*.sql` file with psql. Each
+  `raise notice 'ok    …'` counts as an A5 test, and a `FAIL` aborts that file
+  as a failure. This is the repo's existing SQL test style; add a prefix to the
+  check's `sql` list in `scripts/trace-eval.mjs` when a later migration adds
+  Trace tables.
+- passes the local API URL and keys to Vitest. Database suites guard
+  themselves with `describe.skipIf(!localTraceDb())` from
+  `src/trace/testing/localDb.ts`, which also refuses anything not on
+  127.0.0.1/localhost.
+
+With no local database (CI, a fresh session) these checks show as "skipped"
+and are never counted as worse than the baseline. So record them in the
+baseline from a local run (`--update-baseline` keeps the recorded result when a
+later run skips them), and paste the local scoreboard into the PR: CI can't
+vouch for them.
 
 ## Accuracy: is what we show true and allowed?
 
 | ID | Check | Threshold | Owner |
 |---|---|---|---|
 | A1 | Contract suite on the fixture adapter: excluded and undecided chats never appear; redacted text never appears in any view; every link resolves; weeks and milestone status are right; counts in the overview match the team's views; students can't redact others' messages; staff see only courses they teach; roles stay separate | 100% | orchestrator (done) |
-| A1-db | The same suite on the dev-database adapter, against a seeded local Supabase | 100% before the adapter merges | student session (staff methods: faculty) |
+| A1-db | The same suite on the dev-database adapter (both halves composed), against a seeded local Supabase. Suite named `TraceData contract: supabase`, guarded by `localTraceDb()`. | 100% before the adapter merges | student session (staff methods: faculty) |
 | A2 | Reference list vs collage-trace's 17 hand-checked APA 7 / Harvard references: reference text, in-text citation, and the gaps it flags (it must never invent a missing part) | 100% | synced; fix in collage-trace |
 | A2-sync | Engine files are byte-identical to the synced copy | 100% | orchestrator |
 | A3 | Weeks, checkpoint status, grouping, labels, capture markers | 100% | anyone touching `model.ts` |
 | A4 | Assistant: on a fixed case set (port collage-trace's `evals/student/cases.jsonl`), every answer passes `groundingProblems()` (every ref is a visible, unredacted entry; no forbidden text) for the offline fallback and for the model. With a key, also collage-trace's LLM judge (specific, actionable, accurate, honest, concise) at its thresholds. Tag tests `[A4]`. | 100% grounded | student session |
-| A5 | Database rules on the local DB, as real signed-in users: a student on team B reads zero rows of team A; redacted message bodies are NULL in the table; an excluded chat has no rows at all; staff of another course read nothing. Tag tests `[A5]`. | 100% | student session |
+| A5 | Database rules on the local DB, as real signed-in users: a student on team B reads zero rows of team A; redacted message bodies are NULL in the table; an excluded chat has no rows at all; staff of another course read nothing. SQL tests in `supabase/tests/0064_*.sql`, or Vitest tests tagged `[A5]`. | 100% | student session (staff rules: faculty) |
 
 Planned, as features arrive: readings extracted from the syllabus vs a hand
 list (precision and recall ≥ 0.95); panel question ↔ answer matching; capture

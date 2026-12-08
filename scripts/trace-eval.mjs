@@ -3,6 +3,7 @@
 //
 //   npm run eval:trace                      everything (unit + contract + journeys)
 //   npm run eval:trace -- --no-e2e          skip the Playwright journeys
+//   npm run eval:trace -- --no-db           skip the database checks (A1-db, A5)
 //   npm run eval:trace -- --strict          a required check that doesn't exist yet fails
 //   npm run eval:trace -- --update-baseline accept today's results as the new floor
 //
@@ -15,8 +16,14 @@
 //   - more serious accessibility violations than the baseline,
 //   - a journey takes more actions than in the baseline.
 // A required check nobody has written yet shows as "not yet" (fails with --strict).
+//
+// Database checks (db: true) run only against a LOCAL Supabase
+// (scripts/local-db.sh): SQL tests in supabase/tests via psql, and Vitest
+// suites that skip themselves unless src/trace/testing/localDb.ts finds one.
+// With no local database (CI, a fresh session) they show as "skipped", never
+// as a regression. A hosted database is refused, whatever the environment says.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,17 +35,19 @@ const args = new Set(process.argv.slice(2));
 /**
  * Every check, in the order of docs/trace/EVALS.md. `file` matches a test file
  * path; `tag` matches "[ID]" in a test's or journey's title; `prefix` matches a
- * test's full name. `owner` is who writes it if it doesn't exist yet.
+ * test's full name. `owner` is who writes it if it doesn't exist yet. `db`
+ * marks a check that needs the local database; `sql` lists file-name prefixes
+ * in supabase/tests whose psql "ok" notices count as that check's tests.
  */
 const CHECKS = [
   { id: "A1", area: "accuracy", label: "Contract: fixture adapter (visibility, redaction, links, roles)", prefix: "TraceData contract: fixture" },
-  { id: "A1-db", area: "accuracy", label: "Contract: dev database adapter, on a seeded local database", prefix: "TraceData contract: supabase", owner: "student session" },
+  { id: "A1-db", area: "accuracy", label: "Contract: dev database adapter, on a seeded local database", prefix: "TraceData contract: supabase", owner: "student session", db: true },
   { id: "A2", area: "accuracy", label: "Reference list matches hand-checked APA 7 and Harvard", file: "engine/bibliography.golden.test.ts" },
   { id: "A2-sync", area: "accuracy", label: "Engine is an unedited copy of collage-trace's", file: "engine/manifest.test.ts" },
   { id: "A3", area: "accuracy", label: "Weeks, checkpoint status, grouping, labels", file: "src/trace/model.test.ts" },
   { id: "A3-bib", area: "accuracy", label: "Reference list never shows a redacted source", file: "src/trace/bibliography.test.ts" },
   { id: "A4", area: "accuracy", label: "Assistant: every answer grounded in the asker's timeline", tag: "A4", owner: "student session" },
-  { id: "A5", area: "accuracy", label: "Database rules: team isolation, redaction, exclusion (local DB)", tag: "A5", owner: "student session" },
+  { id: "A5", area: "accuracy", label: "Database rules: team isolation, redaction, exclusion (local DB)", tag: "A5", owner: "student session", db: true, sql: ["0064_"] },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
   { id: "H1", area: "ux", label: "Preview harness loads demo data, accessible", tag: "H1", e2e: true },
@@ -67,14 +76,56 @@ function readJsonl(file) {
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
+// 0. Is there a local database? Only 127.0.0.1/localhost ever counts.
+const isLocal = (url) => {
+  try {
+    return ["127.0.0.1", "localhost"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+const DB_URL = process.env.TRACE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+/** Env for Vitest's database suites (read by src/trace/testing/localDb.ts). */
+let dbEnv = null;
+let dbNote = "";
+if (args.has("--no-db")) dbNote = "not run (--no-db)";
+else if (!isLocal(DB_URL)) dbNote = "refused: TRACE_DB_URL is not a local database";
+else if (spawnSync("psql", [DB_URL, "-tAc", "select 1"], { encoding: "utf8", timeout: 5000 }).stdout?.trim() !== "1")
+  dbNote = "not run (no local database; scripts/local-db.sh starts one)";
+else {
+  const st = spawnSync("npx", ["--yes", "supabase@2", "--workdir", ".localdev", "status", "-o", "env"], { cwd: root, encoding: "utf8" });
+  const val = (k) => st.stdout?.match(new RegExp(`^${k}="?([^"\\n]*)"?$`, "m"))?.[1] ?? "";
+  if (st.status === 0 && isLocal(val("API_URL")))
+    dbEnv = { TRACE_TEST_SUPABASE_URL: val("API_URL"), TRACE_TEST_ANON_KEY: val("ANON_KEY"), TRACE_TEST_SERVICE_KEY: val("SERVICE_ROLE_KEY"), TRACE_TEST_DB_URL: DB_URL };
+  dbNote = dbEnv ? `run on the local database (${DB_URL.replace(/\/\/[^@]*@/, "//")})` : "SQL only (local Supabase API not found)";
+}
+/** SQL tests can run. */
+const dbRan = !dbNote.startsWith("not run") && !dbNote.startsWith("refused");
+/** Vitest database suites can run too. A db check is only judged against the baseline when both can. */
+const dbFull = dbRan && dbEnv !== null;
+
 // 1. Unit + contract tests.
-run("npx", ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`]);
+run("npx", ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`], dbEnv ?? {});
 /** @type {{file: string, title: string, ok: boolean}[]} */
 const results = [];
 if (existsSync(join(OUT, "vitest.json"))) {
   const v = JSON.parse(readFileSync(join(OUT, "vitest.json"), "utf8"));
   for (const f of v.testResults ?? []) {
     for (const a of f.assertionResults ?? []) results.push({ file: f.name, title: a.fullName ?? a.title, ok: a.status === "passed", skipped: a.status === "skipped" || a.status === "pending" });
+  }
+}
+
+// 1b. SQL tests for database rules (psql "ok    label" notices; a failure aborts the file).
+const sqlFiles = (c) =>
+  (c.sql ?? []).flatMap((pre) => (existsSync(join(root, "supabase/tests")) ? readdirSync(join(root, "supabase/tests")).filter((n) => n.startsWith(pre) && n.endsWith(".sql")) : []));
+if (dbRan) {
+  for (const c of CHECKS) {
+    for (const name of sqlFiles(c)) {
+      const r = spawnSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-f", join("supabase/tests", name)], { cwd: root, encoding: "utf8" });
+      const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
+      for (const m of out.matchAll(/NOTICE:\s+ok\s+(.+)$/gm)) results.push({ file: name, title: `[${c.id}] ${m[1].trim()}`, ok: true, skipped: false });
+      if (r.status !== 0) results.push({ file: name, title: `[${c.id}] ${out.match(/FAIL\s+.+$/m)?.[0] ?? `psql exited ${r.status}`}`, ok: false, skipped: false });
+    }
   }
 }
 
@@ -105,7 +156,9 @@ const a11y = readJsonl("a11y.jsonl");
 const journeys = readJsonl("journeys.jsonl");
 const checks = CHECKS.map((c) => {
   const rs = results.filter((r) => matches(c, r) && !r.skipped);
-  const status = c.e2e && !e2eRan && !rs.length ? "skipped" : !rs.length ? "missing" : rs.every((r) => r.ok) ? "pass" : "fail";
+  // Written but waiting on a local database: a skipped Vitest suite, or SQL test files.
+  const dbWaiting = c.db && !dbFull && !rs.length && (results.some((r) => matches(c, r)) || sqlFiles(c).length > 0);
+  const status = (c.e2e && !e2eRan && !rs.length) || dbWaiting ? "skipped" : !rs.length ? "missing" : rs.every((r) => r.ok) ? "pass" : "fail";
   const j = journeys.filter((x) => x.name.startsWith(`${c.id} `) || x.name === c.id);
   return { id: c.id, area: c.area, label: c.label, owner: c.owner ?? "", status, tests: rs.length, failed: rs.filter((r) => !r.ok).map((r) => r.title), actions: j.length ? Math.max(...j.map((x) => x.actions)) : null };
 });
@@ -118,6 +171,7 @@ const regressions = [];
 for (const c of checks) {
   const b = baseline.checks?.[c.id];
   if (!b || c.status === "skipped") continue;
+  if (CHECKS.find((x) => x.id === c.id)?.db && !dbFull && c.status !== "fail") continue;
   if (b.status === "pass" && c.status !== "pass") regressions.push(`${c.id} passed in the baseline, now ${c.status}`);
   if (c.tests < (b.tests ?? 0)) regressions.push(`${c.id} has ${c.tests} tests, baseline ${b.tests} (were tests deleted?)`);
   if (b.actions != null && c.actions != null && c.actions > b.actions) regressions.push(`${c.id} now takes ${c.actions} actions, baseline ${b.actions}`);
@@ -134,6 +188,7 @@ const lines = [
   ...checks.map((c) => `| ${c.id} | ${c.label} | ${icon[c.status]} | ${c.tests} | ${c.actions ?? ""} | ${c.status === "missing" ? c.owner : ""} |`),
   "",
   `Accessibility: ${e2eRan ? `${metrics.a11ySerious} serious problems across ${metrics.screensChecked} screens` : "not run"}.`,
+  `Database checks: ${dbNote}.`,
   regressions.length ? `\n**Worse than baseline:**\n${regressions.map((r) => `- ${r}`).join("\n")}` : "No regressions against evals/trace/baseline.json.",
 ];
 for (const c of checks.filter((x) => x.failed.length)) lines.push(`\n**${c.id} failures:**\n${c.failed.map((t) => `- ${t}`).join("\n")}`);
