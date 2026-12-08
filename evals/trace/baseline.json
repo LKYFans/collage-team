@@ -33,6 +33,18 @@
       "status": "pass",
       "tests": 162
     },
+    "A6": {
+      "status": "pass",
+      "tests": 19
+    },
+    "A6-db": {
+      "status": "missing",
+      "tests": 0
+    },
+    "A6-export": {
+      "status": "pass",
+      "tests": 3
+    },
     "U1": {
       "status": "pass",
       "tests": 4

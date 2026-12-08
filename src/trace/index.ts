@@ -7,8 +7,10 @@
 // docs/trace/ORCHESTRATION.md). Until a half exists, that half serves the
 // fixture, so the other side's screens keep working.
 
+import { CaptureError, type StudentCapture } from "./capture";
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
+import { createFixtureCapture } from "./fixtureCapture";
 import { traceDataMode } from "./flags";
 import { createSupabaseStudentReads } from "./supabase/student";
 
@@ -19,6 +21,7 @@ export { composeTraceData, TraceAccessError, type StaffTraceReads, type StudentT
 export { isTraceEnabled, traceDataMode, type TraceDataMode } from "./flags";
 export { traceBibliography, sourceShortName, sourceTitle, type Bibliography, type BibEntry, type Style } from "./bibliography";
 export type { TraceIdentity } from "./fixtureAdapter";
+export * from "./capture";
 
 /** Demo identities and course for fixture mode (the design's Bilal A., the teaching team, MG486). */
 export const FIXTURE_STUDENT: TraceIdentity = { role: "student", personId: "ba" };
@@ -40,5 +43,24 @@ export function getTraceData(as: TraceIdentity): TraceData {
     }
     case "fixture":
       return createFixtureTraceData(as);
+  }
+}
+
+/**
+ * Where a student's ticked chats go (the claude.ai export upload today).
+ * Write-side, so it is separate from TraceData.
+ */
+export function getTraceCapture(as: TraceIdentity): StudentCapture {
+  switch (traceDataMode()) {
+    case "supabase":
+      // Student session: replace with createSupabaseCapture(...) from ./supabase/capture.
+      // Until then it refuses rather than pretend to record.
+      return {
+        captureState: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
+        includeChats: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
+        excludeChats: () => Promise.reject(new CaptureError("Adding chats isn't available yet.")),
+      };
+    case "fixture":
+      return createFixtureCapture(as);
   }
 }
