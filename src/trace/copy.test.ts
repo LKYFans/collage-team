@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { CAPTURE_SOURCE_LABEL, DELIVERABLE_INFO, ENTRY_KIND_INFO } from "./registry";
 import { jargonIn, screenText } from "./testing/copy";
 
-const ROOTS = ["src/trace", "src/student/trace", "src/faculty/trace"];
+const ROOTS = ["src/trace", "src/student/trace", "src/faculty/trace", "src/trace-ui"];
 
 function tsxFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
