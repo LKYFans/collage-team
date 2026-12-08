@@ -6,7 +6,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SCREEN_ROOTS = ["src/student/trace", "src/faculty/trace", "app/trace-preview"];
+// src/trace-ui: components shared by student and staff screens (e.g. the chat view).
+const SCREEN_ROOTS = ["src/student/trace", "src/faculty/trace", "src/trace-ui", "app/trace-preview"];
 const FORBIDDEN = [
   /from\s+["']@supabase\//,
   /from\s+["']@\/lib\/supabaseClient["']/,

@@ -47,7 +47,8 @@ collage-team that connects to a hosted database.
 ## 3. Shape of the code
 
 ```
-screens (src/student/trace, src/faculty/trace, app/trace-preview/*)
+screens (src/student/trace, src/faculty/trace, app/trace-preview/*;
+         src/trace-ui: components both sides share, e.g. the chat view)
    │  import only from "@/trace"   ← enforced by src/trace/boundaries.test.ts
    ▼
 @/trace  types.ts (read model) · data.ts (TraceData) · model.ts (grouping, labels, status)
