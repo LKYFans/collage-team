@@ -60,6 +60,11 @@ interface ExportChatArg {
 }
 
 /** Keep each call well under the API's request size and the function's 500-chat cap. */
+// One export can be split over several calls. Each call is one transaction,
+// but the calls together are not: if a later one fails, the earlier ones stay
+// recorded. That is safe: re-uploading adds only what is missing, and the
+// upload screen re-reads the record after a failure, so the saved chats show
+// as on the record and the rest can be saved again.
 const MAX_CHATS_PER_CALL = 50;
 const MAX_CHARS_PER_CALL = 2_000_000;
 const MAX_EXCLUDES_PER_CALL = 1000;

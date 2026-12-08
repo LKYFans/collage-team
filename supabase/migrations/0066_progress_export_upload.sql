@@ -94,6 +94,13 @@ end $$;
  * Returns, per chat, what happened:
  *   { claude_conversation_id, chat_id, outcome: new | grew | unchanged | changed,
  *     added, changed, missing }
+ *
+ * Trust: the guard that refuses a chat (no readable text, re-keyed, mass
+ * change; guardMessage in the browser) runs before this is called, and a
+ * refused chat is simply never sent. The database does not re-run it. That is
+ * acceptable because a student can only ever write their own record here
+ * (own team, append-only, claude_message_id immutable); revisit it if anyone
+ * but the student ever calls this.
  */
 create or replace function record_progress_export(team uuid, via text, chats jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
