@@ -11,8 +11,10 @@ import type { StudentCapture } from "./capture";
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
+import { fixtureStore, type RawStore } from "./fixture";
 import { traceDataMode } from "./flags";
 import { createSupabaseCapture } from "./supabase/capture";
+import { createSupabaseStaffReads } from "./supabase/staff";
 import { createSupabaseStudentReads } from "./supabase/student";
 
 export * from "./types";
@@ -29,6 +31,15 @@ export const FIXTURE_STUDENT: TraceIdentity = { role: "student", personId: "ba" 
 export const FIXTURE_STAFF: TraceIdentity = { role: "staff", personId: "staff1" };
 export const FIXTURE_COURSE_ID = "mg486";
 
+/**
+ * Fixture mode's one in-memory store, shared by getTraceData and
+ * getTraceCapture as a database would be: a chat ticked on the upload screen
+ * shows on Progress and Chats. The screens run in the browser, so it lasts
+ * until the page reloads.
+ */
+let demoStore: RawStore | undefined;
+const demo = (): RawStore => (demoStore ??= fixtureStore());
+
 export function getTraceData(as: TraceIdentity): TraceData {
   switch (traceDataMode()) {
     case "supabase": {
@@ -37,13 +48,13 @@ export function getTraceData(as: TraceIdentity): TraceData {
       // none, so its student methods refuse.
       const student = createSupabaseStudentReads(as.role === "student" ? { studentId: as.personId } : {});
 
-      // Faculty session: replace with createSupabaseStaffReads(...) from ./supabase/staff.
-      const staff = createFixtureTraceData(as);
+      // Faculty session: the teaching team's reads of the dev database (0064).
+      const staff = createSupabaseStaffReads();
 
       return composeTraceData(student, staff);
     }
     case "fixture":
-      return createFixtureTraceData(as);
+      return createFixtureTraceData(as, { store: demo() });
   }
 }
 
@@ -58,6 +69,6 @@ export function getTraceCapture(as: TraceIdentity): StudentCapture {
       // enrolment to add to, so every method refuses.
       return createSupabaseCapture({ studentId: as.role === "student" ? as.personId : null });
     case "fixture":
-      return createFixtureCapture(as);
+      return createFixtureCapture(as, { store: demo() });
   }
 }

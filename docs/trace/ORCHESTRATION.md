@@ -9,8 +9,8 @@ orchestrator session keeps it current; anyone may propose a change in a PR.
 | Session | Repo / branch | Owns | Status (8 Dec) |
 |---|---|---|---|
 | Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine sync; `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
-| Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | building on a local DB |
-| Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | faculty UI on its own shapes; moving to `@/trace` |
+| Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | #45 merged; export upload (0066, `StudentCapture` on the database, S6) on `claude/trace-export-upload` |
+| Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | staff half, screens and F1–F4 merged into `trace-dev` (#46, 8 Dec) |
 | PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | the capture pipeline and the progress **engine** (`web/lib/progress/*`) and its evals | the user's trusted device only: other sessions can't read or message it |
 
 **Never:** push to collage-team `main`; touch the production Supabase project
@@ -19,14 +19,30 @@ hosted Supabase or Vercel project (costs money, so the user decides).
 
 ## 2. Dev environment
 
+**Which database is whose.** collage-trace and collage-team never share a
+database. Their schemas clash (both have a `projects` table that means
+different things), and collage-team's live project holds real students.
+
+| Project | Whose | What may go in it |
+|---|---|---|
+| "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` (0001–0063 now; Trace's 0064+ from `trace-dev`) and `supabase/seed/trace_demo.sql`. **Never collage-trace's migrations or data.** |
+| collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
+
+collage-trace's app and scripts refuse both collage-team refs
+(`web/lib/supabase/env.ts`, `COLLAGE_TEAM_PROJECT_REFS`). Trace in collage-team
+syncs collage-trace's *code* (`src/trace/engine/`), never its database. When
+collage-trace's project exists, add its ref here, and to anything in
+collage-team that connects to a hosted database.
+
 - **Database:** each session runs its own local Supabase in Docker:
   `scripts/local-db.sh` (applies every migration, never touches the live
   project), then `scripts/dev-local.sh` (app on :5181 against it).
 - **No database at all:** `NEXT_PUBLIC_TRACE_DEV=1 npm run dev`, then open
   `/trace-preview`. Screens run on the design's demo team (fixture adapter).
   This is what the UX journeys use.
-- **Shared dev site (pending the user):** a hosted dev Supabase plus a Vercel
-  project deploying `trace-dev`. Not created; costs money.
+- **Shared dev site:** the hosted dev database is collage-team-dev (above). A
+  Vercel project deploying `trace-dev` is still the user's call.
 
 ## 3. Shape of the code
 

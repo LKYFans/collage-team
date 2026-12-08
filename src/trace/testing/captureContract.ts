@@ -89,10 +89,12 @@ export function runStudentCaptureContract(name: string, s: CaptureSetup): void {
       expect(mine?.title).toBe(a.title);
       expect(mine?.parts).toHaveLength(1);
       expect(mine?.parts[0].via).toBe(VIA);
-      expect(mine?.parts[0].messages.map((m) => [m.role, m.at, m.text])).toEqual(a.messages.map((m) => [m.role, m.sentAt, m.text]));
+      // Times are compared as instants: adapters may write the same instant differently ("…00Z" vs "…00.000Z").
+      expect(mine?.parts[0].messages.map((m) => [m.role, Date.parse(m.at), m.text])).toEqual(a.messages.map((m) => [m.role, Date.parse(m.sentAt), m.text]));
       expect(mine?.integrity).toBe("unchanged");
       const listed = (await w.student.studentChats()).find((c) => c.id === chatId);
-      expect(listed).toMatchObject({ messageCount: 3, captureCount: 1, startedAt: a.messages[0].sentAt, lastMessageAt: a.messages[2].sentAt });
+      expect(listed).toMatchObject({ messageCount: 3, captureCount: 1 });
+      expect([Date.parse(listed!.startedAt), Date.parse(listed!.lastMessageAt)]).toEqual([Date.parse(a.messages[0].sentAt), Date.parse(a.messages[2].sentAt)]);
 
       expect(texts(await w.staff.staffChat(s.teamId, chatId))).toEqual(a.messages.map((m) => m.text));
       // Rule 13: teammates see that the chat exists on the timeline, not its messages.
@@ -157,6 +159,20 @@ export function runStudentCaptureContract(name: string, s: CaptureSetup): void {
       expect(texts(t)).toEqual([...a.messages.map((m) => m.text), "Q3"]);
       expect(t?.integrity).toBe("changed");
       expect((await w.staff.staffChat(s.teamId, chatId!))?.integrity).toBe("changed");
+    });
+
+    it("uploading the same changed chat again writes nothing more", async () => {
+      const w = await s.world();
+      const a = testChat([unique("Q1"), "A1", "Q2", "A2"]);
+      const { chatId } = await one(w.capture, a);
+      const edited = again(a, [a.messages[0].text, "A1 (edited)", "Q2", "A2"]);
+      expect(await one(w.capture, edited)).toMatchObject({ outcome: "changed", added: 0, changed: 1 });
+      const state = await w.capture.captureState();
+      const thread = await w.student.studentChat(chatId!);
+      // claude.ai's copy still differs, so it still says so, but the record doesn't grow.
+      expect(await one(w.capture, edited)).toMatchObject({ outcome: "changed", added: 0, changed: 1 });
+      expect(await w.capture.captureState()).toEqual(state);
+      expect(await w.student.studentChat(chatId!)).toEqual(thread);
     });
 
     it("a message gone from claude.ai stays on the record", async () => {
