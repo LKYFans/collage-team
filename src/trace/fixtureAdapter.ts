@@ -82,7 +82,7 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
     for (const x of milestones) {
       const at = x.doneAt ?? x.due ?? now;
       out.push({
-        id: x.id, kind: "milestone", week: wk(at), at, title: x.title, summary: x.summary, redacted: false,
+        id: x.id, kind: "milestone", week: wk(at), at, title: x.title, summary: x.summary, byId: x.byId, redacted: false,
         related: keep(x.related), deliverable: x.deliverable, due: x.due, status: checkpointStatus(x.due, x.doneAt, now), claim: x.claim,
       });
     }
