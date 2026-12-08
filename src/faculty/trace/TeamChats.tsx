@@ -2,8 +2,10 @@
 
 // A team's chats with Claude, read in full: the list on the left, filtered by
 // whose chat it is, and the open chat on the right exactly as it arrived,
-// upload by upload. A redacted message shows that it was redacted and when,
-// never what it said. Read-only: staff can export a chat, not change it.
+// upload by upload, drawn the way claude.ai shows it (src/trace-ui), so staff
+// see what the student saw. A redacted message shows that it was redacted and
+// when, never what it said. Read-only: staff can export a chat, not change it,
+// so the chat view gets no redact action.
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -17,8 +19,9 @@ import {
   type TimelineEntry,
   type StaffTraceReads,
 } from "@/trace";
+import { ChatColumn, ChatMessages } from "@/trace-ui/ChatView";
 import { FAvatar, FIcon } from "../icons";
-import { captureLabel, chatCounts, chatMarkdown, formatTime, nameIn, plural, provenanceOf, redactedLine } from "./view";
+import { captureLabel, chatCounts, chatMarkdown, nameIn, plural, provenanceOf, redactedLine } from "./view";
 
 export function TeamChats({
   trace,
@@ -148,7 +151,7 @@ function ChatView({
   };
 
   return (
-    <article className="fp-chat fv-scroll" aria-label={summary.title}>
+    <ChatColumn className="fp-chat fv-scroll" label={summary.title}>
       <header className="fp-chathead">
         <div className="fp-chatheadtop">
           <h2 className="fp-chattitle">{summary.title}</h2>
@@ -196,36 +199,14 @@ function ChatView({
       ) : null}
       {!thread && !problem ? <div className="fv-sub">Loading…</div> : null}
       {thread ? (
-        <>
-          <ol className="fp-thread">
-            {items.map((it) => {
-              if (it.type === "capture") {
-                return (
-                  <li key={it.key} className="fp-upload">
-                    <span>{captureLabel(it)}</span>
-                  </li>
-                );
-              }
-              const m = it.message;
-              const whoSaid = m.role === "student" ? author : "Claude";
-              const gone = m.redactedAt !== null || m.text === null;
-              return (
-                <li key={it.key} className={`fp-msg ${m.role}${gone ? " redacted" : ""}`}>
-                  <div className="fp-msgwho">
-                    {whoSaid} · {formatTime(m.at)}
-                  </div>
-                  {gone ? (
-                    <p className="fp-redacted">{redactedLine(m.redactedAt ?? m.at)}</p>
-                  ) : (
-                    <div className="fp-msgtext">{m.text}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <p className="fp-end">That's everything recorded so far.</p>
-        </>
+        <ChatMessages
+          thread={thread}
+          student={{ name: author, own: false }}
+          uploadLabel={captureLabel}
+          redactedText={(m) => redactedLine(m.redactedAt ?? m.at)}
+          endNote="That’s everything recorded so far."
+        />
       ) : null}
-    </article>
+    </ChatColumn>
   );
 }

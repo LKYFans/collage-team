@@ -504,7 +504,8 @@
 /* The open chat scrolls on its own; it is the long part of the page. */
 .fp-chat.fv-scroll {
   margin: 0;
-  padding: 0 4px 6px 0;
+  /* No bottom padding: the sticky reply box must sit flush with the scroll edge. */
+  padding: 0 4px 0 0;
 }
 .fp-chathead {
   display: flex;
@@ -553,71 +554,7 @@
   font-size: var(--fv-xs);
   color: var(--fv-muted);
 }
-.fp-thread {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 760px;
-}
-.fp-upload {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--fv-2xs);
-  font-weight: 600;
-  letter-spacing: var(--fv-wide);
-  color: var(--fv-muted);
-  margin-top: 6px;
-}
-.fp-upload::before,
-.fp-upload::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--fv-neutral-200);
-}
-.fp-msgwho {
-  font-size: var(--fv-2xs);
-  font-weight: 600;
-  color: var(--fv-muted);
-  margin-bottom: 4px;
-}
-.fp-msgtext {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.55;
-}
-/* The student's turn is a card; Claude's reply is plain text under it. */
-.fp-msg.student {
-  padding: 10px 14px;
-  border: 1px solid var(--fv-neutral-200);
-  background: var(--fv-cream-100);
-  border-radius: var(--fv-r-lg);
-}
-.fp-msg.claude {
-  padding: 0 14px;
-}
-.fp-msg.redacted {
-  padding: 10px 14px;
-  border: 1.5px dashed var(--fv-neutral-300);
-  background: transparent;
-  border-radius: var(--fv-r-lg);
-}
-.fp-redacted {
-  margin: 0;
-  font-style: italic;
-  color: var(--fv-muted);
-}
-.fp-end {
-  margin: 22px 0 8px;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-  text-align: center;
-  max-width: 760px;
-}
+/* The messages themselves: src/trace-ui/chat.css (the shared chat view). */
 
 /* One column: the list, then the open chat, scrolling together. A grid would
    squeeze both rows into the panel's height and lay one over the other. */
