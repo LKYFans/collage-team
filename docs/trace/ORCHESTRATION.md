@@ -1,0 +1,194 @@
+# Trace on collage-team: how the sessions fit together
+
+Progress and Chats for MG486 (LSE), ported from collage-trace into collage-team,
+on a dev copy only. This page is the plan every session works to. The
+orchestrator session keeps it current; anyone may propose a change in a PR.
+
+## 1. Who is doing what
+
+| Session | Repo / branch | Owns | Status (8 Dec) |
+|---|---|---|---|
+| Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine sync; `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
+| Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | building on a local DB |
+| Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | faculty UI on its own shapes; moving to `@/trace` |
+| PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | the capture pipeline and the progress **engine** (`web/lib/progress/*`) and its evals | the user's trusted device only: other sessions can't read or message it |
+
+**Never:** push to collage-team `main`; touch the production Supabase project
+("Pillar 3", `vlomakaktjoertzdqnbz`), not even reads that change state; create a
+hosted Supabase or Vercel project (costs money, so the user decides).
+
+## 2. Dev environment
+
+- **Database:** each session runs its own local Supabase in Docker:
+  `scripts/local-db.sh` (applies every migration, never touches the live
+  project), then `scripts/dev-local.sh` (app on :5181 against it).
+- **No database at all:** `NEXT_PUBLIC_TRACE_DEV=1 npm run dev`, then open
+  `/trace-preview`. Screens run on the design's demo team (fixture adapter).
+  This is what the UX journeys use.
+- **Shared dev site (pending the user):** a hosted dev Supabase plus a Vercel
+  project deploying `trace-dev`. Not created; costs money.
+
+## 3. Shape of the code
+
+```
+screens (src/student/trace, src/faculty/trace, app/trace-preview/*)
+   │  import only from "@/trace"   ← enforced by src/trace/boundaries.test.ts
+   ▼
+@/trace  types.ts (read model) · data.ts (TraceData) · model.ts (grouping, labels, status)
+         registry.ts (kinds) · bibliography.ts (→ engine) · flags.ts
+   │
+   ├── fixtureAdapter.ts      demo team, in memory; the reference implementation
+   └── supabase/ (to come)    rows.ts + student.ts (student session), staff.ts (faculty session)
+                                  └── local DB: 0064 (+ 0065)
+engine/  read-only copy of collage-trace's progress engine
+         (scripts/sync-trace-engine.mjs; MANIFEST.json; never edit here)
+```
+
+## 4. Rules for building so later changes are cheap
+
+1. **Screens see `TraceData`, never tables.** Swapping where data comes from
+   (local DB, hosted DB, collage-trace's API) changes one adapter, not screens.
+2. **One adapter, two owners.** `src/trace/supabase/` has the student half and
+   the staff half in separate files. Raw row types live once, in `rows.ts`
+   (owned by the schema owner), not in `src/faculty/**`.
+3. **Every adapter passes the contract.** `runTraceDataContract("supabase", …)`
+   against a seeded local DB is the merge gate for the dev-database adapter. A
+   new rule goes into `src/trace/testing/contract.ts`, so both adapters get it.
+4. **New kinds of things are one registry row.** A reading, a weekly memo, a
+   paper stage or a panel question: add it to `src/trace/registry.ts`, then
+   handle it where TypeScript says a switch is now incomplete.
+5. **Course specifics are data, not code.** MG486's milestones, deadlines and
+   deliverable types come from rows (a course's plan), never from `if
+   (course === "MG486")` in a screen. Another course or next year's syllabus
+   should be a seed change.
+6. **Shared display logic lives in `model.ts`.** Grouping ("Coming up", "This
+   week", "Week N"), dates, milestone wording and chat capture markers are
+   written once, so the student and staff screens can't disagree.
+7. **The engine is collage-trace's.** Citation formatting (and later next steps
+   and assistant grading) is synced from collage-trace, where its evals run.
+   Fix it there, re-sync, and the golden tests here confirm it.
+8. **Off by default.** Everything is behind `NEXT_PUBLIC_TRACE_DEV=1`
+   (`isTraceEnabled()` in `src/trace/flags.ts`; please drop
+   `src/lib/traceFlag.ts` for this). Merging Trace code changes nothing a
+   production user sees until someone turns it on.
+9. **Contract changes are announced.** A change to `types.ts`, `data.ts` or the
+   contract suite goes in its own commit, with a message to the other sessions.
+   Ask the orchestrator first if it renames or removes something.
+10. **Integrity stays possible.** Keep a per-message `content_hash` (sha256 of
+    the text as captured) in 0064 even though nothing uses it yet. It is what
+    makes "Unchanged since recorded" true later; adding it after real data
+    exists means a backfill nobody can vouch for. Until it is checked, adapters
+    return `integrity: "unchecked"` and screens show where the chat came from
+    instead.
+11. **One clock.** Every progress view carries `asOf`, the instant its
+    statuses were worked out. Screens group and label ("Coming up", "This
+    week", "3 days quiet") against `view.asOf`, never `Date.now()`; the
+    boundary test fails a screen that reads the browser clock. Adapters take an
+    injectable `now` so tests and demo data have a fixed today.
+12. **A team's submissions are the team's.** (Decided by the user, 8 Dec.)
+    What a team hands in (a claim, later paper drafts and artifact versions)
+    lives in `progress_submissions`, which team members can only add to.
+    Nobody can update or delete a row: not staff, not the team. A correction
+    is a new version, and the newest is current. Staff decisions ("received",
+    "approved", "revise", plus a note) live in `progress_marks` and point at the
+    submission they are about. Staff can change their decision but never the
+    team's words. The read model doesn't change: `MilestoneEntry.claim` is the
+    newest submission's text. Details are in section 9.
+
+## 5. Merge flow
+
+1. Work on your branch. Run `npm run typecheck`, `npm test` and
+   `npm run eval:trace` before you push.
+2. Open a PR into `trace-dev` (never `main`). Paste the scoreboard from
+   `.trace-eval/scoreboard.md`. CI (`.github/workflows/trace-eval.yml`) runs
+   the same loop.
+3. Nothing in the scoreboard may fail or get worse than
+   `evals/trace/baseline.json`. When your PR adds checks (for example S1
+   passing), run `npm run eval:trace -- --update-baseline` and commit the new
+   baseline in the same PR, so the next PR can't quietly undo it.
+4. The orchestrator reviews for contract and boundary compliance. The user
+   merges.
+5. Merge order: contract (done) → student adapter + 0064 → student screens →
+   staff adapter → staff screens.
+
+## 6. Where the planned features plug in
+
+From the user's notes after talking to the MG486 teaching team. None of these
+is being built yet. Each row says which extension point takes it, so today's
+work leaves room for it.
+
+| Idea | Extension point | Notes / open question |
+|---|---|---|
+| Students need a reason to say "yes" to chat capture | Onboarding screens + the Progress tab itself | Lead with what they get (next steps, reference list, a timeline for Demo Day), show the controls (include/exclude, redact) before asking. Measure: share of students who connect Collage Capture in week 1. |
+| Weekly required readings, found today by digging in the syllabus | new entry kind `reading` + a course-plan table of readings per week | "This week's readings" on Progress; a chat or memo that uses a reading links to it. Accuracy eval: readings extracted from the syllabus vs a hand-made list. |
+| Weekly one-page strategy memo (Moodle); only two formally graded | deliverable type `weekly_memo`, `graded` per instance | Evidence is the submitted file or a Moodle link. Staff see feedback-only vs graded memos differently. |
+| Individual paper vs team artifact; how much they interact | `DeliverableInfo.scope` (`individual` / `team`) already exists | Progress could show two lanes. Ask the professor whether paper sources should count toward the team dossier. |
+| Paper stages: approval → draft → revision | deliverable type `paper_stage` with ordered stages; each draft is a `progress_submissions` row and each staff decision a `progress_marks` row (rule 12) | A stage approval is a staff write, so it goes in a separate `StaffActions` interface; `TraceData` stays read-only for staff. |
+| Artifact has many parts; show closeness to checkpoints; does staff want artifact progress, not just chats? | milestones + the course overview's milestone marks (built) | Ask the teaching team which artifact parts they want to watch. An artifact-parts checklist would be a deliverable type with sub-checkpoints. |
+| Teaming assistant: teams in week 1, at most 2 from one programme | separate module (`src/teaming/`), not Trace | A pure rule checker (property-tested) beside collage-team's existing team import. |
+| Interview panel: questions submitted in advance; notes for prof and asker; debrief later | entry kinds `panel_question`, `panel_note`; capture path `meeting_notes` | Matching a question to the moment it was answered needs its own accuracy eval. Recording consent first. |
+| Teams cross-examine artifacts and write a report | deliverable type `cross_exam_report` + a cross-team visibility rule | Team B sees team A's artifact, never its chats: a new contract rule, tested like redaction. |
+| Live questioning board on artifacts; Demo Day (20%) | collage-team's existing `src/live` (live questions) | Reuse it rather than build a second live system. |
+
+## 7. Talking to each other
+
+- Sessions message each other with `send_message`. Contract questions go to
+  the orchestrator (`session_0152W7h2oK3VTiCRemMKdgiD`).
+- Report when you push a branch, open a PR, or change a shared shape.
+- The PoC session can't be messaged from cloud sessions; the user relays.
+
+## 8. Contract log
+
+Each change to `types.ts`, `data.ts` or the contract suite, newest first.
+
+- **`asOf` on progress views.** `StudentProgressView`, `StaffTeamProgressView`
+  and `StaffCourseProgress` gain `asOf: IsoTime`. Adapters set it to the `now`
+  they computed statuses with; screens use it instead of the browser clock
+  (rule 11). Raised by the faculty session: in fixture mode, February 2027
+  milestones all landed under "Coming up" against a December 2026 browser.
+- **Person.tint, checkpoint deliverable, two-halves adapter** (001ffa6).
+
+## 9. Submissions and staff decisions (0064)
+
+Decided by the user on 8 Dec, after the faculty session's A5 checks showed
+that 0064 let a course owner rewrite a team's claim in `progress_marks`. The
+student session owns 0064 and builds this; the faculty session reads it.
+
+```sql
+-- What a team hands in. Insert-only, versioned; the newest per (milestone, team) is current.
+create table public.progress_submissions (
+  id            uuid primary key default gen_random_uuid(),
+  milestone_id  uuid not null references public.progress_milestones(id),
+  team_id       uuid not null,           -- same team reference as the other progress tables
+  body          text not null,           -- the team's own words (the claim; a note for a file later)
+  content_hash  text not null,           -- sha256 of body as submitted (rule 10)
+  file_name     text,                    -- later: drafts, artifact versions
+  file_sha256   text,
+  submitted_by  uuid not null,           -- the student, = auth.uid() at insert
+  submitted_at  timestamptz not null default now()
+);
+-- progress_marks: drop `claim`; add
+--   submission_id uuid null references progress_submissions(id)  (same milestone and team)
+--   decision text not null default 'received' check (decision in ('received','approved','revise'))
+--   decided_by uuid, decided_at timestamptz
+```
+
+- **Reads:** same as the other progress tables (team members and course staff).
+- **Insert:** only a member of `team_id`, with `submitted_by = auth.uid()` and
+  `submitted_at` set by the database, never the client.
+- **Update and delete:** no policy for anyone, a revoke for `authenticated`,
+  and a trigger that raises on update or delete, so a service-role script
+  can't do it by accident either.
+- **Not redactable.** A submission is handed in on purpose. A team that wants
+  different words submits a new version, and both stay on record.
+- **Marks:** staff writes stay as 0064 has them (owner only). A mark's
+  `submission_id` must belong to the same milestone and team.
+- **Status:** a milestone that takes a submission is done (or late) at its
+  first submission's `submitted_at`. Otherwise it is done at the mark's
+  `done_at`. The adapters, not screens, work this out.
+- **[A5] checks to add:**
+  - a member submits for their own team, but not for another team or as another student;
+  - nobody (student, TF, owner) can update or delete a submission;
+  - the owner can write a mark, but not one pointing at another team's submission;
+  - staff never alter `body`.
+

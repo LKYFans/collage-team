@@ -1,0 +1,8 @@
+{
+  "source": "calebynhan/collage-trace",
+  "commit": "5ebe76d1bee977006c7e35d3db7a35dd5e28c828",
+  "files": {
+    "bibliography.ts": "a10fb7cb53f16464c0bc1af786066ef597506719f16e45191d5d2136e27c67da",
+    "__golden__/bibliography.golden.jsonl": "589d6d8203a5783cc817cd037d804413c56161c9611e69ed6c2c25f1fb809d01"
+  }
+}
