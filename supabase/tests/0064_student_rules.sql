@@ -328,6 +328,25 @@ begin
     values (%L, 'b0000000-0000-4000-8000-000000000003', 'Planted', now())$q$, e1),
     'a chat can''t be filed under somebody off the team', 'somebody on the team');
 
+  -- ------------------------------------------------ course targets
+  -- The share of own evidence a course asks for is the course's to set, between 0 and 1.
+  perform pg_temp.ok(o, $q$update progress_terms set own_evidence_share = 0.25 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'the owner sets the course''s own-evidence target');
+  perform pg_temp.eq(pg_temp.val(s1, $q$select own_evidence_share::text from progress_terms where course_id = 'c0000000-0000-4000-8000-000000000001'$q$),
+    '0.25', 'a student on the course reads it');
+  perform pg_temp.refused(o, $q$update progress_terms set own_evidence_share = 1.5 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'a target above 1 is refused', 'own_evidence_share');
+  perform pg_temp.refused(o, $q$update progress_terms set own_evidence_share = -0.1 where course_id = 'c0000000-0000-4000-8000-000000000001'$q$,
+    'a target below 0 is refused', 'own_evidence_share');
+  begin
+    perform pg_temp.as_user(s1);
+    update progress_terms set own_evidence_share = 0 where course_id = 'c0000000-0000-4000-8000-000000000001';
+  exception when others then null;
+  end;
+  perform pg_temp.as_admin();
+  perform pg_temp.eq(pg_temp.val(null, $q$select own_evidence_share::text from progress_terms where course_id = 'c0000000-0000-4000-8000-000000000001'$q$),
+    '0.25', 'a student can''t change it');
+
   -- ------------------------------------------------ redaction
   hash_before := pg_temp.val(null, format('select content_hash from progress_messages where id = %L', msg));
   perform pg_temp.eq(hash_before, encode(sha256(convert_to('SENTINEL-REDACT words S1 takes back', 'UTF8')), 'hex'),

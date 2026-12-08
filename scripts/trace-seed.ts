@@ -140,7 +140,10 @@ export function seedSql(store: RawStore = fixtureStore()): string {
     }
     line(`insert into team_sets (id, course_id, name) values (${q(seedId("team_set", c.id))}, ${q(seedId("course", c.id))}, 'Project teams');`);
     line(`update courses set current_team_set_id = ${q(seedId("team_set", c.id))} where id = ${q(seedId("course", c.id))};`);
-    line(`insert into progress_terms (course_id, week1_starts_on) values (${q(seedId("course", c.id))}, ${q(c.weekOneMonday)});`);
+    const share = c.targets?.ownEvidenceShare;
+    line(
+      `insert into progress_terms (course_id, week1_starts_on, own_evidence_share) values (${q(seedId("course", c.id))}, ${q(c.weekOneMonday)}, ${share === undefined ? "null" : String(share)});`,
+    );
   }
   for (const s of students) {
     const full = FULL_NAMES[s.id];

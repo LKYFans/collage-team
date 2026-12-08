@@ -20,6 +20,7 @@ import {
   traceBibliography,
   usedBy,
   type AssistantReply,
+  type Course,
   type Insight,
   type IsoTime,
   type MilestoneEntry,
@@ -29,8 +30,12 @@ import {
   type TraceAssistant,
 } from "@/trace";
 
-/** What the assistant is asked to look at. `asOf`, when given, lets it notice a quiet spell. */
-export type AssistantView = Pick<StudentProgressView, "entries" | "insights"> & { asOf?: IsoTime };
+/**
+ * What the assistant is asked to look at. `asOf`, when given, lets it notice a
+ * quiet spell. `course` carries the course's targets (the share of own
+ * evidence it asks for); with none set, the assistant doesn't judge against one.
+ */
+export type AssistantView = Pick<StudentProgressView, "entries" | "insights"> & { asOf?: IsoTime; course?: Pick<Course, "targets"> };
 
 export type Intent =
   | "bibliography"
@@ -44,15 +49,6 @@ export type Intent =
   | "status"
   | "entry"
   | "unknown";
-
-export interface OfflineAssistantOptions {
-  /**
-   * The share of the dossier that should be the team's own evidence
-   * (interviews, own data, user tests). MG486's syllabus asks for a quarter.
-   * Course data, really: it moves onto the course once the plan has a column for it.
-   */
-  ownEvidenceShare?: number;
-}
 
 const DAY_MS = 86_400_000;
 const QUIET_DAYS = 7;
@@ -74,12 +70,12 @@ export function intentOf(question: string, entries: TimelineEntry[] = []): Inten
   return "unknown";
 }
 
-export function createOfflineAssistant(opts: OfflineAssistantOptions = {}): TraceAssistant & {
+export function createOfflineAssistant(): TraceAssistant & {
   answer(question: string, view: AssistantView): AssistantReply;
 } {
-  const share = opts.ownEvidenceShare ?? 0.25;
   const answer = (question: string, view: AssistantView): AssistantReply => {
     const t = new Timeline(view);
+    const share = view.course?.targets?.ownEvidenceShare;
     const intent = intentOf(question, view.entries);
     let r: Draft;
     switch (intent) {
@@ -315,14 +311,14 @@ function statusReply(t: Timeline): Draft {
   return { text: lines.join("\n"), refs };
 }
 
-function weakReply(t: Timeline, share: number): Draft {
+function weakReply(t: Timeline, share: number | undefined): Draft {
   const items: Draft[] = [];
   for (const m of t.open.filter((x) => x.status === "missed")) items.push({ text: `Finish ${m.title}: it was due ${due(m)} and is missing.`, refs: [m.id] });
   for (const m of t.milestones.filter((x) => x.status === "late")) items.push({ text: `Note that ${m.title} was handed in after its ${due(m)} deadline.`, refs: [m.id] });
 
   const own = t.visible.filter((e) => e.kind === "evidence");
   const all = t.sourcesAll.length;
-  if (all > 0 && own.length < share * all) {
+  if (share !== undefined && all > 0 && own.length < share * all) {
     items.push({
       text: `Add an interview, your own data or a user test: only ${own.length} of your ${all} sources ${own.length === 1 ? "is" : "are"} your own evidence, and the course asks for at least ${shareWords(share)}.`,
       refs: own.map((e) => e.id),
@@ -381,10 +377,18 @@ function quote(text: string): string {
   return /^[“"]/.test(text) ? text : `“${text}”`;
 }
 
-function evidenceReply(t: Timeline, share: number): Draft {
+function evidenceReply(t: Timeline, share: number | undefined): Draft {
   const own = t.visible.filter((e) => e.kind === "evidence");
   const all = t.sourcesAll.length;
   if (!all) return { text: "There are no sources or own evidence on your timeline yet.\nAdd an interview or a user test: both count as your own evidence.", refs: [] };
+  if (share === undefined) {
+    const lines = [
+      `${own.length} of your ${all} sources ${own.length === 1 ? "is" : "are"} your own evidence. Your course doesn't set a share for it, so there's no target to check against.`,
+    ];
+    if (own.length) lines.push(`Yours: ${own.map(label).join("; ")}.`);
+    lines.push("Add an interview or a short user test wherever your claim depends on what customers actually do.");
+    return { text: lines.join("\n"), refs: own.map((e) => e.id) };
+  }
   const enough = own.length >= share * all;
   const lines = [
     `${own.length} of your ${all} sources ${own.length === 1 ? "is" : "are"} your own evidence. The course asks for at least ${shareWords(share)}, so ${enough ? "you're there" : "you need more"}.`,

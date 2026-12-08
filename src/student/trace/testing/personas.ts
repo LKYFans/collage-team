@@ -16,6 +16,7 @@ import {
   sourceShortName,
   sourceTitle,
   weekOf,
+  type Course,
   type DeliverableType,
   type Insight,
   type IsoTime,
@@ -29,6 +30,8 @@ export interface Persona {
   key: string;
   about: string;
   weekOneMonday: string;
+  /** The course's targets: MG486's, for every persona here (a quarter of the sources should be own evidence). */
+  course: Pick<Course, "targets">;
   now: IsoTime;
   me: string;
   members: Person[];
@@ -41,6 +44,7 @@ export interface Persona {
 }
 
 const TERM = "2027-01-11";
+const MG486: Pick<Course, "targets"> = { targets: { ownEvidenceShare: 0.25 } };
 const DAY = 86_400_000;
 
 const person = (id: string, name: string): Person => ({ id, name, initials: name.split(" ").map((w) => w[0]).join("").slice(0, 2) });
@@ -136,7 +140,7 @@ class Team {
 
   persona(key: string, about: string, now: IsoTime, extra: Partial<Persona> = {}): Persona {
     const entries = [...this.entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
-    return { key, about, weekOneMonday: this.term, now, me: "ada", members: MEMBERS, entries, insights: [], keys: this.keys, secrets: [], ...extra };
+    return { key, about, weekOneMonday: this.term, course: MG486, now, me: "ada", members: MEMBERS, entries, insights: [], keys: this.keys, secrets: [], ...extra };
   }
 }
 

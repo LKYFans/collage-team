@@ -3,7 +3,7 @@
   "checks": {
     "A1": {
       "status": "pass",
-      "tests": 17
+      "tests": 18
     },
     "A1-db": {
       "status": "missing",
@@ -27,11 +27,11 @@
     },
     "A4": {
       "status": "pass",
-      "tests": 61
+      "tests": 62
     },
     "A5": {
       "status": "pass",
-      "tests": 157
+      "tests": 162
     },
     "U1": {
       "status": "pass",

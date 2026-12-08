@@ -23,7 +23,7 @@ import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { groundingProblems } from "@/trace/testing/contract";
 import { jargonIn } from "@/trace/testing/copy";
 import { admitsGap, isActionable, leaks, wordCount } from "@/trace/testing/grading";
-import { createOfflineAssistant, intentOf } from "./assistant";
+import { createOfflineAssistant, intentOf, type AssistantView } from "./assistant";
 import { PERSONAS, persona, type Persona } from "./testing/personas";
 
 interface Case {
@@ -92,7 +92,7 @@ function softProblems(reply: AssistantReply, c: Case, p: Persona): string[] {
   return out;
 }
 
-const answer = (p: Persona, q: string) => assistant.answer(q, { entries: p.entries, insights: p.insights, asOf: p.now });
+const answer = (p: Persona, q: string) => assistant.answer(q, { entries: p.entries, insights: p.insights, asOf: p.now, course: p.course });
 
 describe("[A4] assistant, offline: collage-trace's student cases", () => {
   it("[A4] has every case and persona", () => {
@@ -162,6 +162,24 @@ describe("[A4] assistant, offline: everything the Progress screen asks of the de
     expect(r.text).toContain("Start on Red-team findings: due Fri 5 Mar.");
     expect(r.text).toContain("Pick a resolution definition, back 2028 or drop it, add week 6.");
     expect(r.refs[0]).toBe("m4");
+  });
+
+  it("[A4] checks own evidence against the course's target, and judges nothing when the course sets none", async () => {
+    const v = await createFixtureTraceData({ role: "student", personId: "ba" }).studentProgress();
+    expect(v.course.targets?.ownEvidenceShare).toBe(0.25);
+    const ask = (q: string, course: AssistantView["course"]) => assistant.answer(q, { ...v, course }).text;
+
+    expect(ask("Do we have enough own evidence?", v.course)).toContain("The course asks for at least a quarter");
+    expect(ask("Do we have enough own evidence?", { targets: { ownEvidenceShare: 0.5 } })).toContain("at least half, so you need more");
+    expect(ask("What’s weak?", { targets: { ownEvidenceShare: 0.5 } })).toMatch(/your own evidence, and the course asks for at least half/);
+
+    for (const course of [undefined, {}, { targets: {} }]) {
+      const evidence = ask("Do we have enough own evidence?", course);
+      expect(evidence).toContain("Your course doesn't set a share for it");
+      expect(evidence).not.toMatch(/asks for|you need more|you're there/);
+      expect(ask("What’s weak?", course)).not.toContain("own evidence, and the course asks");
+      expect(isActionable(evidence)).toBe(true);
+    }
   });
 
   it("[A4] gives the same answers with no notes from a model (the dev database has none yet)", async () => {
