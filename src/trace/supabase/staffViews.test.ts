@@ -23,10 +23,10 @@ const course: CourseRows = {
     { id: "m5", course_id: "c1", title: "Final paper", asks: "", due_at: "2027-01-15T17:00:00Z", position: 5 },
   ],
   roster: [
-    { id: "bilal", name: "Bilal Ahmed" },
-    { id: "mei", name: "Mei Lin" },
-    { id: "sam", name: "Sam Okafor" },
-    { id: "cher", name: "Cher" },
+    { id: "bilal", name: "Bilal Ahmed", avatar_tint: "rgb(31,102,163)" },
+    { id: "mei", name: "Mei Lin", avatar_tint: null },
+    { id: "sam", name: "Sam Okafor", avatar_tint: null },
+    { id: "cher", name: "Cher", avatar_tint: null },
   ],
 };
 
@@ -117,9 +117,9 @@ const messagesOf = (t: ChatThread) => t.parts.flatMap((p) => p.messages);
 
 describe("people and course", () => {
   it("shows people the way the Trace screens do", () => {
-    expect(personOf({ id: "b", name: "Bilal  Ahmed" })).toEqual({ id: "b", name: "Bilal A.", initials: "BA" });
-    expect(personOf({ id: "c", name: "Cher" })).toEqual({ id: "c", name: "Cher", initials: "C" });
-    expect(personOf({ id: "m", name: "Mary Ann de la Cruz" })).toEqual({ id: "m", name: "Mary C.", initials: "MC" });
+    expect(personOf({ id: "b", name: "Bilal  Ahmed", avatar_tint: "#1f66a3" })).toEqual({ id: "b", name: "Bilal A.", initials: "BA", tint: "#1f66a3" });
+    expect(personOf({ id: "c", name: "Cher", avatar_tint: null })).toEqual({ id: "c", name: "Cher", initials: "C" });
+    expect(personOf({ id: "m", name: "Mary Ann de la Cruz", avatar_tint: null })).toEqual({ id: "m", name: "Mary C.", initials: "MC" });
   });
 
   it("counts weeks from the course's week 1, or from the Monday of its first deadline", () => {
@@ -244,7 +244,7 @@ describe("course overview", () => {
       name: "Team Alpha",
       project: "Zendesk: seats or resolutions?",
       members: [
-        { id: "bilal", name: "Bilal A.", initials: "BA" },
+        { id: "bilal", name: "Bilal A.", initials: "BA", tint: "rgb(31,102,163)" },
         { id: "mei", name: "Mei L.", initials: "ML" },
         { id: "sam", name: "Sam O.", initials: "SO" },
       ],

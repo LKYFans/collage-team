@@ -1,0 +1,89 @@
+{
+  "updatedAt": "2026-12-08",
+  "checks": {
+    "A1": {
+      "status": "pass",
+      "tests": 14
+    },
+    "A1-db": {
+      "status": "missing",
+      "tests": 0
+    },
+    "A2": {
+      "status": "pass",
+      "tests": 18
+    },
+    "A2-sync": {
+      "status": "pass",
+      "tests": 1
+    },
+    "A3": {
+      "status": "pass",
+      "tests": 11
+    },
+    "A3-bib": {
+      "status": "pass",
+      "tests": 2
+    },
+    "A4": {
+      "status": "missing",
+      "tests": 0
+    },
+    "A5": {
+      "status": "missing",
+      "tests": 0
+    },
+    "U1": {
+      "status": "pass",
+      "tests": 4
+    },
+    "U1-mod": {
+      "status": "pass",
+      "tests": 1
+    },
+    "H1": {
+      "status": "pass",
+      "tests": 2
+    },
+    "S1": {
+      "status": "missing",
+      "tests": 0
+    },
+    "S2": {
+      "status": "missing",
+      "tests": 0
+    },
+    "S3": {
+      "status": "missing",
+      "tests": 0
+    },
+    "S4": {
+      "status": "missing",
+      "tests": 0
+    },
+    "S5": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F1": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F2": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F3": {
+      "status": "missing",
+      "tests": 0
+    },
+    "F4": {
+      "status": "missing",
+      "tests": 0
+    }
+  },
+  "metrics": {
+    "a11ySerious": 0,
+    "screensChecked": 1
+  }
+}

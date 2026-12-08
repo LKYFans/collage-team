@@ -26,6 +26,8 @@ export interface Person {
   name: string;
   /** "BA": avatar text. */
   initials: string;
+  /** Avatar colour ("#1f66a3"); screens fall back to a default. */
+  tint?: string;
 }
 
 export interface Course {

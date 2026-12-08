@@ -90,6 +90,7 @@ export interface CourseRow {
 export interface RosterRow {
   id: string;
   name: string;
+  avatar_tint: string | null;
 }
 
 export interface TeamRow {

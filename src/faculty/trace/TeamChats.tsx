@@ -15,10 +15,9 @@ import {
   type ChatThread,
   type Team,
   type TimelineEntry,
-  type TraceData,
+  type StaffTraceReads,
 } from "@/trace";
 import { FAvatar, FIcon } from "../icons";
-import type { TintOf } from "./ProgressScreen";
 import { captureLabel, chatCounts, chatMarkdown, formatTime, nameIn, plural, provenanceOf, redactedLine } from "./view";
 
 export function TeamChats({
@@ -26,15 +25,13 @@ export function TeamChats({
   team,
   chats,
   entries,
-  tintOf,
   chatId,
   onPick,
 }: {
-  trace: TraceData;
+  trace: StaffTraceReads;
   team: Team;
   chats: ChatSummary[];
   entries: TimelineEntry[];
-  tintOf: TintOf;
   chatId: string | null;
   onPick: (chatId: string) => void;
 }) {
@@ -44,6 +41,7 @@ export function TeamChats({
     return [...n].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
   }, [chats]);
   const [who, setWho] = useState<string | null>(null);
+  const tintOf = (id: string) => team.members.find((p) => p.id === id)?.tint;
   const shown = who ? chats.filter((c) => c.authorId === who) : chats;
   // The chat on the URL, else the newest one in view.
   const open = chats.find((c) => c.id === chatId) ?? shown[0] ?? null;
@@ -97,7 +95,7 @@ export function TeamChats({
           })}
         </ul>
       </aside>
-      {open ? <ChatView key={open.id} trace={trace} team={team} summary={open} entries={entries} tintOf={tintOf} /> : null}
+      {open ? <ChatView key={open.id} trace={trace} team={team} summary={open} entries={entries} /> : null}
     </div>
   );
 }
@@ -107,13 +105,11 @@ function ChatView({
   team,
   summary,
   entries,
-  tintOf,
 }: {
-  trace: TraceData;
+  trace: StaffTraceReads;
   team: Team;
   summary: ChatSummary;
   entries: TimelineEntry[];
-  tintOf: TintOf;
 }) {
   const [thread, setThread] = useState<ChatThread | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -162,7 +158,7 @@ function ChatView({
           </button>
         </div>
         <div className="fp-chatby">
-          <FAvatar name={author} tint={tintOf(summary.authorId)} size={22} />
+          <FAvatar name={author} tint={team.members.find((p) => p.id === summary.authorId)?.tint} size={22} />
           <span>
             {[author, formatDay(summary.startedAt), plural(summary.messageCount, "message"), plural(summary.captureCount, "upload")].join(" · ")}
           </span>

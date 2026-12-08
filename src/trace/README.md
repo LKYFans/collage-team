@@ -10,9 +10,11 @@ Screens import from `@/trace` only. Nothing here touches the existing app until
 | `data.ts` | `TraceData` (+ `TraceAssistant`) interfaces | Orchestrator |
 | `model.ts` | Pure helpers (weeks, checkpoint status, sorting) | Anyone, with tests |
 | `fixture.ts`, `fixtureAdapter.ts` | Design demo team + reference adapter | Orchestrator; add cases freely |
-| `supabaseAdapter.ts` (to come) | Dev database adapter (0064/0065) | Student session (staff methods: faculty session) |
+| `supabase/` (to come) | Dev database adapter: `rows.ts` + `student.ts` (student session), `staff.ts` (faculty session) | as listed |
+| `bibliography.ts`, `engine/` | Reference lists via collage-trace's synced engine. Never edit `engine/`. | Orchestrator (sync) |
 | `testing/contract.ts` | Rules every adapter must pass | Orchestrator; propose new rules |
 | `testing/copy.ts` | Plain-language gate for screen text | Anyone may add words |
 
 Screens live in `src/student/trace/` (student session) and `src/faculty/trace/`
-(faculty session). The plan, ownership and gates: `docs/trace/ORCHESTRATION.md`.
+(faculty session). The plan, ownership and gates: `docs/trace/ORCHESTRATION.md`;
+the checks: `docs/trace/EVALS.md`; run them with `npm run eval:trace`.

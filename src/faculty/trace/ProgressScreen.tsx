@@ -24,10 +24,8 @@ import {
   type StaffCourseProgress,
   type StaffTeamProgressView,
   type StaffTeamSummary,
-  type TraceData,
+  type StaffTraceReads,
 } from "@/trace";
-import type { Student } from "@/checkins/types";
-import type { FacultyData } from "../FacultyApp";
 import { FAvatar } from "../icons";
 import { TopBar } from "../projects/TopBar";
 import { TeamChats } from "./TeamChats";
@@ -37,14 +35,6 @@ import { AT_COURSE, readProgressWhere, writeProgressWhere, type ProgressWhere } 
 import "@/projects/projects.css";
 import "./progress.css";
 
-/** Avatar colours off the course roster, by Person.id (a roster id on the dev database). */
-export type TintOf = (personId: string | undefined) => string | null;
-
-export function tintsOf(roster: Student[]): TintOf {
-  const byId = new Map(roster.map((s) => [s.id, s.avatar_tint]));
-  return (id) => (id ? byId.get(id) ?? null : null);
-}
-
 /** What went wrong, in words for the page. */
 export function problemOf(e: unknown, what: string): string {
   if (e instanceof TraceAccessError) return "You don't teach this team, so there is nothing here for you to see.";
@@ -53,18 +43,28 @@ export function problemOf(e: unknown, what: string): string {
 }
 
 export function ProgressScreen({
-  data,
+  courseId: openCourse,
   home,
+  reads,
+  now,
 }: {
-  data: FacultyData;
+  /** The course open in the faculty app. */
+  courseId: string;
   /** Bumped when the sidebar's Progress tab is pressed: back to the teams. */
   home: number;
+  /**
+   * Where the teams' records come from; getTraceData's by default. Only the
+   * teaching team's reads: nothing on these screens can change a record.
+   */
+  reads?: StaffTraceReads;
+  /** Today, for what counts as coming up; the real clock by default. The demo team lives in Feb 2027. */
+  now?: string;
 }): JSX.Element {
   const [where, setWhere] = useState<ProgressWhere>(AT_COURSE);
   const [ready, setReady] = useState(false);
-  const trace = useMemo(() => getTraceData(FIXTURE_STAFF), []);
+  const trace = useMemo<StaffTraceReads>(() => reads ?? getTraceData(FIXTURE_STAFF), [reads]);
   // The demo team lives in its own course; the dev database reads this one.
-  const courseId = traceDataMode() === "fixture" ? FIXTURE_COURSE_ID : data.course.id;
+  const courseId = traceDataMode() === "fixture" ? FIXTURE_COURSE_ID : openCourse;
 
   // Read after the first render: this component server-renders.
   useEffect(() => {
@@ -87,28 +87,16 @@ export function ProgressScreen({
     go(AT_COURSE);
   }, [home, go]);
 
-  const tintOf = useMemo(() => tintsOf(data.roster), [data.roster]);
-
   if (!ready) return <div className="fv-panel fp" />;
   if (where.team) {
-    return <TeamPage key={where.team} trace={trace} teamId={where.team} where={where} go={go} tintOf={tintOf} />;
+    return <TeamPage key={where.team} trace={trace} teamId={where.team} where={where} go={go} today={now} />;
   }
-  return <CoursePage trace={trace} courseId={courseId} tintOf={tintOf} onOpen={(team) => go({ ...AT_COURSE, team })} />;
+  return <CoursePage trace={trace} courseId={courseId} onOpen={(team) => go({ ...AT_COURSE, team })} />;
 }
 
 // ------------------------------------------------------------------ course
 
-function CoursePage({
-  trace,
-  courseId,
-  tintOf,
-  onOpen,
-}: {
-  trace: TraceData;
-  courseId: string;
-  tintOf: TintOf;
-  onOpen: (teamId: string) => void;
-}) {
+function CoursePage({ trace, courseId, onOpen }: { trace: StaffTraceReads; courseId: string; onOpen: (teamId: string) => void }) {
   const [view, setView] = useState<StaffCourseProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -151,7 +139,7 @@ function CoursePage({
           <ul className="fp-teams">
             {view.teams.map((s) => (
               <li key={s.team.id}>
-                <TeamRow s={s} tintOf={tintOf} onOpen={() => onOpen(s.team.id)} />
+                <TeamRow s={s} onOpen={() => onOpen(s.team.id)} />
               </li>
             ))}
           </ul>
@@ -161,7 +149,7 @@ function CoursePage({
   );
 }
 
-function TeamRow({ s, tintOf, onOpen }: { s: StaffTeamSummary; tintOf: TintOf; onOpen: () => void }) {
+function TeamRow({ s, onOpen }: { s: StaffTeamSummary; onOpen: () => void }) {
   const attention = attentionOf(s);
   const missed = s.milestones.some((m) => m.status === "missed");
   return (
@@ -170,7 +158,7 @@ function TeamRow({ s, tintOf, onOpen }: { s: StaffTeamSummary; tintOf: TintOf; o
         <span className="fp-teamname">{s.team.name}</span>
         <span className="fp-members" aria-label={s.team.members.map((m) => m.name).join(", ")}>
           {s.team.members.slice(0, 6).map((m) => (
-            <FAvatar key={m.id} name={m.name} tint={tintOf(m.id)} size={20} />
+            <FAvatar key={m.id} name={m.name} tint={m.tint} size={20} />
           ))}
         </span>
         {attention ? <span className={`fp-flag${missed ? " bad" : ""}`}>{attention}</span> : null}
@@ -202,13 +190,13 @@ function TeamPage({
   teamId,
   where,
   go,
-  tintOf,
+  today,
 }: {
-  trace: TraceData;
+  trace: StaffTraceReads;
   teamId: string;
   where: ProgressWhere;
   go: (w: ProgressWhere, mode?: "push" | "replace") => void;
-  tintOf: TintOf;
+  today?: string;
 }) {
   const [view, setView] = useState<StaffTeamProgressView | null>(null);
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
@@ -229,7 +217,7 @@ function TeamPage({
   }, [trace, teamId]);
 
   // Read once per load rather than per render, so the page doesn't shift under you.
-  const now = useMemo(() => new Date().toISOString(), [view]);
+  const now = useMemo(() => today ?? new Date().toISOString(), [view, today]);
   const team = view?.team;
 
   return (
@@ -277,7 +265,6 @@ function TeamPage({
           team={view.team}
           chats={chats}
           entries={view.entries}
-          tintOf={tintOf}
           chatId={where.chat}
           onPick={(chat) => go({ team: teamId, view: "chats", chat }, "replace")}
         />

@@ -930,7 +930,7 @@ export function FacultyApp({
       case "projects":
         return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
       case "progress":
-        return traceEnabled ? <ProgressScreen data={data} home={progressHome} /> : null;
+        return traceEnabled ? <ProgressScreen courseId={data.course.id} home={progressHome} /> : null;
       case "teams":
         return (
           <TeamsScreen

@@ -1,0 +1,86 @@
+# Trace evals: accuracy and user experience
+
+The two priorities. Every check below has an owner, a threshold and a place in
+the scoreboard that `npm run eval:trace` prints (and CI runs on every PR into
+`trace-dev`). A check that exists may never fail or get worse than
+`evals/trace/baseline.json`.
+
+## The loop
+
+```
+change → npm run eval:trace → scoreboard (paste into PR) → CI runs it again
+       → fail / worse than baseline? fix before merge
+       → new check passing? --update-baseline in the same PR (it's now the floor)
+```
+
+- `npm run eval:trace` runs the Trace unit and contract tests (Vitest), then
+  the UX journeys (Playwright on `/trace-preview`, demo data, desktop 1280×800
+  and a phone).
+- `-- --no-e2e` skips journeys (fast loop while coding).
+- `-- --strict` turns "not yet" into a failure. Use it before `trace-dev` is
+  ever proposed for `main`.
+- In a cloud session, set `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+
+## Accuracy: is what we show true and allowed?
+
+| ID | Check | Threshold | Owner |
+|---|---|---|---|
+| A1 | Contract suite on the fixture adapter: excluded and undecided chats never appear; redacted text never appears in any view; every link resolves; weeks and milestone status are right; counts in the overview match the team's views; students can't redact others' messages; staff see only courses they teach; roles stay separate | 100% | orchestrator (done) |
+| A1-db | The same suite on the dev-database adapter, against a seeded local Supabase | 100% before the adapter merges | student session (staff methods: faculty) |
+| A2 | Reference list vs collage-trace's 17 hand-checked APA 7 / Harvard references: reference text, in-text citation, and the gaps it flags (it must never invent a missing part) | 100% | synced; fix in collage-trace |
+| A2-sync | Engine files are byte-identical to the synced copy | 100% | orchestrator |
+| A3 | Weeks, checkpoint status, grouping, labels, capture markers | 100% | anyone touching `model.ts` |
+| A4 | Assistant: on a fixed case set (port collage-trace's `evals/student/cases.jsonl`), every answer passes `groundingProblems()` (every ref is a visible, unredacted entry; no forbidden text) for the offline fallback and for the model. With a key, also collage-trace's LLM judge (specific, actionable, accurate, honest, concise) at its thresholds. Tag tests `[A4]`. | 100% grounded | student session |
+| A5 | Database rules on the local DB, as real signed-in users: a student on team B reads zero rows of team A; redacted message bodies are NULL in the table; an excluded chat has no rows at all; staff of another course read nothing. Tag tests `[A5]`. | 100% | student session |
+
+Planned, as features arrive: readings extracted from the syllabus vs a hand
+list (precision and recall ≥ 0.95); panel question ↔ answer matching; capture
+parity (the same chats through export upload and Collage Capture produce the
+same views).
+
+## User experience: can a student or a professor do it, quickly and plainly?
+
+| ID | Check | Threshold | Owner |
+|---|---|---|---|
+| U1 | No system jargon on any Trace screen or registry label (`src/trace/testing/copy.ts`: ledger, hash, payload, snapshot, null…) | 0 hits | everyone; add words as reviews find them |
+| U1-mod | Screens import only from `@/trace` | 0 hits | everyone |
+| H1 | Preview harness loads demo data; accessible | pass | orchestrator (done) |
+| S1 | Student, on Progress: find what to do next and why | ≤ 2 actions | student session |
+| S2 | Student: open a chat from the timeline and read it | ≤ 2 actions | student session |
+| S3 | Student: redact a message. The warning says it can't be undone and that the teaching team will see that a message was there, not what it said | ≤ 3 actions | student session |
+| S4 | Student: copy the reference list in Harvard | ≤ 3 actions | student session |
+| S5 | Student: ask the assistant what's weak, then open an entry it cites | ≤ 3 actions | student session |
+| F1 | Staff, course overview: spot the team that needs attention (quiet, or a missed milestone) | ≤ 1 action | faculty session |
+| F2 | Staff: open a team's timeline from the overview | ≤ 1 action | faculty session |
+| F3 | Staff: read a team chat; a redacted message shows "Redacted by student" and no text | ≤ 2 actions | faculty session |
+| F4 | Staff: no control on any staff Trace screen can change a student's record | 0 found | faculty session |
+| U2 | Every journey's screens: WCAG 2.1 AA, no serious or critical axe violations (`expectAccessible`) | 0 | each journey's owner |
+
+Every screen also needs its empty, loading and error states. Give the fixture
+adapter a variant (no chats yet, a failed load) and screenshot each state at
+desktop and phone width in the PR. A human compares them with the design boards
+(Main, Chat, ChatStaff in the design artifact). Tracked, not yet gating: a
+"professor reading this for the first time" review of each screen (clear
+labels, nothing to decode), done by the user or an LLM judge on screenshots.
+
+## Writing a journey
+
+One file per screen area in `e2e/trace/`, titles tagged with the check ID:
+
+```ts
+import { expect, test } from "@playwright/test";
+import { expectAccessible, journey } from "./helpers";
+
+test("[S1] student sees what to do next", async ({ page }) => {
+  await page.goto("/trace-preview/student");
+  const j = journey(page, "S1 next step", 2);
+  await j.act("open the next milestone", () => page.getByRole("button", { name: /Red-team findings/ }).click());
+  await expect(page.getByText("Pick a resolution definition")).toBeVisible();
+  await j.done();
+  await expectAccessible(page, "student progress");
+});
+```
+
+Find elements by role and visible name, as a person would. If a test needs a
+`data-testid`, the screen is probably missing a label. Count only actions a
+person takes (click, type, key). Navigating to the start page is free.

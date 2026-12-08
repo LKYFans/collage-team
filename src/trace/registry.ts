@@ -35,15 +35,13 @@ export const ENTRY_KIND_INFO: Record<EntryKind, EntryKindInfo> = {
  * its own (an individual paper's approval / draft / revision, a weekly memo).
  */
 export const DELIVERABLE_TYPES = [
+  "checkpoint",
   "claim",
   "dossier",
   "artifact_version",
   "red_team_findings",
   "red_team_fixes",
   "demo_day",
-  // A milestone the course set without saying which deliverable it is: the
-  // dev database's progress_milestones (0064) has a title and a deadline only.
-  "checkpoint",
 ] as const;
 export type DeliverableType = (typeof DELIVERABLE_TYPES)[number];
 
@@ -56,13 +54,14 @@ export interface DeliverableInfo {
 }
 
 export const DELIVERABLE_INFO: Record<DeliverableType, DeliverableInfo> = {
+  /** A milestone the course defined with no more specific type (a row without one maps here). */
+  checkpoint: { label: "Milestone", scope: "team", graded: false },
   claim: { label: "Claim", scope: "team", graded: false },
   dossier: { label: "Dossier", scope: "team", graded: false },
   artifact_version: { label: "Artifact version", scope: "team", graded: false },
   red_team_findings: { label: "Red-team findings", scope: "team", graded: false },
   red_team_fixes: { label: "Red-team fixes", scope: "team", graded: false },
   demo_day: { label: "Demo Day", scope: "team", graded: true },
-  checkpoint: { label: "Milestone", scope: "team", graded: false },
 };
 
 /** How a chat reached the record. */

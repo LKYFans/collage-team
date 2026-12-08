@@ -1,0 +1,38 @@
+# The Trace eval loop on every PR into trace-dev (and every push to it).
+# Accuracy + UX checks from docs/trace/EVALS.md; fails on any regression
+# against evals/trace/baseline.json. The scoreboard is uploaded as an artifact
+# and printed at the end of the log, ready to paste into the PR.
+# Scoped to trace-dev only: main and its PRs are untouched.
+name: Trace eval
+
+on:
+  pull_request:
+    branches: [trace-dev]
+  push:
+    branches: [trace-dev]
+
+concurrency:
+  group: trace-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval:trace
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trace-eval
+          path: .trace-eval/
+          retention-days: 14

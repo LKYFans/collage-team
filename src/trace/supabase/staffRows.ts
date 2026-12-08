@@ -86,7 +86,7 @@ export async function readCourse(courseId: string): Promise<CourseRows | null> {
       (from, to) =>
         db()
           .from("students")
-          .select("id,name")
+          .select("id,name,avatar_tint")
           .eq("course_id", courseId)
           .order("position")
           .order("id")

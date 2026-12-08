@@ -46,6 +46,7 @@ export function personOf(r: RosterRow): Person {
     id: r.id,
     name: last ? `${first} ${last[0]}.` : first || r.name,
     initials: ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?",
+    ...(r.avatar_tint ? { tint: r.avatar_tint } : {}),
   };
 }
 

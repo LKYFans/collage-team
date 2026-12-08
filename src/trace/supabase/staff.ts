@@ -1,24 +1,21 @@
 // The teaching team's half of the dev database's TraceData: the four staff
-// methods, over 0064. The student session's adapter supplies the student half;
-// until it lands, src/trace/index.ts puts these over the fixture's student
-// methods.
+// methods, over 0064. src/trace/index.ts composes it with the student half
+// (./student.ts, the student session's) via composeTraceData.
 //
 // Access is the database's call (RLS), and these methods say so plainly: a
 // team or course the signed-in person doesn't teach is a TraceAccessError,
 // never an empty page that looks like a team with nothing recorded.
 
-import { TraceAccessError, type TraceData } from "../data";
+import { TraceAccessError, type StaffTraceReads } from "../data";
 import type { IsoTime } from "../types";
 import { courseOfTeam, guarded, readCourse, readCourseTeams, readTeam, readTrails, teachesCourse } from "./staffRows";
 import type { CourseRows, TeamRows } from "./rows";
 import { chatSummaries, chatThread, courseOf, teamProgressView, teamSummary } from "./staffViews";
 
-export type StaffReads = Pick<TraceData, "staffCourseProgress" | "staffTeamProgress" | "staffTeamChats" | "staffChat">;
-
 /** A team page asks for its timeline and its chats together; one read serves both for a few seconds. */
 const REUSE_MS = 5_000;
 
-export function createSupabaseStaffReads(opts: { now?: () => IsoTime } = {}): StaffReads {
+export function createSupabaseStaffReads(opts: { now?: () => IsoTime } = {}): StaffTraceReads {
   const now = opts.now ?? (() => new Date().toISOString());
   const recent = new Map<string, { at: number; rows: Promise<{ course: CourseRows; trail: TeamRows }> }>();
 
