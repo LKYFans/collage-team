@@ -93,3 +93,5 @@
   font-size: 13px; font-weight: 600; text-decoration: none;
 }
 .tu-continue:hover { background: rgb(0, 50, 92); }
+/* Without a link to carry on, the end note is just the chat's last line: no box, nothing to type into. */
+.tu-end { margin: 4px 0 8px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--tu-muted); }

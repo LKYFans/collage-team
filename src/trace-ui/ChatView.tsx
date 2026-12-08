@@ -73,16 +73,21 @@ export interface ChatMessagesProps {
   uploadLabel: (item: UploadItem) => string;
   /** What a redacted message shows instead of its text. */
   redactedText: (m: ChatMessage) => string;
-  /** The bar at the bottom, where claude.ai has its message box. */
+  /** The last line of the chat, e.g. "That’s everything recorded so far." */
   endNote: string;
-  /** The chat in claude.ai, for the student to carry on there. */
+  /**
+   * The chat in claude.ai, for the student to carry on there. Only on the student's own
+   * screen does it bring the bar where claude.ai has its message box; without it the end
+   * note is plain text, so nothing looks like a box you could type into.
+   */
   continueUrl?: string;
   /** The student's own screen only: redacts after they confirm; resolves true once done. */
   onRedact?: (m: ChatMessage) => Promise<boolean>;
 }
 
-/** The messages of one chat, upload by upload, and the bar under them. */
+/** The messages of one chat, upload by upload, and the end note under them. */
 export function ChatMessages({ thread, student, uploadLabel, redactedText, endNote, continueUrl, onRedact }: ChatMessagesProps) {
+  const carryOn = student.own ? continueUrl : undefined;
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => setConfirming(null), [thread.id]);
@@ -129,17 +134,19 @@ export function ChatMessages({ thread, student, uploadLabel, redactedText, endNo
         )}
       </div>
 
-      <div className="tu-replywrap">
-        <div className="tu-reply">
-          <p>{endNote}</p>
-          {continueUrl && (
-            <a className="tu-continue" href={continueUrl} target="_blank" rel="noreferrer">
+      {carryOn ? (
+        <div className="tu-replywrap">
+          <div className="tu-reply">
+            <p>{endNote}</p>
+            <a className="tu-continue" href={carryOn} target="_blank" rel="noreferrer">
               Continue in claude.ai
               <Icon name="openInNew" size={15} />
             </a>
-          )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <p className="tu-end">{endNote}</p>
+      )}
     </>
   );
 }

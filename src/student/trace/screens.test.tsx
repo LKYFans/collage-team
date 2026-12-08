@@ -189,9 +189,9 @@ describe("Chats", () => {
     // A screen reader hears who said it before what was said.
     expect(mine[0].textContent).toMatch(/^You said: /);
     expect(claude[0].textContent).toMatch(/^Claude said: /);
-    // Where claude.ai has its message box, a record says it takes no replies.
-    expect(host.querySelector(".tu-reply")?.textContent).toContain("That’s everything recorded so far.");
-    expect(host.querySelector(".tu-reply textarea, .tu-reply input")).toBeNull();
+    // A record takes no replies: the chat ends with a plain note, not a box to type into.
+    expect(host.querySelector(".tu-end")?.textContent).toContain("That’s everything recorded so far.");
+    expect(host.querySelector("textarea, input, [contenteditable], [role=textbox]")).toBeNull();
   });
 
   it("on a narrow screen, folds the list behind a button that closes again once I pick a chat", async () => {

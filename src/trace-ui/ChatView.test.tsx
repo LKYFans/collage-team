@@ -80,9 +80,21 @@ describe("the shared chat view", () => {
     expect(host.textContent).toContain("Upload 1");
   });
 
-  it("has no control at all without onRedact (staff), and no link without a claude.ai address", async () => {
-    await show();
-    expect(host.querySelectorAll("button, a, input, textarea").length).toBe(0);
+  it("has no control at all without onRedact (staff), and nothing shaped like a box to type into", async () => {
+    // Even handed a claude.ai address, a staff screen gets no link and no message-box bar.
+    await show({ continueUrl: "https://claude.ai/chat/x" });
+    expect(host.querySelectorAll("button, a, input, textarea, select, [contenteditable], [role=textbox]").length).toBe(0);
+    expect(host.querySelector(".tu-replywrap, .tu-reply")).toBeNull();
+    // The end note is the chat's last line, as plain text after the last message.
+    const end = host.querySelector(".tu-end");
+    expect(end?.textContent).toBe("That’s everything recorded so far.");
+    expect(host.querySelector(".tu-msgs")?.nextElementSibling).toBe(end);
+  });
+
+  it("on the student's own screen, keeps the end note plain when there is no claude.ai link", async () => {
+    await show({ student: { name: "You", own: true }, onRedact: vi.fn(async () => true) });
+    expect(host.querySelector(".tu-replywrap")).toBeNull();
+    expect(host.querySelector(".tu-end")?.textContent).toBe("That’s everything recorded so far.");
   });
 
   it("redacts only after the student confirms, and only messages that still have text", async () => {
@@ -98,6 +110,11 @@ describe("the shared chat view", () => {
     await act(async () => [...confirm.querySelectorAll("button")].find((b) => b.textContent === "Redact")!.click());
     expect(onRedact).toHaveBeenCalledWith(expect.objectContaining({ id: "m1" }));
     expect(host.querySelector('[aria-label="Confirm redaction"]')).toBeNull();
-    expect(host.querySelector<HTMLAnchorElement>("a.tu-continue")?.href).toBe("https://claude.ai/chat/x");
+    // With a link, the bar where claude.ai's message box is says where the chat goes on.
+    const bar = host.querySelector(".tu-replywrap .tu-reply");
+    expect(bar?.textContent).toContain("That’s everything recorded so far.");
+    expect(bar?.querySelector<HTMLAnchorElement>("a.tu-continue")?.href).toBe("https://claude.ai/chat/x");
+    expect(bar?.querySelector("input, textarea, [contenteditable], [role=textbox]")).toBeNull();
+    expect(host.querySelector(".tu-end")).toBeNull();
   });
 });
