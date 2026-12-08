@@ -6,7 +6,7 @@
 // cannot be undone: the text is erased, and what stays is a note that a
 // message was there, which is also all the teaching team sees.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Enrolment } from "@/checkins/studentData";
 import { loadTrail, loadTranscript, ProgressNotInstalledError, redactMessage } from "@/progress/data";
 import { shortName } from "@/progress/bibliography";
@@ -315,6 +315,12 @@ function MessageCard({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  // The question opens under the message, which for the last one on screen is
+  // below the fold: bring it into view, or Redact looks like it did nothing.
+  const confirmRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (confirming) confirmRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [confirming]);
   if (m.redacted_at || m.body === null) {
     const when = m.redacted_at ? ` on ${fmtDay(m.redacted_at)}` : "";
     return (
@@ -345,7 +351,7 @@ function MessageCard({
       </div>
       <p className="sv-ch-text">{m.body}</p>
       {confirming && (
-        <div className="sv-ch-confirm" role="group" aria-label="Confirm redaction">
+        <div ref={confirmRef} className="sv-ch-confirm" role="group" aria-label="Confirm redaction">
           <span>
             Redact this message? You can&rsquo;t undo this. Your teaching team will see that a message was here, not
             what it said.
