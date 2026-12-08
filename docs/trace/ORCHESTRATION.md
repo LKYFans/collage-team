@@ -85,6 +85,15 @@ engine/  read-only copy of collage-trace's progress engine
     week", "3 days quiet") against `view.asOf`, never `Date.now()`; the
     boundary test fails a screen that reads the browser clock. Adapters take an
     injectable `now` so tests and demo data have a fixed today.
+12. **A team's submissions are the team's.** (Decided by the user, 8 Dec.)
+    What a team hands in (a claim, later paper drafts and artifact versions)
+    lives in `progress_submissions`, which team members can only add to.
+    Nobody can update or delete a row: not staff, not the team. A correction
+    is a new version, and the newest is current. Staff decisions ("received",
+    "approved", "revise", plus a note) live in `progress_marks` and point at the
+    submission they are about. Staff can change their decision but never the
+    team's words. The read model doesn't change: `MilestoneEntry.claim` is the
+    newest submission's text. Details are in section 9.
 
 ## 5. Merge flow
 
@@ -114,7 +123,7 @@ work leaves room for it.
 | Weekly required readings, found today by digging in the syllabus | new entry kind `reading` + a course-plan table of readings per week | "This week's readings" on Progress; a chat or memo that uses a reading links to it. Accuracy eval: readings extracted from the syllabus vs a hand-made list. |
 | Weekly one-page strategy memo (Moodle); only two formally graded | deliverable type `weekly_memo`, `graded` per instance | Evidence is the submitted file or a Moodle link. Staff see feedback-only vs graded memos differently. |
 | Individual paper vs team artifact; how much they interact | `DeliverableInfo.scope` (`individual` / `team`) already exists | Progress could show two lanes. Ask the professor whether paper sources should count toward the team dossier. |
-| Paper stages: approval → draft → revision | deliverable type `paper_stage` with ordered stages | A stage approval is a staff write, so it goes in a separate `StaffActions` interface; `TraceData` stays read-only for staff. |
+| Paper stages: approval → draft → revision | deliverable type `paper_stage` with ordered stages; each draft is a `progress_submissions` row and each staff decision a `progress_marks` row (rule 12) | A stage approval is a staff write, so it goes in a separate `StaffActions` interface; `TraceData` stays read-only for staff. |
 | Artifact has many parts; show closeness to checkpoints; does staff want artifact progress, not just chats? | milestones + the course overview's milestone marks (built) | Ask the teaching team which artifact parts they want to watch. An artifact-parts checklist would be a deliverable type with sub-checkpoints. |
 | Teaming assistant: teams in week 1, at most 2 from one programme | separate module (`src/teaming/`), not Trace | A pure rule checker (property-tested) beside collage-team's existing team import. |
 | Interview panel: questions submitted in advance; notes for prof and asker; debrief later | entry kinds `panel_question`, `panel_note`; capture path `meeting_notes` | Matching a question to the moment it was answered needs its own accuracy eval. Recording consent first. |
@@ -132,9 +141,64 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **Two contract rules, no type change.** (1) A teammate can't list or open
+  another member's chat: a chat is its author's, and teammates see only its
+  timeline entry. (2) Everyone a view names is on the team: every entry's
+  `byId`, every chat's `authorId` and `me` are ids from `team.members`. A
+  database adapter must map auth user ids to the roster ids `Person.id` uses
+  before returning them. The database version (A1-db) gets both halves with an
+  injected client: the student half ships it first, then the faculty session
+  adds `client` to the staff half and lands
+  `src/trace/supabase/contract.db.test.ts`.
+
 - **`asOf` on progress views.** `StudentProgressView`, `StaffTeamProgressView`
   and `StaffCourseProgress` gain `asOf: IsoTime`. Adapters set it to the `now`
   they computed statuses with; screens use it instead of the browser clock
   (rule 11). Raised by the faculty session: in fixture mode, February 2027
   milestones all landed under "Coming up" against a December 2026 browser.
 - **Person.tint, checkpoint deliverable, two-halves adapter** (001ffa6).
+
+## 9. Submissions and staff decisions (0064)
+
+Decided by the user on 8 Dec, after the faculty session's A5 checks showed
+that 0064 let a course owner rewrite a team's claim in `progress_marks`. The
+student session owns 0064 and builds this; the faculty session reads it.
+
+```sql
+-- What a team hands in. Insert-only, versioned; the newest per (milestone, team) is current.
+create table public.progress_submissions (
+  id            uuid primary key default gen_random_uuid(),
+  milestone_id  uuid not null references public.progress_milestones(id),
+  team_id       uuid not null,           -- same team reference as the other progress tables
+  body          text not null,           -- the team's own words (the claim; a note for a file later)
+  content_hash  text not null,           -- sha256 of body as submitted (rule 10)
+  file_name     text,                    -- later: drafts, artifact versions
+  file_sha256   text,
+  submitted_by  uuid not null,           -- the student, = auth.uid() at insert
+  submitted_at  timestamptz not null default now()
+);
+-- progress_marks: drop `claim`; add
+--   submission_id uuid null references progress_submissions(id)  (same milestone and team)
+--   decision text not null default 'received' check (decision in ('received','approved','revise'))
+--   decided_by uuid, decided_at timestamptz
+```
+
+- **Reads:** same as the other progress tables (team members and course staff).
+- **Insert:** only a member of `team_id`, with `submitted_by = auth.uid()` and
+  `submitted_at` set by the database, never the client.
+- **Update and delete:** no policy for anyone, a revoke for `authenticated`,
+  and a trigger that raises on update or delete, so a service-role script
+  can't do it by accident either.
+- **Not redactable.** A submission is handed in on purpose. A team that wants
+  different words submits a new version, and both stay on record.
+- **Marks:** staff writes stay as 0064 has them (owner only). A mark's
+  `submission_id` must belong to the same milestone and team.
+- **Status:** a milestone that takes a submission is done (or late) at its
+  first submission's `submitted_at`. Otherwise it is done at the mark's
+  `done_at`. The adapters, not screens, work this out.
+- **[A5] checks to add:**
+  - a member submits for their own team, but not for another team or as another student;
+  - nobody (student, TF, owner) can update or delete a submission;
+  - the owner can write a mark, but not one pointing at another team's submission;
+  - staff never alter `body`.
+

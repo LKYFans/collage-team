@@ -30,12 +30,31 @@ import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
+import { StudentProgress } from "./progress/StudentProgress";
+import { StudentChats } from "./progress/StudentChats";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
+type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats";
 
-const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail", "projects"];
+/**
+ * Progress and its chat reader (0064) are in development and switched off
+ * unless NEXT_PUBLIC_PROGRESS_TAB is "1" (a dev copy only). Off, the tab is not
+ * in the sidebar and ?s=progress / ?s=chats are not screens, so a link to one
+ * lands on the assignment list like any other unknown screen.
+ */
+const PROGRESS_TAB = process.env.NEXT_PUBLIC_PROGRESS_TAB === "1";
+
+const SCREENS: string[] = [
+  "list",
+  "detail",
+  "work",
+  "submit",
+  "tr",
+  "trDetail",
+  "projects",
+  ...(PROGRESS_TAB ? ["progress", "chats"] : []),
+];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -55,12 +74,15 @@ const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
  * Projects (0063) are ?s=projects&proj=<project>, the faculty app's own
  * spelling again: one link opens the project's grading for the staff and its
  * rubric and released results for a student.
+ *
+ * The chat reader is ?s=chats&chat=<chat>: one chat of the team's, open.
  */
 function readWhere(): {
   screen: Screen | null;
   id: string | null;
   workMode: "indiv" | "team" | null;
   projId: string | null;
+  chatId: string | null;
 } {
   const q = new URLSearchParams(window.location.search);
   const s = q.get("s") ?? "";
@@ -71,19 +93,28 @@ function readWhere(): {
     id: q.get("a"),
     workMode: m === "indiv" || m === "team" ? m : null,
     projId: screen === "projects" ? q.get("proj") || null : null,
+    chatId: screen === "chats" ? q.get("chat") || null : null,
   };
 }
 
 /** The page identity a history entry is worth having for: the screen and what is on it. */
-function pageOf(screen: Screen, selId: string | null, trId: string | null, projId: string | null = null): string {
+function pageOf(
+  screen: Screen,
+  selId: string | null,
+  trId: string | null,
+  projId: string | null = null,
+  chatId: string | null = null,
+): string {
   const id =
     screen === "trDetail"
       ? trId
       : screen === "projects"
         ? projId
-        : OF_ASSIGNMENT.includes(screen)
-          ? selId
-          : null;
+        : screen === "chats"
+          ? chatId
+          : OF_ASSIGNMENT.includes(screen)
+            ? selId
+            : null;
   return `${screen}|${id ?? ""}`;
 }
 
@@ -94,6 +125,7 @@ function writeWhere(
     trId: string | null;
     workMode: "indiv" | "team";
     projId: string | null;
+    chatId: string | null;
   },
   mode: "push" | "replace",
 ) {
@@ -112,6 +144,8 @@ function writeWhere(
   else q.delete("m");
   if (at.screen === "projects" && at.projId) q.set("proj", at.projId);
   else q.delete("proj");
+  if (at.screen === "chats" && at.chatId) q.set("chat", at.chatId);
+  else q.delete("chat");
   const qs = q.toString();
   const url = window.location.pathname + (qs ? "?" + qs : "");
   const state: unknown = window.history.state;
@@ -643,6 +677,8 @@ export function StudentApp({
   const [trId, setTrId] = useState<string | null>(null);
   /** The project open on the Projects tab, or null for its list. */
   const [projId, setProjId] = useState<string | null>(null);
+  /** The chat open in the reader, or null for the team's newest. */
+  const [chatId, setChatId] = useState<string | null>(null);
   const [tab, setTab] = useState<"indiv" | "team">("indiv");
   // Which half of a check-in the work screen is editing.
   const [workMode, setWorkMode] = useState<"indiv" | "team">("indiv");
@@ -678,6 +714,11 @@ export function StudentApp({
           landing.current = pageOf(target, null, null, url.projId);
           return;
         }
+        if (target === "progress" || target === "chats") {
+          setChatId(url.chatId);
+          landing.current = pageOf(target, null, null, null, url.chatId);
+          return;
+        }
         if (target === "trDetail") setTrId(url.id);
         else setSelId(url.id);
         if (url.workMode) setWorkMode(url.workMode);
@@ -697,16 +738,27 @@ export function StudentApp({
         selId: string | null;
         trId: string | null;
         projId: string | null;
+        chatId: string | null;
         tab: "indiv" | "team";
         workMode: "indiv" | "team";
       }>;
+      // A screen this build does not have (Progress, with the flag since
+      // switched off) is not somewhere to come back to.
+      if (at.screen && !SCREENS.includes(at.screen)) at.screen = "list";
       if (at.screen) setScreen(at.screen);
       if (at.selId !== undefined) setSelId(at.selId);
       if (at.trId !== undefined) setTrId(at.trId);
       if (at.projId !== undefined) setProjId(at.projId);
+      if (at.chatId !== undefined) setChatId(at.chatId);
       if (at.tab) setTab(at.tab);
       if (at.workMode) setWorkMode(at.workMode);
-      landing.current = pageOf(at.screen ?? "list", at.selId ?? null, at.trId ?? null, at.projId ?? null);
+      landing.current = pageOf(
+        at.screen ?? "list",
+        at.selId ?? null,
+        at.trId ?? null,
+        at.projId ?? null,
+        at.chatId ?? null,
+      );
     } catch {
       // Unparseable or refused storage: start on the list, which is where the
       // app started before any of this.
@@ -727,6 +779,7 @@ export function StudentApp({
       setScreen(target);
       setTrId(target === "trDetail" ? at.id : null);
       setProjId(at.projId);
+      setChatId(at.chatId);
       if (target !== "trDetail" && target !== "projects") setSelId(at.id);
       if (at.workMode) setWorkMode(at.workMode);
     };
@@ -744,13 +797,13 @@ export function StudentApp({
     try {
       window.sessionStorage.setItem(
         "sv-where",
-        JSON.stringify({ screen, selId, trId, projId, tab, workMode }),
+        JSON.stringify({ screen, selId, trId, projId, chatId, tab, workMode }),
       );
     } catch {
       // A browser refusing storage just means a reload starts at the list.
     }
 
-    const page = pageOf(screen, selId, trId, projId);
+    const page = pageOf(screen, selId, trId, projId, chatId);
 
     // A state change that CAME from the URL is not written back to it — that is
     // how back turns into a loop that cannot leave the page.
@@ -769,7 +822,7 @@ export function StudentApp({
       // and it must not become somewhere to go back to.
       if (page !== landing.current) return;
       lastPage.current = page;
-      writeWhere({ screen, selId, trId, workMode, projId }, "replace");
+      writeWhere({ screen, selId, trId, workMode, projId, chatId }, "replace");
       return;
     }
 
@@ -779,12 +832,12 @@ export function StudentApp({
     // turned out not to be there.
     const moved = page !== lastPage.current;
     writeWhere(
-      { screen, selId, trId, workMode, projId },
+      { screen, selId, trId, workMode, projId, chatId },
       moved && !replaceNext.current ? "push" : "replace",
     );
     lastPage.current = page;
     replaceNext.current = false;
-  }, [screen, selId, trId, projId, tab, workMode]);
+  }, [screen, selId, trId, projId, chatId, tab, workMode]);
 
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -934,7 +987,14 @@ export function StudentApp({
         <nav className="sv-nav">
           <button
             className={
-              "sv-navbtn" + (screen === "tr" || screen === "trDetail" || screen === "projects" ? "" : " on")
+              "sv-navbtn" +
+              (screen === "tr" ||
+              screen === "trDetail" ||
+              screen === "projects" ||
+              screen === "progress" ||
+              screen === "chats"
+                ? ""
+                : " on")
             }
             onClick={() => {
               setScreen("list");
@@ -972,6 +1032,18 @@ export function StudentApp({
             <SIcon name="trophy" size={18} />
             <span className="lbl">Projects</span>
           </button>
+          {PROGRESS_TAB && (
+            <button
+              className={"sv-navbtn" + (screen === "progress" || screen === "chats" ? " on" : "")}
+              onClick={() => {
+                setScreen("progress");
+                setChatId(null);
+              }}
+            >
+              <SIcon name="progress" size={18} />
+              <span className="lbl">Progress</span>
+            </button>
+          )}
         </nav>
 
         <div className="sv-spacer" />
@@ -1259,6 +1331,32 @@ export function StudentApp({
         openId={projId}
         onOpen={(id) => setProjId(id)}
         onBack={() => setProjId(null)}
+      />,
+    );
+  }
+
+  if (PROGRESS_TAB && screen === "progress") {
+    return shell(
+      <StudentProgress
+        enrolment={enrolment}
+        onOpenChat={(id) => {
+          setChatId(id);
+          setScreen("chats");
+        }}
+      />,
+    );
+  }
+
+  if (PROGRESS_TAB && screen === "chats") {
+    return shell(
+      <StudentChats
+        enrolment={enrolment}
+        chatId={chatId}
+        onPick={(id) => setChatId(id)}
+        onBack={() => {
+          setChatId(null);
+          setScreen("progress");
+        }}
       />,
     );
   }
