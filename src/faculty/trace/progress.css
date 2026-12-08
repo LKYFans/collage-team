@@ -1,0 +1,637 @@
+/* Progress (trace dev only). Everything is prefixed fp- and sits inside the
+   faculty view, on its tokens. Entry colours follow the design: chats violet,
+   sources blue, own evidence amber, milestones green. */
+
+.fp {
+  --fp-chat: #6d28d9;
+  --fp-chat-bg: #f3e8ff;
+  --fp-source: #0369a1;
+  --fp-source-bg: #e0f2fe;
+  --fp-evidence: #b45309;
+  --fp-evidence-bg: #fff4e5;
+  --fp-milestone: #0e7c57;
+  --fp-milestone-bg: #e7f5ef;
+  --fp-missed: #b91c1c;
+  --fp-missed-bg: #fdecec;
+}
+
+.fp-empty {
+  padding: 24px;
+  max-width: 560px;
+}
+.fp-empty .fv-sub {
+  margin: 8px 0 0;
+  line-height: 1.55;
+}
+.fp-emptytitle {
+  font-family: var(--fv-serif);
+  font-size: var(--fv-lg);
+  font-weight: 700;
+}
+.fp-hint {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------ the teams */
+
+.fp-teams {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+.fp-team {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.fp-team:hover {
+  border-color: var(--fv-neutral-300);
+  background: #fff;
+}
+.fp-team:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fp-teamtop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.fp-teamname {
+  font-family: var(--fv-serif);
+  font-size: var(--fv-lg);
+  font-weight: 700;
+}
+.fp-members {
+  display: inline-flex;
+}
+.fp-members .fv-avatar + .fv-avatar {
+  margin-left: -5px;
+  box-shadow: 0 0 0 2px var(--fv-cream-100);
+}
+.fp-flag {
+  margin-left: auto;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--fv-cream-300);
+  color: var(--fv-amber);
+  border: 1px solid var(--fv-neutral-200);
+}
+.fp-flag.bad {
+  background: var(--fp-missed-bg);
+  color: var(--fp-missed);
+  border-color: transparent;
+}
+.fp-project {
+  font-size: var(--fv-sm);
+  line-height: 1.4;
+}
+.fp-project em {
+  color: var(--fv-muted);
+}
+.fp-teammeta {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  line-height: 1.5;
+}
+
+/* A milestone's state: green met, amber late, red missed, hollow ahead. */
+.fp-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+.fp-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--fv-neutral-400);
+  background: transparent;
+}
+.fp-dot.done {
+  background: var(--fp-milestone);
+  border-color: var(--fp-milestone);
+}
+.fp-dot.late {
+  background: var(--fv-amber);
+  border-color: var(--fv-amber);
+}
+.fp-dot.missed {
+  background: var(--fp-missed);
+  border-color: var(--fp-missed);
+}
+.fp-dot.due_soon {
+  border-color: var(--fv-navy);
+}
+
+/* ------------------------------------------------------------- one team */
+
+.fp-topsub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fp-topproject {
+  color: var(--fv-navy);
+  font-size: var(--fv-sm);
+}
+.fp-seg {
+  min-width: 200px;
+}
+
+.fp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.fp-claim {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--fp-milestone);
+  background: var(--fv-cream-100);
+  border-radius: 0 var(--fv-r-md) var(--fv-r-md) 0;
+  font-family: var(--fv-serif);
+  font-size: var(--fv-base);
+  line-height: 1.45;
+}
+.fp-claim.small {
+  font-size: var(--fv-sm);
+}
+.fp-claimlabel {
+  display: block;
+  font-family: var(--fv-sans);
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: var(--fv-wide);
+  text-transform: uppercase;
+  color: var(--fv-muted);
+  margin-bottom: 4px;
+}
+.fp-milestones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.fp-ms {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fp-mstitle {
+  font-weight: 600;
+  font-size: var(--fv-xs);
+}
+.fp-msstate {
+  grid-column: 2;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+}
+.fp-ms.missed .fp-msstate {
+  color: var(--fp-missed);
+  font-weight: 600;
+}
+
+/* The timeline: a line down the left, one node per entry. */
+.fp-group {
+  margin-bottom: 18px;
+}
+.fp-grouphead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-family: var(--fv-serif);
+  font-size: var(--fv-base);
+  font-weight: 700;
+}
+.fp-groupspan {
+  font-family: var(--fv-sans);
+  font-size: var(--fv-xs);
+  font-weight: 400;
+  color: var(--fv-muted);
+}
+.fp-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+.fp-entries::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--fv-neutral-200);
+}
+.fp-group.ahead .fp-entries::before {
+  background: none;
+  border-left: 2px dashed var(--fv-neutral-300);
+  width: 0;
+}
+.fp-entry {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+}
+.fp-node {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+}
+.fp-entry.chat .fp-node {
+  color: var(--fp-chat);
+  background: var(--fp-chat-bg);
+}
+.fp-entry.source .fp-node {
+  color: var(--fp-source);
+  background: var(--fp-source-bg);
+}
+.fp-entry.evidence .fp-node {
+  color: var(--fp-evidence);
+  background: var(--fp-evidence-bg);
+}
+.fp-entry.milestone .fp-node {
+  color: var(--fp-milestone);
+  background: var(--fp-milestone-bg);
+}
+.fp-entry.missed .fp-node {
+  color: var(--fp-missed);
+  background: var(--fp-missed-bg);
+}
+.fp-entry.upcoming .fp-node {
+  background: var(--fv-cream-200);
+  border: 1.5px dashed var(--fv-neutral-400);
+  color: var(--fv-muted);
+}
+.fp-entrybody {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  border-radius: var(--fv-r-lg);
+}
+.fp-entry.upcoming .fp-entrybody {
+  background: transparent;
+  border-style: dashed;
+}
+.fp-entryhead {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--fv-r-lg);
+}
+.fp-entryhead:disabled {
+  cursor: default;
+}
+.fp-entryhead:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fp-kind {
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: var(--fv-wide);
+  text-transform: uppercase;
+  color: var(--fv-muted);
+}
+.fp-entry.chat .fp-kind {
+  color: var(--fp-chat);
+}
+.fp-entry.source .fp-kind {
+  color: var(--fp-source);
+}
+.fp-entry.evidence .fp-kind {
+  color: var(--fp-evidence);
+}
+.fp-entry.milestone .fp-kind {
+  color: var(--fp-milestone);
+}
+.fp-entry.missed .fp-kind,
+.fp-entry.missed .fp-entrytitle.gone {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--fv-muted);
+}
+.fp-entrymeta {
+  color: var(--fp-missed);
+}
+.fp-entrytitle {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fp-entrytitle.gone {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--fv-muted);
+}
+.fp-entrymeta {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fp-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 14px 12px;
+}
+.fp-summarytext {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fp-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fp-linkslabel {
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: var(--fv-wide);
+  text-transform: uppercase;
+  color: var(--fv-muted);
+  margin-right: 2px;
+}
+.fp-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-300);
+  font-size: var(--fv-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- chats */
+
+.fp-chats {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 20px;
+}
+.fp-chatside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.fp-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fp-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-xs);
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.fp-pill.on {
+  background: var(--fv-navy);
+  border-color: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fp-chatlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fp-chatrow {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--fv-r-md);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fp-chatrow:hover {
+  background: var(--fv-cream-300);
+}
+.fp-chatrow.on {
+  background: var(--fv-cream-100);
+  border-color: var(--fv-neutral-200);
+  box-shadow: var(--fv-shadow);
+}
+.fp-chatrow:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.fp-chatrowtext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fp-chatrowtitle {
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fp-chatrowmeta {
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+}
+
+/* The open chat scrolls on its own; it is the long part of the page. */
+.fp-chat.fv-scroll {
+  margin: 0;
+  padding: 0 4px 6px 0;
+}
+.fp-chathead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--fv-neutral-200);
+  margin-bottom: 14px;
+}
+.fp-chatheadtop {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.fp-chattitle {
+  flex: 1;
+  margin: 0;
+  font-family: var(--fv-serif);
+  font-size: var(--fv-xl);
+  font-weight: 700;
+  letter-spacing: var(--fv-tight);
+  overflow-wrap: anywhere;
+}
+.fp-chatby {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fp-integrity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+}
+.fp-integrity.ok {
+  color: #0e7c57;
+  background: #e7f5ef;
+}
+.fp-provenance {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fp-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+.fp-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: var(--fv-wide);
+  color: var(--fv-muted);
+  margin-top: 6px;
+}
+.fp-upload::before,
+.fp-upload::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--fv-neutral-200);
+}
+.fp-msgwho {
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  color: var(--fv-muted);
+  margin-bottom: 4px;
+}
+.fp-msgtext {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+/* The student's turn is a card; Claude's reply is plain text under it. */
+.fp-msg.student {
+  padding: 10px 14px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  border-radius: var(--fv-r-lg);
+}
+.fp-msg.claude {
+  padding: 0 14px;
+}
+.fp-msg.redacted {
+  padding: 10px 14px;
+  border: 1.5px dashed var(--fv-neutral-300);
+  background: transparent;
+  border-radius: var(--fv-r-lg);
+}
+.fp-redacted {
+  margin: 0;
+  font-style: italic;
+  color: var(--fv-muted);
+}
+.fp-end {
+  margin: 22px 0 8px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  text-align: center;
+  max-width: 760px;
+}
+
+/* One column: the list, then the open chat, scrolling together. A grid would
+   squeeze both rows into the panel's height and lay one over the other. */
+@media (max-width: 900px) {
+  .fp-chats {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-y: auto;
+  }
+  .fp-chatside,
+  .fp-chat.fv-scroll {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+}

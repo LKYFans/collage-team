@@ -13,6 +13,7 @@ import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
 import { fixtureStore, type RawStore } from "./fixture";
 import { traceDataMode } from "./flags";
+import { createSupabaseStaffReads } from "./supabase/staff";
 import { createSupabaseStudentReads } from "./supabase/student";
 
 export * from "./types";
@@ -46,8 +47,8 @@ export function getTraceData(as: TraceIdentity): TraceData {
       // none, so its student methods refuse.
       const student = createSupabaseStudentReads(as.role === "student" ? { studentId: as.personId } : {});
 
-      // Faculty session: replace with createSupabaseStaffReads(...) from ./supabase/staff.
-      const staff = createFixtureTraceData(as);
+      // Faculty session: the teaching team's reads of the dev database (0064).
+      const staff = createSupabaseStaffReads();
 
       return composeTraceData(student, staff);
     }
