@@ -33,7 +33,8 @@ which must still be local; a hosted URL is refused) and then:
   as a failure. This is the repo's existing SQL test style; add a prefix to the
   check's `sql` list in `scripts/trace-eval.mjs` when a later migration adds
   Trace tables.
-- passes the local API URL and keys to Vitest. Database suites guard
+- runs Vitest's test files one at a time (each database suite reseeds the
+  same database), and passes it the local API URL and keys. Database suites guard
   themselves with `describe.skipIf(!localTraceDb())` from
   `src/trace/testing/localDb.ts`, which also refuses anything not on
   127.0.0.1/localhost.

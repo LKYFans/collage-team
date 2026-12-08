@@ -105,7 +105,13 @@ const dbRan = !dbNote.startsWith("not run") && !dbNote.startsWith("refused");
 const dbFull = dbRan && dbEnv !== null;
 
 // 1. Unit + contract tests.
-run("npx", ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`], dbEnv ?? {});
+// Database suites each reseed the one local database, so with one present the
+// test files run one at a time; without one they stay parallel.
+run(
+  "npx",
+  ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`, ...(dbEnv ? ["--no-file-parallelism"] : [])],
+  dbEnv ?? {},
+);
 /** @type {{file: string, title: string, ok: boolean}[]} */
 const results = [];
 if (existsSync(join(OUT, "vitest.json"))) {
