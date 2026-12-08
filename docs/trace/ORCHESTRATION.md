@@ -80,6 +80,11 @@ engine/  read-only copy of collage-trace's progress engine
     exists means a backfill nobody can vouch for. Until it is checked, adapters
     return `integrity: "unchecked"` and screens show where the chat came from
     instead.
+11. **One clock.** Every progress view carries `asOf`, the instant its
+    statuses were worked out. Screens group and label ("Coming up", "This
+    week", "3 days quiet") against `view.asOf`, never `Date.now()`; the
+    boundary test fails a screen that reads the browser clock. Adapters take an
+    injectable `now` so tests and demo data have a fixed today.
 
 ## 5. Merge flow
 
@@ -122,3 +127,14 @@ work leaves room for it.
   the orchestrator (`session_0152W7h2oK3VTiCRemMKdgiD`).
 - Report when you push a branch, open a PR, or change a shared shape.
 - The PoC session can't be messaged from cloud sessions; the user relays.
+
+## 8. Contract log
+
+Each change to `types.ts`, `data.ts` or the contract suite, newest first.
+
+- **`asOf` on progress views.** `StudentProgressView`, `StaffTeamProgressView`
+  and `StaffCourseProgress` gain `asOf: IsoTime`. Adapters set it to the `now`
+  they computed statuses with; screens use it instead of the browser clock
+  (rule 11). Raised by the faculty session: in fixture mode, February 2027
+  milestones all landed under "Coming up" against a December 2026 browser.
+- **Person.tint, checkpoint deliverable, two-halves adapter** (001ffa6).

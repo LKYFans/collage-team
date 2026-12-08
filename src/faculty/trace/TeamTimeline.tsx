@@ -26,15 +26,14 @@ const LINKS_LABEL: Record<EntryKind, string> = { chat: "Sources", source: "Used 
 export function TeamTimeline({
   view,
   chats,
-  now,
   onReadChat,
 }: {
   view: StaffTeamProgressView;
   chats: ChatSummary[];
-  now: string;
   onReadChat: (chatId: string) => void;
 }) {
-  const groups = useMemo(() => groupTimeline(view.entries, now, view.course.weekOneMonday), [view, now]);
+  // "Coming up" and "This week" as of the moment the view was worked out, like its statuses.
+  const groups = useMemo(() => groupTimeline(view.entries, view.asOf, view.course.weekOneMonday), [view]);
   const milestones = view.entries.filter((e): e is MilestoneEntry => e.kind === "milestone");
   // The newest claim the team registered.
   const claim = [...milestones].reverse().find((m) => m.claim)?.claim;

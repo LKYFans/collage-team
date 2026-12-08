@@ -134,7 +134,7 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
       const t = myTeam();
       const entries = entriesFor(t.id);
       const me = t.members.find((p) => p.id === as.personId)!;
-      return { course: courseOf(t.courseId), team: publicTeam(t), me, entries, insights: insightsFor(t.id, entries), lastScanAt: store.lastScanAt[t.id] ?? null };
+      return { course: courseOf(t.courseId), team: publicTeam(t), me, entries, insights: insightsFor(t.id, entries), lastScanAt: store.lastScanAt[t.id] ?? null, asOf: now };
     },
     async studentChats() {
       const t = myTeam();
@@ -186,12 +186,12 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
             next: milestones.find((x) => x.status !== "done" && x.status !== "late"),
           };
         });
-      return { course: courseOf(courseId), teams };
+      return { course: courseOf(courseId), teams, asOf: now };
     },
     async staffTeamProgress(teamId) {
       const t = staffTeam(teamId);
       const entries = entriesFor(t.id);
-      return { course: courseOf(t.courseId), team: publicTeam(t), entries, insights: insightsFor(t.id, entries), lastScanAt: store.lastScanAt[t.id] ?? null };
+      return { course: courseOf(t.courseId), team: publicTeam(t), entries, insights: insightsFor(t.id, entries), lastScanAt: store.lastScanAt[t.id] ?? null, asOf: now };
     },
     async staffTeamChats(teamId) {
       const t = staffTeam(teamId);

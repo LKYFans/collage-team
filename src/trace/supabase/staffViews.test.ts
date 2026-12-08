@@ -230,6 +230,7 @@ describe("timeline", () => {
 
   it("says when the team last scanned with Collage Capture", () => {
     expect(teamProgressView(course, alpha, NOW).lastScanAt).toBe("2026-11-18T12:00:00Z");
+    expect(teamProgressView(course, alpha, NOW).asOf).toBe(NOW);
     expect(teamProgressView(course, empty, NOW).lastScanAt).toBeNull();
   });
 });

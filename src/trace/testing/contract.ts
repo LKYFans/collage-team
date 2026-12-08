@@ -102,15 +102,26 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
       }
     });
 
-    it("milestone status agrees with its deadline and today", async () => {
-      const { student } = await s.world();
-      const now = Date.parse(s.now);
-      for (const e of (await student.studentProgress()).entries) {
-        if (e.kind !== "milestone" || !e.due) continue;
-        const due = Date.parse(e.due);
-        if (e.status === "upcoming" || e.status === "due_soon") expect(due, e.id).toBeGreaterThanOrEqual(now);
-        if (e.status === "missed") expect(due, e.id).toBeLessThan(now);
-        if (e.status === "done" || e.status === "late") expect(Date.parse(e.at), e.id).toBeLessThanOrEqual(now);
+    it("every view says when it was worked out (asOf), and it is the adapter's today", async () => {
+      const w = await s.world();
+      const views = [await w.student.studentProgress(), await w.staff.staffTeamProgress(s.teamId), await w.staff.staffCourseProgress(s.courseId)];
+      for (const v of views) {
+        expect(Number.isNaN(Date.parse(v.asOf)), `asOf ${v.asOf}`).toBe(false);
+        expect(Date.parse(v.asOf)).toBe(Date.parse(s.now));
+      }
+    });
+
+    it("milestone status agrees with its deadline and the view's asOf", async () => {
+      const w = await s.world();
+      for (const v of [await w.student.studentProgress(), await w.staff.staffTeamProgress(s.teamId)]) {
+        const now = Date.parse(v.asOf);
+        for (const e of v.entries) {
+          if (e.kind !== "milestone" || !e.due) continue;
+          const due = Date.parse(e.due);
+          if (e.status === "upcoming" || e.status === "due_soon") expect(due, e.id).toBeGreaterThanOrEqual(now);
+          if (e.status === "missed") expect(due, e.id).toBeLessThan(now);
+          if (e.status === "done" || e.status === "late") expect(Date.parse(e.at), e.id).toBeLessThanOrEqual(now);
+        }
       }
     });
 
@@ -209,7 +220,8 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
       const ms = progress.entries.filter((e) => e.kind === "milestone");
       expect(row.milestones.map((m) => [m.id, m.status])).toEqual(ms.map((m) => [m.id, m.kind === "milestone" ? m.status : ""]));
       if (row.next) expect(["upcoming", "due_soon", "missed"]).toContain(row.next.status);
-      if (row.lastActivityAt) expect(Date.parse(row.lastActivityAt)).toBeLessThanOrEqual(Date.parse(s.now));
+      const asOf = (await w.staff.staffCourseProgress(s.courseId)).asOf;
+      if (row.lastActivityAt) expect(Date.parse(row.lastActivityAt)).toBeLessThanOrEqual(Date.parse(asOf));
     });
 
     it("chat summaries count captures and redactions the same way the thread does", async () => {

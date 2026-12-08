@@ -29,4 +29,13 @@ describe("Trace module boundaries", () => {
     });
     expect(hits).toEqual([]);
   });
+
+  // Accuracy gate: a milestone's status comes from the adapter, as of the
+  // view's asOf. A screen that groups or labels by the browser clock instead
+  // can show a "missed" milestone under "Coming up". Use view.asOf.
+  it("screens take today from the view's asOf, not the browser clock", () => {
+    const CLOCK = /\bDate\.now\(\)|\bnew Date\(\s*\)/;
+    const hits = SCREEN_ROOTS.flatMap(files).filter((f) => CLOCK.test(readFileSync(f, "utf8")));
+    expect(hits).toEqual([]);
+  });
 });

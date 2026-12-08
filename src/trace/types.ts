@@ -173,6 +173,12 @@ export interface StudentProgressView {
   insights: Insight[];
   /** When Collage Capture last scanned; null if never. */
   lastScanAt: IsoTime | null;
+  /**
+   * The instant this view was worked out at: milestone statuses, "Coming up",
+   * "This week" and quiet days all mean "as of asOf". Screens group and label
+   * against this, never the browser clock, so the two can't disagree.
+   */
+  asOf: IsoTime;
 }
 
 /** The teaching team's view of one team: same timeline, plus who did what. */
@@ -182,6 +188,8 @@ export interface StaffTeamProgressView {
   entries: TimelineEntry[];
   insights: Insight[];
   lastScanAt: IsoTime | null;
+  /** Same as StudentProgressView.asOf: group and label this timeline against it. */
+  asOf: IsoTime;
 }
 
 /** A milestone as the course overview shows it. */
@@ -210,6 +218,8 @@ export interface StaffTeamSummary {
 export interface StaffCourseProgress {
   course: Course;
   teams: StaffTeamSummary[];
+  /** Same as StudentProgressView.asOf: statuses and quietDays are as of this instant. */
+  asOf: IsoTime;
 }
 
 /** An assistant answer. Every ref must be the id of an entry the asker can see. */

@@ -51,7 +51,7 @@ export function createSupabaseStaffReads(opts: { now?: () => IsoTime } = {}): St
         const course = await courseFor(courseId);
         const trails = await readTrails(await readCourseTeams(courseId), { bodies: false });
         const at = now();
-        return { course: courseOf(course, at), teams: trails.map((t) => teamSummary(course, t, at)) };
+        return { course: courseOf(course, at), teams: trails.map((t) => teamSummary(course, t, at)), asOf: at };
       }),
     staffTeamProgress: async (teamId) => {
       const { course, trail } = await team(teamId);

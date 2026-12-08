@@ -60,13 +60,13 @@ import { PROJECT_PARAMS } from "./projects/where";
 import { ProgressScreen } from "./trace/ProgressScreen";
 import { PROGRESS_PARAMS } from "./trace/where";
 import { isTraceEnabled } from "@/trace/flags";
-
-/** The Progress tab (MG486 trace) is on dev builds only: NEXT_PUBLIC_TRACE_DEV=1. */
-const traceEnabled = isTraceEnabled();
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
 import { AssistantPanel, SHEET_QUERY } from "./assistant/AssistantPanel";
 import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
 import "./faculty.css";
+
+/** The Progress tab (MG486 trace) is on dev builds only: NEXT_PUBLIC_TRACE_DEV=1. */
+const traceEnabled = isTraceEnabled();
 
 export type Screen =
   | "activities"

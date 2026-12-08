@@ -14,9 +14,6 @@ import "@/faculty/faculty.css";
 
 type Demo = "full" | "empty" | "loading" | "error";
 
-/** The demo team's today (FIXTURE_NOW in src/trace/fixture.ts), so its past isn't shown as coming up. */
-const DEMO_NOW = "2027-02-24T12:00:00Z";
-
 function demoOf(search: string): Demo {
   const d = new URLSearchParams(search).get("demo");
   return d === "empty" || d === "loading" || d === "error" ? d : "full";
@@ -53,7 +50,7 @@ export default function StaffPreview() {
 
   return (
     <div className="fv">
-      <main className="fv-main">{reads ? <ProgressScreen courseId={FIXTURE_COURSE_ID} home={0} reads={reads} now={DEMO_NOW} /> : null}</main>
+      <main className="fv-main">{reads ? <ProgressScreen courseId={FIXTURE_COURSE_ID} home={0} reads={reads} /> : null}</main>
     </div>
   );
 }

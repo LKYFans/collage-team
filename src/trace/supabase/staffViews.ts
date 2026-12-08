@@ -244,7 +244,7 @@ export function teamEntries(c: CourseRows, t: TeamRows, now: IsoTime): TimelineE
 
 export function teamProgressView(c: CourseRows, t: TeamRows, now: IsoTime): StaffTeamProgressView {
   const lastScan = t.uploads.filter((u) => u.via === "extension").map((u) => u.captured_at).sort().at(-1) ?? null;
-  return { course: courseOf(c, now), team: teamOf(t, c.roster), entries: teamEntries(c, t, now), insights: [], lastScanAt: lastScan };
+  return { course: courseOf(c, now), team: teamOf(t, c.roster), entries: teamEntries(c, t, now), insights: [], lastScanAt: lastScan, asOf: now };
 }
 
 // ---------------------------------------------------------- course overview

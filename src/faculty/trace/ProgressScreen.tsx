@@ -46,7 +46,6 @@ export function ProgressScreen({
   courseId: openCourse,
   home,
   reads,
-  now,
 }: {
   /** The course open in the faculty app. */
   courseId: string;
@@ -57,8 +56,6 @@ export function ProgressScreen({
    * teaching team's reads: nothing on these screens can change a record.
    */
   reads?: StaffTraceReads;
-  /** Today, for what counts as coming up; the real clock by default. The demo team lives in Feb 2027. */
-  now?: string;
 }): JSX.Element {
   const [where, setWhere] = useState<ProgressWhere>(AT_COURSE);
   const [ready, setReady] = useState(false);
@@ -89,7 +86,7 @@ export function ProgressScreen({
 
   if (!ready) return <div className="fv-panel fp" />;
   if (where.team) {
-    return <TeamPage key={where.team} trace={trace} teamId={where.team} where={where} go={go} today={now} />;
+    return <TeamPage key={where.team} trace={trace} teamId={where.team} where={where} go={go} />;
   }
   return <CoursePage trace={trace} courseId={courseId} onOpen={(team) => go({ ...AT_COURSE, team })} />;
 }
@@ -190,13 +187,11 @@ function TeamPage({
   teamId,
   where,
   go,
-  today,
 }: {
   trace: StaffTraceReads;
   teamId: string;
   where: ProgressWhere;
   go: (w: ProgressWhere, mode?: "push" | "replace") => void;
-  today?: string;
 }) {
   const [view, setView] = useState<StaffTeamProgressView | null>(null);
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
@@ -216,8 +211,6 @@ function TeamPage({
     };
   }, [trace, teamId]);
 
-  // Read once per load rather than per render, so the page doesn't shift under you.
-  const now = useMemo(() => today ?? new Date().toISOString(), [view, today]);
   const team = view?.team;
 
   return (
@@ -257,7 +250,7 @@ function TeamPage({
       ) : null}
       {!view && !problem ? <div className="fv-sub">Loading…</div> : null}
       {view && chats && where.view === "progress" ? (
-        <TeamTimeline view={view} chats={chats} now={now} onReadChat={(chat) => go({ team: teamId, view: "chats", chat })} />
+        <TeamTimeline view={view} chats={chats} onReadChat={(chat) => go({ team: teamId, view: "chats", chat })} />
       ) : null}
       {view && chats && where.view === "chats" ? (
         <TeamChats
