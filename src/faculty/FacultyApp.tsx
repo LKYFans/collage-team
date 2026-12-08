@@ -57,6 +57,12 @@ import { LiveDetail } from "./live/LiveDetail";
 import { TeamEvalDetail } from "./teameval/TeamEvalDetail";
 import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { PROJECT_PARAMS } from "./projects/where";
+import { ProgressScreen } from "./trace/ProgressScreen";
+import { PROGRESS_PARAMS } from "./trace/where";
+import { isTraceEnabled } from "@/trace/flags";
+
+/** The Progress tab (MG486 trace) is on dev builds only: NEXT_PUBLIC_TRACE_DEV=1. */
+const traceEnabled = isTraceEnabled();
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
 import { AssistantPanel, SHEET_QUERY } from "./assistant/AssistantPanel";
 import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
@@ -65,6 +71,7 @@ import "./faculty.css";
 export type Screen =
   | "activities"
   | "projects"
+  | "progress"
   | "checkin"
   | "review"
   | "teams"
@@ -226,6 +233,9 @@ const WITH_ACTIVITY: Screen[] = [...FULL_SCREEN, "checkin", "review"];
 const SCREENS: string[] = [
   "activities",
   "projects",
+  // Only reachable on a trace dev build; on any other build the tab is not
+  // there and the screen falls back to Activities (see the guard below).
+  "progress",
   "checkin",
   "review",
   "teams",
@@ -278,6 +288,7 @@ export function writeWhere(
   // The Projects tab keeps its own place (which project, team and grader) on
   // the URL. Those keys mean nothing on any other screen.
   if (at.screen !== "projects") for (const k of PROJECT_PARAMS) q.delete(k);
+  if (at.screen !== "progress") for (const k of PROGRESS_PARAMS) q.delete(k);
   if (at.courseId) q.set("c", at.courseId);
   else q.delete("c");
   const qs = q.toString();
@@ -352,6 +363,7 @@ export function FacultyApp({
   const [fresh, setFresh] = useState<string | null>(null);
   /** Bumped by the Projects tab when it's pressed while open: back to the list. */
   const [projectsHome, setProjectsHome] = useState(0);
+  const [progressHome, setProgressHome] = useState(0);
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -789,6 +801,14 @@ export function FacultyApp({
     setScreen("activities");
   }, [screen, data]);
 
+  // ?s=progress on a build without the Progress tab: there is nothing to say
+  // about a tab that doesn't exist here, so just land on Activities.
+  useEffect(() => {
+    if (screen !== "progress" || traceEnabled) return;
+    replaceNext.current = true;
+    setScreen("activities");
+  }, [screen]);
+
   const toGrade = useMemo(() => {
     if (!data) return 0;
     let n = 0;
@@ -909,6 +929,8 @@ export function FacultyApp({
         ) : null;
       case "projects":
         return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
+      case "progress":
+        return traceEnabled ? <ProgressScreen data={data} home={progressHome} /> : null;
       case "teams":
         return (
           <TeamsScreen
@@ -1212,6 +1234,9 @@ export function FacultyApp({
                   // in. After Activities because it is the other kind of work
                   // the course sets.
                   { id: "projects" as const, label: "Projects", icon: "trophy" },
+                  // What each team has recorded on its project: chats with
+                  // Claude, sources, milestones. Dev builds only, for now.
+                  { id: "progress" as const, label: "Progress", icon: "timeline" },
                   // Between Activities and Teams: it is what happens in the room,
                   // and it reads off the teams below it.
                   { id: "checkin" as const, label: "Check-in", icon: "check" },
@@ -1228,6 +1253,7 @@ export function FacultyApp({
                 // reads as "nothing has been marked yet" rather than "this is
                 // not yours to see". Showing a control that always fails is the
                 // thing worth avoiding.
+                .filter((t) => t.id !== "progress" || traceEnabled)
                 .filter((t) => t.id !== "tfs" || (data?.can.manageTFs ?? true))
                 .filter((t) => t.id !== "checkin" || (data?.can.runCheckIns ?? true))
                 .filter((t) => t.id !== "review" || (data ? showReview(data) : true))
@@ -1246,6 +1272,7 @@ export function FacultyApp({
                     // Pressed while open: back to the list of projects, the
                     // way the other tabs are their own pickers.
                     if (t.id === "projects" && screen === "projects") setProjectsHome((n) => n + 1);
+                    if (t.id === "progress" && screen === "progress") setProgressHome((n) => n + 1);
                     setScreen(t.id);
                   }}
                   title={railed ? t.label : undefined}

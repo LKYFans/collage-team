@@ -58,6 +58,16 @@ const P: Record<string, string> = {
     '<path d="M10.5 3.5l1.7 4.8 4.8 1.7-4.8 1.7-1.7 4.8-1.7-4.8L4 10l4.8-1.7z"/>' +
     '<path d="M17.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
   send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  // Progress (trace dev only): a line with stops on it, the shape of the page.
+  timeline:
+    '<path d="M6 3.5v17"/><circle cx="6" cy="7" r="2" fill="currentColor" stroke="none"/>' +
+    '<circle cx="6" cy="17" r="2" fill="currentColor" stroke="none"/><path d="M10.5 7h9M10.5 17h6"/>',
+  chat: '<path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/>',
+  book: '<path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 17.5A1.5 1.5 0 0 1 6.5 16h11"/>',
+  flag: '<path d="M6 21V4"/><path d="M6 4.5h11l-2.2 4 2.2 4H6"/>',
+  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
+  download:
+    '<path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15"/>',
 };
 
 export type IconName = keyof typeof P;
