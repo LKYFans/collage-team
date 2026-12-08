@@ -89,10 +89,12 @@ export function runStudentCaptureContract(name: string, s: CaptureSetup): void {
       expect(mine?.title).toBe(a.title);
       expect(mine?.parts).toHaveLength(1);
       expect(mine?.parts[0].via).toBe(VIA);
-      expect(mine?.parts[0].messages.map((m) => [m.role, m.at, m.text])).toEqual(a.messages.map((m) => [m.role, m.sentAt, m.text]));
+      // Times are compared as instants: adapters may write the same instant differently ("…00Z" vs "…00.000Z").
+      expect(mine?.parts[0].messages.map((m) => [m.role, Date.parse(m.at), m.text])).toEqual(a.messages.map((m) => [m.role, Date.parse(m.sentAt), m.text]));
       expect(mine?.integrity).toBe("unchanged");
       const listed = (await w.student.studentChats()).find((c) => c.id === chatId);
-      expect(listed).toMatchObject({ messageCount: 3, captureCount: 1, startedAt: a.messages[0].sentAt, lastMessageAt: a.messages[2].sentAt });
+      expect(listed).toMatchObject({ messageCount: 3, captureCount: 1 });
+      expect([Date.parse(listed!.startedAt), Date.parse(listed!.lastMessageAt)]).toEqual([Date.parse(a.messages[0].sentAt), Date.parse(a.messages[2].sentAt)]);
 
       expect(texts(await w.staff.staffChat(s.teamId, chatId))).toEqual(a.messages.map((m) => m.text));
       // Rule 13: teammates see that the chat exists on the timeline, not its messages.

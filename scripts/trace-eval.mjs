@@ -47,7 +47,7 @@ const CHECKS = [
   { id: "A3", area: "accuracy", label: "Weeks, checkpoint status, grouping, labels", file: "src/trace/model.test.ts" },
   { id: "A3-bib", area: "accuracy", label: "Reference list never shows a redacted source", file: "src/trace/bibliography.test.ts" },
   { id: "A4", area: "accuracy", label: "Assistant: every answer grounded in the asker's timeline", tag: "A4", owner: "student session" },
-  { id: "A5", area: "accuracy", label: "Database rules: team isolation, redaction, exclusion (local DB)", tag: "A5", owner: "student session", db: true, sql: ["0064_"] },
+  { id: "A5", area: "accuracy", label: "Database rules: team isolation, redaction, exclusion (local DB)", tag: "A5", owner: "student session", db: true, sql: ["0064_", "0066_"] },
   { id: "A6", area: "accuracy", label: "Capture: ticked only, append-only re-uploads, exclusions and redaction kept (fixture)", file: "src/trace/capture.test.ts" },
   { id: "A6-db", area: "accuracy", label: "Capture contract on the dev database, on a local database", prefix: "StudentCapture contract: supabase", owner: "student session", db: true },
   { id: "A6-export", area: "accuracy", label: "Claude export: parse, suggest, re-upload match collage-trace's hand-checked exports", file: "src/trace/capture.golden.test.ts" },
