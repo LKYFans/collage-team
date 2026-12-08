@@ -281,6 +281,21 @@ begin
     perform pg_temp.sees(who.uid, format('select 1 from progress_messages where chat_id = %L', inc), 2,
       format('%s reads an included chat in full', who.name));
   end loop;
+  -- A teammate reads zero rows of another member's messages and captures,
+  -- whatever state each chat is in (ORCHESTRATION.md rule 13). Both ways round,
+  -- and only after making sure those rows exist, so a zero means "refused".
+  for who in select * from (values (s2, s1, 'S2', 'S1'), (s1, s2, 'S1', 'S2')) v(reader, author, rname, aname) loop
+    foreach tbl in array array['progress_messages', 'progress_uploads'] loop
+      perform pg_temp.eq(pg_temp.val(null, format(
+        'select count(*) > 0 from %I x join progress_chats c on c.id = x.chat_id join students s on s.id = c.student_id'
+        ' where s.user_id = %L', tbl, who.author)), 'true',
+        format('%s has %s on record', who.aname, tbl));
+      perform pg_temp.sees(who.reader, format(
+        'select 1 from %I where chat_id in (select c.id from progress_chats c join students s on s.id = c.student_id'
+        ' where s.user_id = %L)', tbl, who.author), 0,
+        format('so a teammate, %s, reads none of %s''s %s', who.rname, who.aname, tbl));
+    end loop;
+  end loop;
 
   -- ------------------------------------------------ include / exclude
   perform pg_temp.refused(s2, format('select decide_progress_chat(%L, true)', keep),
