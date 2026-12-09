@@ -19,28 +19,26 @@ import { ProjectsScreen } from "@/faculty/projects/ProjectsScreen";
 import { ProgressScreen } from "@/faculty/trace/ProgressScreen";
 import { currentTeamSetId, subscribeTeams, teamsInUse } from "./checkinsStandIn";
 import { CLASS } from "./classList";
-import { COURSE_ID, INSTRUCTOR_NAME, TA_NAME, TEAM_SET_ID, TEAMS } from "./course";
+import { COURSE_ID, INSTRUCTOR_NAME, LEADER_LABEL, TEAM_SET_ID, TEAMS } from "./course";
 import { staffLink } from "./extensionStandIn";
 import { staffData } from "./traceStore";
 import "@/faculty/faculty.css";
 import "@/checkins/checkins.css";
 
 export type FacultyScreen = "progress" | "projects" | "teams";
-export type Staff = "instructor" | "ta";
+export type Staff = "instructor" | "leader";
 
 const CREATED = "2027-01-04T10:00:00Z";
 
-const roster: Student[] = TEAMS.flatMap((t, ti) =>
-  t.members.map((m, mi) => ({
-    id: m.id,
-    course_id: COURSE_ID,
-    name: m.name,
-    email: null,
-    avatar_tint: m.tint ?? null,
-    position: ti * 3 + mi,
-    created_at: CREATED,
-  })),
-);
+const roster: Student[] = TEAMS.flatMap((t) => t.members).map((m, position) => ({
+  id: m.id,
+  course_id: COURSE_ID,
+  name: m.name,
+  email: null,
+  avatar_tint: m.tint ?? null,
+  position,
+  created_at: CREATED,
+}));
 
 const teams: TeamWithMembers[] = TEAMS.map((t, position) => ({
   id: t.id,
@@ -52,7 +50,7 @@ const teams: TeamWithMembers[] = TEAMS.map((t, position) => ({
 }));
 
 const tfs: CourseTF[] = [
-  { id: "tf-dan", course_id: COURSE_ID, name: "Dan (TF)", email: null, avatar_tint: null, user_id: null, position: 0, created_at: CREATED },
+  { id: "tf-leader", course_id: COURSE_ID, name: LEADER_LABEL, email: null, avatar_tint: null, user_id: null, position: 0, created_at: CREATED },
 ];
 
 const course = {
@@ -121,7 +119,7 @@ export function FacultyShell({
   /** Bumped when the open tab is pressed again: back to its list. */
   home: number;
   go: (screen: FacultyScreen) => void;
-  /** Who is signed in: the instructor, or the TA who forms the teams. */
+  /** Who is signed in: the instructor, or the seminar leader who forms the teams. */
   staff?: Staff;
 }) {
   const classData = useClassData();
@@ -162,7 +160,7 @@ export function FacultyShell({
         </div>
         <div className="fv-sidefoot">
           <div className="fv-acct">
-            <span className="fv-email">{staff === "ta" ? `${TA_NAME} · Teaching assistant` : `${INSTRUCTOR_NAME} · Instructor`}</span>
+            <span className="fv-email">{staff === "leader" ? LEADER_LABEL : `${INSTRUCTOR_NAME} · Instructor`}</span>
           </div>
           <button type="button" className="fv-btn outline sm fv-signout">
             Sign out

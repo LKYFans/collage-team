@@ -18,7 +18,7 @@ import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { createFixtureCapture } from "@/trace/fixtureCapture";
 import type { DeliverableType } from "@/trace/registry";
 import { DEMO, demoExportZip } from "@/student/trace/testing/demoExport";
-import { COURSE_ID, PARTNER_OF, PEOPLE, TEAMS } from "./course";
+import { COURSE_ID, PEOPLE, TEAMS } from "./course";
 
 export const TRACE_NOW = FIXTURE_NOW;
 
@@ -42,16 +42,18 @@ function exchange(id: string, teamId: string, authorId: string, day: string, tit
   ]);
 }
 
+/** The syllabus's project milestones, Weeks 3 to 11 (Week 1's, teams formed, is the team scene). */
 const MILESTONES: [DeliverableType, string, string, string | undefined][] = [
-  ["claim", "Claim registered", "2027-01-25T23:59:00Z", undefined],
-  ["dossier", "Dossier started", "2027-01-27T23:59:00Z", undefined],
-  ["artifact_version", "Artifact v0", "2027-02-12T23:59:00Z", undefined],
-  ["red_team_findings", "Red-team findings", "2027-03-05T23:59:00Z", "Record what the other team found."],
-  ["red_team_fixes", "Red-team fixes", "2027-03-12T23:59:00Z", "For each finding: what you changed, or why not."],
-  ["demo_day", "Demo Day", "2027-03-24T14:00:00Z", "Judges question your artifact."],
+  ["claim", "Claim registered", "2027-01-27T23:59:00Z", "The strategic claim, and what evidence would change your mind."],
+  ["dossier", "Case firm and dossier approved", "2027-01-28T23:59:00Z", undefined],
+  ["artifact_version", "Artifact v0", "2027-02-11T23:59:00Z", "Dossier, instructions, test questions."],
+  ["red_team_findings", "Red-teamed by another team", "2027-03-04T23:59:00Z", "Record what the other team found."],
+  ["red_team_fixes", "Red-team log", "2027-03-11T23:59:00Z", "For each finding: what you changed, or why not."],
+  ["checkpoint", "Board rehearsal", "2027-03-17T14:00:00Z", "A board panel questions your artifact, with the ten unseen test questions."],
+  ["demo_day", "Demo Day", "2027-03-24T14:00:00Z", "Judges question your artifact live."],
 ];
 
-/** A team's six milestones; `done` gives when each of the first ones was handed in (null: not yet). */
+/** A team's milestones; `done` gives when each of the first ones was handed in (null: not yet). */
 function milestones(teamId: string, done: (string | null)[], claim?: string): RawMilestone[] {
   return MILESTONES.map(([deliverable, title, due, summary], i) => ({
     id: `${teamId}-m${i + 1}`,
@@ -74,33 +76,58 @@ function otherTeams(): Pick<RawStore, "chats" | "milestones"> {
       exchange("b3", "beta", "ps", "2027-02-04", "Build vs buy: total cost", "Compare the total cost of building a support AI in-house with buying one.", "Building front-loads engineering and model costs; buying shifts cost to per-resolution fees. The break-even depends on volume and how custom the cases are."),
       exchange("b4", "beta", "lm", "2027-02-16", "Interview guide: fintech CX lead", "Write an interview guide for a fintech customer-experience lead about AI support.", "Start with how they measure resolution, then who owns the AI vendor decision, then what made them reverse any automation."),
       exchange("b5", "beta", "jt", "2027-02-22", "Our claim, sharpened", "Sharpen our claim about Klarna buying rather than building support AI.", "Klarna should buy for routine cases and build only where its own data is the advantage: disputes and fraud."),
+      exchange("b6", "beta", "fw", "2027-02-09", "Resolution rates in Klarna's filings", "What resolution rate does Klarna report for its assistant, and how is it measured?", "Klarna reports the share of chats its assistant handles end to end. It doesn't say how reopened cases are counted, so treat the figure as an upper bound."),
+      exchange("b7", "beta", "gl", "2027-02-18", "EU AI Act duties for a support bot", "What does the EU AI Act require of a customer-support chatbot?", "Mainly transparency: customers must be told they are talking to an AI. Most support bots are not high-risk systems under the Act."),
       // Team Gamma: steady, lots of their own evidence.
       exchange("g1", "gamma", "hw", "2027-01-20", "Duolingo Max: what's in the tier", "What does Duolingo Max add over Super?", "Max adds AI features such as explanations of answers and role-play conversations on top of Super's ad-free practice."),
       exchange("g2", "gamma", "km", "2027-02-03", "Survey design: 40 learners", "Help us design a short survey for 40 language learners about paying for AI tutoring.", "Keep it to eight questions: current spend, what they'd drop, willingness to pay at three price points, and one open question."),
       exchange("g3", "gamma", "ab", "2027-02-11", "Coding the survey answers", "Code these open answers into themes.", "Three themes: speaking practice is the draw, streaks keep people paying, and price sensitivity is high under 20."),
       exchange("g4", "gamma", "hw", "2027-02-19", "Counter-argument: free alternatives", "What's the strongest case that free chatbots kill Duolingo's subscription?", "That general chatbots already tutor for free. Your answer is habit: streaks and structure are what learners pay for."),
       exchange("g5", "gamma", "km", "2027-02-23", "Artifact v1: pricing simulator", "Check the logic of our pricing simulator.", "The churn assumption drives everything. Show the result at three churn rates rather than one."),
+      exchange("g6", "gamma", "os", "2027-02-02", "Duolingo's paying share since 2022", "How has the share of Duolingo users who pay changed since 2022?", "It has risen steadily, from the mid single digits towards nine per cent, according to Duolingo's shareholder letters."),
+      exchange("g7", "gamma", "yt", "2027-02-17", "Who owns a learner's practice data?", "Who owns the conversations a learner has with an AI tutor?", "The terms usually give the company a licence to use them. That matters for your claim: the data is part of what a separate AI subscription would sell."),
       // Team Delta: busy early, quiet since.
       exchange("d1", "delta", "dp", "2027-01-22", "Spotify DJ: how it works", "How does Spotify's AI DJ pick and introduce tracks?", "It combines your listening history with an AI voice that introduces sets; the picks come from Spotify's recommender."),
       exchange("d2", "delta", "cm", "2027-02-05", "Paid tier precedents", "Which streaming services charge extra for AI features?", "Few charge separately yet; most bundle AI into existing tiers to cut churn rather than to earn directly."),
-      exchange("d3", "delta", "dp", "2027-02-14", "Artifact v0 outline", "Outline our artifact: a decision tree for an AI DJ tier.", "Start from the listener: heavy users who skip a lot are the most likely to pay; casual users won't."),
+      exchange("d3", "delta", "dp", "2027-02-09", "Artifact v0 outline", "Outline our artifact: a decision tree for an AI DJ tier.", "Start from the listener: heavy users who skip a lot are the most likely to pay; casual users won't."),
+      exchange("d4", "delta", "oh", "2027-01-29", "Skip rates as a signal", "Can skip rates tell us who would pay for an AI DJ?", "Partly. High skippers want better picks, but they are also the most likely to leave; pair skips with listening hours."),
+      exchange("d5", "delta", "ld", "2027-02-03", "Royalties on AI-introduced sets", "Do AI DJ voice-overs change what Spotify pays in royalties?", "Not directly: royalties follow streams. The voice-overs add cost on Spotify's side, not the labels'."),
+      exchange("d6", "delta", "ec", "2027-02-10", "Willingness-to-pay survey", "Draft a short survey on paying extra for an AI DJ.", "Six questions: current plan, DJ use, three price points, and what would make it worth it."),
       // Team Epsilon.
       exchange("e1", "epsilon", "rk", "2027-01-21", "Who owns an AI-made design?", "Who owns a design made with Canva's AI tools?", "Canva's terms give users the rights to their designs, but copyright law may not protect purely AI-generated parts."),
       exchange("e2", "epsilon", "ne", "2027-02-08", "Interview: two freelance designers", "Turn my notes from two designer interviews into findings.", "Both worry about style imitation; both would pay for indemnity. Neither reads the terms."),
       exchange("e3", "epsilon", "tf", "2027-02-18", "Indemnity as a product", "Could Canva sell IP indemnity as a premium feature?", "Yes, as some image-model providers do for enterprise customers. The risk is pricing a liability you can't yet size."),
       exchange("e4", "epsilon", "rk", "2027-02-23", "Red-team prep", "What will the red team attack in our claim?", "That indemnity is a cost, not a product, and that small customers won't value it."),
-      // Team Alpha: Megan's own chats, beside Ben's.
+      exchange("e5", "epsilon", "mp", "2027-02-04", "Copyright in AI-assisted work, UK", "Can a design made with AI tools be protected by copyright in the UK?", "The UK protects computer-generated works, with the person who made the arrangements as author. How that applies to prompts is untested."),
+      exchange("e6", "epsilon", "nj", "2027-02-16", "Pricing indemnity", "How would we price IP indemnity per seat?", "Start from expected claims: rate times cost per claim, plus a margin for uncertainty. Show it as a range, not a point."),
+      // Team Alpha: Megan's, Aisha's, Mateo's and Priya's own chats, beside Ben's and Sam's.
       exchange("cm2", "alpha", "ml", "2027-02-16", "Coding the interview themes", "Code my interview notes from the support lead into themes for our dossier.", "Two themes: buyers want a cap on per-resolution bills, and they don't trust the vendor's own count of resolutions."),
       exchange("cs1", "alpha", "ml", "2027-02-11", "Pricing calculator formulas", "Write the formulas for our pricing calculator: seats versus per-resolution.", "Revenue with seats is agents × seat price; with resolutions it's tickets × AI share × price per resolution. Show both side by side."),
       exchange("cs2", "alpha", "ml", "2027-02-20", "Calculator edge cases", "What edge cases should our calculator handle?", "Zero AI share, a cap on monthly spend, and headcount falling by a third: the case the red team will try."),
+      exchange("ca1", "alpha", "ak", "2027-02-04", "Zendesk's revenue mix", "What share of Zendesk's revenue comes from seats, and what from usage?", "Almost all of it is seats today. Usage-based AI charges are new and small, which is why the move to resolutions is a real bet."),
+      exchange("ca2", "alpha", "mr", "2027-02-08", "Interview guide: a support lead", "Write an interview guide for a support lead who buys AI agents.", "Ask how they count a resolution, what a bad month of AI bills looked like, and who signs off on switching vendors."),
+      exchange("ca3", "alpha", "pn", "2027-02-18", "Payback for a buyer", "How long does a per-resolution AI agent take to pay back for a 50-seat support team?", "Under a year if the AI resolves a third of tickets and seats fall with it; much longer if headcount stays flat."),
     ],
     milestones: [
-      ...milestones("beta", [null, "2027-01-29T10:00:00Z", "2027-02-12T20:00:00Z"]),
-      ...milestones("gamma", ["2027-01-24T12:00:00Z", "2027-01-26T12:00:00Z", "2027-02-11T12:00:00Z"], "“Duolingo should keep AI tutoring inside Max rather than as a separate subscription.”"),
-      ...milestones("delta", ["2027-01-25T20:00:00Z", "2027-01-27T21:00:00Z", "2027-02-13T09:00:00Z"]),
-      ...milestones("epsilon", ["2027-01-25T11:00:00Z", "2027-01-27T09:00:00Z", "2027-02-12T22:00:00Z"]),
+      ...milestones("beta", [null, "2027-01-28T12:00:00Z", "2027-02-12T20:00:00Z"]),
+      ...milestones("gamma", ["2027-01-24T12:00:00Z", "2027-01-28T12:00:00Z", "2027-02-11T12:00:00Z"], "“Duolingo should keep AI tutoring inside Max rather than as a separate subscription.”"),
+      ...milestones("delta", ["2027-01-25T20:00:00Z", "2027-01-28T12:00:00Z", "2027-02-10T21:00:00Z"]),
+      ...milestones("epsilon", ["2027-01-25T11:00:00Z", "2027-01-28T12:00:00Z", "2027-02-11T22:00:00Z"]),
     ],
   };
+}
+
+/**
+ * Team Alpha's milestones on the syllabus's dates: the fixture's claim, dossier
+ * and artifact v0, with what it recorded on them, and the rest from MILESTONES.
+ */
+function alphaMilestones(fixture: RawMilestone[]): RawMilestone[] {
+  const done: Record<string, string> = { claim: "2027-01-25T15:00:00Z", dossier: "2027-01-28T12:00:00Z", artifact_version: "2027-02-11T17:00:00Z" };
+  return milestones("alpha", []).map((m) => {
+    const f = fixture.find((x) => x.deliverable === m.deliverable);
+    if (!f || !done[m.deliverable]) return m;
+    return { ...f, id: m.id, title: m.title, due: m.due, doneAt: done[m.deliverable], summary: f.summary ?? m.summary };
+  });
 }
 
 function demoStore(): RawStore {
@@ -110,16 +137,11 @@ function demoStore(): RawStore {
   const keep = new Set(TEAMS.map((t) => t.id));
   s.teams = TEAMS.map((t) => ({ ...t, courseId: COURSE_ID }));
   s.chats = s.chats.filter((c) => keep.has(c.teamId) && c.id !== "cb1");
-  s.milestones = s.milestones.filter((m) => m.teamId === "alpha");
+  s.milestones = alphaMilestones(s.milestones.filter((m) => m.teamId === "alpha"));
   s.insights = s.insights.filter((i) => keep.has(i.teamId));
   const more = otherTeams();
   s.chats.push(...more.chats);
   s.milestones.push(...more.milestones);
-  // Pairs: a third member's work is their partner's.
-  const who = (id: string) => PARTNER_OF[id] ?? id;
-  s.chats = s.chats.map((c) => ({ ...c, authorId: who(c.authorId) }));
-  s.sources = s.sources.map((x) => ({ ...x, byId: who(x.byId) }));
-  s.milestones = s.milestones.map((m) => (m.byId ? { ...m, byId: who(m.byId) } : m));
   s.lastScanAt = { alpha: "2027-02-24T07:00:00Z", beta: "2027-02-24T06:00:00Z", gamma: "2027-02-24T08:00:00Z", delta: null, epsilon: "2027-02-23T21:00:00Z" };
   s.staff = [{ id: FIXTURE_STAFF.personId, name: "Teaching team", initials: "TT", courseIds: [COURSE_ID] }];
   return s;

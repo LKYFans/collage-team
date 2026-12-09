@@ -1,51 +1,59 @@
-// The demo video's whole class, for the team scene: the fifteen people on
-// every other screen plus twelve more, each with a seminar group and a
-// background, as the TA's class spreadsheet has them. Invented people.
+// The demo video's whole class, for the team scene: 27 students, each with a
+// seminar group, a programme and a training (more or less technical), as the
+// seminar leader's class spreadsheet has them. Invented people.
 //
-// 27 students: Seminar A has 16 (eight pairs), Seminar B has 11 (four pairs
-// and a three), so "teams of 2 within each seminar group" makes thirteen.
+// The syllabus's rule: teams of five or six, formed in Week 1 within each
+// seminar group, no more than two members from one programme, each with
+// members of more and less technical training. Seminar A has 16 (teams of 6,
+// 5 and 5) and Seminar B has 11 (6 and 5): the five teams on every other
+// screen. The real planner forms them on camera from this file; the rows are
+// laid out so that the teams it forms are the course's teams (classList.test.ts).
 
 import type { Student } from "@/checkins/types";
 import { COURSE_ID, PEOPLE } from "./course";
 
+type Id = keyof typeof PEOPLE;
+
 interface ClassRow {
-  id: string;
-  name: string;
+  id: Id;
   fullName: string;
   seminar: "A" | "B";
-  background: "Business" | "Economics" | "Engineering" | "Law" | "Design";
-  tint: string | null;
+  programme: "MISDI" | "Management" | "Data Science" | "Economics" | "Finance" | "Law";
+  training: "More technical" | "Less technical";
 }
 
-const P = PEOPLE;
+const MORE = "More technical";
+const LESS = "Less technical";
+
+// In the spreadsheet's order: as students signed up.
 const ROWS: ClassRow[] = [
-  { id: P.ba.id, name: P.ba.name, fullName: "Ben Adeyemi", seminar: "A", background: "Economics", tint: P.ba.tint },
-  { id: P.ml.id, name: P.ml.name, fullName: "Megan Lewis", seminar: "A", background: "Business", tint: P.ml.tint },
-  { id: P.so.id, name: P.so.name, fullName: "Sam Okafor", seminar: "A", background: "Engineering", tint: P.so.tint },
-  { id: P.jt.id, name: P.jt.name, fullName: "Jack Turner", seminar: "A", background: "Business", tint: P.jt.tint },
-  { id: P.ps.id, name: P.ps.name, fullName: "Peter Shah", seminar: "A", background: "Economics", tint: P.ps.tint },
-  { id: P.lm.id, name: P.lm.name, fullName: "Lucas Martin", seminar: "A", background: "Law", tint: P.lm.tint },
-  { id: P.hw.id, name: P.hw.name, fullName: "Hannah Wright", seminar: "A", background: "Design", tint: P.hw.tint },
-  { id: P.km.id, name: P.km.name, fullName: "Kate Morris", seminar: "A", background: "Engineering", tint: P.km.tint },
-  { id: P.ab.id, name: P.ab.name, fullName: "Anna Berg", seminar: "A", background: "Business", tint: P.ab.tint },
-  { id: P.dp.id, name: P.dp.name, fullName: "David Park", seminar: "A", background: "Economics", tint: P.dp.tint },
-  { id: P.cm.id, name: P.cm.name, fullName: "Chloe Moreau", seminar: "A", background: "Business", tint: P.cm.tint },
-  { id: P.oh.id, name: P.oh.name, fullName: "Oliver Hughes", seminar: "A", background: "Engineering", tint: P.oh.tint },
-  { id: "ak", name: "Aisha K.", fullName: "Aisha Khan", seminar: "A", background: "Economics", tint: "#0e7490" },
-  { id: "mr", name: "Mateo R.", fullName: "Mateo Ruiz", seminar: "A", background: "Business", tint: "#9d174d" },
-  { id: "pn", name: "Priya N.", fullName: "Priya Nair", seminar: "A", background: "Engineering", tint: "#4338ca" },
-  { id: "fw", name: "Felix W.", fullName: "Felix Weber", seminar: "A", background: "Design", tint: "#15803d" },
-  { id: P.rk.id, name: P.rk.name, fullName: "Ryan Kelly", seminar: "B", background: "Business", tint: P.rk.tint },
-  { id: P.ne.id, name: P.ne.name, fullName: "Nora Eriksen", seminar: "B", background: "Economics", tint: P.ne.tint },
-  { id: P.tf.id, name: P.tf.name, fullName: "Tom Fischer", seminar: "B", background: "Engineering", tint: P.tf.tint },
-  { id: "gl", name: "Grace L.", fullName: "Grace Liu", seminar: "B", background: "Law", tint: "#b45309" },
-  { id: "os", name: "Omar S.", fullName: "Omar Saleh", seminar: "B", background: "Business", tint: "#1e40af" },
-  { id: "yt", name: "Yuki T.", fullName: "Yuki Tanaka", seminar: "B", background: "Design", tint: "#be123c" },
-  { id: "ld", name: "Leo D.", fullName: "Leo Dubois", seminar: "B", background: "Economics", tint: "#047857" },
-  { id: "sg", name: "Sofia G.", fullName: "Sofia Greco", seminar: "B", background: "Business", tint: "#7c2d12" },
-  { id: "ec", name: "Ethan C.", fullName: "Ethan Clarke", seminar: "B", background: "Engineering", tint: "#6d28d9" },
-  { id: "mp", name: "Maya P.", fullName: "Maya Patel", seminar: "B", background: "Law", tint: "#0369a1" },
-  { id: "nj", name: "Noah J.", fullName: "Noah James", seminar: "B", background: "Economics", tint: "#a16207" },
+  { id: "os", fullName: "Omar Saleh", seminar: "A", programme: "MISDI", training: MORE },
+  { id: "ab", fullName: "Anna Berg", seminar: "A", programme: "Management", training: LESS },
+  { id: "ml", fullName: "Megan Lewis", seminar: "A", programme: "Data Science", training: MORE },
+  { id: "hw", fullName: "Hannah Wright", seminar: "A", programme: "MISDI", training: LESS },
+  { id: "so", fullName: "Sam Okafor", seminar: "A", programme: "Economics", training: LESS },
+  { id: "ak", fullName: "Aisha Khan", seminar: "A", programme: "Finance", training: MORE },
+  { id: "ba", fullName: "Ben Adeyemi", seminar: "A", programme: "MISDI", training: MORE },
+  { id: "yt", fullName: "Yuki Tanaka", seminar: "A", programme: "Law", training: LESS },
+  { id: "mr", fullName: "Mateo Ruiz", seminar: "A", programme: "Management", training: LESS },
+  { id: "ps", fullName: "Peter Shah", seminar: "A", programme: "Data Science", training: MORE },
+  { id: "lm", fullName: "Lucas Martin", seminar: "A", programme: "MISDI", training: LESS },
+  { id: "km", fullName: "Kate Morris", seminar: "A", programme: "Economics", training: MORE },
+  { id: "jt", fullName: "Jack Turner", seminar: "A", programme: "Management", training: LESS },
+  { id: "pn", fullName: "Priya Nair", seminar: "A", programme: "Finance", training: LESS },
+  { id: "gl", fullName: "Grace Liu", seminar: "A", programme: "MISDI", training: LESS },
+  { id: "fw", fullName: "Felix Weber", seminar: "A", programme: "Data Science", training: MORE },
+  { id: "dp", fullName: "David Park", seminar: "B", programme: "MISDI", training: MORE },
+  { id: "ne", fullName: "Nora Eriksen", seminar: "B", programme: "Economics", training: LESS },
+  { id: "oh", fullName: "Oliver Hughes", seminar: "B", programme: "Data Science", training: MORE },
+  { id: "cm", fullName: "Chloe Moreau", seminar: "B", programme: "Management", training: LESS },
+  { id: "ld", fullName: "Leo Dubois", seminar: "B", programme: "MISDI", training: LESS },
+  { id: "mp", fullName: "Maya Patel", seminar: "B", programme: "Law", training: LESS },
+  { id: "tf", fullName: "Tom Fischer", seminar: "B", programme: "Finance", training: MORE },
+  { id: "rk", fullName: "Ryan Kelly", seminar: "B", programme: "MISDI", training: LESS },
+  { id: "ec", fullName: "Ethan Clarke", seminar: "B", programme: "Data Science", training: MORE },
+  { id: "sg", fullName: "Sofia Greco", seminar: "B", programme: "Management", training: LESS },
+  { id: "nj", fullName: "Noah James", seminar: "B", programme: "MISDI", training: MORE },
 ];
 
 const emailOf = (r: ClassRow) => {
@@ -59,19 +67,20 @@ const CREATED = "2027-01-04T10:00:00Z";
 export const CLASS: Student[] = ROWS.map((r, position) => ({
   id: r.id,
   course_id: COURSE_ID,
-  name: r.name,
+  name: PEOPLE[r.id].name,
   email: emailOf(r),
-  avatar_tint: r.tint,
+  avatar_tint: PEOPLE[r.id].tint,
   position,
   created_at: CREATED,
 }));
 
 export const CLASS_FILE_NAME = "MG486 class list.csv";
 
-/** The TA's spreadsheet, exported as CSV. */
-export const CLASS_CSV = ["Name,Email,Seminar,Background", ...ROWS.map((r) => `${r.fullName},${emailOf(r)},Seminar ${r.seminar},${r.background}`)].join("\n") + "\n";
+/** The seminar leader's spreadsheet, exported as CSV. */
+export const CLASS_CSV =
+  ["Name,Email,Seminar,Programme,Training", ...ROWS.map((r) => `${r.fullName},${emailOf(r)},Seminar ${r.seminar},${r.programme},${r.training}`)].join("\n") + "\n";
 
-/** Week 1's icebreaker groups: the teams in use when the TA forms the project teams. */
+/** The first seminar's icebreaker groups: the teams in use when the seminar leader forms the project teams. */
 export const ICEBREAKER: string[][] = [
   ["ba", "jt", "hw", "rk"],
   ["ml", "ps", "km", "ne"],

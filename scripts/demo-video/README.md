@@ -1,12 +1,14 @@
 # The demo video
 
-A scripted walkthrough for Youngjin's MG486, in the course's four stages: the
-TA forms the teams (pairs) with the assistant, students research with AI and
-Collage Capture adds the chats about the project, the team builds its artifact
-(students delete or redact; the teaching team reads what was kept), and a panel
-grades it on Demo Day. Filmed from the real screens on invented data. `record.cjs` films it and writes
-an MP4 plus the times each scene starts (`marks.json`), which the voiceover
-script (`voiceover.md`) is timed against.
+A scripted walkthrough for Youngjin's MG486, in the course's four stages, as
+its syllabus runs them: teams of five or six form in Week 1 (the seminar
+leader, with the assistant), students research with AI and Collage Capture
+adds the chats about the project, the team builds its artifact (students
+delete or redact; the teaching team reads what was kept), and a panel grades
+it at the board rehearsal and on Demo Day. Filmed from the real screens on
+invented data. `record.cjs` films it and writes an MP4 plus the times each
+scene starts (`marks.json`); the voiceover script (`voiceover.md`) follows the
+same scenes.
 
 Nothing here touches a database. The screens run on:
 
@@ -25,13 +27,14 @@ Nothing here touches a database. The screens run on:
   in-memory stand-in for the team functions of `@/checkins/data`
   (`checkinsStandIn.ts`, seeded with Week 1's icebreaker groups) and one for the
   assistant's client (`assistantStandIn.ts`), which writes out the settings for
-  the TA's request; the draft card checks them against the class spreadsheet
-  (`classList.ts`, 27 students) and forms the teams in code. Both are swapped in
-  the same way.
+  the seminar leader's request (the syllabus's rule); the draft card checks them
+  against the class spreadsheet (`classList.ts`, 27 students in two seminar
+  groups) and forms the teams in code. Both are swapped in the same way. The
+  teams it forms are the five on every other screen (`classList.test.ts`).
 
 The video doesn't show the stand-in chat tab. Where Ben works in claude.ai it
-shows a slate instead, for real claude.ai footage cut in afterwards
-(`voiceover.md` has the shot list).
+shows a slate instead (the `claude` beat in `marks.json`), and real claude.ai
+footage is cut in over it afterwards.
 
 ## Filming
 

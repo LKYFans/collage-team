@@ -6,7 +6,7 @@
 //
 // Seeded with MG486's two panels: Demo Day on the syllabus's panel rubric
 // (panelCategories in @/projects/defaults: five criteria at 20%, seven
-// requirements, the judges' notes), half graded, and the Week 8 red-team
+// requirements, the judges' notes), half graded, and the Week 10 board
 // rehearsal, graded and released.
 
 import { panelCategories, type CategoryDraft } from "@/projects/defaults";
@@ -21,7 +21,7 @@ import type {
   ProjectsOverview,
   StudentProject,
 } from "@/projects/types";
-import { COURSE_ID, INSTRUCTOR_NAME, TEAM_SET_ID } from "./course";
+import { COURSE_ID, INSTRUCTOR_NAME, LEADER_LABEL, TEAM_SET_ID } from "./course";
 
 export class ProjectsNotInstalledError extends Error {
   constructor() {
@@ -37,7 +37,7 @@ export class ReleaseNotInstalledError extends Error {}
 
 const DEMO_DAY = "p-demo-day";
 const REHEARSAL = "p-rehearsal";
-const JUDGES = [INSTRUCTOR_NAME, "Sarah K. (guest judge)", "Dan (TF)"];
+const JUDGES = [INSTRUCTOR_NAME, "Sarah K. (guest judge)", LEADER_LABEL];
 const at = (hhmm: string) => `2027-03-24T${hhmm}:00Z`;
 
 function project(id: string, title: string, graders: number, position: number, released: string | null): Project {
@@ -76,9 +76,9 @@ function demoDayCategories(): ProjectCategory[] {
 function rehearsalCategories(): ProjectCategory[] {
   const plain = { kind: "scale" as const, unit: "", guidance: "", weight: null, staff_only: false, caps_category: null, cap_score: null };
   const rows: [string, string, string[]][] = [
-    ["h1", "The claim survives the attack", ["Collapsed", "Badly dented", "Held, with gaps", "Held well", "Stronger for it"]],
-    ["h2", "Findings recorded", ["None", "A few, vaguely", "Most, clearly", "All, clearly", "All, with a plan for each"]],
-    ["h3", "Whole team engaged", ["One voice", "Two voices", "Most of the team", "Everyone", "Everyone, and they build on each other"]],
+    ["h1", "The claim holds under questioning", ["Collapsed", "Badly dented", "Held, with gaps", "Held well", "Stronger for it"]],
+    ["h2", "Unseen test questions", ["Invented answers", "Several unsupported", "Most answered from the dossier", "All answered or declined", "All, with exact citations"]],
+    ["h3", "Whoever we picked could answer", ["Nobody", "One or two", "Most of the team", "Everyone", "Everyone, and they build on each other"]],
   ];
   return rows.map(([id, name, levels], position) => ({ ...plain, id, name, levels, project_id: REHEARSAL, position, created_at: "2027-02-01T10:00:00Z" }));
 }
@@ -120,9 +120,9 @@ const REASONS: Record<string, string[]> = {
     "Trade-offs argued well; who it serves is explicit.",
     "Ethics shapes the artifact.",
   ],
-  h1: ["", "", "Held, but 2028 was exposed.", "Held well against three attacks.", "Came out stronger."],
-  h2: ["", "", "Most findings written up.", "All findings recorded clearly.", "Each finding has a fix and an owner."],
-  h3: ["", "", "Two did most of the talking.", "Everyone answered something.", "Everyone, building on each other."],
+  h1: ["", "", "Held, but 2028 was exposed.", "Held well against the board's challenges.", "Came out stronger."],
+  h2: ["", "", "Two answers went beyond the dossier.", "Declined the two the dossier can't support.", "Every citation exact."],
+  h3: ["", "", "Two did most of the talking.", "Everyone we picked could answer.", "Everyone, building on each other."],
 };
 
 interface Plan {
@@ -139,31 +139,32 @@ const ALL_MET = ["r1", "r2", "r3", "r4", "r5", "r6", "r7"];
 
 const DEMO_DAY_PLAN: Plan[] = [
   // Team Beta presented first: all three judges are done.
-  { team: "beta", slot: 1, scores: { c1: 3, c2: 2, c3: 3, c4: 3, c5: 3 }, done: at("13:40"), notMet: { r2: "Claim registered in Week 5, not Week 3." }, notes: { n5: "Sharper claim next time: say what would change your mind." } },
+  { team: "beta", slot: 1, scores: { c1: 3, c2: 2, c3: 3, c4: 3, c5: 3 }, done: at("13:40"), notMet: { r2: "No claim registered in Week 3; first stated after reading week." }, notes: { n5: "Sharper claim next time: say what would change your mind." } },
   { team: "beta", slot: 2, scores: { c1: 3, c2: 3, c3: 3, c4: 2, c5: 3 }, done: at("13:42"), notMet: { r2: "Registered late." } },
-  { team: "beta", slot: 3, scores: { c1: 3, c2: 3, c3: 4, c4: 3, c5: 3 }, done: at("13:45"), notMet: { r2: "Week 5." } },
-  // Team Gamma: two done, the TF still writing.
+  { team: "beta", slot: 3, scores: { c1: 3, c2: 3, c3: 4, c4: 3, c5: 3 }, done: at("13:45"), notMet: { r2: "Not in Week 3." } },
+  // Team Gamma: two done, the seminar leader still writing.
   { team: "gamma", slot: 1, scores: { c1: 4, c2: 5, c3: 4, c4: 4, c5: 4 }, done: at("14:05") },
   { team: "gamma", slot: 2, scores: { c1: 4, c2: 4, c3: 4, c4: 5, c5: 4 }, done: at("14:07") },
   { team: "gamma", slot: 3, scores: { c1: 4, c2: 4 }, done: null },
-  // Team Alpha is presenting: the guest judge is done, the TF has started, Youngjin is part-way.
-  { team: "alpha", slot: 1, scores: { c1: 4, c2: 4, c3: 3 }, done: null, notes: { n1: "Ben: claim and 2028. Megan: interview method and the calculator's edge cases." } },
+  // Team Alpha is presenting: the guest judge is done, the seminar leader has started, Youngjin is part-way.
+  { team: "alpha", slot: 1, scores: { c1: 4, c2: 4, c3: 3 }, done: null, notes: { n1: "Ben: claim and 2028. Megan: the calculator's edge cases. Mateo: interview method. Aisha: Zendesk's revenue mix." } },
   { team: "alpha", slot: 2, scores: { c1: 4, c2: 4, c3: 4, c4: 4, c5: 3 }, done: at("14:32") },
   { team: "alpha", slot: 3, scores: { c1: 4, c2: 3, c3: 4 }, done: null },
 ];
 
+// About ten minutes a team, in the Week 10 lecture slot.
 const REHEARSAL_PLAN: Plan[] = [
-  { team: "alpha", slot: 1, scores: { h1: 3, h2: 4, h3: 4 }, done: "2027-03-05T16:00:00Z" },
-  { team: "beta", slot: 1, scores: { h1: 3, h2: 3, h3: 3 }, done: "2027-03-05T16:20:00Z" },
-  { team: "gamma", slot: 1, scores: { h1: 4, h2: 5, h3: 4 }, done: "2027-03-05T16:40:00Z" },
-  { team: "delta", slot: 1, scores: { h1: 3, h2: 3, h3: 3 }, done: "2027-03-05T17:00:00Z" },
-  { team: "epsilon", slot: 1, scores: { h1: 4, h2: 4, h3: 3 }, done: "2027-03-05T17:20:00Z" },
+  { team: "alpha", slot: 1, scores: { h1: 3, h2: 4, h3: 4 }, done: "2027-03-17T14:20:00Z" },
+  { team: "beta", slot: 1, scores: { h1: 3, h2: 3, h3: 3 }, done: "2027-03-17T14:32:00Z" },
+  { team: "gamma", slot: 1, scores: { h1: 4, h2: 5, h3: 4 }, done: "2027-03-17T14:44:00Z" },
+  { team: "delta", slot: 1, scores: { h1: 3, h2: 3, h3: 3 }, done: "2027-03-17T15:06:00Z" },
+  { team: "epsilon", slot: 1, scores: { h1: 4, h2: 4, h3: 3 }, done: "2027-03-17T15:18:00Z" },
 ];
 
 function seed() {
   const projects = [
     project(DEMO_DAY, "Demo Day: final presentations", 3, 0, null),
-    project(REHEARSAL, "Week 8: red-team rehearsal", 1, 1, "2027-03-08T09:00:00Z"),
+    project(REHEARSAL, "Week 10: board rehearsal", 1, 1, "2027-03-18T09:00:00Z"),
   ];
   const categories = [...demoDayCategories(), ...rehearsalCategories()];
   const gradings: ProjectGrading[] = [];
@@ -193,7 +194,7 @@ function seed() {
     }
   };
   add(DEMO_DAY, JUDGES, DEMO_DAY_PLAN);
-  add(REHEARSAL, ["Dan (TF)"], REHEARSAL_PLAN);
+  add(REHEARSAL, [INSTRUCTOR_NAME], REHEARSAL_PLAN);
   return { projects, categories, gradings, scores };
 }
 

@@ -32,7 +32,7 @@ export interface DemoApi {
   setTab(t: Tab): void;
   studentGo(screen: StudentScreen, chatId?: string | null): void;
   facultyGo(screen: FacultyScreen): void;
-  /** Who is signed in on the faculty side: the instructor, or the TA who forms the teams. */
+  /** Who is signed in on the faculty side: the instructor, or the seminar leader who forms the teams. */
   setStaff(who: Staff): void;
   popup(open: boolean): void;
   openImport(): void;
@@ -50,7 +50,7 @@ declare global {
   interface Window {
     __demo?: DemoApi;
     __demoExtension?: typeof extension;
-    /** The TA's class spreadsheet, for the recorder to attach in the team scene. */
+    /** The seminar leader's class spreadsheet, for the recorder to attach in the team scene. */
     __demoClassFile?: { name: string; text: string };
   }
 }
@@ -278,7 +278,7 @@ export function DemoStage() {
             <span className="dv-nav">
               <Icon d="M10 3.5h4v3a1.5 1.5 0 0 0 3 0h0a1.5 1.5 0 0 1 3 0V10h-3a1.5 1.5 0 0 0 0 3h3v4.5a1.5 1.5 0 0 1-1.5 1.5H14v-3a1.5 1.5 0 0 0-3 0v3H6.5A1.5 1.5 0 0 1 5 17.5V14h3a1.5 1.5 0 0 0 0-3H5V5a1.5 1.5 0 0 1 1.5-1.5z" />
             </span>
-            <span className={`dv-me ${persona}`}>{persona === "student" ? "BA" : staff === "ta" ? "D" : "Y"}</span>
+            <span className={`dv-me ${persona}`}>{persona === "student" ? "BA" : staff === "leader" ? "SL" : "Y"}</span>
           </div>
         </div>
 

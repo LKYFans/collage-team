@@ -4,8 +4,9 @@
 // collage-demo.mp4 and marks.json (when each beat starts, for the voiceover)
 // to out-dir.
 //
-// Four stages, as MG486 runs: the TA forms the teams, students research with
-// AI, the team builds its artifact, and a panel grades it. Where Ben works in
+// Four stages, as MG486 runs: teams form in Week 1 (the seminar leader, with
+// the assistant), students research with AI, the team builds its artifact,
+// and a panel grades it. Where Ben works in
 // claude.ai, the video shows a slot: real claude.ai footage goes there
 // (voiceover.md's shot list).
 
@@ -44,27 +45,27 @@ async function main() {
 
   await beat("steps");
   await d.chapter({ kicker: "MG486", title: "Four steps, one idea", sub: "Support AI-assisted group work, and leave a verifiable trace of the process", steps: ["Teams", "Research with AI", "The artifact", "The panel"] });
-  // Behind the card: the TA's Teams screen, ready for stage 1.
+  // Behind the card: the seminar leader's Teams screen, ready for stage 1.
   await d.demo("setPersona", "faculty");
-  await d.demo("setStaff", "ta");
+  await d.demo("setStaff", "leader");
   await d.demo("facultyGo", "teams");
   await d.wait(25000);
 
   // ---------------------------------------------------------- 1. Teams
   await beat("ch-teams");
-  await d.chapter({ kicker: "1 · Teams", title: "Your TA forms the teams", sub: "Dan, the teaching assistant, with Collage's assistant" });
+  await d.chapter({ kicker: "1 · Teams", title: "Teams form in Week 1", sub: "Your seminar leader, with Collage's assistant" });
   await d.wait(2800);
   await d.chapter(null);
   await d.demo("cursorShow", true);
   await d.wait(700);
 
-  await beat("t-builder", "Week 1: teams of 2, within each seminar group, each pairing two different backgrounds.");
+  await beat("t-builder", "Week 1: teams of five or six within each seminar group, no more than two from one programme, mixing technical training.");
   await d.pointAt(page.getByRole("button", { name: /Week 1 icebreaker/ }), { ms: 900 });
   await d.wait(1800);
   await d.pointAt($(".t-teamcard").first(), { ms: 800, at: [0.5, 0.35] });
   await d.wait(5800);
 
-  await beat("t-ask", "Dan attaches the class spreadsheet and asks the assistant.");
+  await beat("t-ask", "Your seminar leader attaches the class spreadsheet and asks the assistant.");
   await d.click(role("button", { name: "Assistant", exact: true }), { ms: 900, after: 900 });
   const classFile = await page.evaluate(() => window.__demoClassFile);
   const assistant = $('aside[aria-label="Assistant"]');
@@ -72,21 +73,21 @@ async function main() {
   await chooser.setFiles({ name: classFile.name, mimeType: "text/csv", buffer: Buffer.from(classFile.text) });
   await d.wait(900);
   await d.click(assistant.locator("textarea"), { ms: 700, after: 300 });
-  // Attaching a file starts the box with "Make new teams of 4." Dan types over it.
+  // Attaching a file starts the box with "Make new teams of 4." The seminar leader types over it.
   await page.keyboard.press("ControlOrMeta+A");
   await d.wait(250);
-  await d.type("Make teams of 2 within each seminar group. Pair people with different backgrounds.", 30);
+  await d.type("Make teams of 5 or 6 within each seminar group. No more than 2 from one programme, and mix technical and less technical training.", 26);
   await d.wait(500);
   await page.keyboard.press("Enter");
   await assistant.locator(".fv-as-draft").waitFor();
   await d.wait(500);
 
-  await beat("t-draft", "It drafts the teams in code and checks every rule.");
+  await beat("t-draft", "It drafts the teams in code, and checks every rule against the spreadsheet.");
   await d.pointAt(assistant.locator(".fv-as-checks"), { ms: 800, at: [0.4, 0.3] });
   await d.spot(assistant.locator(".fv-as-checks"));
   await d.wait(3600);
   await d.spot(null);
-  await d.click(assistant.getByRole("button", { name: /Show the 13 teams/ }), { ms: 800, after: 900 });
+  await d.click(assistant.getByRole("button", { name: /Show the 5 teams/ }), { ms: 800, after: 900 });
   await d.scrollTo(assistant.locator(".fv-as-teams"), { block: "start", ms: 1200 });
   await d.pointAt(assistant.locator(".fv-as-teams li").first(), { ms: 700, at: [0.4, 0.3] });
   await d.wait(2400);
@@ -251,19 +252,19 @@ async function main() {
   await d.demo("cursorShow", true);
   await d.wait(500);
 
-  await beat("pj-page", "Projects: a sheet for every judge, for each team. Progress shows live.");
+  await beat("pj-page", "At the board rehearsal and on Demo Day: a sheet for every judge, for each team, with progress live.");
   await d.click($(".pj-card", { hasText: "Demo Day" }), { ms: 900, after: 1400 });
   await d.pointAt($("li.pj-teamrow", { hasText: "Team Beta" }).locator(".pj-teamscore"), { ms: 900 });
   await d.wait(2400);
   await d.click(page.getByRole("button", { name: "Team Alpha, Youngjin: in progress" }), { ms: 900, after: 1500 });
 
-  await beat("pj-sheet", "Youngjin grades Team Alpha against the MG486 panel rubric while they present.");
+  await beat("pj-sheet", "While Team Alpha presents, Youngjin scores them on your five criteria: a level, and a line on why.");
   await d.wait(800);
   const robust = page.getByRole("radiogroup", { name: "Robustness under questioning score" });
   await d.scrollTo(robust, { ms: 1100 });
   await d.click(robust.getByRole("radio", { name: /^5/ }), { ms: 900, after: 600 });
   await d.click(page.getByLabel(/^Why Robustness under questioning/), { ms: 700, after: 200 });
-  await d.type("Took Team Beta's attack on 2028 head on; both defended the work, Megan on the calculator.", 26);
+  await d.type("Took Team Beta's red-team attack on 2028 head on; everyone we picked defended the work, Megan on the calculator.", 24);
   await d.wait(700);
 
   const design = page.getByRole("radiogroup", { name: "Design rationale and ethics score" });
@@ -273,7 +274,7 @@ async function main() {
   await d.type("Clear on who carries the risk if AI adds support work.", 26);
   await d.wait(700);
 
-  await beat("pj-reqs", "Requirements are met or not. A fabricated citation caps grounding at a Pass.");
+  await beat("pj-reqs", "The requirements, met or not. One fabricated citation caps grounding at a Pass.");
   const reqs = [
     "Own evidence (at least a quarter of the dossier)",
     "Claim registered in Week 3",
