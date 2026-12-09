@@ -61,6 +61,26 @@ import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
 const unit = (n: number) => (n === 1 ? "pt" : "pts");
 
+/**
+ * useState, plus a ref that always holds the value as it is NOW.
+ *
+ * React applies a setState at its next render, and a queued write starts the
+ * moment the one ahead of it settles, usually before that render. Read from
+ * state, a queued write would see the screen as it was when it was ASKED for,
+ * missing the criterion the write ahead of it just added.
+ */
+function useCurrent<T>(
+  initial: T,
+): [T, (next: T | ((prev: T) => T)) => void, { readonly current: T }] {
+  const [value, setValue] = useState(initial);
+  const ref = useRef(initial);
+  const set = useCallback((next: T | ((prev: T) => T)) => {
+    ref.current = typeof next === "function" ? (next as (prev: T) => T)(ref.current) : next;
+    setValue(ref.current);
+  }, []);
+  return [value, set, ref];
+}
+
 /** "2b" -> 2. A label that does not start with a number belongs to nothing. */
 function baseOf(label: string): number | null {
   const n = Number.parseInt(label, 10);
@@ -1026,8 +1046,8 @@ export function RubricBuilder({
   onChanged: () => void | Promise<void>;
   onError: (e: unknown) => void;
 }): JSX.Element {
-  const [items, setItems] = useState<RubricItem[] | null>(null);
-  const [questions, setQuestions] = useState<PointedQuestion[] | null>(null);
+  const [items, setItems, itemsNow] = useCurrent<RubricItem[] | null>(null);
+  const [questions, setQuestions, questionsNow] = useCurrent<PointedQuestion[] | null>(null);
   const [pending, setPending] = useState<RubricItem | null>(null);
   const [pendingQ, setPendingQ] = useState<PointedQuestion | null>(null);
   const [cost, setCost] = useState<string | null>(null);
@@ -1055,12 +1075,26 @@ export function RubricBuilder({
   // refetch — the activity's total moves from 0 to 20 and this screen reads it
   // for the running tally — and a parent that hands down a fresh callback each
   // render would turn that dependency into a loop.
+  //
+  // The activity and onError are kept out for the same reason, and for a worse
+  // one. The parent hands down a new activity object every time it refetches
+  // (after "Add question", an upload, a change to how it is marked) and a new
+  // onError every time it renders. Each one used to re-read the rubric, and a
+  // read that set off before a rename came back after it: the old name went
+  // back on screen, and the next criterion was filed under a name the question
+  // no longer had. Everything on this screen is changed from this screen, so
+  // it is read once per activity.
   const changedRef = useRef(onChanged);
+  const activityRef = useRef(activity);
+  const errorRef = useRef(onError);
   useEffect(() => {
     changedRef.current = onChanged;
+    activityRef.current = activity;
+    errorRef.current = onError;
   });
 
   useEffect(() => {
+    const activity = activityRef.current;
     let live = true;
     void (async () => {
       try {
@@ -1096,13 +1130,13 @@ export function RubricBuilder({
         setItems(ladder);
         setQuestions(qs);
       } catch (e) {
-        if (live) onError(e);
+        if (live) errorRef.current(e);
       }
     })();
     return () => {
       live = false;
     };
-  }, [activity, canEdit, canAuthor, onError]);
+  }, [activity.id, canEdit, canAuthor]); // setItems and setQuestions never change
 
   /** Write the standard combo rubric in by hand, for a combo that is priced. */
   const fillCombo = useCallback(() => {
@@ -1142,15 +1176,62 @@ export function RubricBuilder({
     [items, onError],
   );
 
-  const add = useCallback(
-    (label: string | null) => {
-      const rows = items;
-      if (!rows) return;
-      addRubricItem(activity.id, rows, label)
-        .then((row) => setItems((prev) => [...(prev ?? []), row]))
-        .catch(onError);
+  // ------------------------------------------------- writes filed by name
+  //
+  // Adding a criterion files it under its question's NAME, and renaming a
+  // question moves every criterion filed under the old one. Let those overlap
+  // and a criterion lands under a name the question has just stopped having:
+  // one written while a rename was still moving the others, or two quick
+  // renames whose moves arrive out of order. So these writes go one at a time,
+  // in the order they were asked for, and each reads the names as they are
+  // when it goes out rather than when its button was pressed.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback(<T,>(write: () => Promise<T>): Promise<T> => {
+    const run = queue.current.then(write);
+    queue.current = run.catch(() => undefined);
+    return run;
+  }, []);
+
+  /** What a question is called on screen right now. */
+  const nameOf = useCallback(
+    (questionId: string | null, otherwise: string | null): string | null =>
+      questionId == null
+        ? otherwise
+        : (questionsNow.current?.find((q) => q.id === questionId)?.label ?? otherwise),
+    [questionsNow],
+  );
+
+  /** Rename a question on screen, and everything filed under it. */
+  const relabel = useCallback(
+    (questionId: string, from: string, to: string) => {
+      setQuestions(
+        (prev) => prev?.map((x) => (x.id === questionId ? { ...x, label: to } : x)) ?? prev,
+      );
+      setItems(
+        (prev) =>
+          prev?.map((it) => (it.question_label === from ? { ...it, question_label: to } : it)) ??
+          prev,
+      );
     },
-    [activity.id, items, onError],
+    [setItems, setQuestions],
+  );
+
+  const add = useCallback(
+    (group: Group) => {
+      if (!itemsNow.current) return;
+      const activityId = activity.id;
+      const questionId = group.question?.id ?? null;
+      inTurn(async () => {
+        const label = nameOf(questionId, group.label);
+        const row = await addRubricItem(activityId, itemsNow.current ?? [], label);
+        // If the question was renamed while this was being written, the rename
+        // is queued behind it and will move this row too. On screen it goes
+        // under the new name now, with the rest.
+        const shown = nameOf(questionId, row.question_label);
+        setItems((prev) => [...(prev ?? []), { ...row, question_label: shown }]);
+      }).catch(onError);
+    },
+    [activity.id, inTurn, itemsNow, nameOf, onError, setItems],
   );
 
   // ------------------------------------------------------------- questions
@@ -1190,46 +1271,45 @@ export function RubricBuilder({
    * put back: a half-move is the one outcome that must not survive, and the
    * rename is the reversible half. Returns what is wrong with the name, or
    * null — the field keeps her typing and shows the reason.
+   *
+   * On screen it happens at once; the writes wait their turn (see inTurn).
    */
   const renameQ = useCallback(
     (q: PointedQuestion, label: string): string | null => {
-      const before = questions;
-      const beforeItems = items;
       // `unique (activity_id, label)` would refuse this as a database error
       // with nowhere useful to put it, and criteria are filed BY name, so two
       // questions sharing one is genuinely ambiguous rather than merely untidy.
-      if ((before ?? []).some((x) => x.id !== q.id && x.label === label)) {
+      if ((questionsNow.current ?? []).some((x) => x.id !== q.id && x.label === label)) {
         return `Another question is already called “${label}”. Criteria are filed under a question by name, so two cannot share one.`;
       }
 
-      setQuestions((prev) => prev?.map((x) => (x.id === q.id ? { ...x, label } : x)) ?? prev);
-      setItems((prev) =>
-        prev?.map((it) => (it.question_label === q.label ? { ...it, question_label: label } : it)) ??
-        prev,
-      );
+      const from = q.label;
+      relabel(q.id, from, label);
 
-      void (async () => {
-        const moving = (beforeItems ?? []).filter((it) => it.question_label === q.label);
+      inTurn(async () => {
+        // Its criteria as they stand when the write goes out, which includes
+        // any that were still being written when the rename was asked for.
+        const shown = nameOf(q.id, label);
+        const moving = (itemsNow.current ?? []).filter((it) => it.question_label === shown);
         try {
           await updateQuestion(q.id, { label });
           try {
             await Promise.all(moving.map((it) => setRubricQuestion(it.id, label)));
           } catch (e) {
-            await updateQuestion(q.id, { label: q.label }).catch(() => {});
-            await Promise.all(
-              moving.map((it) => setRubricQuestion(it.id, q.label).catch(() => {})),
-            );
+            await updateQuestion(q.id, { label: from }).catch(() => {});
+            await Promise.all(moving.map((it) => setRubricQuestion(it.id, from).catch(() => {})));
             throw e;
           }
         } catch (e) {
-          setQuestions(before);
-          setItems(beforeItems);
-          onError(e);
+          // Put the old name back on screen, unless it has been renamed again
+          // since: that rename is queued behind this one and settles it.
+          if (nameOf(q.id, null) === label) relabel(q.id, label, from);
+          throw e;
         }
-      })();
+      }).catch(onError);
       return null;
     },
-    [questions, items, onError],
+    [inTurn, itemsNow, nameOf, onError, questionsNow, relabel],
   );
 
   /**
@@ -1582,7 +1662,7 @@ export function RubricBuilder({
                             type="button"
                             className="fv-btn outline sm"
                             style={{ height: 26, padding: "0 9px", fontSize: "var(--fv-2xs)" }}
-                            onClick={() => add(g.label)}
+                            onClick={() => add(g)}
                           >
                             <FIcon name="add" size={13} />
                             Add criterion
