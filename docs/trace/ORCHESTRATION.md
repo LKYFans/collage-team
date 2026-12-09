@@ -19,6 +19,7 @@ moves here only after the user is told; never rebase or force-push it.
 | Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine (`src/trace/engine/`); `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
 | Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | #45, #47 (export upload: 0066, `StudentCapture` on the database, S6) and #48 (claude.ai-style chat view in `src/trace-ui`, shared with the staff reader) merged |
 | Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | staff half, screens and F1–F4 merged into `trace-dev` (#46, 8 Dec) |
+| Collage Capture `session_0152W7h5TqqfZRjV2KSYqC1G` | collage-team `claude/collage-capture` → PR into `trace-dev` | migration `0068_*` (Collage Capture: link codes, device tokens, status, token-checked functions), `app/api/link`, `app/api/capture/*`, `app/s/import`, `src/trace/captureLink.ts`, `src/trace/captureBridge.ts`, `src/trace/supabase/captureDevice.ts` + `captureLink.ts`, `engine/capture/capture-rules.ts`, the Collage Capture card on Add chats and the staff strip on a team's Chats view, checks A7, A7-ui, A7-db | PR open (9 Dec): collage-trace's extension, unchanged, links to the dev site |
 | PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | collage-trace's own app, paused: all work is on `trace-dev` since 9 Dec. The engine it wrote now lives here, in `src/trace/engine/` | the user's trusted device only: other sessions can't read or message it |
 
 **Never:** push to collage-team `main`; touch the production Supabase project
@@ -34,7 +35,7 @@ different things), and collage-team's live project holds real students.
 | Project | Whose | What may go in it |
 |---|---|---|
 | "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
-| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). Sample course content added 9 Dec by the student session through the dev site as `staff1` and the demo students, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Week 7 "Red-team rehearsal" also has work handed in: `ba`, `ml`, `so` and `jt` each uploaded a 2-page PDF, and `staff1` graded the individual part (10, 8, 8, 7, with comments); the team part is ungraded. Testers may also create their own accounts here, so never reseed or reset it without the user. Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). 0068 (Collage Capture) goes on as its own version once its PR merges; the user gave the go-ahead for its Supabase steps on 9 Dec. Sample course content added 9 Dec by the student session through the dev site as `staff1` and the demo students, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Week 7 "Red-team rehearsal" also has work handed in: `ba`, `ml`, `so` and `jt` each uploaded a 2-page PDF, and `staff1` graded the individual part (10, 8, 8, 7, with comments); the team part is ungraded. Testers may also create their own accounts here, so never reseed or reset it without the user. Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
 | collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
 
 collage-trace's app and scripts refuse both collage-team refs
@@ -201,6 +202,23 @@ work leaves room for it.
 ## 8. Contract log
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
+
+- **`CaptureLink`, Collage Capture's Collage side** (`src/trace/captureLink.ts`,
+  9 Dec). New and separate: `types.ts`, `data.ts`, `StudentCapture` and the
+  contract suites are unchanged. `accountId()`, `statusOf(studentIds)` (own, or
+  a course's staff for its students; counts only), `newLinkCode()`,
+  `requestScan(studentId)` ("Scan now"; the student or the course's staff) and
+  `unlink()`; `getCaptureLink()` picks the fixture (never linked) or the
+  database adapter (0068). `src/trace/captureBridge.ts` is collage-trace's
+  bridge client: the page asks the extension in the same browser for its
+  waiting chats, which go through `StudentCapture.includeChats("capture_extension", …)`
+  exactly like an export's. The extension's own calls (`/api/link`,
+  `/api/capture/*`) use a device token checked inside 0068's security-definer
+  functions with the anon key, because the app has no service-role key; the
+  server applies `engine/capture/capture-rules.ts` (record only chats the
+  student included, or chats in the chosen Claude Project that don't look
+  personal) and the capture guard before anything is written. Evals A7,
+  A7-ui, A7-db.
 
 - **`StudentCapture`, the write side for chats** (`src/trace/capture.ts`).
   Separate from `TraceData`, which stays read-only. `captureState()` gives the
