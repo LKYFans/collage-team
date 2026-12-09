@@ -1,7 +1,7 @@
 // The demo video's Trace data: the design's demo team (Team Alpha, from
 // @/trace/fixture) plus four more MG486 teams, in one in-memory store that the
 // student's screens and the teaching team's screens share, as they would share
-// a database. What Ben ticks or redacts on camera is what the teaching team
+// a database. What Ben ticks, redacts or deletes on camera is what the teaching team
 // then sees. Nothing is saved: a reload starts over.
 
 import {
@@ -151,12 +151,48 @@ const ASIDE = [
   },
 ];
 
-/** On Ben's record before the video: the Zendesk chat's first two messages and the dossier chat, from an earlier scan. */
+/**
+ * A chat Ben ticked by mistake in an earlier scan, and deletes on camera: a
+ * cover letter, written in the team's Claude project.
+ */
+const COVER_LETTER: ImportedChat = {
+  claudeConversationId: "9d1e2f3a-4b5c-4d6e-8f70-0000000006a0",
+  title: "Cover letter for a summer internship",
+  startedAt: "2027-02-16T21:05:00.000Z",
+  messages: [
+    {
+      claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000601",
+      role: "student",
+      sentAt: "2027-02-16T21:05:00.000Z",
+      text: "Help me write a cover letter for a summer internship in product strategy at a fintech in London.",
+    },
+    {
+      claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000602",
+      role: "claude",
+      sentAt: "2027-02-16T21:05:40.000Z",
+      text: "Here's a first draft. Open with the problem you want to work on, then one example from your course: the pricing calculator your team is building, and what it taught you about how buyers weigh risk.",
+    },
+    {
+      claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000603",
+      role: "student",
+      sentAt: "2027-02-16T21:09:00.000Z",
+      text: "Make it shorter, and less formal.",
+    },
+    {
+      claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000604",
+      role: "claude",
+      sentAt: "2027-02-16T21:09:30.000Z",
+      text: "Done: three short paragraphs, under 250 words, with the calculator as your one example.",
+    },
+  ],
+};
+
+/** On Ben's record before the video, from an earlier scan: the Zendesk chat's first two messages, the dossier chat, and the cover letter. */
 function earlierRecord(): ImportedChat[] {
   const chats = demoChats();
   const zendesk = chats.find((c) => c.claude_conversation_id === DEMO.zendesk)!;
   const dossier = chats.find((c) => c.claude_conversation_id === DEMO.dossier)!;
-  return [importedChatOf({ ...zendesk, messages: zendesk.messages.slice(0, 2) }), importedChatOf(dossier)];
+  return [importedChatOf({ ...zendesk, messages: zendesk.messages.slice(0, 2) }), importedChatOf(dossier), COVER_LETTER];
 }
 
 // ----------------------------------------------------------- the store
@@ -181,6 +217,7 @@ export const studentData: TraceData = {
   studentChats: () => after(() => student.studentChats()),
   studentChat: (id) => after(() => student.studentChat(id)),
   redactMessage: (chatId, messageId) => after(() => student.redactMessage(chatId, messageId)),
+  deleteChat: (chatId) => after(() => student.deleteChat(chatId)),
 };
 export const staffData: TraceData = staff;
 export const studentCapture: StudentCapture = {

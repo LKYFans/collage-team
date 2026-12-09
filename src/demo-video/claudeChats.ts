@@ -22,4 +22,5 @@ export const RECENTS = [
   "Interview questions for a support lead",
   "Dissertation outline",
   "Dossier: Zendesk 10-K risk factors",
+  "Cover letter for a summer internship",
 ];

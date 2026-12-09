@@ -126,7 +126,7 @@ async function main() {
 
   // ------------------------------------------------------- 3. Control
   await beat("ch3");
-  await d.chapter({ kicker: "3 · Students", title: "Students decide what stays", sub: "Leave a chat off, or redact a message" });
+  await d.chapter({ kicker: "3 · Students", title: "Students decide what stays", sub: "Redact a message, or delete a whole chat" });
   await d.wait(600);
   await $(".sv-pg-entry", { has: $(".sv-pg-title", { hasText: "Red-team plan for our artifact" }) }).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await d.wait(2600);
@@ -136,7 +136,7 @@ async function main() {
   await beat("redact-open", "A message in a recorded chat that Ben would rather keep private…");
   const redteamRow = $("button.sv-pg-row", { hasText: "Red-team plan for our artifact" });
   await d.click(redteamRow, { ms: 900, after: 900, at: [0.3, 0.5] });
-  await d.click($(".sv-pg-detail").getByRole("button", { name: "Redact a message" }), { ms: 800, after: 1500 });
+  await d.click($(".sv-pg-detail").getByRole("button", { name: "Redact or delete" }), { ms: 800, after: 1500 });
   const aside = $(".tu-msg", { hasText: "family emergency" });
   await d.scrollTo(aside, { ms: 900 });
   await d.pointAt(aside, { ms: 800, at: [0.5, 0.5] });
@@ -149,6 +149,20 @@ async function main() {
   await d.pointAt($(".tu-msg.redacted").last(), { ms: 700 });
   await d.caption("The teaching team will see that a message was there, never what it said.");
   await d.wait(3600);
+
+  await beat("delete-open", "Or a whole chat that went on the record by mistake…");
+  await d.click($("button.sv-ch-item", { hasText: "Cover letter for a summer internship" }), { ms: 1000, after: 1500 });
+  await d.pointAt($("#tr-chat-title"), { ms: 800, at: [0.3, 0.5] });
+  await d.wait(3800);
+
+  await beat("delete", "…can be deleted. It leaves the record for good, and the teaching team never sees it.");
+  await d.click(role("button", { name: "Delete chat" }), { ms: 800, after: 900 });
+  await d.pointAt(role("group", { name: "Confirm deleting this chat" }), { ms: 700, at: [0.3, 0.5] });
+  await d.wait(3400);
+  await d.click(role("group", { name: "Confirm deleting this chat" }).getByRole("button", { name: "Delete chat", exact: true }), { ms: 800, after: 1200 });
+  await d.pointAt($(".sv-ch-done"), { ms: 700, at: [0.4, 0.5] });
+  await d.caption("Collage Capture won't record it again unless Ben adds it back.");
+  await d.wait(4200);
   await beat("left-off", "And chats left unticked never reached Collage at all.");
   await d.wait(4800);
   await d.caption(null);
@@ -173,10 +187,10 @@ async function main() {
   await d.wait(2600);
   await d.click(role("tab", { name: "Chats" }), { ms: 900, after: 1300 });
 
-  await beat("f-chats", "Every chat the team chose to keep, filterable by student.");
+  await beat("f-chats", "Every chat the team chose to keep, filterable by student. Ben's deleted chat isn't there.");
   await d.pointAt($(".fp-filter"), { ms: 800 });
   await d.wait(1600);
-  await d.click($(".fp-pill", { hasText: /^Ben/ }), { ms: 700, after: 900 });
+  await d.click($(".fp-pill", { hasText: /^Ben/ }), { ms: 700, after: 3600 });
   await d.click(role("button", { name: /Red-team plan for our artifact/ }), { ms: 800, after: 1300 });
   await beat("f-redacted", "Ben's redaction shows only as a marker.");
   await d.spot($(".tu-msg.redacted").last());
