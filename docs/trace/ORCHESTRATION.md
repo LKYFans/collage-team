@@ -4,6 +4,14 @@ Progress and Chats for MG486 (LSE), ported from collage-trace into collage-team,
 on a dev copy only. This page is the plan every session works to. The
 orchestrator session keeps it current; anyone may propose a change in a PR.
 
+**All work happens on `trace-dev`** (the user, 9 Dec). This covers every session and every
+change, Trace or not. Branch from `origin/trace-dev`, open a draft PR into `trace-dev`, and merge
+only with the user's approval. `trace-dev` deploys itself to the shared dev site
+(https://collage-team-trace-dev.vercel.app), which runs on its own database, collage-team-dev
+(§2). So every merge goes live there within a minute: merge only when typecheck, tests and
+`node scripts/trace-eval.mjs` are green. Work sitting on another branch or in collage-trace
+moves here only after the user is told; never rebase or force-push it.
+
 ## 1. Who is doing what
 
 | Session | Repo / branch | Owns | Status (8 Dec) |
