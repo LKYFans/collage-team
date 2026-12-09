@@ -58,6 +58,9 @@ collage-team that connects to a hosted database.
     (students `ba`, `ml`, `so`, `jt`, `rk`; staff `staff1`, `staff2`; all
     `@trace.test`). Checked 9 Dec: `ba` and `staff1` reach their Progress tabs
     with no page errors.
+  - Sign-ups are on and email confirmation is off in collage-team-dev's Auth
+    settings (the user, 9 Dec), so a tester's new account works at once. A new
+    student joins MG486 with the invite code from `staff1`'s Teams tab.
   - `/trace-preview` uses built-in demo people who aren't in the database, so
     with `TRACE_DATA=supabase` it shows "Sign in to see your progress" or "You
     don't teach this course". Use `/` instead.
