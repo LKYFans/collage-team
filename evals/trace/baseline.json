@@ -51,7 +51,7 @@
     },
     "A7-db": {
       "status": "pass",
-      "tests": 79
+      "tests": 106
     },
     "A8": {
       "status": "pass",
@@ -59,7 +59,7 @@
     },
     "A8-db": {
       "status": "pass",
-      "tests": 58
+      "tests": 50
     },
     "A8-ui": {
       "status": "pass",
