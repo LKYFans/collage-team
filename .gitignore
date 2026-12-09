@@ -25,3 +25,6 @@ supabase/.temp/
 # Trace eval loop output and its dev server's build folder
 .trace-eval
 .next-trace
+
+# The demo video's recording build (scripts/demo-video)
+.next-demo
