@@ -49,6 +49,7 @@ import { kindOf } from "@/faculty/activityFiles";
 import { activityFileUrls } from "@/faculty/facultyData";
 import { SIcon } from "./icons";
 import { Recorder } from "./Recorder";
+import { groupByWeek } from "./weekGroups";
 import { liveStatusLabel } from "@/live/status";
 import { teamEvalStatusLabel } from "@/teameval/status";
 import { Ic, LiveDot } from "@/live/ui";
@@ -315,46 +316,6 @@ function statusStamp(a: Assignment): string {
   return "Nothing submitted yet";
 }
 
-interface WeekGroup {
-  key: string;
-  label: string;
-  dates: string;
-  items: Assignment[];
-}
-
-/** Newest week first; the top two groups get the friendly labels. */
-function groupByWeek(list: Assignment[]): WeekGroup[] {
-  const buckets = new Map<number | null, Assignment[]>();
-  for (const a of list) {
-    const week = a.activity.week;
-    const bucket = buckets.get(week);
-    if (bucket) bucket.push(a);
-    else buckets.set(week, [a]);
-  }
-
-  const keys = [...buckets.keys()].sort((x, y) => {
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return y - x;
-  });
-
-  return keys.map((week, i) => {
-    const items = (buckets.get(week) ?? []).slice().sort((p, q) => p.activity.position - q.activity.position);
-    const named = i === 0 ? "This week" : i === 1 ? "Last week" : null;
-    const weekLabel = week === null ? "Undated" : `Week ${week}`;
-    const range = items.find((it) => it.activity.dates_label)?.activity.dates_label ?? null;
-    const parts: string[] = [];
-    if (named && week !== null) parts.push(weekLabel);
-    if (range) parts.push(range);
-    return {
-      key: week === null ? "none" : String(week),
-      label: named ?? weekLabel,
-      dates: parts.join(" · "),
-      items,
-    };
-  });
-}
-
 // ------------------------------------------------------------------- atoms
 
 function Eyebrow({ children }: { children: ReactNode }) {
@@ -443,12 +404,18 @@ function AssignmentsList({
     return c;
   }, [assignments]);
 
+  // Read once when the list opens, so "This week" doesn't move under someone mid-scroll.
+  const [now] = useState(() => Date.now());
+  const liveWeek = enrolment.course.live_week;
+
+  // Labelled before filtering, so "This week" stays on the week it names
+  // whichever filter is on.
   const groups = useMemo(
     () =>
-      groupByWeek(assignments)
+      groupByWeek(assignments, liveWeek, now)
         .map((g) => ({ ...g, items: g.items.filter((a) => inFilter(filter, a.status)) }))
         .filter((g) => g.items.length > 0),
-    [assignments, filter],
+    [assignments, filter, liveWeek, now],
   );
 
   return (
