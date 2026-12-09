@@ -10,8 +10,8 @@ import type { AssistantReply, AssistantRequest, FormProposal } from "@/assistant
 
 const FORM: FormProposal = {
   kind: "form",
-  summary: "Teams of 5 or 6 within each seminar group, backgrounds mixed",
-  teamSize: 5,
+  summary: "Teams of 2 within each seminar group, each pairing two different backgrounds",
+  teamSize: 2,
   leftovers: "larger",
   teamCount: null,
   layout: [],
@@ -22,7 +22,7 @@ const FORM: FormProposal = {
   balance: [{ column: "Background", kind: "category", values: ["Business", "Economics", "Engineering", "Law", "Design"] }],
   noIsolation: [],
   atMost: [],
-  atMostEach: [{ column: "Background", max: 2 }],
+  atMostEach: [{ column: "Background", max: 1 }],
   within: "Seminar",
   notApplied: [],
 };
@@ -39,8 +39,8 @@ export async function askAssistant(req: AssistantRequest, signal?: AbortSignal):
     return {
       kind: "proposal",
       text:
-        `Here's a draft from ${req.attachment.name}: teams of 5 or 6, formed inside each seminar group, ` +
-        "with backgrounds spread out and no more than two from one background on a team.",
+        `Here's a draft from ${req.attachment.name}: pairs, formed inside each seminar group, ` +
+        "each with two different backgrounds. A group with an odd number gets one team of 3.",
       proposal: FORM,
     };
   }

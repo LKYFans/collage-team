@@ -18,7 +18,7 @@ import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { createFixtureCapture } from "@/trace/fixtureCapture";
 import type { DeliverableType } from "@/trace/registry";
 import { DEMO, demoExportZip } from "@/student/trace/testing/demoExport";
-import { COURSE_ID, PEOPLE, TEAMS } from "./course";
+import { COURSE_ID, PARTNER_OF, PEOPLE, TEAMS } from "./course";
 
 export const TRACE_NOW = FIXTURE_NOW;
 
@@ -89,10 +89,10 @@ function otherTeams(): Pick<RawStore, "chats" | "milestones"> {
       exchange("e2", "epsilon", "ne", "2027-02-08", "Interview: two freelance designers", "Turn my notes from two designer interviews into findings.", "Both worry about style imitation; both would pay for indemnity. Neither reads the terms."),
       exchange("e3", "epsilon", "tf", "2027-02-18", "Indemnity as a product", "Could Canva sell IP indemnity as a premium feature?", "Yes, as some image-model providers do for enterprise customers. The risk is pricing a liability you can't yet size."),
       exchange("e4", "epsilon", "rk", "2027-02-23", "Red-team prep", "What will the red team attack in our claim?", "That indemnity is a cost, not a product, and that small customers won't value it."),
-      // Team Alpha: Megan and Sam's own chats, beside Ben's.
+      // Team Alpha: Megan's own chats, beside Ben's.
       exchange("cm2", "alpha", "ml", "2027-02-16", "Coding the interview themes", "Code my interview notes from the support lead into themes for our dossier.", "Two themes: buyers want a cap on per-resolution bills, and they don't trust the vendor's own count of resolutions."),
-      exchange("cs1", "alpha", "so", "2027-02-11", "Pricing calculator formulas", "Write the formulas for our pricing calculator: seats versus per-resolution.", "Revenue with seats is agents × seat price; with resolutions it's tickets × AI share × price per resolution. Show both side by side."),
-      exchange("cs2", "alpha", "so", "2027-02-20", "Calculator edge cases", "What edge cases should our calculator handle?", "Zero AI share, a cap on monthly spend, and headcount falling by a third: the case the red team will try."),
+      exchange("cs1", "alpha", "ml", "2027-02-11", "Pricing calculator formulas", "Write the formulas for our pricing calculator: seats versus per-resolution.", "Revenue with seats is agents × seat price; with resolutions it's tickets × AI share × price per resolution. Show both side by side."),
+      exchange("cs2", "alpha", "ml", "2027-02-20", "Calculator edge cases", "What edge cases should our calculator handle?", "Zero AI share, a cap on monthly spend, and headcount falling by a third: the case the red team will try."),
     ],
     milestones: [
       ...milestones("beta", [null, "2027-01-29T10:00:00Z", "2027-02-12T20:00:00Z"]),
@@ -115,6 +115,11 @@ function demoStore(): RawStore {
   const more = otherTeams();
   s.chats.push(...more.chats);
   s.milestones.push(...more.milestones);
+  // Pairs: a third member's work is their partner's.
+  const who = (id: string) => PARTNER_OF[id] ?? id;
+  s.chats = s.chats.map((c) => ({ ...c, authorId: who(c.authorId) }));
+  s.sources = s.sources.map((x) => ({ ...x, byId: who(x.byId) }));
+  s.milestones = s.milestones.map((m) => (m.byId ? { ...m, byId: who(m.byId) } : m));
   s.lastScanAt = { alpha: "2027-02-24T07:00:00Z", beta: "2027-02-24T06:00:00Z", gamma: "2027-02-24T08:00:00Z", delta: null, epsilon: "2027-02-23T21:00:00Z" };
   s.staff = [{ id: FIXTURE_STAFF.personId, name: "Teaching team", initials: "TT", courseIds: [COURSE_ID] }];
   return s;
@@ -152,47 +157,48 @@ const ASIDE = [
 ];
 
 /**
- * A chat Ben ticked by mistake in an earlier scan, and deletes on camera: a
- * cover letter, written in the team's Claude project.
+ * A chat on Ben's record that he deletes on camera: about the group project,
+ * so Collage added it, but full of his teammate's timetable and his phone
+ * number, which he'd rather not keep on the record.
  */
-const COVER_LETTER: ImportedChat = {
+const MEETING_TIMES: ImportedChat = {
   claudeConversationId: "9d1e2f3a-4b5c-4d6e-8f70-0000000006a0",
-  title: "Cover letter for a summer internship",
+  title: "Planning our team's meeting times",
   startedAt: "2027-02-16T21:05:00.000Z",
   messages: [
     {
       claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000601",
       role: "student",
       sentAt: "2027-02-16T21:05:00.000Z",
-      text: "Help me write a cover letter for a summer internship in product strategy at a fintech in London.",
+      text: "Find three one-hour slots this week for calls with Megan, my teammate. She works Tuesday and Thursday evenings, and I have shifts at the café on Wednesday and Friday.",
     },
     {
       claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000602",
       role: "claude",
       sentAt: "2027-02-16T21:05:40.000Z",
-      text: "Here's a first draft. Open with the problem you want to work on, then one example from your course: the pricing calculator your team is building, and what it taught you about how buyers weigh risk.",
+      text: "Three slots that work for you both: Monday 14:00, Tuesday 12:00 and Saturday 10:00.",
     },
     {
       claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000603",
       role: "student",
       sentAt: "2027-02-16T21:09:00.000Z",
-      text: "Make it shorter, and less formal.",
+      text: "Write the message to the group chat, and add my number so she can text me if she's late: 07700 900123.",
     },
     {
       claudeMessageId: "9d1e2f3a-4b5c-4d6e-8f70-000000000604",
       role: "claude",
       sentAt: "2027-02-16T21:09:30.000Z",
-      text: "Done: three short paragraphs, under 250 words, with the calculator as your one example.",
+      text: "Here it is: the three slots, a link to the shared calendar, and your number at the end for anyone running late.",
     },
   ],
 };
 
-/** On Ben's record before the video, from an earlier scan: the Zendesk chat's first two messages, the dossier chat, and the cover letter. */
+/** On Ben's record before the video, from an earlier scan: the Zendesk chat's first two messages, the dossier chat, and the meeting times. */
 function earlierRecord(): ImportedChat[] {
   const chats = demoChats();
   const zendesk = chats.find((c) => c.claude_conversation_id === DEMO.zendesk)!;
   const dossier = chats.find((c) => c.claude_conversation_id === DEMO.dossier)!;
-  return [importedChatOf({ ...zendesk, messages: zendesk.messages.slice(0, 2) }), importedChatOf(dossier), COVER_LETTER];
+  return [importedChatOf({ ...zendesk, messages: zendesk.messages.slice(0, 2) }), importedChatOf(dossier), MEETING_TIMES];
 }
 
 // ----------------------------------------------------------- the store

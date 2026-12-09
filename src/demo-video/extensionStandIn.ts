@@ -204,7 +204,7 @@ export const studentLink: CaptureLink = {
   unlink: async () => undefined,
 };
 
-/** Collage Capture's Collage side, for the teaching team: Ben and Megan have linked it; Sam hasn't yet. */
+/** Collage Capture's Collage side, for the teaching team: Ben and Megan have both linked it. */
 export const staffLink: CaptureLink = {
   accountId: async () => "auth-user-staff",
   statusOf: async (ids) =>

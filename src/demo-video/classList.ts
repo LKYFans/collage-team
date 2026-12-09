@@ -2,9 +2,8 @@
 // every other screen plus twelve more, each with a seminar group and a
 // background, as the TA's class spreadsheet has them. Invented people.
 //
-// 27 students: Seminar A has 16 (teams of 5, 5 and 6), Seminar B has 11
-// (5 and 6), so "teams of five or six within each seminar group" makes five
-// teams, the same number the rest of the video shows.
+// 27 students: Seminar A has 16 (eight pairs), Seminar B has 11 (four pairs
+// and a three), so "teams of 2 within each seminar group" makes thirteen.
 
 import type { Student } from "@/checkins/types";
 import { COURSE_ID, PEOPLE } from "./course";

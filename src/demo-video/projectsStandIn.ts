@@ -147,7 +147,7 @@ const DEMO_DAY_PLAN: Plan[] = [
   { team: "gamma", slot: 2, scores: { c1: 4, c2: 4, c3: 4, c4: 5, c5: 4 }, done: at("14:07") },
   { team: "gamma", slot: 3, scores: { c1: 4, c2: 4 }, done: null },
   // Team Alpha is presenting: the guest judge is done, the TF has started, Youngjin is part-way.
-  { team: "alpha", slot: 1, scores: { c1: 4, c2: 4, c3: 3 }, done: null, notes: { n1: "Ben: claim and 2028. Megan: interview method. Sam: calculator edge cases." } },
+  { team: "alpha", slot: 1, scores: { c1: 4, c2: 4, c3: 3 }, done: null, notes: { n1: "Ben: claim and 2028. Megan: interview method and the calculator's edge cases." } },
   { team: "alpha", slot: 2, scores: { c1: 4, c2: 4, c3: 4, c4: 4, c5: 3 }, done: at("14:32") },
   { team: "alpha", slot: 3, scores: { c1: 4, c2: 3, c3: 4 }, done: null },
 ];

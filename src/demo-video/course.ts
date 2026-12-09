@@ -1,6 +1,7 @@
 // The demo video's course: MG486 with five teams, the same people on every
 // screen (the student's Progress, the teaching team's Progress, and Projects).
-// Invented people and content. See scripts/demo-video/README.md.
+// Teams are pairs, as on MG486. Invented people and content. See
+// scripts/demo-video/README.md.
 
 import type { Person } from "@/trace";
 
@@ -36,6 +37,13 @@ export const PEOPLE = {
   tf: { id: "tf", name: "Tom F.", initials: "TF", tint: "#7e22ce" },
 } satisfies Record<string, Person>;
 
+/**
+ * Who took over the work of the people the shared fixture puts on a team of
+ * three: the demo's teams are pairs, so each third member's chats and sources
+ * are their partner's.
+ */
+export const PARTNER_OF: Record<string, string> = { so: "ml", lm: "ps", ab: "km", oh: "cm", tf: "ne" };
+
 export interface DemoTeam {
   id: string;
   name: string;
@@ -44,9 +52,9 @@ export interface DemoTeam {
 }
 
 export const TEAMS: DemoTeam[] = [
-  { id: "alpha", name: "Team Alpha", project: "Zendesk: seats or resolutions?", members: [PEOPLE.ba, PEOPLE.ml, PEOPLE.so] },
-  { id: "beta", name: "Team Beta", project: "Klarna: build or buy support AI?", members: [PEOPLE.jt, PEOPLE.ps, PEOPLE.lm] },
-  { id: "gamma", name: "Team Gamma", project: "Duolingo: can AI tutors replace the subscription?", members: [PEOPLE.hw, PEOPLE.km, PEOPLE.ab] },
-  { id: "delta", name: "Team Delta", project: "Spotify: should AI DJs be a paid tier?", members: [PEOPLE.dp, PEOPLE.cm, PEOPLE.oh] },
-  { id: "epsilon", name: "Team Epsilon", project: "Canva: who owns AI-made designs?", members: [PEOPLE.rk, PEOPLE.ne, PEOPLE.tf] },
+  { id: "alpha", name: "Team Alpha", project: "Zendesk: seats or resolutions?", members: [PEOPLE.ba, PEOPLE.ml] },
+  { id: "beta", name: "Team Beta", project: "Klarna: build or buy support AI?", members: [PEOPLE.jt, PEOPLE.ps] },
+  { id: "gamma", name: "Team Gamma", project: "Duolingo: can AI tutors replace the subscription?", members: [PEOPLE.hw, PEOPLE.km] },
+  { id: "delta", name: "Team Delta", project: "Spotify: should AI DJs be a paid tier?", members: [PEOPLE.dp, PEOPLE.cm] },
+  { id: "epsilon", name: "Team Epsilon", project: "Canva: who owns AI-made designs?", members: [PEOPLE.rk, PEOPLE.ne] },
 ];

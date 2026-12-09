@@ -1,8 +1,10 @@
 # The demo video
 
-A scripted walkthrough of Collage Capture, the student's Progress tab, the
-teaching team's view of a team's chats, and Projects grading on Demo Day,
-filmed from the real screens on invented data. `record.cjs` films it and writes
+A scripted walkthrough for Youngjin's MG486, in the course's four stages: the
+TA forms the teams (pairs) with the assistant, students research with AI and
+Collage Capture adds the chats about the project, the team builds its artifact
+(students delete or redact; the teaching team reads what was kept), and a panel
+grades it on Demo Day. Filmed from the real screens on invented data. `record.cjs` films it and writes
 an MP4 plus the times each scene starts (`marks.json`), which the voiceover
 script (`voiceover.md`) is timed against.
 
@@ -18,9 +20,18 @@ Nothing here touches a database. The screens run on:
   is copied into this repo;
 - **Projects**: an in-memory stand-in for `@/projects/data`
   (`src/demo-video/projectsStandIn.ts`), swapped in by `next.config.mjs` only
-  when `COLLAGE_DEMO_VIDEO=1`.
+  when `COLLAGE_DEMO_VIDEO=1`;
+- **Teams and the assistant**: the real team builder and assistant panel, on an
+  in-memory stand-in for the team functions of `@/checkins/data`
+  (`checkinsStandIn.ts`, seeded with Week 1's icebreaker groups) and one for the
+  assistant's client (`assistantStandIn.ts`), which writes out the settings for
+  the TA's request; the draft card checks them against the class spreadsheet
+  (`classList.ts`, 27 students) and forms the teams in code. Both are swapped in
+  the same way.
 
-The chat tab is a plain stand-in page, not claude.ai's design.
+The video doesn't show the stand-in chat tab. Where Ben works in claude.ai it
+shows a slate instead, for real claude.ai footage cut in afterwards
+(`voiceover.md` has the shot list).
 
 ## Filming
 
@@ -41,5 +52,6 @@ To look at the stage by hand, open `/trace-preview/demo` on that server. The
 extension's popup is blank there, because only the recorder serves
 `/demo-ext/`.
 
-The clock is fixed: the student's half happens on Wed 24 Feb 2027 at 11:40
-London time, and Demo Day on Wed 24 Mar 2027.
+The clock is fixed: the team scene and the student's half happen on Wed 24 Feb
+2027 at 11:40 London time (nothing in the team scene shows the date), and Demo
+Day on Wed 24 Mar 2027.

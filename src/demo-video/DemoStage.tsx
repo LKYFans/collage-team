@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClaudeTab } from "./ClaudeTab";
 import { CHAT_PROJECT_ID } from "./claudeChats";
+import { CLASS_CSV, CLASS_FILE_NAME } from "./classList";
 import { COURSE_ID } from "./course";
 import { extension } from "./extensionStandIn";
 import { FacultyShell, type FacultyScreen, type Staff } from "./FacultyShell";
@@ -17,9 +18,11 @@ import "./stage.css";
 
 type Persona = "student" | "faculty";
 type Tab = "chat" | "collage";
-type Chapter = { kicker?: string; title: string; sub?: string; tone?: "title" | "chapter" | "outro" } | null;
+type Chapter = { kicker?: string; title: string; sub?: string; steps?: string[]; tone?: "title" | "chapter" | "outro" } | null;
 type Callout = { title: string; items: string[]; foot?: string } | null;
 type Spot = { x: number; y: number; w: number; h: number } | null;
+/** Where real claude.ai footage goes: a slate the editor replaces with the clip. */
+type Slot = { label: string; title: string; lines: string[] } | null;
 
 const HOST = "collage-team.vercel.app";
 const URL_KEYS = ["pteam", "pview", "pchat", "proj", "team", "slot", "edit", "board"];
@@ -37,6 +40,7 @@ export interface DemoApi {
   chapter(c: Chapter): void;
   callout(c: Callout): void;
   spot(s: Spot): void;
+  slot(s: Slot): void;
   cursorTo(x: number, y: number, ms: number): Promise<void>;
   cursorShow(on: boolean): void;
   press(): void;
@@ -46,6 +50,8 @@ declare global {
   interface Window {
     __demo?: DemoApi;
     __demoExtension?: typeof extension;
+    /** The TA's class spreadsheet, for the recorder to attach in the team scene. */
+    __demoClassFile?: { name: string; text: string };
   }
 }
 
@@ -119,6 +125,7 @@ export function DemoStage() {
   const [chapter, setChapter] = useState<Chapter>(null);
   const [callout, setCallout] = useState<Callout>(null);
   const [spot, setSpot] = useState<Spot>(null);
+  const [slot, setSlot] = useState<Slot>(null);
   const [cursor, setCursor] = useState({ x: 800, y: 470, ms: 0, on: false });
   const [pressed, setPressed] = useState(0);
   const [search, setSearch] = useState("");
@@ -136,6 +143,7 @@ export function DemoStage() {
 
   useEffect(() => {
     window.__demoExtension = extension;
+    window.__demoClassFile = { name: CLASS_FILE_NAME, text: CLASS_CSV };
     const stop = extension.listen();
     const api: DemoApi = {
       setPersona: (p) => {
@@ -158,6 +166,7 @@ export function DemoStage() {
       chapter: setChapter,
       callout: setCallout,
       spot: setSpot,
+      slot: setSlot,
       cursorTo: (x, y, ms) =>
         new Promise((done) => {
           setCursor({ x, y, ms, on: true });
@@ -307,6 +316,20 @@ export function DemoStage() {
         </aside>
       ) : null}
 
+      <div className={`dv-slot${slot ? " on" : ""}`}>
+        {slot ? (
+          <div className="dv-slot-in">
+            <div className="dv-kicker">{slot.label}</div>
+            <h2>{slot.title}</h2>
+            <ul>
+              {slot.lines.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
       <div className={`dv-caption${caption ? " on" : ""}`}>{caption ? <span>{caption}</span> : null}</div>
 
       <div className={`dv-chapter${chapter ? " on" : ""} ${chapter?.tone ?? "chapter"}`}>
@@ -316,6 +339,16 @@ export function DemoStage() {
             {chapter.kicker ? <div className="dv-kicker">{chapter.kicker}</div> : null}
             <h1>{chapter.title}</h1>
             {chapter.sub ? <p>{chapter.sub}</p> : null}
+            {chapter.steps ? (
+              <ol className="dv-steps">
+                {chapter.steps.map((st, i) => (
+                  <li key={st}>
+                    <span>{i + 1}</span>
+                    {st}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
           </div>
         ) : null}
       </div>
