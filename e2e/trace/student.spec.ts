@@ -72,6 +72,9 @@ test("[S7] student deletes a chat from the record, warned that it can't be undon
   await expect(page.getByRole("status")).toHaveText(`Deleted “${title}”. It’s off your record, and your teaching team won’t see it.`);
   await expect(page.getByRole("navigation", { name: "Your chats, newest first" }).getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
   await j.done();
+  // The next chat opens by a client navigation; let it finish before the page is checked.
+  await expect(page).not.toHaveURL(/[?&]chat=c5(&|$)/);
+  await expect(page).toHaveTitle(/\S/);
   await expectAccessible(page, "student chats after deleting one");
 });
 
