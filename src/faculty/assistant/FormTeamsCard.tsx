@@ -59,9 +59,14 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
     () => (live ? planForm({ ...proposal, leftovers }, table, roster, teams, seed, props.canMakeSet) : null),
     [live, proposal, leftovers, table, roster, teams, seed, props.canMakeSet],
   );
-  // Only a size she gave, not a count or a written-out layout, has leftovers.
+  // Only a size she gave, not a count or a written-out layout, has leftovers —
+  // and within groups each group divides on its own, so read it off the draft.
   const uneven =
-    !proposal.layout?.length && !proposal.teamCount && roster.length % Math.max(1, proposal.teamSize) !== 0;
+    !proposal.layout?.length &&
+    !proposal.teamCount &&
+    (proposal.within
+      ? Boolean(plan?.result?.teams.some((t) => t.members.length !== proposal.teamSize))
+      : roster.length % Math.max(1, proposal.teamSize) !== 0);
   // Moves within the set in use — only when the teams land there (see formPlan).
   const seating = useMemo(
     () => (plan?.result && !plan.intoNewSet ? planSeating(plan.proposal, plan.refs, roster, teams) : null),

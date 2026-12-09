@@ -334,3 +334,90 @@ describe("team sizes are the instructor's", () => {
     expect(threes.teams.map((t) => t.members.length)).toEqual([3, 3, 3]);
   });
 });
+
+describe("formTeams — MG486: within seminar groups, no more than two from one programme", () => {
+  // 54 students in three seminar groups of 18. MISDI has priority on the
+  // course, so it is the largest programme; seven others make up the rest.
+  // Technical background is split roughly in half.
+  const programmes = [
+    ...Array(16).fill("MSc MISDI"),
+    ...Array(9).fill("MSc Management"),
+    ...Array(8).fill("MSc Finance"),
+    ...Array(6).fill("MSc Data Science"),
+    ...Array(5).fill("MPA"),
+    ...Array(4).fill("MSc Economics"),
+    ...Array(3).fill("MSc Social Policy"),
+    ...Array(3).fill("MSc Law"),
+  ];
+  const people: Person[] = programmes.map((programme, i) => ({
+    id: `s${i}`,
+    values: {
+      Programme: i % 7 === 0 ? programme.toUpperCase() : programme, // spelling varies in a real export
+      "Seminar group": `Group ${(i % 3) + 1}`,
+      Technical: i % 2 ? "Yes" : "No",
+    },
+  }));
+  const spec = {
+    teamSize: 5,
+    leftovers: "larger" as const,
+    avoidCurrent: false,
+    avoidColumns: [],
+    balance: [{ column: "Technical", kind: "category" as const }],
+    atMostEach: [{ column: "Programme", max: 2 }],
+    within: "Seminar group",
+  };
+  const result = formTeams({ people, currentTeam: new Map(), spec });
+  const byId = new Map(people.map((p) => [p.id, p]));
+
+  it("places everyone once, in teams of five or six", () => {
+    expect(result.teams.flatMap((t) => t.members).sort()).toEqual(people.map((p) => p.id).sort());
+    for (const t of result.teams) expect([5, 6]).toContain(t.members.length);
+  });
+
+  it("never mixes seminar groups on a team", () => {
+    for (const t of result.teams) {
+      expect(new Set(t.members.map((id) => byId.get(id)?.values["Seminar group"])).size).toBe(1);
+    }
+  });
+
+  it("puts at most two from any one programme on a team, whatever the spelling", () => {
+    for (const t of result.teams) {
+      const counts = new Map<string, number>();
+      for (const id of t.members) {
+        const prog = (byId.get(id)?.values.Programme ?? "").toLowerCase();
+        counts.set(prog, (counts.get(prog) ?? 0) + 1);
+      }
+      expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("ticks every rule, and says what it checked", () => {
+    expect(result.checks.every((c) => c.ok)).toBe(true);
+    const text = result.checks.map((c) => c.text).join("\n");
+    expect(text).toMatch(/Seminar group: every team is inside one Seminar group \(3 groups/);
+    expect(text).toMatch(/Programme: no team has more than 2 from any one Programme/);
+  });
+
+  it("shows each team's programmes, so she can read them team by team", () => {
+    expect(Object.keys(result.teams[0].categories)).toContain("Programme");
+    expect(result.labels.Programme["msc misdi"]).toBeTruthy();
+  });
+
+  it("is not the same as capping the listed values together", () => {
+    // at_most over every programme would allow two students a team in total.
+    const capped = formTeams({
+      people,
+      currentTeam: new Map(),
+      spec: { ...spec, atMostEach: [], atMost: [{ column: "Programme", values: [...new Set(programmes)], max: 2 }] },
+    });
+    expect(capped.checks.some((c) => !c.ok)).toBe(true);
+  });
+
+  it("says why when the numbers make the cap impossible", () => {
+    const crowded = people.map((p, i) => ({ ...p, values: { ...p.values, Programme: i < 40 ? "MSc MISDI" : "MPA" } }));
+    const r = formTeams({ people: crowded, currentTeam: new Map(), spec });
+    const line = r.checks.find((c) => c.text.startsWith("Programme:"));
+    expect(line?.ok).toBe(false);
+    expect(line?.text).toMatch(/not possible: MSc MISDI has \d+ for 3 teams/);
+  });
+});

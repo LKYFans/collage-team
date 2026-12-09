@@ -18,6 +18,15 @@
 //   leave every one of them alone.
 //   AT MOST N — no team holds more than N of a value: one first-year a team.
 //
+// And two from MG486's syllabus ("teams of five or six form in Week 1, within
+// your seminar group … with no more than two members from one programme"):
+//   AT MOST N OF ANY ONE — no team holds more than N students who share ANY one
+//   value of a column: two from one programme, whichever programme. Not the
+//   same as AT MOST N, which caps the listed values counted together.
+//   WITHIN — teams are formed inside each value of a column (a seminar group),
+//   so nobody is teamed with someone from another group. Each group is formed
+//   on its own, with every other rule applied inside it.
+//
 // BALANCE RULES spread a category (each value as evenly as the class allows) or
 // even out a number (every team's average near the class's). A student with no
 // value in a column simply does not count for it.
@@ -67,6 +76,10 @@ export interface FormSpec {
   noLone?: string[];
   /** No team holds more than `max` students whose `column` is one of `values`. */
   atMost?: { column: string; values: string[]; max: number }[];
+  /** No team holds more than `max` students who share any one value of `column`. */
+  atMostEach?: { column: string; max: number }[];
+  /** Form the teams separately inside each value of this column (a seminar group). */
+  within?: string | null;
 }
 
 export interface FormedTeam {
@@ -145,6 +158,8 @@ interface Prepared {
   apart: Uint8Array;
   lone: { column: string; values: string[]; of: Int16Array }[];
   caps: { column: string; values: string[]; flag: Uint8Array; max: number }[];
+  /** At most `max` of any one value: `of` is each student's value index, -1 for none. */
+  each: { column: string; values: string[]; of: Int16Array; max: number }[];
   cats: { weight: number; column: string; values: string[]; of: Int16Array; totals: number[] }[];
   nums: { weight: number; column: string; of: Float64Array; mean: number; variance: number }[];
 }
@@ -198,7 +213,30 @@ function prepare(people: Person[], currentTeam: Map<string, string>, spec: FormS
       flag: Uint8Array.from(people, (p) => (wanted.includes(fold(p.values[c.column])) ? 1 : 0)),
     };
   });
-  return { n, apart, cats, nums, lone, caps };
+  const each = (spec.atMostEach ?? []).map((c) => {
+    const values = [...new Set(people.map((p) => present(p.values[c.column])).filter(Boolean))];
+    return {
+      column: c.column,
+      values,
+      max: c.max,
+      of: Int16Array.from(people, (p) => values.indexOf(present(p.values[c.column]))),
+    };
+  });
+  return { n, apart, cats, nums, lone, caps, each };
+}
+
+/** How many on this team share each value of the column, by value index. */
+function eachCounts(e: Prepared["each"][number], members: number[]): number[] {
+  const counts = new Array<number>(e.values.length).fill(0);
+  for (const m of members) if (e.of[m] >= 0) counts[e.of[m]]++;
+  return counts;
+}
+
+/** How far over the cap this team is, summed over every value of the column. */
+function overEach(e: Prepared["each"][number], members: number[]): number {
+  let over = 0;
+  for (const n of eachCounts(e, members)) over += Math.max(0, n - e.max);
+  return over;
 }
 
 /** Teams in which someone is the only one of their value in this column. */
@@ -228,6 +266,7 @@ function teamCost(p: Prepared, members: number[]): number {
   }
   for (const l of p.lone) cost += HARD * loneIn(l, members);
   for (const c of p.caps) cost += HARD * overCap(c, members);
+  for (const e of p.each) cost += HARD * overEach(e, members);
   const s = members.length;
   for (const c of p.cats) {
     for (let v = 0; v < c.values.length; v++) {
@@ -406,11 +445,39 @@ export function formTeams(input: {
 }): FormResult {
   const { people, currentTeam, spec } = input;
   const p = prepare(people, currentTeam, spec);
+  if (!spec.within) return describe(people, p, spec, arrange(p, people.length, spec, input.seed), null);
+
+  // WITHIN: each group (a seminar group) is formed on its own — balance, caps
+  // and isolation are worked out against that group, which is the only mix
+  // its teams could ever have. A team count or a written-out layout is for the
+  // whole class and has no meaning per group, so only the size is used.
+  const column = spec.within;
+  const groups = new Map<string, number[]>();
+  people.forEach((person, i) => {
+    const key = present(person.values[column]);
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  const perGroup: FormSpec = { ...spec, teamCount: null, layout: [], within: null };
+  const arranged: number[][] = [];
+  const teamGroup: number[][] = [];
+  for (const idx of [...groups.keys()].sort().map((k) => groups.get(k) as number[])) {
+    const sub = idx.map((i) => people[i]);
+    const subP = prepare(sub, currentTeam, perGroup);
+    for (const t of arrange(subP, sub.length, perGroup, input.seed)) {
+      arranged.push(t.map((j) => idx[j]));
+      teamGroup.push(idx);
+    }
+  }
+  return describe(people, p, spec, arranged, teamGroup);
+}
+
+/** The best arrangement of `n` students the search finds, over every layout it may try. */
+function arrange(p: Prepared, n: number, spec: FormSpec, seed = 1): number[][] {
   let best: Arrangement | null = null;
   let bestStray = Infinity;
-  for (const sizes of layoutsFor(people.length, spec)) {
+  for (const sizes of layoutsFor(n, spec)) {
     for (let s = 0; s < STARTS; s++) {
-      const found = search(p, sizes, rng((input.seed ?? 1) * 7919 + s + sizes.length * 104729));
+      const found = search(p, sizes, rng(seed * 7919 + s + sizes.length * 104729));
       const d = stray(sizes, spec.teamSize);
       // Lower cost wins; between equals, the sizes nearer the ask.
       if (!best || found.cost < best.cost - 1e-9 || (Math.abs(found.cost - best.cost) <= 1e-9 && d < bestStray)) {
@@ -419,10 +486,21 @@ export function formTeams(input: {
       }
     }
   }
-  return describe(people, p, spec, best?.teams ?? []);
+  return best?.teams ?? [];
 }
 
-function describe(people: Person[], p: Prepared, spec: FormSpec, arranged: number[][]): FormResult {
+/**
+ * @param teamGroup With WITHIN, for each team the indices of its whole group —
+ *   what that team's fair share of a category is measured against. Null: the
+ *   class is one group.
+ */
+function describe(
+  people: Person[],
+  p: Prepared,
+  spec: FormSpec,
+  arranged: number[][],
+  teamGroup: number[][] | null,
+): FormResult {
   // In the order of the input within each team, so a draft reads like the roster.
   const teamsIdx = arranged.map((t) => [...t].sort((a, b) => a - b));
   const conflicts: FormResult["conflicts"] = [];
@@ -446,15 +524,19 @@ function describe(people: Person[], p: Prepared, spec: FormSpec, arranged: numbe
   // Every category a rule names is counted per team, not only the balanced
   // ones: a gender column kept from isolation is exactly what she will want to
   // see team by team.
-  const shown = [
+  const shown: { column: string; values: string[]; of: Int16Array }[] = [
     ...p.cats.map((c) => ({ column: c.column, values: c.values, of: c.of })),
-    ...p.lone.filter((l) => !p.cats.some((c) => c.column === l.column)),
   ];
-  for (const l of p.lone) {
-    labels[l.column] ??= {};
+  // Then the isolation and any-one-value columns, once each: a programme kept
+  // to two a team is exactly what she will want to read team by team.
+  for (const c of [...p.lone, ...p.each]) {
+    if (!shown.some((s) => s.column === c.column)) shown.push({ column: c.column, values: c.values, of: c.of });
+  }
+  for (const column of [...p.lone.map((l) => l.column), ...p.each.map((e) => e.column), ...(spec.within ? [spec.within] : [])]) {
+    labels[column] ??= {};
     for (const person of people) {
-      const raw = (person.values[l.column] ?? "").trim();
-      if (present(raw) && !(fold(raw) in labels[l.column])) labels[l.column][fold(raw)] = raw;
+      const raw = (person.values[column] ?? "").trim();
+      if (present(raw) && !(fold(raw) in labels[column])) labels[column][fold(raw)] = raw;
     }
   }
   const teams: FormedTeam[] = teamsIdx.map((t) => ({
@@ -471,20 +553,33 @@ function describe(people: Person[], p: Prepared, spec: FormSpec, arranged: numbe
     ),
   }));
 
-  return { teams, conflicts, checks: checks(p, spec, teams, teamsIdx, conflicts, labels), labels };
+  return { teams, conflicts, checks: checks(people, p, spec, teams, teamsIdx, teamGroup, conflicts, labels), labels };
 }
 
 function checks(
+  people: Person[],
   p: Prepared,
   spec: FormSpec,
   teams: FormedTeam[],
   teamsIdx: number[][],
+  teamGroup: number[][] | null,
   conflicts: FormResult["conflicts"],
   labels: FormResult["labels"],
 ): Check[] {
   // The sizes first: it is what she asked for before any rule, and the one
   // thing about a draft that is never a matter of the optimiser's judgement.
   const out: Check[] = [{ ok: true, text: `Sizes: ${sizesText(teamsIdx.map((t) => t.length))}.` }];
+  if (spec.within) {
+    // True by construction; said, because it is a rule she gave and should see ticked.
+    const column = spec.within;
+    const mixed = teamsIdx.filter((t) => new Set(t.map((m) => present(people[m].values[column]))).size > 1).length;
+    const groups = new Set(people.map((x) => present(x.values[column])).filter(Boolean)).size;
+    out.push(
+      mixed
+        ? { ok: false, text: `${column}: ${mixed} ${mixed === 1 ? "team mixes" : "teams mix"} groups.` }
+        : { ok: true, text: `${column}: every team is inside one ${column} (${groups} ${groups === 1 ? "group" : "groups"}, each teamed on its own).` },
+    );
+  }
   if (spec.avoidCurrent || spec.avoidColumns.length) {
     const who = [
       spec.avoidCurrent ? "a current teammate" : "",
@@ -515,10 +610,42 @@ function checks(
         : { ok: true, text: `${what}: at most ${c.max} per team (${Math.min(...counts)}–${Math.max(...counts)}).` },
     );
   }
+  for (const e of p.each) {
+    const largest = teamsIdx.map((t) => Math.max(0, ...eachCounts(e, t)));
+    const over = largest.filter((n) => n > e.max).length;
+    const most = Math.max(0, ...largest);
+    if (!over) {
+      out.push({ ok: true, text: `${e.column}: no team has more than ${e.max} from any one ${e.column} (most on one team: ${most}).` });
+      continue;
+    }
+    // Say WHY when it is arithmetic, not the search: 30 students of one
+    // programme across 10 teams cannot be two a team, however they are mixed.
+    // Judged per group when teams are formed within groups.
+    const pools = teamGroup ? [...new Set(teamGroup)] : [Array.from({ length: p.n }, (_, i) => i)];
+    const why = pools.flatMap((pool) => {
+      const teamsInPool = teamGroup ? teamGroup.filter((g) => g === pool).length : teamsIdx.length;
+      return e.values.flatMap((v, vi) => {
+        const total = pool.filter((m) => e.of[m] === vi).length;
+        const need = Math.ceil(total / Math.max(1, teamsInPool));
+        return need > e.max ? [`${labels[e.column]?.[v] ?? v} has ${total} for ${teamsInPool} teams`] : [];
+      });
+    });
+    out.push({
+      ok: false,
+      text:
+        `${e.column}: ${over} ${over === 1 ? "team has" : "teams have"} more than ${e.max} from one ${e.column} — ` +
+        (why.length ? `not possible: ${why.join("; ")}.` : "no arrangement avoids it."),
+    });
+  }
   for (const c of p.cats) {
     const parts = c.values.map((v, vi) => {
       const counts = teams.map((t) => t.categories[c.column][v]);
-      const ideal = teams.map((t) => (c.totals[vi] * t.members.length) / p.n);
+      // A team's fair share comes from its own group when teams are formed within groups.
+      const ideal = teams.map((t, ti) => {
+        const pool = teamGroup?.[ti];
+        if (!pool) return (c.totals[vi] * t.members.length) / p.n;
+        return (pool.filter((m) => c.of[m] === vi).length * t.members.length) / pool.length;
+      });
       const ok = counts.every((n, i) => n >= Math.floor(ideal[i]) && n <= Math.ceil(ideal[i]));
       return { ok, text: `${labels[c.column]?.[v] ?? v} ${Math.min(...counts)}–${Math.max(...counts)}` };
     });
