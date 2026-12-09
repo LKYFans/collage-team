@@ -98,6 +98,24 @@ export class CaptureError extends Error {
   }
 }
 
+/** The longest message the record keeps (progress_messages.body allows 200,000 characters). */
+export const MAX_MESSAGE_CHARS = 200_000;
+
+/**
+ * A message as the record keeps it: whole, or, if longer than the record allows, its start and a note saying it
+ * was cut. Always the same for the same text, so a cut message reads as unchanged the next time it is captured.
+ */
+export function keptText(text: string): string {
+  if (text.length <= MAX_MESSAGE_CHARS) return text;
+  const count = String(text.length).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const note = `\n\n[Cut here: this message had ${count} characters, more than Collage keeps. The start of it is above.]`;
+  let end = MAX_MESSAGE_CHARS - note.length;
+  // Don't split a character that takes two UTF-16 units (an emoji, say).
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end) + note;
+}
+
 /** The engine parser's conversation as Trace's ImportedChat. */
 export function importedChatOf(c: NormalizedConversation): ImportedChat {
   return {
@@ -108,7 +126,7 @@ export function importedChatOf(c: NormalizedConversation): ImportedChat {
       claudeMessageId: m.claude_message_id,
       role: m.sender === "human" ? "student" : "claude",
       sentAt: m.created_at,
-      text: m.text,
+      text: keptText(m.text),
     })),
   };
 }

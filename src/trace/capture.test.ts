@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareToRecord, importedChatOf, type RecordedChat } from "./capture";
+import { MAX_MESSAGE_CHARS, compareToRecord, importedChatOf, keptText, type RecordedChat } from "./capture";
 import { fixtureStore } from "./fixture";
 import { createFixtureTraceData } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
@@ -40,6 +40,40 @@ describe("importedChatOf", () => {
         { claudeMessageId: "m2", role: "claude", sentAt: "2027-02-01T10:01:00.000Z", text: "A" },
       ],
     });
+  });
+});
+
+describe("keptText", () => {
+  it("keeps a message whole up to the record's limit", () => {
+    const text = "x".repeat(MAX_MESSAGE_CHARS);
+    expect(keptText(text)).toBe(text);
+    expect(keptText("Q")).toBe("Q");
+  });
+
+  it("keeps the start of a longer message and says it was cut, the same way every time", () => {
+    const text = "Row 1;".repeat(35_000); // 210,000 characters
+    const kept = keptText(text);
+    expect(kept.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
+    expect(text.startsWith(kept.slice(0, kept.indexOf("\n\n[Cut here")))).toBe(true);
+    expect(kept.endsWith("[Cut here: this message had 210,000 characters, more than Collage keeps. The start of it is above.]")).toBe(true);
+    expect(keptText(text)).toBe(kept);
+  });
+
+  it("never splits an emoji at the cut", () => {
+    const kept = keptText("😀".repeat(MAX_MESSAGE_CHARS));
+    expect(kept.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
+    expect(kept).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+  });
+
+  it("is applied to every message of a chat on its way to the record", () => {
+    const c = importedChatOf({
+      claude_conversation_id: "c1",
+      title: "Data",
+      claude_project_id: null,
+      messages: [{ claude_message_id: "m1", sender: "assistant", created_at: "2027-02-01T10:00:00.000Z", text: "y".repeat(MAX_MESSAGE_CHARS + 1) }],
+    });
+    expect(c.messages[0].text.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
+    expect(c.messages[0].text).toContain("[Cut here: this message had 200,001 characters");
   });
 });
 

@@ -23,6 +23,9 @@ import { formatTime, plural } from "./format";
 
 /** How long "Scan now" waits for the extension in this browser: a scan reads every chat changed since the last one. */
 const SCAN_WAIT_MS = 5 * 60_000;
+/** After Unlink, how often and for how long the card looks again for the extension here: it checks in with Collage about once a minute. */
+const UNLINK_RECHECK_MS = 5_000;
+const UNLINK_RECHECK_TRIES = 24;
 
 export interface CaptureExtension {
   /** The signed-in Collage account; the extension hands its waiting chats only to the account that linked it. */
@@ -102,10 +105,31 @@ export function CaptureCard({
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  // Unlinked from this screen: the extension here keeps its link until it next checks in with Collage (about a
+  // minute), so the card shows it unlinked at once and looks again until the extension agrees.
+  const [unlinkedHere, setUnlinkedHere] = useState(false);
+  // Linked in another browser, and the student wants it here instead (a new laptop, say): linking here replaces it.
+  const [linkHere, setLinkHere] = useState(false);
+  const { refresh } = cap;
 
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
+
+  useEffect(() => {
+    if (!unlinkedHere) return;
+    if (!cap.mine) {
+      // The extension here has let go; once Collage agrees too, the card shows what both say.
+      if (!cap.status?.linked) setUnlinkedHere(false);
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      if (++tries > UNLINK_RECHECK_TRIES) window.clearInterval(timer);
+      else void refresh();
+    }, UNLINK_RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [unlinkedHere, cap.mine, cap.status, refresh]);
 
   const disabled = busy || working !== null;
 
@@ -160,7 +184,8 @@ export function CaptureCard({
     try {
       await link.unlink();
       setCode(null);
-      setNote("Unlinked. Collage Capture stops the next time it checks in.");
+      setUnlinkedHere(true);
+      setNote("Unlinked. Collage Capture stops the next time it checks in, within a minute or so.");
       void cap.refresh();
     } catch (e) {
       setProblem(sayError(e, "Collage couldn't unlink it. Check your connection and try again."));
@@ -168,10 +193,11 @@ export function CaptureCard({
     setWorking(null);
   };
 
-  const linkedElsewhere = !cap.mine && cap.status?.linked;
+  const mine = cap.mine && !unlinkedHere;
+  const linkedElsewhere = !cap.mine && !unlinkedHere && !linkHere && cap.status?.linked;
   const otherAccount = cap.ext && !cap.mine ? cap.ext : null;
-  const lastScan = cap.mine ? cap.ext?.lastScan ?? null : null;
-  const autoProject = cap.mine ? (cap.ext?.settings.auto_include_project ? cap.ext.settings.claude_project_name : null) : cap.status?.autoIncludeProject ? cap.status.claudeProjectName : null;
+  const lastScan = mine ? cap.ext?.lastScan ?? null : null;
+  const autoProject = mine ? (cap.ext?.settings.auto_include_project ? cap.ext.settings.claude_project_name : null) : cap.status?.autoIncludeProject ? cap.status.claudeProjectName : null;
 
   return (
     <section className="sv-im-card" aria-labelledby="tr-im-capture" data-testid="capture-card">
@@ -181,7 +207,7 @@ export function CaptureCard({
         <p className="sv-pg-scan" role="status">
           Looking for Collage Capture in this browser…
         </p>
-      ) : cap.mine && cap.ext ? (
+      ) : mine && cap.ext ? (
         <>
           <p className="sv-im-status" data-testid="capture-linked">
             Linked in this browser.{" "}
@@ -230,6 +256,17 @@ export function CaptureCard({
             <button type="button" className="sv-btn outline sm" disabled={disabled} onClick={() => void scanThere()}>
               {working === "scan" ? "Asking…" : "Scan now"}
             </button>
+            <button
+              type="button"
+              className="sv-btn link sm"
+              disabled={disabled}
+              onClick={() => {
+                setLinkHere(true);
+                void getCode();
+              }}
+            >
+              Use this browser instead
+            </button>
             <button type="button" className="sv-btn link sm" disabled={disabled} onClick={() => void unlink()}>
               Unlink
             </button>
@@ -241,6 +278,11 @@ export function CaptureCard({
             A Chrome extension that finds your claude.ai chats for you, so you don&rsquo;t have to download an export. Nothing it finds
             goes on your record until you tick it here.
           </p>
+          {linkHere && cap.status?.linked && (
+            <p className="sv-pg-scan" data-testid="capture-link-here">
+              Linking Collage Capture in this browser unlinks it in the other one. Everything already on your record stays.
+            </p>
+          )}
           {otherAccount && (
             <p className="sv-pg-error" data-testid="capture-other-account">
               Collage Capture in this browser is linked to {otherAccount.email || "another Collage account"}, not this one. Link it
