@@ -197,6 +197,8 @@ describe("parseToolCall — form_teams", () => {
         ],
         noIsolation: [],
         atMost: [],
+        atMostEach: [],
+        within: null,
         notApplied: ["Keep the two TAs' sections separate"],
       },
     });
@@ -217,6 +219,32 @@ describe("parseToolCall — form_teams", () => {
       noIsolation: ["Inferred Gender"],
       atMost: [{ column: "First-Year", values: ["Yes"], max: 1 }],
     });
+  });
+
+  it("reads MG486's rules: within each seminar group, no more than two from one programme", () => {
+    const out = parseToolCall("form_teams", {
+      summary: "Teams of five or six inside each seminar group, at most two from any one programme.",
+      team_size: 5,
+      leftovers: "larger",
+      within_column: "Seminar group",
+      at_most_per_value: [{ column: "Programme", max: 2 }],
+      balance: [{ column: "Technical background", kind: "category" }],
+      email_column: "Email",
+    });
+    expect(out.ok && out.proposal.kind === "form" && out.proposal).toMatchObject({
+      teamSize: 5,
+      leftovers: "larger",
+      within: "Seminar group",
+      atMostEach: [{ column: "Programme", max: 2 }],
+      atMost: [],
+    });
+  });
+
+  it("reads a blank within_column as the whole class, and refuses a per-value cap that is not a count", () => {
+    const blank = parseToolCall("form_teams", { summary: "x", team_size: 4, within_column: "" });
+    expect(blank.ok && blank.proposal.kind === "form" && blank.proposal.within).toBe(null);
+    expect(parseToolCall("form_teams", { summary: "x", team_size: 4, at_most_per_value: [{ column: "P", max: 0 }] }).ok).toBe(false);
+    expect(parseToolCall("form_teams", { summary: "x", team_size: 4, at_most_per_value: [{ column: "", max: 2 }] }).ok).toBe(false);
   });
 
   it("refuses an at-most rule with no values or a cap that is not a count", () => {

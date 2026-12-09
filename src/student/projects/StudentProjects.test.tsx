@@ -37,6 +37,11 @@ const category = (id: string, name: string, position: number, extra: Partial<Pro
   levels: levels(name),
   kind: "scale",
   unit: "",
+  guidance: "",
+  weight: null,
+  staff_only: false,
+  caps_category: null,
+  cap_score: null,
   created_at: "",
   ...extra,
 });
@@ -67,10 +72,10 @@ const released: ProjectResults = {
   team: { id: "t1", name: "Team 1" },
   graders: 2,
   scores: [
-    { grader: 1, category_id: "rob", score: 5, value: null, reason: "Held up" },
-    { grader: 1, category_id: "run", score: 5, value: 18.4, reason: "" },
-    { grader: 2, category_id: "rob", score: 2, value: null, reason: "Wobbled on the ramp" },
-    { grader: 2, category_id: "run", score: 4, value: 18.9, reason: "Close call" },
+    { grader: 1, category_id: "rob", score: 5, value: null, met: null, reason: "Held up" },
+    { grader: 1, category_id: "run", score: 5, value: 18.4, met: null, reason: "" },
+    { grader: 2, category_id: "rob", score: 2, value: null, met: null, reason: "Wobbled on the ramp" },
+    { grader: 2, category_id: "run", score: 4, value: 18.9, met: null, reason: "Close call" },
   ],
 };
 
@@ -281,5 +286,63 @@ describe("the student's Projects tab", () => {
     await settle();
     expect(host.textContent).toContain("Results released");
     expect(host.querySelector(".sv-rowgrade")?.textContent).toBe("8 / 10");
+  });
+});
+
+// A panel's rubric (0067), released: a weighted percentage, each requirement's
+// verdicts, the judges' comments for the team — and nothing judges-only, even
+// if the database sent it.
+describe("a panel's results", () => {
+  function panel(): StudentProject {
+    const p = fair("2026-11-02T15:00:00Z");
+    return {
+      ...p,
+      categories: [
+        category("g", "Grounding", 0, { weight: 60, guidance: "Cites the dossier" }),
+        category("d", "Design", 1, { weight: 40 }),
+        category("cite", "No fabricated citation", 2, { kind: "check", levels: ["", "", "", "", ""] }),
+        category("qs", "Questions asked", 3, { kind: "note", staff_only: true, levels: ["", "", "", "", ""] }),
+        category("fb", "Comments for the team", 4, { kind: "note", levels: ["", "", "", "", ""] }),
+      ],
+    };
+  }
+  const results1: ProjectResults = {
+    released: true,
+    released_at: "2026-11-02T15:00:00Z",
+    team: { id: "t1", name: "Team 1" },
+    graders: 2,
+    scores: [
+      { grader: 1, category_id: "g", score: 2, value: null, met: null, reason: "Loose" },
+      { grader: 1, category_id: "d", score: 5, value: null, met: null, reason: "Clear" },
+      { grader: 1, category_id: "cite", score: null, value: null, met: false, reason: "Source 12 doesn't say that" },
+      { grader: 1, category_id: "qs", score: null, value: null, met: null, reason: "Q1 to Ada" },
+      { grader: 1, category_id: "fb", score: null, value: null, met: null, reason: "Strong defence" },
+      { grader: 2, category_id: "g", score: 2, value: null, met: null, reason: "Thin" },
+      { grader: 2, category_id: "d", score: 5, value: null, met: null, reason: "Good" },
+      { grader: 2, category_id: "cite", score: null, value: null, met: true, reason: "" },
+    ],
+  };
+
+  it("shows the percentage, each requirement and the team's comments, and nothing judges-only", async () => {
+    projects = [panel()];
+    results = { p1: results1 };
+    await mount();
+    // 60% × 2/5 + 40% × 5/5.
+    expect(host.querySelector(".sv-rowgrade")?.textContent).toBe("64%");
+    expect(host.querySelector(".sv-row")?.textContent).toContain("weighted");
+
+    await click(host.querySelector(".sv-row") as Element);
+    expect(host.querySelector(".sv-pjtotal")?.textContent).toContain("64%");
+    expect(section("Grounding").textContent).toContain("2 / 5 · 60%");
+    expect(section("Grounding").textContent).toContain("Cites the dossier");
+    const cite = section("No fabricated citation");
+    expect(cite.querySelector(".sv-badge")?.textContent).toBe("Met by 1 of 2");
+    expect([...cite.querySelectorAll(".sv-pjcomments li")].map((li) => li.textContent)).toEqual([
+      "Grader 1Not metSource 12 doesn't say that",
+      "Grader 2Met",
+    ]);
+    expect(section("Comments for the team").textContent).toContain("Strong defence");
+    expect(section("Questions asked")).toBeNull();
+    expect(host.textContent).not.toContain("Q1 to Ada");
   });
 });

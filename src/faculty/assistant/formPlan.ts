@@ -52,6 +52,8 @@ function resolve(p: FormProposal, table: Table | null) {
     ...p.avoidColumns,
     ...p.noIsolation,
     ...p.atMost.map((c) => c.column),
+    ...(p.atMostEach ?? []).map((c) => c.column),
+    ...(p.within ? [p.within] : []),
     ...p.nameColumns,
     ...(p.emailColumn ? [p.emailColumn] : []),
   ];
@@ -86,6 +88,8 @@ function resolve(p: FormProposal, table: Table | null) {
       const column = find(c.column);
       return { column, values: c.values.map((v) => value(column, v)), max: c.max };
     }),
+    atMostEach: (p.atMostEach ?? []).map((c) => ({ column: find(c.column), max: c.max })),
+    within: p.within ? find(p.within) : null,
     name: p.nameColumns.map(find),
     email: p.emailColumn ? find(p.emailColumn) : null,
   };
@@ -157,6 +161,28 @@ export function planForm(
     }
   }
 
+  // WITHIN: every student needs a group, or there is no team they can be on
+  // without breaking the rule. Said by name rather than guessed at. And a
+  // count of teams or a layout is for the whole class, not each group.
+  if (cols.within) {
+    const column = cols.within;
+    const stop = (problem: string): FormPlan => ({ problems: [problem], notes, result: null, targets: [], intoNewSet, proposal: empty, refs });
+    if (p.teamCount || p.layout.length) {
+      return stop(
+        `Teams formed within each ${column} are made by team size, not by a number of teams or exact sizes. ` +
+          "Ask again with a team size.",
+      );
+    }
+    const none = people.filter((x) => !present(x.values[column]));
+    if (none.length) {
+      const names = none.map((x) => roster.find((s) => s.id === x.id)?.name ?? "a student");
+      return stop(
+        `${preview(names)} ${none.length === 1 ? "has" : "have"} no ${column} in the file, so there is no ` +
+          `${column} to team them in. Add it to the file and ask again.`,
+      );
+    }
+  }
+
   // A layout she wrote out has to place exactly the class: the code will not
   // invent a team for the difference, or leave somebody off one to fit.
   if (p.layout.length && layoutTotal(p.layout) !== people.length) {
@@ -190,6 +216,8 @@ export function planForm(
       avoidColumns: cols.avoid,
       noLone: cols.noLone,
       atMost: cols.atMost,
+      atMostEach: cols.atMostEach,
+      within: cols.within,
       balance: cols.balance,
     },
   });

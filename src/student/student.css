@@ -890,3 +890,5 @@
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--neutral-100); font-weight: var(--weight-semibold);
 }
+.sv-pjweight { font-weight: 400; color: var(--muted-foreground); }
+.sv-pjguidance { margin: 6px 0 0; line-height: 1.45; }

@@ -45,8 +45,15 @@ vi.mock("@/lib/supabaseClient", () => ({
   }),
 }));
 
-const { categoryRows, loadProject, saveCategories, saveScore, MeasurementsNotInstalledError, ProjectsNotInstalledError } =
-  await import("./data");
+const {
+  categoryRows,
+  loadProject,
+  saveCategories,
+  saveScore,
+  MeasurementsNotInstalledError,
+  PanelNotInstalledError,
+  ProjectsNotInstalledError,
+} = await import("./data");
 
 const draft = (id: string, kind: "scale" | "measured" = "scale", unit = ""): CategoryDraft => ({
   id,
@@ -54,6 +61,11 @@ const draft = (id: string, kind: "scale" | "measured" = "scale", unit = ""): Cat
   levels: ["a", "b", "c", "d", "e"],
   kind,
   unit,
+  guidance: "",
+  weight: null,
+  staff_only: false,
+  caps_category: null,
+  cap_score: null,
 });
 const key = { projectId: "p1", teamId: "t1", slot: 1 };
 
@@ -146,5 +158,84 @@ describe("a database without 0062", () => {
       error: { message: 'relation "public.project_scores" does not exist' },
     };
     await expect(saveScore(key, "rob", { score: 4, reason: "" })).rejects.toBeInstanceOf(ProjectsNotInstalledError);
+  });
+});
+
+// A panel's rubric (0067): its columns go on every row once one category
+// uses one, and never on a rubric that doesn't, so a plain rubric still saves
+// on a database without 0067.
+describe("a panel's rubric", () => {
+  const check = (id: string, extra: Partial<CategoryDraft> = {}): CategoryDraft => ({ ...draft(id), kind: "check", ...extra });
+
+  it("puts the panel's columns on every row once a category is a requirement", () => {
+    const rows = categoryRows("p1", [
+      { ...draft("g"), weight: 20, guidance: " Cites the dossier " },
+      check("cite", { caps_category: "g", cap_score: 2, weight: 50 }),
+      { ...draft("qs"), kind: "note", staff_only: true },
+    ]);
+    expect(rows[0]).toMatchObject({ kind: "scale", guidance: "Cites the dossier", weight: 20, staff_only: false, caps_category: null });
+    // A weight is a scored category's; a requirement's cap goes with it.
+    expect(rows[1]).toMatchObject({ kind: "check", weight: null, caps_category: "g", cap_score: 2 });
+    expect(rows[2]).toMatchObject({ kind: "note", staff_only: true, cap_score: null });
+  });
+
+  it("writes a cap only with both halves, and only on a requirement", () => {
+    const rows = categoryRows("p1", [
+      draft("g"),
+      check("half", { caps_category: "g", cap_score: null }),
+      { ...draft("s"), caps_category: "g", cap_score: 2 },
+    ]);
+    expect(rows.map((r) => [r.caps_category, r.cap_score])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it("still writes them when the last one is taken off, so the database hears it", () => {
+    const rows = categoryRows("p1", [draft("g")], [{ kind: "scale", weight: 20 }]);
+    expect(rows[0]).toMatchObject({ weight: null, guidance: "", staff_only: false });
+  });
+
+  it("reads a verdict, and a rubric's weights and caps", async () => {
+    answers.projects = { data: { id: "p1", title: "Demo Day" }, error: null };
+    answers.project_categories = {
+      data: [
+        { id: "g", position: 0, name: "Grounding", levels: [], kind: "scale", weight: "20", created_at: "" },
+        { id: "c", position: 1, name: "Cite", levels: [], kind: "check", caps_category: "g", cap_score: 2, created_at: "" },
+        { id: "n", position: 2, name: "Notes", levels: [], kind: "note", staff_only: true, created_at: "" },
+      ],
+      error: null,
+    };
+    answers.project_scores = { data: [{ category_id: "c", score: null, reason: "made up", met: false }], error: null };
+    const snap = await loadProject("p1");
+    expect(snap?.categories.map((c) => [c.kind, c.weight, c.staff_only, c.caps_category, c.cap_score])).toEqual([
+      ["scale", 20, false, null, null],
+      ["check", null, false, "g", 2],
+      ["note", null, true, null, null],
+    ]);
+    expect(snap?.scores[0].met).toBe(false);
+  });
+
+  it("sends a requirement's verdict, and nothing of the kind on a scale's write", async () => {
+    answers.project_scores = { data: [{ score: null, reason: "", met: true }], error: null };
+    const row = await saveScore(key, "cite", { score: null, reason: "", met: true });
+    expect(writes[0][2]).toMatchObject({ met: true });
+    expect(row.met).toBe(true);
+    await saveScore(key, "rob", { score: 4, reason: "" });
+    expect(writes[1][2]).not.toHaveProperty("met");
+  });
+
+  it("says to run 0067 when the database hasn't got it", async () => {
+    answers.project_categories = {
+      data: null,
+      error: { message: "Could not find the 'staff_only' column of 'project_categories' in the schema cache" },
+    };
+    await expect(saveCategories("p1", [check("cite")], [])).rejects.toBeInstanceOf(PanelNotInstalledError);
+    answers.project_scores = {
+      data: null,
+      error: { message: 'column "met" of relation "project_scores" does not exist' },
+    };
+    await expect(saveScore(key, "cite", { score: null, reason: "", met: false })).rejects.toThrow(/0067/);
   });
 });

@@ -224,7 +224,8 @@ export const FORM_TEAMS: ToolSpec = {
         type: "array",
         description:
           "Caps: no team has more than `max` students whose column holds one of `values` — e.g. " +
-          "\"no team has more than 1 freshman\" is {column: \"First-Year\", values: [\"Yes\"], max: 1}.",
+          "\"no team has more than 1 freshman\" is {column: \"First-Year\", values: [\"Yes\"], max: 1}. " +
+          "The listed values are counted TOGETHER; for a cap on each value separately use at_most_per_value.",
         items: {
           type: "object",
           properties: {
@@ -234,6 +235,28 @@ export const FORM_TEAMS: ToolSpec = {
           },
           required: ["column", "values", "max"],
         },
+      },
+      at_most_per_value: {
+        type: "array",
+        description:
+          "Caps on EVERY value of a column separately: no team has more than `max` students who share any one " +
+          "value — e.g. \"no more than 2 people from the same programme on a team\" is " +
+          "{column: \"Programme\", max: 2}. Do not list the values; every one of them is capped.",
+        items: {
+          type: "object",
+          properties: {
+            column: { type: "string", description: "The column's name, exactly as the file summary lists it." },
+            max: { type: "integer", description: "The most any one team may have who share a value." },
+          },
+          required: ["column", "max"],
+        },
+      },
+      within_column: {
+        type: "string",
+        description:
+          "Only when teams must stay inside a group — \"form teams within each seminar group\", \"teams within " +
+          "sections\": the column holding that group. Teams are then formed separately in each group, with every " +
+          "other rule applied inside it. Use team_size (not team_count or team_sizes) with it.",
       },
       not_applied: {
         type: "array",
@@ -384,6 +407,15 @@ function parseForm(input: Obj): Proposal {
     }
     return { column: columnName(c.column, `cap ${i + 1}`), values: values.slice(0, 30), max: c.max };
   });
+  const atMostEach = list(input.at_most_per_value, "at_most_per_value", true).map((c, i) => {
+    if (!isObj(c)) refuse(`per-value cap ${i + 1} is not an object`);
+    if (typeof c.max !== "number" || !Number.isInteger(c.max) || c.max < 1 || c.max > MAX_TEAM_SIZE) {
+      refuse(`per-value cap ${i + 1}'s maximum is not a count`);
+    }
+    return { column: columnName(c.column, `per-value cap ${i + 1}`), max: c.max };
+  });
+  // Blank or null is "the whole class" — models fill unused optional fields that way.
+  const within = text(input.within_column) === null ? null : columnName(input.within_column, "within_column");
   if (input.leftovers !== undefined && input.leftovers !== null && !LEFTOVERS.includes(input.leftovers as Leftovers)) {
     refuse(`"${String(input.leftovers)}" is not a way to size the leftover teams`);
   }
@@ -415,6 +447,8 @@ function parseForm(input: Obj): Proposal {
     balance: balance.slice(0, 12),
     noIsolation: columns(input.no_isolation_columns, "no-isolation column"),
     atMost: atMost.slice(0, 12),
+    atMostEach: atMostEach.slice(0, 12),
+    within,
     notApplied: list(input.not_applied, "not_applied", true).flatMap((x) => (text(x) ? [text(x) as string] : [])).slice(0, 20),
   };
 }

@@ -8,6 +8,12 @@
 // then marks their grading done. A measured category (0062) also takes a
 // number in the unit the instructor set — a run's time, say — and that number
 // can stand in for its reason.
+//
+// A panel rubric (0067) adds two kinds that aren't scored — a requirement a
+// judge says is met or not, and a box for notes — and, on any category, what
+// to look for, a weight, and whether students may ever see it. A requirement
+// can cap a scored category while it isn't met ("one fabricated citation caps
+// grounding at Pass").
 
 /** Each category is out of this many points. */
 export const POINTS_PER_CATEGORY = 5;
@@ -17,12 +23,17 @@ export const REASON_MAX = 4000;
 export const MAX_SLOTS = 20;
 /** The longest unit the database keeps (0062). */
 export const UNIT_MAX = 40;
+/** The longest "what to look for" the database keeps (0067). */
+export const GUIDANCE_MAX = 2000;
 
 /**
  * A scale is scored 1–5 with a reason. A measured category is scored 1–5 too,
- * and its grader also types in a number, in the category's unit (0062).
+ * and its grader also types in a number, in the category's unit (0062). A
+ * check is met or not met, with a reason when it isn't; a note is free text
+ * and nothing more (0067). Only scales and measured categories count toward
+ * the score.
  */
-export type CategoryKind = "scale" | "measured";
+export type CategoryKind = "scale" | "measured" | "check" | "note";
 
 export interface Project {
   id: string;
@@ -56,6 +67,16 @@ export interface ProjectCategory {
   kind: CategoryKind;
   /** What a measured category's number is in ("seconds"); "" for a scale. */
   unit: string;
+  /** What the graders should look for, shown under the name (0067); "" for nothing. */
+  guidance: string;
+  /** Its share of the score, in percent; null for an equal share (0067). Scored kinds only. */
+  weight: number | null;
+  /** Never shown to students, even once released (0067). */
+  staff_only: boolean;
+  /** A check's cap: while it isn't met, this category's score… (0067) */
+  caps_category: string | null;
+  /** …can be at most this. */
+  cap_score: number | null;
   created_at: string;
 }
 
@@ -82,6 +103,8 @@ export interface ProjectScore {
   reason: string;
   /** A measured category's number. Null until it's typed in, and on a database without 0062. */
   value: number | null;
+  /** A check's verdict. Null until given, and on a database without 0067. */
+  met: boolean | null;
   updated_at: string;
 }
 
@@ -127,6 +150,8 @@ export interface ReleasedScore {
   score: number | null;
   /** A measured category's number, or null. */
   value: number | null;
+  /** A check's verdict, or null (0067). */
+  met: boolean | null;
   reason: string;
 }
 

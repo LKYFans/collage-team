@@ -182,6 +182,14 @@ export interface FormProposal {
   noIsolation: string[];
   /** No team holds more than `max` whose column is one of `values` (one first-year). */
   atMost: { column: string; values: string[]; max: number }[];
+  /**
+   * No team holds more than `max` who share ANY one value of the column: "no more
+   * than two from one programme", whichever programme. Absent from drafts made
+   * before it existed.
+   */
+  atMostEach?: { column: string; max: number }[];
+  /** Teams are formed inside each value of this column (a seminar group). Null: the whole class. */
+  within?: string | null;
   /** Rules she gave that these settings cannot express, said out loud. */
   notApplied: string[];
 }

@@ -13,6 +13,14 @@
 // reason, which is there for anything else worth saying, or for why there's
 // no number at all.
 //
+// A panel's rubric (0067) has two more kinds. A requirement is Met or Not met,
+// with a reason when it isn't. A notes box is somewhere to write — who answered
+// which question, the news item, what the audit flagged — and asks for nothing.
+// Under each name is what to look for, and a "Judges only" tag on anything
+// students will never see. A requirement can cap a score while it isn't met:
+// the levels above the cap can't be picked, and one already picked has to come
+// down before the grading can be marked done.
+//
 // What's on screen is this sheet's own copy, saved from here in order, per
 // category. The project around it re-reads whenever anyone writes, and the
 // copy takes those changes in — except where this grader has something of
@@ -31,15 +39,23 @@ import type { TeamWithMembers } from "@/checkins/types";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { clearGrading, releaseGrading, saveGraderName, saveScore, setGradingDone } from "@/projects/data";
 import {
+  capOn,
   earlierReasons,
   fmtMeasure,
+  fmtPercent,
   gradingOf,
+  isCheck,
   isMeasured,
+  isNote,
+  isScored,
   nothingLeft,
   outOf,
   scoresOf,
   slotsFor,
+  weightedPercent,
+  weightsOf,
   whatsLeft,
+  type Cap,
   type Draft,
 } from "@/projects/model";
 import {
@@ -68,15 +84,18 @@ type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { k
 const same = (a: Draft | undefined, b: Draft | undefined) =>
   (a?.score ?? null) === (b?.score ?? null) &&
   (a?.reason ?? "") === (b?.reason ?? "") &&
-  (a?.value ?? null) === (b?.value ?? null);
+  (a?.value ?? null) === (b?.value ?? null) &&
+  (a?.met ?? null) === (b?.met ?? null);
 
-/** Nothing picked, nothing measured and nothing said. */
-const blank = (d: Draft | undefined) => !d || (d.score === null && !d.reason.trim() && (d.value ?? null) === null);
+/** Nothing picked, nothing measured, no verdict and nothing said. */
+const blank = (d: Draft | undefined) =>
+  !d || (d.score === null && !d.reason.trim() && (d.value ?? null) === null && (d.met ?? null) === null);
 
-const draftOf = (r: Pick<ProjectScore, "score" | "reason" | "value">): Draft => ({
+const draftOf = (r: Pick<ProjectScore, "score" | "reason" | "value"> & Partial<Pick<ProjectScore, "met">>): Draft => ({
   score: r.score,
   reason: r.reason,
   value: r.value ?? null,
+  met: r.met ?? null,
 });
 
 const draftsFrom = (rows: ProjectScore[]) => new Map<string, Draft>(rows.map((r) => [r.category_id, draftOf(r)]));
@@ -239,13 +258,18 @@ export function GradingSheet({
         // The name goes first, so a grading never shows up on other phones as
         // somebody nameless.
         if (nameRef.current.trim() && nameRef.current.trim() !== savedName.current) await writeName();
-        // Only a measured category's write carries its number: a scale's
-        // leaves whatever is there alone, and works on a database without 0062.
-        const measured = isMeasured(categoriesRef.current.find((c) => c.id === categoryId) ?? {});
+        // Only a measured category's write carries its number, and only a
+        // requirement's its verdict: a scale's leaves both alone, and works on
+        // a database without 0062 or 0067.
+        const c = categoriesRef.current.find((x) => x.id === categoryId) ?? {};
         const row = await saveScore(
           key,
           categoryId,
-          measured ? { score: d.score, reason: d.reason, value: d.value ?? null } : { score: d.score, reason: d.reason },
+          isMeasured(c)
+            ? { score: d.score, reason: d.reason, value: d.value ?? null }
+            : isCheck(c)
+              ? { score: null, reason: d.reason, met: d.met ?? null }
+              : { score: d.score, reason: d.reason },
         );
         saved.current.set(categoryId, draftOf(row));
         opened.current = true;
@@ -401,6 +425,20 @@ export function GradingSheet({
     retryFailed();
   };
 
+  /** A requirement's verdict. Pressing it again takes it back, as a score does. */
+  const judge = (categoryId: string, met: boolean) => {
+    if (readOnly) return;
+    const was = draftsRef.current.get(categoryId)?.met ?? null;
+    setDraft(categoryId, { met: was === met ? null : met });
+    const pending = timers.current.get(categoryId);
+    if (pending) {
+      clearTimeout(pending.t);
+      timers.current.delete(categoryId);
+    }
+    void saveCategory(categoryId);
+    retryFailed();
+  };
+
   const write = (categoryId: string, reason: string) => {
     if (readOnly) return;
     setDraft(categoryId, { reason });
@@ -443,10 +481,11 @@ export function GradingSheet({
   const ready = nothingLeft(left);
   const unscored = new Set(left.unscored);
   const unexplained = new Set(left.unexplained);
+  const overCap = new Set(left.overCap);
 
   /** Bring the first thing still missing into view, and into focus. */
   const showMissing = () => {
-    const c = categories.find((x) => unscored.has(x.id) || unexplained.has(x.id));
+    const c = categories.find((x) => unscored.has(x.id) || unexplained.has(x.id) || overCap.has(x.id));
     const target = left.name ? "pj-name" : c ? `pj-cat-${c.id}` : null;
     const el = target ? document.getElementById(target) : null;
     if (!el) return;
@@ -590,8 +629,17 @@ export function GradingSheet({
   // A read-only sheet has nothing of its own to keep: it shows what's saved.
   const shown = readOnly ? draftsFrom(serverRows) : drafts;
   // Over the rubric as it is now: a category taken out keeps its draft here.
-  const totalNow = categories.reduce((n, c) => n + (shown.get(c.id)?.score ?? 0), 0);
-  const complete = categories.length - left.unscored.length - left.unexplained.length;
+  const scored = categories.filter(isScored);
+  const totalNow = scored.reduce((n, c) => n + (shown.get(c.id)?.score ?? 0), 0);
+  const weights = weightsOf(categories);
+  // Only once every score is in: a percentage of half a sheet reads as a mark.
+  const percentNow =
+    weights && scored.every((c) => shown.get(c.id)?.score != null)
+      ? weightedPercent(weights, new Map(scored.map((c) => [c.id, shown.get(c.id)?.score ?? null])))
+      : null;
+  /** Everything a grading needs something in: all but the notes boxes. */
+  const required = categories.filter((c) => !isNote(c)).length;
+  const complete = required - left.unscored.length - left.unexplained.length;
   /** Nothing on this sheet, typed here or saved: removing the grader loses nothing. */
   const empty = [...drafts.values()].every(blank) && serverRows.every(blank);
   const removing = (serverName.trim() || name.trim()) || null;
@@ -686,9 +734,11 @@ export function GradingSheet({
             readOnly={readOnly}
             missingScore={tried && unscored.has(c.id)}
             missingReason={tried && unexplained.has(c.id)}
+            cap={isScored(c) ? capOn(categories, shown, c.id) : null}
             suggestion={
-              // A measured category's reason is the exception, not something to copy round.
-              readOnly || isMeasured(c)
+              // A measured category's reason is the exception, not something to
+              // copy round; a requirement's and a note's are about one team.
+              readOnly || !isScored(c) || isMeasured(c)
                 ? null
                 : (earlierReasons(snap.scores, snap.gradings, {
                     categoryId: c.id,
@@ -701,6 +751,7 @@ export function GradingSheet({
                   })[0]?.reason ?? null)
             }
             onPick={(n) => pick(c.id, n)}
+            onJudge={(met) => judge(c.id, met)}
             onMeasure={(v) => measure(c.id, v)}
             onWrite={(v) => write(c.id, v)}
             onBlur={() => now(c.id)}
@@ -713,17 +764,21 @@ export function GradingSheet({
 
       {categories.length ? (
         <div className="pj-sheetfoot">
-          <span className="pj-running">
-            <b>{totalNow}</b> / {outOf(categories)}
-          </span>
+          {scored.length ? (
+            <span className="pj-running">
+              <b>{totalNow}</b> / {outOf(categories)}
+              {percentNow !== null ? <span className="pj-runningpct"> · {fmtPercent(percentNow)}</span> : null}
+            </span>
+          ) : null}
           {done ? (
             <span className="pj-doneword">
               <span className="pj-dot done" aria-hidden="true" /> Done{grading?.done_at ? ` at ${fmtTime(grading.done_at)}` : ""}
             </span>
           ) : (
             <span className={`pj-left${tried && !ready ? " warn" : ""}`} aria-live="polite">
-              {complete} of {categories.length} {categories.length === 1 ? "category" : "categories"} complete
+              {complete} of {required} {required === 1 ? "category" : "categories"} complete
               {left.name ? " · add your name" : ""}
+              {left.overCap.length ? " · a score is above its cap" : ""}
             </span>
           )}
           <div style={{ flex: 1 }} />
@@ -806,7 +861,8 @@ function SaveNote({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
 /**
  * One category: its rubric row — what a 5 looks like down to a 1, side by
  * side as on paper — then why. Pressing a level is the score. A measured
- * category has its number first, beside the why.
+ * category has its number first, beside the why. A requirement is Met or Not
+ * met, then why; a notes box is only the box.
  */
 function CategoryRow({
   category,
@@ -814,8 +870,10 @@ function CategoryRow({
   readOnly,
   missingScore,
   missingReason,
+  cap,
   suggestion,
   onPick,
+  onJudge,
   onMeasure,
   onWrite,
   onBlur,
@@ -824,12 +882,16 @@ function CategoryRow({
   category: ProjectCategory;
   draft: Draft | undefined;
   readOnly: boolean;
+  /** No score — or, for a requirement, no verdict. */
   missingScore: boolean;
   /** No reason — and, measured, no number either. */
   missingReason: boolean;
+  /** A requirement not met holds this score down (0067). */
+  cap: Cap | null;
   /** A reason given before in this category, to use again. */
   suggestion: string | null;
   onPick: (n: number) => void;
+  onJudge: (met: boolean) => void;
   onMeasure: (v: number | null) => void;
   onWrite: (v: string) => void;
   onBlur: () => void;
@@ -840,13 +902,98 @@ function CategoryRow({
   const measured = isMeasured(category);
   const value = draft?.value ?? null;
   const unit = category.unit.trim();
+  const guidance = (category.guidance ?? "").trim();
+  const over = cap !== null && score !== null && score > cap.max;
+  const head = (
+    <>
+      <h3 className="pj-catname">
+        {category.name}
+        {category.staff_only ? (
+          <span className="pj-staffonlytag" title="Students never see this, even once results are released">
+            Judges only
+          </span>
+        ) : null}
+      </h3>
+      {guidance ? <p className="pj-guidance">{guidance}</p> : null}
+    </>
+  );
+
+  if (isNote(category)) {
+    return (
+      <section id={`pj-cat-${category.id}`} className="pj-cat note" aria-label={category.name}>
+        {head}
+        {readOnly ? (
+          <p className={`pj-whyread${reason.trim() ? "" : " none"}`}>{reason.trim() || "Nothing written."}</p>
+        ) : (
+          <AutoTextarea
+            id={`pj-why-${category.id}`}
+            className="fv-in pj-whyin pj-notein"
+            rows={3}
+            max={REASON_MAX}
+            value={reason}
+            placeholder="Notes"
+            aria-label={`${category.name}: notes`}
+            onChange={onWrite}
+            onBlur={onBlur}
+          />
+        )}
+      </section>
+    );
+  }
+
+  if (isCheck(category)) {
+    const met = draft?.met ?? null;
+    return (
+      <section
+        id={`pj-cat-${category.id}`}
+        className={`pj-cat check${missingScore || missingReason ? " missing" : ""}`}
+        aria-label={category.name}
+      >
+        {head}
+        <div className="pj-verdict" role="radiogroup" aria-label={`${category.name}: met or not`}>
+          {([true, false] as const).map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              role="radio"
+              aria-checked={met === v}
+              className={`pj-verdictbtn ${v ? "met" : "notmet"}${met === v ? " on" : ""}`}
+              disabled={readOnly && met !== v}
+              onClick={() => onJudge(v)}
+            >
+              <FIcon name={v ? "check" : "close"} size={14} /> {v ? "Met" : "Not met"}
+            </button>
+          ))}
+        </div>
+        {missingScore ? <p className="pj-miss">Say whether it&rsquo;s met.</p> : null}
+        {readOnly ? (
+          reason.trim() ? <p className="pj-whyread">{reason}</p> : null
+        ) : (
+          <AutoTextarea
+            id={`pj-why-${category.id}`}
+            className="fv-in pj-whyin"
+            rows={1}
+            max={REASON_MAX}
+            value={reason}
+            placeholder={met === false ? "Why isn't it met?" : met === true ? "Anything to add? (optional)" : "Why?"}
+            aria-label={`Why ${category.name} ${met === false ? "isn't met" : met === true ? "is met" : "is or isn't met"}`}
+            aria-invalid={missingReason}
+            onChange={onWrite}
+            onBlur={onBlur}
+          />
+        )}
+        {missingReason ? <p className="pj-miss">Say why it isn&rsquo;t met before marking it done.</p> : null}
+      </section>
+    );
+  }
+
   return (
     <section
       id={`pj-cat-${category.id}`}
-      className={`pj-cat${missingScore || missingReason ? " missing" : ""}`}
+      className={`pj-cat${missingScore || missingReason || over ? " missing" : ""}`}
       aria-label={category.name}
     >
-      <h3 className="pj-catname">{category.name}</h3>
+      {head}
       <div className="pj-opts" role="radiogroup" aria-label={`${category.name} score`}>
         {SCORES.map((n) => (
           <button
@@ -854,8 +1001,10 @@ function CategoryRow({
             type="button"
             role="radio"
             aria-checked={score === n}
-            className={`pj-opt s${n}${score === n ? " on" : ""}`}
-            disabled={readOnly && score !== n}
+            className={`pj-opt s${n}${score === n ? " on" : ""}${cap && n > cap.max ? " capped" : ""}`}
+            // Above a cap in force: not to be picked, though one already
+            // picked can still be pressed to take it back.
+            disabled={(readOnly && score !== n) || (!readOnly && cap !== null && n > cap.max && score !== n)}
             onClick={() => onPick(n)}
           >
             <span className="pj-optnum">{n}</span>
@@ -864,6 +1013,13 @@ function CategoryRow({
         ))}
       </div>
       {missingScore ? <p className="pj-miss">Pick a score.</p> : null}
+      {cap ? (
+        <p className={over ? "pj-miss" : "pj-capnote"} role={over ? "alert" : undefined}>
+          {over
+            ? `Lower this to ${cap.max} or less: “${cap.name}” isn't met.`
+            : `At most ${cap.max} while “${cap.name}” isn't met.`}
+        </p>
+      ) : null}
 
       {readOnly ? (
         <>

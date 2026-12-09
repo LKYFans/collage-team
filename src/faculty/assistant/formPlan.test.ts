@@ -111,6 +111,39 @@ describe("planForm", () => {
     expect(p.result!.checks.find((c) => c.text.startsWith("Gender F"))).toMatchObject({ ok: true });
   });
 
+  it("forms teams within each group of a column, capping any one value", () => {
+    const grouped = parseTable(
+      ["Name,Email,Programme,Seminar", ...roster.map((s, i) => `${s.name},${s.email},${i % 4 < 2 ? "MISDI" : "Finance"},${i < 4 ? "A" : "B"}`)].join("\n"),
+      "mg486.csv",
+    );
+    const p = planForm(
+      proposal({ teamSize: 4, avoidCurrent: false, balance: [], within: "seminar", atMostEach: [{ column: "programme", max: 2 }] }),
+      grouped,
+      roster,
+      teams,
+      1,
+    );
+    expect(p.problems).toEqual([]);
+    expect(p.result!.checks.every((c) => c.ok)).toBe(true);
+    // Seminar A is the first four on the roster, B the last four: each is one team.
+    expect(p.result!.teams.map((t) => [...t.members].sort())).toEqual([
+      ["id0", "id1", "id2", "id3"],
+      ["id4", "id5", "id6", "id7"],
+    ]);
+  });
+
+  it("refuses to form within groups when a student has none, by name, or when given a count of teams", () => {
+    const gap = parseTable(
+      ["Name,Email,Seminar", ...roster.map((s, i) => `${s.name},${s.email},${i === 3 ? "" : "A"}`)].join("\n"),
+      "f.csv",
+    );
+    const p = planForm(proposal({ balance: [], within: "Seminar" }), gap, roster, teams, 1);
+    expect(p.result).toBe(null);
+    expect(p.problems[0]).toMatch(/^Student D has no Seminar in the file/);
+    const counted = planForm(proposal({ balance: [], within: "Seminar", teamCount: 2 }), gap, roster, teams, 1);
+    expect(counted.problems[0]).toMatch(/made by team size/);
+  });
+
   it("refuses an at-most value the column does not hold", () => {
     const p = planForm(proposal({ atMost: [{ column: "Gender", values: ["Woman"], max: 1 }] }), table, roster, teams, 1);
     expect(p.problems).toEqual(['The "Gender" column has no value "Woman" — it holds F, M.']);

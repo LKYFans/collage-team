@@ -385,6 +385,18 @@ select '0063 project results released to students',
                             and qual ilike '%released_at%')
             then 'applied'
             else 'NOT APPLIED — run 0063_project_release.sql' end
+union all
+select '0067 project panel rubric (requirements, notes, weights, caps)',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'project_scores'
+                            and column_name = 'met')
+             and to_regprocedure('public.project_grading_problem(uuid,uuid,integer)') is not null
+             and exists (select 1 from pg_policies
+                          where schemaname = 'public' and tablename = 'project_categories'
+                            and policyname = 'students read project_categories'
+                            and qual ilike '%staff_only%')
+            then 'applied'
+            else 'NOT APPLIED — run 0067_project_panel_rubric.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
