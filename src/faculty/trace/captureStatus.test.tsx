@@ -1,6 +1,6 @@
-// Collage Capture on the teaching team's Chats view: who has it linked, what
-// the last scan found (counts only), and "Scan now", which asks and changes no
-// record.
+// Collage Capture on the teaching team's Chats view: who has it linked and
+// what the last scan found (counts only). The teaching team can't ask for a
+// scan: only the student can (0070).
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -51,7 +51,7 @@ const settle = () =>
   });
 
 describe("[A7-ui] Collage Capture for the teaching team", () => {
-  it("lists linked members with their last scan, and Scan now asks for that student", async () => {
+  it("lists linked members with their last scan, and offers no way to scan for them", async () => {
     const link: CaptureLink = {
       ...createFixtureCaptureLink({ role: "staff", personId: "staff1" }),
       statusOf: vi.fn(async () => [status("ba"), status("ml", { linked: false })]),
@@ -62,15 +62,13 @@ describe("[A7-ui] Collage Capture for the teaching team", () => {
     expect(link.statusOf).toHaveBeenCalledWith(["ba", "ml", "jo"]);
     const text = host.textContent ?? "";
     expect(text).toContain("Bilal A.");
-    expect(text).toContain("9 chats checked, 2 waiting for a decision");
+    expect(text).toContain("9 chats checked, 2 waiting to be added");
     expect(text).toContain("Maya L.Unlinked");
     expect(text).not.toContain("Jonas O.");
-    const buttons = [...host.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Scan now"]);
-    await act(async () => buttons[0].click());
-    await settle();
-    expect(link.requestScan).toHaveBeenCalledWith("ba");
-    expect(host.textContent).toContain("Asked. It scans within a minute or so");
+    expect(host.querySelectorAll("button")).toHaveLength(0);
+    expect(text).not.toMatch(/scan now/i);
+    expect(text).toContain("only they can start one");
+    expect(link.requestScan).not.toHaveBeenCalled();
   });
 
   it("shows nothing for a team where no one has linked it", async () => {

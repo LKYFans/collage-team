@@ -52,7 +52,6 @@ async function click(el: Element) {
   await act(async () => (el as HTMLElement).click());
   await settle();
 }
-const box = (title: string) => host.querySelector<HTMLInputElement>(`input[aria-label="Include “${title}”"]`)!;
 
 /** The extension's bridge, as the page sees it. */
 function fakeExtension(opts: { userId: string; email?: string; waiting: NormalizedConversation[] }) {
@@ -140,7 +139,7 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(text()).toContain("It works once, for 10 minutes.");
   });
 
-  it("opens the chats it found straight away and reviews them like an export: only ticked chats are recorded, and the extension is told which are decided", async () => {
+  it("adds the chats it found about the project straight away, with nothing to tick, and tells the extension which are decided", async () => {
     const store = fixtureStore();
     const capture = createFixtureCapture(BILAL, { store });
     const include = vi.spyOn(capture, "includeChats");
@@ -148,23 +147,18 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     await screen(capture);
 
     expect(byTestId("capture-linked")?.textContent).toContain("Linked in this browser.");
-    expect(byTestId("capture-linked")?.textContent).toContain("12 chats checked, 3 waiting for a decision");
-    // No click needed: the extension scans by itself and the student decides here.
+    // No click needed: the extension scans by itself and Collage adds what's about the project.
     expect(ext.asked.filter((a) => a.type === "waiting").map((a) => a.payload)).toEqual([{ user_id: ACCOUNT }]);
-    expect(byTestId("import-summary")?.textContent).toBe("3 chats waiting from Collage Capture: 2 new chats, 1 that needs a look.");
-    expect(box("Zendesk: seat vs resolution pricing").checked).toBe(true);
-    expect(box("Letter for my visa appointment").checked).toBe(false);
-    expect(include).not.toHaveBeenCalled();
-
-    await click(button("Save my choices"));
+    expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
     expect(include).toHaveBeenCalledTimes(1);
     expect(include.mock.calls[0][0]).toBe("capture_extension");
     expect(include.mock.calls[0][1].map((c) => c.claudeConversationId)).toEqual([DEMO.zendesk]);
-    // The chat that needs a look had nothing saved: it stays waiting in the extension.
+    // The chat that needs a look had nothing saved: it stays with the extension.
     expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa].sort()]);
-    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat to your record.");
-    expect(button("Review 1 waiting chat")).toBeTruthy();
-    // Saving doesn't reopen the review by itself.
+    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat about your group project to your record.");
+    expect(byTestId("import-result")?.textContent).toContain("Left out 1 chat: 1 looks personal. It never left your browser.");
+    expect(button("Add the 1 chat it found")).toBeTruthy();
+    // Adding doesn't reopen the list by itself.
     expect(ext.asked.filter((a) => a.type === "waiting")).toHaveLength(1);
 
     const chats = await createFixtureTraceData(BILAL, { store }).studentChats();

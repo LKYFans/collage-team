@@ -97,7 +97,7 @@
     "S6": {
       "status": "pass",
       "tests": 2,
-      "actions": 3
+      "actions": 1
     },
     "S7": {
       "status": "pass",
@@ -126,6 +126,6 @@
   },
   "metrics": {
     "a11ySerious": 0,
-    "screensChecked": 14
+    "screensChecked": 13
   }
 }

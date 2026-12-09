@@ -228,7 +228,8 @@ Each change to `types.ts`, `data.ts` or the contract suite, newest first.
   9 Dec). New and separate: `types.ts`, `data.ts`, `StudentCapture` and the
   contract suites are unchanged. `accountId()`, `statusOf(studentIds)` (own, or
   a course's staff for its students; counts only), `newLinkCode()`,
-  `requestScan(studentId)` ("Scan now"; the student or the course's staff) and
+  `requestScan(studentId)` ("Scan now"; the student only since 0070, 9 Dec: the
+  teaching team can't scan on a student's behalf, and its strip is read only) and
   `unlink()`; `getCaptureLink()` picks the fixture (never linked) or the
   database adapter (0068). `src/trace/captureBridge.ts` is collage-trace's
   bridge client: the page asks the extension in the same browser for its

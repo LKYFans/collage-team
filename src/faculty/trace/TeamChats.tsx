@@ -35,7 +35,7 @@ export function TeamChats({
   onPick,
 }: {
   trace: StaffTraceReads;
-  /** Collage Capture's status and "Scan now", per member. */
+  /** Collage Capture's status, per member (read only: staff can't scan for a student). */
   link?: CaptureLink;
   team: Team;
   chats: ChatSummary[];

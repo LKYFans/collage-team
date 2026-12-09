@@ -249,7 +249,7 @@ describe("Chats", () => {
     await click(button("Delete chat"));
     expect(confirmBox()!.textContent).toContain("Delete this chat from your record? You can’t undo this.");
     expect(confirmBox()!.textContent).toContain("Your teaching team won’t see it or that it was here");
-    expect(confirmBox()!.textContent).toContain("Collage Capture won’t record it again unless you add it back.");
+    expect(confirmBox()!.textContent).toContain("Collage won’t add it again.");
     await click(button("Keep it"));
     expect(confirmBox()).toBeNull();
     expect(del).not.toHaveBeenCalled();

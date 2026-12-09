@@ -5,13 +5,13 @@
 -- or new chats in the Claude Project the student chose for automatic
 -- recording, always on that student's own record, through the same code as
 -- the upload screen; a chat the student left out is refused; "Scan now" can
--- be asked for by the student and their course's staff, and nobody else;
+-- be asked for by the student alone, never the teaching team (0070);
 -- status is counts only, readable by the student and their course's staff;
 -- and nobody reads or writes the three tables directly.
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0068_collage_capture_rules.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0068. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0070. Everything runs in
 -- one transaction that is rolled back. Student and staff checks run as the
 -- `authenticated` role with that person's JWT claims; the extension's run as
 -- `anon`, as the API routes call them.
@@ -326,17 +326,17 @@ begin
   perform pg_temp.anon_refused(format($q$select capture_device_record(%L, %L::jsonb, true, 'proj-1')$q$, tok, left_out),
     'automatic recording never brings back a chat the student left out', 'skip_excluded:');
 
-  -- "Scan now": the student and their course's staff only.
+  -- "Scan now": the student only (0070). The teaching team can't scan on their behalf.
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok)), 'false', 'no scan asked for yet');
   perform pg_temp.ok(s1, format($q$select capture_request_scan(%L)$q$, sid1), 'the student asks for a scan');
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok)), 'true', 'the extension''s next poll sees it');
   perform pg_temp.anon_val(format($q$select capture_device_report(%L, '{"chats_seen": 4, "waiting": 1, "recorded_chats": 1}', null, '0.1.1')::text$q$, tok));
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok)), 'false', 'and its report answers it');
   perform pg_temp.anon_refused(format($q$select capture_device_report(%L, '{"title": "My secret chat"}')$q$, tok), 'a report holds numbers only', 'numbers');
-  perform pg_temp.ok(o, format($q$select capture_request_scan(%L)$q$, sid1), 'the course owner can ask');
-  perform pg_temp.ok(t, format($q$select capture_request_scan(%L)$q$, sid1), 'a TF on the course can ask');
-  perform pg_temp.refused(x, format($q$select capture_request_scan(%L)$q$, sid1), 'another course''s owner can''t', 'can''t ask');
-  perform pg_temp.refused(s2, format($q$select capture_request_scan(%L)$q$, sid1), 'a teammate can''t', 'can''t ask');
+  perform pg_temp.refused(o, format($q$select capture_request_scan(%L)$q$, sid1), 'the course owner can''t ask for them', 'Only the student');
+  perform pg_temp.refused(t, format($q$select capture_request_scan(%L)$q$, sid1), 'nor can a TF on the course', 'Only the student');
+  perform pg_temp.refused(x, format($q$select capture_request_scan(%L)$q$, sid1), 'nor another course''s owner', 'Only the student');
+  perform pg_temp.refused(s2, format($q$select capture_request_scan(%L)$q$, sid1), 'nor a teammate', 'Only the student');
   perform pg_temp.refused(s2, format($q$select capture_request_scan(%L)$q$, sid2), 'nor for themselves before linking', 'isn''t linked');
 
   -- Status, counts only.
@@ -349,7 +349,7 @@ begin
   perform pg_temp.eq(pg_temp.val(x, format($q$select jsonb_array_length(capture_status_of(array[%L]::uuid[]))::text$q$, sid1)), '0', 'another course''s staff see none of it');
 
   -- Unlinking, from the extension or from Collage; linking again replaces the old token.
-  perform pg_temp.ok(o, format($q$select capture_request_scan(%L)$q$, sid1), 'a scan is asked for, then the student links another browser');
+  perform pg_temp.ok(s1, format($q$select capture_request_scan(%L)$q$, sid1), 'a scan is asked for, then the student links another browser');
   code := pg_temp.val(s1, format($q$select capture_new_link_code(%L)->>'code'$q$, sid1));
   tok2 := pg_temp.anon_val(format($q$select capture_link(%L)->>'token'$q$, code));
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok2)), 'false',

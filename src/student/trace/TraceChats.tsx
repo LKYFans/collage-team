@@ -314,7 +314,7 @@ export function TraceChats({
                     <div className="tu-confirm sv-ch-confirm" role="group" aria-label="Confirm deleting this chat">
                       <span>
                         Delete this chat from your record? You can&rsquo;t undo this. Your teaching team won&rsquo;t see it or
-                        that it was here, and Collage Capture won&rsquo;t record it again unless you add it back.
+                        that it was here, and Collage won&rsquo;t add it again.
                       </span>
                       <button
                         type="button"

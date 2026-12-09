@@ -223,6 +223,6 @@ export const staffLink: CaptureLink = {
       },
     ].filter((r) => ids.includes(r.studentId)),
   newLinkCode: () => Promise.reject(new Error("Only students link Collage Capture.")),
-  requestScan: async () => new Date().toISOString(),
+  requestScan: () => Promise.reject(new Error("Only the student can ask for their own scan.")),
   unlink: async () => undefined,
 };

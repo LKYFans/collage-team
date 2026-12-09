@@ -59,7 +59,7 @@ export function ProgressScreen({
    * teaching team's reads: nothing on these screens can change a record.
    */
   reads?: StaffTraceReads;
-  /** Collage Capture's status and "Scan now" for the team's students; getCaptureLink's by default. */
+  /** Collage Capture's status for the team's students (read only); getCaptureLink's by default. */
   captureLink?: CaptureLink;
 }): JSX.Element {
   const [where, setWhere] = useState<ProgressWhere>(AT_COURSE);
