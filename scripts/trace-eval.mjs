@@ -3,7 +3,7 @@
 //
 //   npm run eval:trace                      everything (unit + contract + journeys)
 //   npm run eval:trace -- --no-e2e          skip the Playwright journeys
-//   npm run eval:trace -- --no-db           skip the database checks (A1-db, A5, A6-db, A7-db, P1-db)
+//   npm run eval:trace -- --no-db           skip the database checks (A1-db, A5, A6-db, A7-db, A8-db, P1-db)
 //   npm run eval:trace -- --strict          a required check that doesn't exist yet fails
 //   npm run eval:trace -- --update-baseline accept today's results as the new floor
 //
@@ -37,7 +37,8 @@ const args = new Set(process.argv.slice(2));
  * path; `tag` matches "[ID]" in a test's or journey's title; `prefix` matches a
  * test's full name. `owner` is who writes it if it doesn't exist yet. `db`
  * marks a check that needs the local database; `sql` lists file-name prefixes
- * in supabase/tests whose psql "ok" notices count as that check's tests.
+ * in supabase/tests whose psql "ok" notices count as that check's tests. SQL
+ * results are titled "[ID] …", so a check with `sql` needs its own `tag` too.
  */
 const CHECKS = [
   { id: "A1", area: "accuracy", label: "Contract: fixture adapter (visibility, redaction, links, roles)", prefix: "TraceData contract: fixture" },
@@ -52,8 +53,11 @@ const CHECKS = [
   { id: "A6-export", area: "accuracy", label: "Claude export: parse, suggest, re-upload match the hand-checked exports", file: "src/trace/capture.golden.test.ts" },
   { id: "A7", area: "accuracy", label: "Collage Capture API: token, link codes, what a scan may record (included, or auto in the chosen project, never personal), capture guard", tag: "A7" },
   { id: "A7-ui", area: "accuracy", label: "Collage Capture on Add chats: link code, what it found added on its own (only chats about the project), the extension told what's decided", tag: "A7-ui" },
-  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now (student only), unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_"] },
-  { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
+  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now (student only), unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_", "0070_"] },
+  { id: "A8", area: "accuracy", label: "Team record (fixture): add a source or own evidence, link chats, name the project, hand in; course plan: only the instructor changes it", prefix: "Team record contract: fixture" },
+  { id: "A8-db", area: "accuracy", label: "Team record and course plan on a local database: the same contract, and the database's own refusals", file: "src/trace/supabase/record.db.test.ts", tag: "A8-db", db: true, sql: ["0071_"] },
+  { id: "A8-ui", area: "accuracy", label: "Adding to the record on Progress, and the course plan: dialogs, refusals in the record's words, a TF reads only", tag: "A8-ui" },
+  { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", tag: "P1-db", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
   { id: "H1", area: "ux", label: "Preview harness loads demo data, accessible", tag: "H1", e2e: true },

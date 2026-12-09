@@ -12,10 +12,13 @@ import { createFixtureCaptureLink, type CaptureLink } from "./captureLink";
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
+import { createFixtureCoursePlanning, createFixtureRecord } from "./fixtureRecord";
+import type { CoursePlanning, StudentRecord } from "./record";
 import { fixtureStore, type RawStore } from "./fixture";
 import { traceDataMode } from "./flags";
 import { createSupabaseCapture } from "./supabase/capture";
 import { createSupabaseCaptureLink } from "./supabase/captureLink";
+import { createSupabaseCoursePlanning, createSupabaseRecord } from "./supabase/record";
 import { createSupabaseStaffReads } from "./supabase/staff";
 import { createSupabaseStudentReads } from "./supabase/student";
 
@@ -27,6 +30,7 @@ export { isTraceEnabled, traceDataMode, type TraceDataMode } from "./flags";
 export { traceBibliography, sourceShortName, sourceTitle, type Bibliography, type BibEntry, type Style } from "./bibliography";
 export type { TraceIdentity } from "./fixtureAdapter";
 export * from "./capture";
+export * from "./record";
 export * from "./captureLink";
 export { callExtension, detectExtension, takeArrivedFromCapture, ExtensionError, type ExtensionStatus, type WaitingChats } from "./captureBridge";
 
@@ -87,5 +91,28 @@ export function getCaptureLink(as: TraceIdentity): CaptureLink {
       return createSupabaseCaptureLink({ studentId: as.role === "student" ? as.personId : null });
     case "fixture":
       return createFixtureCaptureLink(as);
+  }
+}
+
+/**
+ * What a student adds to their team's record besides chats: sources, own
+ * evidence, which chat used which, the project's name, work handed in.
+ */
+export function getTraceRecord(as: TraceIdentity): StudentRecord {
+  switch (traceDataMode()) {
+    case "supabase":
+      return createSupabaseRecord({ studentId: as.role === "student" ? as.personId : null });
+    case "fixture":
+      return createFixtureRecord(as, { store: demo() });
+  }
+}
+
+/** The course plan a course's instructor sets for every team (a TF reads it). */
+export function getCoursePlanning(as: TraceIdentity): CoursePlanning {
+  switch (traceDataMode()) {
+    case "supabase":
+      return createSupabaseCoursePlanning();
+    case "fixture":
+      return createFixtureCoursePlanning(as, { store: demo() });
   }
 }

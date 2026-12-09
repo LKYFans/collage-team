@@ -1,7 +1,7 @@
 // Collage Capture: the Chrome extension that finds a student's claude.ai chats
 // for them (collage-trace's extension/, unchanged). This is the Collage side
 // a screen talks to: link codes, the extension's status, "Scan now" (the
-// student's own; the teaching team can't scan for them, 0070) and unlinking.
+// student's own; the teaching team can't scan for them, 0072) and unlinking.
 // The chats it finds still go through StudentCapture: when the student opens
 // Add chats, Collage adds the ones about the group project on its own (it knows
 // the course brief and the team's Claude Project) and leaves the rest out,
@@ -50,7 +50,7 @@ export interface CaptureLink {
   /**
    * Ask your own extension to scan on its next check (within a minute or so).
    * Only the student can ask, for their own enrolment: the teaching team can't
-   * scan on a student's behalf (0070). Refused too if it isn't linked.
+   * scan on a student's behalf (0072). Refused too if it isn't linked.
    */
   requestScan(studentId: string): Promise<IsoTime>;
   /** Unlink your extension: its token stops working at once. What it recorded stays on your record. */

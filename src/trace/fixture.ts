@@ -78,11 +78,20 @@ export interface RawMilestone {
   /** For a milestone the team hands something in for: who submitted the newest version (a roster id). */
   byId?: string;
   related: string[];
+  /**
+   * The course plan's milestone this is the team's copy of. Each team has its
+   * own row here; the plan is the set sharing a planId (or, for the demo's own
+   * rows, the same deliverable and title).
+   */
+  planId?: string;
+  /** Set when the team handed work in (a claim counts too): the milestone can no longer be deleted. */
+  handedIn?: boolean;
 }
 export interface RawStore {
   courses: Course[];
   teams: (Team & { courseId: string })[];
-  staff: (Person & { courseIds: string[] })[];
+  /** courseIds: the courses they teach. ownerOf: those they run (and so plan); the rest they are a TF on. */
+  staff: (Person & { courseIds: string[]; ownerOf?: string[] })[];
   chats: RawChat[];
   sources: RawSource[];
   milestones: RawMilestone[];
@@ -120,7 +129,7 @@ export function fixtureStore(): RawStore {
       { id: "beta", courseId: "mg486", name: "Team Beta", project: "Klarna: build or buy support AI?", members: [P.jt] },
       { id: "gamma", courseId: "other", name: "Team Gamma", project: "Not MG486", members: [P.rk] },
     ],
-    staff: [{ id: "staff1", name: "Teaching team", initials: "TT", courseIds: ["mg486"] }],
+    staff: [{ id: "staff1", name: "Teaching team", initials: "TT", courseIds: ["mg486"], ownerOf: ["mg486"] }],
     lastScanAt: { alpha: "2027-02-24T07:00:00Z", beta: null, gamma: null },
     sources: [
       src("s1", "ba", "2027-01-15T10:00:00Z", { recorded: "Goldfarb & Tucker (2019). Digital economics. Journal of Economic Literature 57(1), 3–43.", doi: "10.1257/jel.20171452" }),

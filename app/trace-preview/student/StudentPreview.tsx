@@ -17,6 +17,7 @@ import {
   FIXTURE_STUDENT,
   getTraceCapture,
   getTraceData,
+  getTraceRecord,
   importedChatOf,
   parseClaudeExport,
   type StudentCapture,
@@ -30,6 +31,7 @@ import { TraceProgress } from "@/student/trace/TraceProgress";
 import type { PreviewState } from "./state";
 
 const demo = getTraceData(FIXTURE_STUDENT);
+const record = getTraceRecord(FIXTURE_STUDENT);
 const assistant = createOfflineAssistant();
 
 function build(state: PreviewState): TraceData {
@@ -90,6 +92,7 @@ export function PreviewProgress({ state = "ready" }: { state?: PreviewState }) {
       assistant={assistant}
       onOpenChat={(id) => router.push(chatsHref(id))}
       onAddChats={() => router.push(importHref)}
+      record={state === "ready" ? record : undefined}
     />
   );
 }

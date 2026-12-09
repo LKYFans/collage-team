@@ -17,8 +17,11 @@ import {
   groupTimeline,
   linksOf,
   traceBibliography,
+  type ChatEntry,
+  type MilestoneEntry,
   type Person,
   type StudentProgressView,
+  type StudentRecord,
   type Style,
   type TimelineEntry,
   type TraceAssistant,
@@ -27,6 +30,7 @@ import {
 import { SIcon } from "../icons";
 import { intentOf } from "./assistant";
 import { formatTime } from "./format";
+import { AddSourceDialog, HandInDialog, LinkSourcesDialog, ProjectNameDialog } from "./RecordControls";
 import "./trace.css";
 
 interface Turn {
@@ -53,12 +57,15 @@ export function TraceProgress({
   assistant,
   onOpenChat,
   onAddChats,
+  record,
 }: {
   data: Pick<TraceData, "studentProgress">;
   assistant: TraceAssistant;
   onOpenChat: (chatId: string) => void;
   /** Opens "Add chats from claude.ai". Without it, the button isn't shown. */
   onAddChats?: () => void;
+  /** Where sources, links, the project's name and hand-ins go. Without it, the timeline is read-only. */
+  record?: StudentRecord;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
@@ -105,17 +112,51 @@ export function TraceProgress({
       </section>
     );
   }
-  return <ProgressBody key={load.view.team.id} view={load.view} assistant={assistant} onOpenChat={onOpenChat} onAddChats={onAddChats} />;
+  return (
+    <ProgressBody
+      key={load.view.team.id}
+      view={load.view}
+      assistant={assistant}
+      onOpenChat={onOpenChat}
+      onAddChats={onAddChats}
+      record={record}
+      reload={read}
+    />
+  );
 }
 
-function Head({ eyebrow, scan, onAddChats }: { eyebrow: string; scan: string | null; onAddChats?: () => void }) {
+function Head({
+  eyebrow,
+  scan,
+  onAddChats,
+  onAddSource,
+  projectAction,
+}: {
+  eyebrow: string;
+  scan: string | null;
+  onAddChats?: () => void;
+  onAddSource?: () => void;
+  /** "Name your project" or "Rename", after the eyebrow. */
+  projectAction?: React.ReactNode;
+}) {
   return (
     <div className="sv-head sv-pg-head">
       <div className="sv-pg-headtext">
-        {eyebrow && <div className="sv-eyebrow">{eyebrow}</div>}
+        {(eyebrow || projectAction) && (
+          <div className="sv-eyebrow">
+            {eyebrow}
+            {projectAction}
+          </div>
+        )}
         <h1 className="sv-h1">Progress</h1>
       </div>
       {scan && <span className="sv-pg-scan">{scan}</span>}
+      {onAddSource && (
+        <button type="button" className="sv-btn outline sm" onClick={onAddSource}>
+          <SIcon name="book" size={15} />
+          Add a source
+        </button>
+      )}
       {onAddChats && (
         <button type="button" className="sv-btn outline sm" onClick={onAddChats}>
           <SIcon name="upload" size={15} />
@@ -126,6 +167,12 @@ function Head({ eyebrow, scan, onAddChats }: { eyebrow: string; scan: string | n
   );
 }
 
+type Dialog =
+  | { kind: "source" }
+  | { kind: "project" }
+  | { kind: "handIn"; milestone: MilestoneEntry }
+  | { kind: "links"; chat: ChatEntry };
+
 const anchor = (id: string) => `tr-entry-${id.replace(/[^a-z0-9-]/gi, "-")}`;
 
 function ProgressBody({
@@ -133,11 +180,15 @@ function ProgressBody({
   assistant,
   onOpenChat,
   onAddChats,
+  record,
+  reload,
 }: {
   view: StudentProgressView;
   assistant: TraceAssistant;
   onOpenChat: (chatId: string) => void;
   onAddChats?: () => void;
+  record?: StudentRecord;
+  reload: () => Promise<void>;
 }) {
   const groups = useMemo(() => groupTimeline(view.entries, view.asOf, view.course.weekOneMonday), [view]);
   const byId = useMemo(() => new Map(view.entries.map((e) => [e.id, e])), [view.entries]);
@@ -156,6 +207,8 @@ function ProgressBody({
   const [draft, setDraft] = useState("");
   const [style, setStyle] = useState<Style>("apa");
   const [copied, setCopied] = useState<"" | "copied" | "failed">("");
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [saved, setSaved] = useState("");
   const nextId = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const jumpTo = useRef<string | null>(null);
@@ -251,6 +304,21 @@ function ProgressBody({
     );
   };
 
+  const myChats = useMemo(
+    () => view.entries.filter((e): e is ChatEntry => e.kind === "chat" && e.byId === view.me.id).reverse(),
+    [view.entries, view.me.id],
+  );
+  const teamSources = useMemo(
+    () => view.entries.filter((e) => (e.kind === "source" || e.kind === "evidence") && !e.redacted).reverse(),
+    [view.entries],
+  );
+  /** After a change: read the timeline again, say what happened, and open what changed. */
+  const changed = async (message: string, open?: string) => {
+    await reload();
+    setSaved(message);
+    if (open) select(open);
+  };
+
   const scan = view.lastScanAt
     ? `Collage Capture last checked ${formatDay(view.lastScanAt)}, ${formatTime(view.lastScanAt)}`
     : null;
@@ -258,7 +326,22 @@ function ProgressBody({
 
   return (
     <section className="sv-screen sv-pg-screen" aria-label="Progress">
-      <Head eyebrow={`${view.course.code} · ${view.team.name} · ${view.team.project}`} scan={scan} onAddChats={onAddChats} />
+      <Head
+        eyebrow={[view.course.code, view.team.name, view.team.project].filter(Boolean).join(" · ")}
+        scan={scan}
+        onAddChats={onAddChats}
+        onAddSource={record ? () => setDialog({ kind: "source" }) : undefined}
+        projectAction={
+          record ? (
+            <button type="button" className="sv-pg-textbtn sv-pg-namebtn" onClick={() => setDialog({ kind: "project" })}>
+              {view.team.project ? "Rename" : "Name your project"}
+            </button>
+          ) : undefined
+        }
+      />
+      <p className="sv-visually-hidden" role="status">
+        {saved}
+      </p>
       <div className="sv-pg-body">
         <div className="sv-pg-tl" role="region" aria-label="Timeline" tabIndex={-1}>
           {empty && (
@@ -285,6 +368,8 @@ function ProgressBody({
                     chip={chip}
                     onAsk={() => void ask(e.title)}
                     onOpenChat={onOpenChat}
+                    onHandIn={record && e.kind === "milestone" ? () => setDialog({ kind: "handIn", milestone: e }) : undefined}
+                    onLinkSources={record && e.kind === "chat" && e.byId === view.me.id ? () => setDialog({ kind: "links", chat: e }) : undefined}
                   />
                 ))}
               </div>
@@ -415,6 +500,50 @@ function ProgressBody({
         )}
       </div>
 
+      {record && dialog?.kind === "source" && (
+        <AddSourceDialog
+          myChats={myChats}
+          onClose={() => setDialog(null)}
+          onSave={async (s) => {
+            const id = await record.addSource(s);
+            await changed(s.kind === "source" ? "Source added to your team's record." : "Evidence added to your team's record.", id);
+            return id;
+          }}
+        />
+      )}
+      {record && dialog?.kind === "links" && (
+        <LinkSourcesDialog
+          chat={dialog.chat}
+          sources={teamSources}
+          onClose={() => setDialog(null)}
+          onSave={async (add, remove) => {
+            for (const id of add) await record.linkSource(dialog.chat.id, id);
+            for (const id of remove) await record.unlinkSource(dialog.chat.id, id);
+            await changed("Saved which sources this chat used.", dialog.chat.id);
+          }}
+        />
+      )}
+      {record && dialog?.kind === "project" && (
+        <ProjectNameDialog
+          current={view.team.project}
+          onClose={() => setDialog(null)}
+          onSave={async (title) => {
+            await record.nameProject(title);
+            await changed("Project name saved.");
+          }}
+        />
+      )}
+      {record && dialog?.kind === "handIn" && (
+        <HandInDialog
+          milestone={dialog.milestone}
+          onClose={() => setDialog(null)}
+          onSave={async (body) => {
+            await record.handIn(dialog.milestone.id, body);
+            await changed(`Handed in: ${dialog.milestone.title}.`, dialog.milestone.id);
+          }}
+        />
+      )}
+
       {!agentOpen && (
         <button type="button" className="sv-pg-fab" onClick={() => setAgentOpen(true)}>
           <SIcon name="sparkle" size={17} />
@@ -436,6 +565,8 @@ function EntryRow({
   chip,
   onAsk,
   onOpenChat,
+  onHandIn,
+  onLinkSources,
 }: {
   e: TimelineEntry;
   entries: TimelineEntry[];
@@ -447,6 +578,10 @@ function EntryRow({
   chip: (id: string) => React.ReactNode;
   onAsk: () => void;
   onOpenChat: (chatId: string) => void;
+  /** Hand work in for this milestone (or a new version). */
+  onHandIn?: () => void;
+  /** Say which of the team's sources this chat of the student's own used. */
+  onLinkSources?: () => void;
 }) {
   const ahead = e.kind === "milestone" && (e.status === "upcoming" || e.status === "due_soon");
   const overdue = e.kind === "milestone" && (e.status === "missed" || e.status === "late");
@@ -529,6 +664,18 @@ function EntryRow({
                       <SIcon name="openInNew" size={14} />
                       Open the source
                     </a>
+                  )}
+                  {e.kind === "milestone" && onHandIn && (
+                    <button type="button" className="sv-pg-act" onClick={onHandIn}>
+                      <SIcon name="upload" size={14} />
+                      {e.claim ? "Hand in a new version" : "Hand in"}
+                    </button>
+                  )}
+                  {e.kind === "chat" && mine && onLinkSources && (
+                    <button type="button" className="sv-pg-act" onClick={onLinkSources}>
+                      <SIcon name="book" size={14} />
+                      Sources it used
+                    </button>
                   )}
                   {e.kind === "chat" && mine && (
                     <>

@@ -4,9 +4,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TraceAccessError, type StudentProgressView, type TraceData } from "@/trace";
-import { SENTINELS } from "@/trace/fixture";
+import { RecordError, TraceAccessError, type StudentProgressView, type TraceData } from "@/trace";
+import { SENTINELS, fixtureStore } from "@/trace/fixture";
 import { createFixtureTraceData } from "@/trace/fixtureAdapter";
+import { createFixtureRecord } from "@/trace/fixtureRecord";
 import { createOfflineAssistant } from "./assistant";
 import { TraceChats } from "./TraceChats";
 import { TraceProgress } from "./TraceProgress";
@@ -284,5 +285,131 @@ describe("Chats", () => {
     const real = bilal();
     await chats({ ...real, studentChats: () => Promise.reject(new Error("x")), studentChat: real.studentChat, redactMessage: real.redactMessage, studentProgress: real.studentProgress });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Your chats didn't load. Check your connection and try again.");
+  });
+});
+
+describe("[A8-ui] Progress: adding to the team's record", () => {
+  /** Bilal's view and his record on one store, so what he adds shows on his timeline. */
+  const world = () => {
+    const store = fixtureStore();
+    const me = { role: "student" as const, personId: "ba" };
+    return { data: createFixtureTraceData(me, { store }), record: createFixtureRecord(me, { store }) };
+  };
+  const withRecord = async (w = world()) => {
+    await render(<TraceProgress data={w.data} record={w.record} assistant={createOfflineAssistant()} onOpenChat={vi.fn()} />);
+    return w;
+  };
+  const dialog = () => host.querySelector<HTMLElement>('[role="dialog"]');
+  const status = () => host.querySelector('.sv-pg-screen > [role="status"]')?.textContent ?? "";
+  async function type(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  const field = (label: string) => {
+    const l = [...dialog()!.querySelectorAll("label")].find((x) => x.textContent?.trim().startsWith(label));
+    expect(l, `field ${label}`).toBeTruthy();
+    return l!.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+  };
+  const submit = async () => {
+    const b = dialog()!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(b.disabled).toBe(false);
+    await click(b);
+  };
+
+  it("with no record to write to, Progress shows no way to add anything", async () => {
+    await progress();
+    expect(buttons("Add a source")).toHaveLength(0);
+    expect(buttons(/^(Rename|Name your project)$/)).toHaveLength(0);
+    await click(row("Red-team findings"));
+    expect(buttons(/^Hand in/)).toHaveLength(0);
+  });
+
+  it("adds a source, with the chats that used it, and opens it on the timeline", async () => {
+    await withRecord();
+    await click(button("Add a source"));
+    expect(dialog()?.textContent).toContain("Add a source");
+    await type(field("The source, as you would cite it") as HTMLTextAreaElement, "Autor, D. (2015). Why are there still so many jobs? Journal of Economic Perspectives.");
+    await type(field("DOI") as HTMLInputElement, "10.1257/jep.29.3.3");
+    const redTeamPrep = field("Red-team prep") as HTMLInputElement;
+    await click(redTeamPrep);
+    await submit();
+    expect(dialog()).toBeNull();
+    expect(status()).toBe("Source added to your team's record.");
+    const added = row("Autor (2015)");
+    expect(added.getAttribute("aria-expanded")).toBe("true");
+    expect(text()).toContain("As recorded: Autor, D. (2015). Why are there still so many jobs?");
+    expect(text()).toContain("Red-team prep");
+  });
+
+  it("adds own evidence, keeping a file's name and fingerprint but not the file", async () => {
+    const w = await withRecord();
+    const add = vi.spyOn(w.record, "addSource");
+    await click(button("Add a source"));
+    await click(button("Our own evidence"));
+    expect(dialog()?.textContent).toContain("Add your own evidence");
+    expect(dialog()?.textContent).toContain("The file itself stays on your computer.");
+    await type(field("What it is") as HTMLInputElement, "Interview: head of support, German insurer");
+    const file = new File(["three findings"], "notes.txt", { type: "text/plain" });
+    const input = dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+    await settle();
+    expect(dialog()?.textContent).toContain("notes.txt: Collage keeps its name and a fingerprint");
+    await submit();
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "evidence", recorded: "Interview: head of support, German insurer", file: { name: "notes.txt", sha256: expect.stringMatching(/^[0-9a-f]{64}$/) } }),
+    );
+    expect(status()).toBe("Evidence added to your team's record.");
+    expect(row("Interview: head of support, German insurer").textContent).toContain("Own evidence");
+  });
+
+  it("keeps a refusal in the dialog, in the record's own words", async () => {
+    const w = world();
+    vi.spyOn(w.record, "addSource").mockRejectedValue(new RecordError("You can only link your own chats on the record."));
+    await withRecord(w);
+    await click(button("Add a source"));
+    await type(field("The source, as you would cite it") as HTMLTextAreaElement, "Someone (2020). Something.");
+    await submit();
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe("You can only link your own chats on the record.");
+    expect(status()).toBe("");
+  });
+
+  it("renames the project, and the new name heads the page", async () => {
+    await withRecord();
+    await click(button("Rename"));
+    await type(dialog()!.querySelector("input")!, "Zendesk: who pays for a resolution?");
+    await submit();
+    expect(status()).toBe("Project name saved.");
+    expect(text()).toContain("MG486 · Team Alpha · Zendesk: who pays for a resolution?");
+  });
+
+  it("hands in for a milestone, saying it can't be taken back", async () => {
+    await withRecord();
+    await click(row("Red-team findings"));
+    await click(button(/^Hand in/));
+    expect(dialog()?.textContent).toContain("Hand in: Red-team findings");
+    expect(dialog()?.textContent).toContain("can’t be changed or taken back");
+    await type(dialog()!.querySelector("textarea")!, "Two holes: reopen rates, and no German data.");
+    await submit();
+    expect(status()).toBe("Handed in: Red-team findings.");
+  });
+
+  it("links sources to my own chat; a teammate's chat offers no links", async () => {
+    const w = await withRecord();
+    const v = await w.data.studentProgress();
+    const mine = v.entries.find((e) => e.kind === "chat" && e.byId === "ba")!;
+    const theirs = v.entries.find((e) => e.kind === "chat" && e.byId !== "ba")!;
+    await click(row(theirs.title));
+    expect(buttons("Sources it used")).toHaveLength(0);
+    await click(row(mine.title));
+    await click(button("Sources it used"));
+    expect(dialog()?.textContent).toContain("Sources this chat used");
+    const box = [...dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((b) => !b.checked)!;
+    await click(box);
+    await submit();
+    expect(status()).toBe("Saved which sources this chat used.");
   });
 });

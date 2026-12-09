@@ -2,7 +2,7 @@
 
 // Collage Capture for one team, on the teaching team's Chats view: whose
 // extension is linked and what its last scan found (counts only). Read only.
-// The teaching team can't scan on a student's behalf (0070): a scan runs in
+// The teaching team can't scan on a student's behalf (0072): a scan runs in
 // the student's own browser, on its own or when they ask from Add chats.
 //
 // Shows nothing for a team where no one has linked Collage Capture.

@@ -5,13 +5,13 @@
 -- or new chats in the Claude Project the student chose for automatic
 -- recording, always on that student's own record, through the same code as
 -- the upload screen; a chat the student left out is refused; "Scan now" can
--- be asked for by the student alone, never the teaching team (0070);
+-- be asked for by the student alone, never the teaching team (0072);
 -- status is counts only, readable by the student and their course's staff;
 -- and nobody reads or writes the three tables directly.
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0068_collage_capture_rules.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0070. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0072. Everything runs in
 -- one transaction that is rolled back. Student and staff checks run as the
 -- `authenticated` role with that person's JWT claims; the extension's run as
 -- `anon`, as the API routes call them.
@@ -326,7 +326,7 @@ begin
   perform pg_temp.anon_refused(format($q$select capture_device_record(%L, %L::jsonb, true, 'proj-1')$q$, tok, left_out),
     'automatic recording never brings back a chat the student left out', 'skip_excluded:');
 
-  -- "Scan now": the student only (0070). The teaching team can't scan on their behalf.
+  -- "Scan now": the student only (0072). The teaching team can't scan on their behalf.
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok)), 'false', 'no scan asked for yet');
   perform pg_temp.ok(s1, format($q$select capture_request_scan(%L)$q$, sid1), 'the student asks for a scan');
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_poll(%L)->>'scan_due'$q$, tok)), 'true', 'the extension''s next poll sees it');

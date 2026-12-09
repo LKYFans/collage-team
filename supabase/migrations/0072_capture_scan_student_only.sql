@@ -1,4 +1,4 @@
--- 0070: only the student can ask Collage Capture to scan (Trace, dev only).
+-- 0072: only the student can ask Collage Capture to scan (Trace, dev only).
 --
 -- Decided by the user on 9 Dec: the teaching team can't scan on a student's
 -- behalf. Until now (0068) the course's staff could press "Scan now" for any

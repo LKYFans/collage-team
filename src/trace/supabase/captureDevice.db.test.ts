@@ -201,7 +201,7 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     const linked = await mine.statusOf([BA]);
     expect(linked).toMatchObject([{ studentId: BA, linked: true, extensionVersion: "0.1.0" }]);
 
-    // Staff on the course see it (counts only) but can't ask for a scan (0070); a teammate sees nothing and can't either.
+    // Staff on the course see it (counts only) but can't ask for a scan (0072); a teammate sees nothing and can't either.
     const staff = createSupabaseCaptureLink({ client: () => staff1, studentId: null });
     expect((await staff.statusOf([BA, seedId("student", "ml")])).map((r) => r.studentId)).toEqual([BA]);
     await expect(staff.requestScan(BA)).rejects.toThrow(/only the student can ask/i);

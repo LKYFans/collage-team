@@ -609,3 +609,42 @@
   font-weight: 600;
   font-size: var(--fv-xs);
 }
+
+/* ------------------------------------------------------- the course plan */
+
+.fp-back { margin: -4px 0 6px -8px; }
+.fp-linkbtn {
+  border: 0; padding: 0; background: none; font: inherit; color: var(--fv-navy);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.fp-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.fp-plan { padding: 18px 20px; margin-bottom: 14px; max-width: 860px; }
+.fp-plantitle { margin: 0 0 10px; font-family: var(--fv-serif); font-size: var(--fv-lg); font-weight: 700; }
+.fp-planlead { margin: -4px 0 12px; }
+.fp-planrow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .fp-planrow { grid-template-columns: 1fr; } }
+.fp-label { font-size: var(--fv-xs); font-weight: 600; color: var(--fv-navy); }
+.fp-planfield .fp-hint { margin: 2px 0 0; }
+.fp-pct { display: flex; align-items: center; gap: 6px; font-size: var(--fv-xs); color: var(--fv-muted); }
+.fp-pct .fv-in { width: 90px; }
+.fp-planerr { margin: 10px 0 0; font-size: var(--fv-xs); color: var(--fp-missed); }
+.fp-planbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.fp-planbtns.start { justify-content: flex-start; }
+.fp-planlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fp-ms {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--fv-neutral-200); border-radius: var(--fv-r-md); background: var(--fv-cream-100);
+}
+.fp-ms.editing { display: block; }
+form.fp-ms.editing { margin-top: 8px; }
+.fp-msmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fp-mstitle { font-weight: 600; font-size: var(--fv-sm); }
+.fp-msmeta { font-size: var(--fv-xs); color: var(--fv-muted); }
+.fp-msasks { font-size: var(--fv-xs); color: var(--fv-navy); }
+.fp-msbtns { display: flex; gap: 6px; flex: none; }
+.fp-msfields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+.fp-msgrow { grid-column: 1 / -1; }
+@media (max-width: 760px) { .fp-msfields { grid-template-columns: 1fr; } }

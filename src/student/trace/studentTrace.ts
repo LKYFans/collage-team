@@ -10,9 +10,11 @@ import {
   getCaptureLink,
   getTraceCapture,
   getTraceData,
+  getTraceRecord,
   traceDataMode,
   type CaptureLink,
   type StudentCapture,
+  type StudentRecord,
   type TraceAssistant,
   type TraceData,
 } from "@/trace";
@@ -24,6 +26,8 @@ interface StudentTrace {
   capture: StudentCapture;
   /** Collage Capture: link codes, status, Scan now, unlink. */
   link: CaptureLink;
+  /** Sources, own evidence, which chat used which, the project's name, hand-ins. */
+  record: StudentRecord;
 }
 
 const cache = new Map<string, StudentTrace>();
@@ -34,7 +38,7 @@ export function studentTrace(studentId: string): StudentTrace {
   let t = cache.get(key);
   if (!t) {
     const as = traceDataMode() === "fixture" ? FIXTURE_STUDENT : { role: "student" as const, personId: studentId };
-    t = { data: getTraceData(as), assistant: createOfflineAssistant(), capture: getTraceCapture(as), link: getCaptureLink(as) };
+    t = { data: getTraceData(as), assistant: createOfflineAssistant(), capture: getTraceCapture(as), link: getCaptureLink(as), record: getTraceRecord(as) };
     cache.set(key, t);
   }
   return t;

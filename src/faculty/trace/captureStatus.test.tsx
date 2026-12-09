@@ -1,6 +1,6 @@
 // Collage Capture on the teaching team's Chats view: who has it linked and
 // what the last scan found (counts only). The teaching team can't ask for a
-// scan: only the student can (0070).
+// scan: only the student can (0072).
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
