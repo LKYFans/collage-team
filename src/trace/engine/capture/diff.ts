@@ -1,6 +1,6 @@
-// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/diff.ts
-// Do not edit here. Change it in collage-trace, pass its evals, then run
-// scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
+// Began as calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/diff.ts (8 Dec).
+// Since 9 Dec this copy is the original: change it here, in a PR that keeps
+// the engine's golden tests green (engine/README.md).
 // What changed in a conversation since it was last recorded. Isomorphic: the
 // import page uses `reviewStatus` to show new / grew / unchanged / excluded,
 // and the server uses `diffConversation` to decide exactly what to append.

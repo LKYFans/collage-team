@@ -10,13 +10,13 @@
 //     a message whose text differs on claude.ai is never overwritten (the chat
 //     shows as changed), and a redacted message stays redacted;
 //   - a change that looks like claude.ai's format changing, not the student,
-//     is refused and writes nothing (collage-trace's capture guard), as is a
+//     is refused and writes nothing (the engine's capture guard), as is a
 //     chat with no readable text.
 // One difference from collage-trace's ledger: there a changed message is
 // appended again with "changed": true; here it is only counted and the chat
 // shows as changed (ChatThread has no place for a second version yet).
-// Parsing, hashing, the diff and the guard are collage-trace's (synced into
-// ./engine), so both repos record a re-upload identically.
+// Parsing, hashing, the diff and the guard live in ./engine. They began as
+// collage-trace's, so a re-upload is recorded the way collage-trace records it.
 
 import { diffConversation } from "./engine/capture/diff";
 import { suspiciousChange, type GuardReason } from "./engine/capture/capture-guard";

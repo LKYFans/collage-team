@@ -1,7 +1,7 @@
-// Accuracy gate: the synced engine against collage-trace's hand-checked
+// Accuracy gate: the engine against the hand-checked
 // references (APA 7 and Harvard: reference, in-text citation and the gaps it
-// flags). Threshold 100%, as in collage-trace's evals/student. A miss here means
-// the sync brought a regression, or this repo's facts shim drifted.
+// flags), from collage-trace's evals/student. Threshold 100%. A miss here means
+// a change to the engine or to the facts shim broke a reference.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -11,7 +11,7 @@ Screens import from `@/trace` only. Nothing here touches the existing app until
 | `model.ts` | Pure helpers (weeks, checkpoint status, sorting) | Anyone, with tests |
 | `fixture.ts`, `fixtureAdapter.ts` | Design demo team + reference adapter | Orchestrator; add cases freely |
 | `supabase/` (to come) | Dev database adapter: `rows.ts` + `student.ts` (student session), `staff.ts` (faculty session) | as listed |
-| `bibliography.ts`, `engine/` | Reference lists via collage-trace's synced engine. Never edit `engine/`. | Orchestrator (sync) |
+| `bibliography.ts`, `engine/` | The engine: reference lists, reading claude.ai exports, re-upload diff, capture guard, chat sorting. Began as collage-trace's; the original since 9 Dec (`engine/README.md`). | Orchestrator; anyone in a PR that keeps its golden tests green |
 | `testing/contract.ts` | Rules every adapter must pass | Orchestrator; propose new rules |
 | `testing/copy.ts` | Plain-language gate for screen text | Anyone may add words |
 

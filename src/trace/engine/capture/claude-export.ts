@@ -1,6 +1,6 @@
-// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/claude-export.ts
-// Do not edit here. Change it in collage-trace, pass its evals, then run
-// scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
+// Began as calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/claude-export.ts (8 Dec).
+// Since 9 Dec this copy is the original: change it here, in a PR that keeps
+// the engine's golden tests green (engine/README.md).
 // Parser for claude.ai's "Export data" download. Runs in the browser, so the
 // zip never leaves the student's machine. Tolerant of the layouts described in
 // fixtures/claude-export/SCHEMA.md (UNCONFIRMED): a single zip with

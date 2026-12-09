@@ -1,6 +1,5 @@
-// Local shim for the collage-trace types the synced engine files import.
-// Shapes copied from collage-trace web/lib/progress/facts.ts; keep them in step
-// when re-syncing (typecheck fails if a synced file needs more).
+// The types the engine files share. Shapes began as collage-trace's
+// web/lib/progress/facts.ts; since 9 Dec they are collage-team's own.
 
 export interface Entry {
   ref: string;
