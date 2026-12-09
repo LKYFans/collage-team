@@ -53,7 +53,7 @@ const CHECKS = [
   { id: "A6-export", area: "accuracy", label: "Claude export: parse, suggest, re-upload match the hand-checked exports", file: "src/trace/capture.golden.test.ts" },
   { id: "A7", area: "accuracy", label: "Collage Capture API: token, link codes, what a scan may record (included, or auto in the chosen project, never personal), capture guard", tag: "A7" },
   { id: "A7-ui", area: "accuracy", label: "Collage Capture on Add chats: link code, review what it found, only ticked chats recorded, the extension told what's decided", tag: "A7-ui" },
-  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now, unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_", "0070_"] },
+  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now, unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_", "0070_", "0073_"] },
   { id: "A8", area: "accuracy", label: "Team record (fixture): add a source or own evidence, link chats, name the project, hand in; course plan: only the instructor changes it", prefix: "Team record contract: fixture" },
   { id: "A8-db", area: "accuracy", label: "Team record and course plan on a local database: the same contract, and the database's own refusals", file: "src/trace/supabase/record.db.test.ts", tag: "A8-db", db: true, sql: ["0071_"] },
   { id: "A8-ui", area: "accuracy", label: "Adding to the record on Progress, and the course plan: dialogs, refusals in the record's words, a TF reads only", tag: "A8-ui" },

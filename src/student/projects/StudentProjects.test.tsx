@@ -52,6 +52,7 @@ function fair(released_at: string | null): StudentProject {
       id: "p1",
       course_id: "c1",
       title: "Project fair",
+      description: "",
       graders_per_team: 2,
       team_set_id: "set1",
       position: 0,

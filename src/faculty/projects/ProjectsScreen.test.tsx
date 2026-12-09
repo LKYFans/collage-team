@@ -122,6 +122,7 @@ function freshSnapshot(): ProjectSnapshot {
       id: "p1",
       course_id: "c1",
       title: "Project fair",
+      description: "",
       graders_per_team: 2,
       team_set_id: null,
       position: 0,
@@ -1333,6 +1334,42 @@ describe("a panel's rubric", () => {
       expect.arrayContaining([expect.objectContaining({ name: "Live news item", kind: "note", staff_only: true })]),
       snapshot.categories,
     );
+  });
+});
+
+describe("what the project is about (0073)", () => {
+  const about = () => host.querySelector('textarea[aria-label="What the project is about"]') as HTMLTextAreaElement;
+
+  it("a new project saves what it's about, and says what it's for", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&edit=new");
+    await mount();
+    expect(host.textContent).toContain("Students who use Collage Capture see the chats that match this first");
+    await typeInto(host.querySelector('input[aria-label="Project title"]') as HTMLInputElement, "Demo Day");
+    await typeInto(about(), "Teams advise a software company on pricing generative AI.");
+    await click(button("Create"));
+    expect(createProject.mock.calls[0][0]).toMatchObject({
+      title: "Demo Day",
+      description: "Teams advise a software company on pricing generative AI.",
+    });
+  });
+
+  it("editing writes it only when it changed", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    expect(about().value).toBe("");
+    await click(button("Save"));
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(Object.keys((updateProject.mock.calls[0] as unknown[])[1] as object)).not.toContain("description");
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    vi.clearAllMocks();
+    // Saving went back to the project; open the editor again.
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    await typeInto(about(), "Seats or resolutions?");
+    await click(button("Save"));
+    expect((updateProject.mock.calls[0] as unknown[])[1]).toMatchObject({ description: "Seats or resolutions?" });
   });
 });
 

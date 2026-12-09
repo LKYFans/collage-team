@@ -1,7 +1,8 @@
 "use client";
 
-// Making a project, or changing one: its title, how many graders each team
-// gets, and the rubric — categories, each a 1–5 scale with a sentence saying
+// Making a project, or changing one: its title, what it's about (0073: Collage
+// Capture uses it to pick out a student's chats about the project), how many
+// graders each team gets, and the rubric — categories, each a 1–5 scale with a sentence saying
 // what every point looks like. The grader sees those sentences in the room.
 // Categories are in the order they were added. A category can also take a
 // number (0062) — "Score + number" — in a unit set here, so a grader timing a
@@ -49,7 +50,7 @@ import {
   whatsLeft,
   type Draft,
 } from "@/projects/model";
-import { GUIDANCE_MAX, UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
+import { DESCRIPTION_MAX, GUIDANCE_MAX, UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
@@ -97,6 +98,7 @@ export function ProjectEditor({
 }) {
   const fresh = snap === null;
   const [title, setTitle] = useState(snap?.project.title ?? "");
+  const [description, setDescription] = useState(snap?.project.description ?? "");
   const [graders, setGraders] = useState(String(snap?.project.graders_per_team ?? TEMPLATES[0].graders));
   const [categories, setCategories] = useState<CategoryDraft[]>(() =>
     snap ? snap.categories.map(draftOf) : TEMPLATES[0].categories(),
@@ -232,13 +234,18 @@ export function ProjectEditor({
     try {
       if (fresh) {
         const p = await createProject(
-          { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition },
+          { courseId: data.course.id, title, description, gradersPerTeam: n, position: nextPosition },
           categories,
         );
         onSaved(p.id);
         return;
       }
-      await updateProject(snap.project.id, { title: title.trim(), graders_per_team: n });
+      await updateProject(snap.project.id, {
+        title: title.trim(),
+        graders_per_team: n,
+        // Only when it changed: a database without 0073 has no column for it.
+        ...(description.trim() !== snap.project.description.trim() ? { description } : {}),
+      });
       await saveCategories(snap.project.id, categories, snap.categories);
       onSaved(snap.project.id);
     } catch (e) {
@@ -310,6 +317,22 @@ export function ProjectEditor({
               aria-label="Graders per team"
               onChange={(e) => setGraders(e.target.value)}
             />
+          </label>
+          <label className="fv-field pj-aboutfield">
+            <span className="fv-eyebrow">What the project is about</span>
+            <AutoTextarea
+              className="fv-in"
+              rows={2}
+              max={DESCRIPTION_MAX}
+              value={description}
+              placeholder="A few sentences on the problem teams take on and what they hand in (optional)"
+              aria-label="What the project is about"
+              onChange={setDescription}
+            />
+            <span className="fv-sub">
+              Students who use Collage Capture see the chats that match this first. The matching happens in their
+              browser; their chats aren&rsquo;t sent anywhere until they add them.
+            </span>
           </label>
         </div>
 
