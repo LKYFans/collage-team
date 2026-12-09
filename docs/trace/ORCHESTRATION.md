@@ -41,8 +41,23 @@ collage-team that connects to a hosted database.
 - **No database at all:** `NEXT_PUBLIC_TRACE_DEV=1 npm run dev`, then open
   `/trace-preview`. Screens run on the design's demo team (fixture adapter).
   This is what the UX journeys use.
-- **Shared dev site:** the hosted dev database is collage-team-dev (above). A
-  Vercel project deploying `trace-dev` is still the user's call.
+- **Shared dev site:** https://collage-team-trace-dev.vercel.app/trace-preview,
+  from the Vercel project `collage-team-trace-dev`
+  (`prj_Wos5VcWyzpSlGdpnptyVWn3sFOmx`) in the user's own Vercel team, separate
+  from the live collage-team project. The student session created it on 9 Dec
+  at the user's request.
+  - Builds only `trace-dev`: the ignored build step skips every other branch,
+    `main` included.
+  - Runs on the demo team (`NEXT_PUBLIC_TRACE_DEV=1`,
+    `NEXT_PUBLIC_TRACE_DATA=fixture`) with no Supabase or AI keys, so it
+    reaches no database. `/` showing "Connect your database" is expected.
+  - Node 22.x (as in CI), functions in `lhr1`. Branch and deployment URLs need
+    a Vercel login; the URL above is public.
+  - **Waiting on the user (Vercel dashboard):** set Production → Branch
+    Tracking to `trace-dev`. Until then the public URL stays on `1f9d45b`, and
+    later `trace-dev` pushes become login-protected previews.
+  - Connecting it to collage-team-dev is a separate decision for the user: it
+    would put that project's keys in Vercel.
 
 ## 3. Shape of the code
 
