@@ -1,5 +1,5 @@
 // POST /api/capture/commit (Collage Capture, device token): one chat the extension read from claude.ai, recorded only if the student's choices allow it.
-// See src/trace/supabase/captureDevice.ts and supabase/migrations/0067.
+// See src/trace/supabase/captureDevice.ts and supabase/migrations/0068_collage_capture.sql.
 
 import { anonRpc, handleCommit } from "@/trace/supabase/captureDevice";
 

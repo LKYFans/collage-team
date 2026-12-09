@@ -7,7 +7,7 @@
 // Project that doesn't look personal).
 //
 // Write-side and separate from TraceData, like StudentCapture. The extension
-// itself talks to /api/link and /api/capture/* with its own token (0067).
+// itself talks to /api/link and /api/capture/* with its own token (0068).
 
 import type { IsoTime } from "./types";
 

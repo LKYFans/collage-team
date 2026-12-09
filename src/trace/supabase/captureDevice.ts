@@ -10,7 +10,7 @@
 //   POST /api/capture/unlink     the student pressed Unlink in the extension
 //   POST /api/capture/commit     one chat it read from claude.ai (gzipped when x-collage-encoding: gzip)
 //
-// There is no service-role key here. Every call goes to a function in 0067
+// There is no service-role key here. Every call goes to a function in 0068
 // with the extension's token, using the public anon key; the database checks
 // the token (only its hash is stored) and acts for that student alone.
 //

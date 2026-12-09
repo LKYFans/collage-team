@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Collage Capture end to end on a seeded LOCAL Supabase: the API handlers the
 // extension calls (captureDevice.ts), with the public anon key and nothing
-// else, against 0067's functions, while the student and staff act through
+// else, against 0068's functions, while the student and staff act through
 // their own signed-in clients. Skips itself without a local database
 // (src/trace/testing/localDb.ts). The eval reports it as A7-db.
 

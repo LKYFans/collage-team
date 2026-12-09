@@ -1,4 +1,4 @@
-// Collage Capture's Collage side on the dev database (0067), as the signed-in
+// Collage Capture's Collage side on the dev database (0068), as the signed-in
 // user. Each call is one security-definer function that checks the session
 // again: a student links, scans and unlinks only their own extension; the
 // course's teaching team may ask a student's extension to scan and read its

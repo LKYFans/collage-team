@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Collage Capture's API (captureDevice.ts) against a fake database: what each
-// route sends to 0067's functions, and what it answers the extension. The
+// route sends to 0068's functions, and what it answers the extension. The
 // rule (what may be recorded) and the capture guard run here, before anything
-// is written; supabase/tests/0067_collage_capture_rules.sql checks the
+// is written; supabase/tests/0068_collage_capture_rules.sql checks the
 // database side and captureDevice.db.test.ts the two together.
 
 import { gzipSync } from "node:zlib";
