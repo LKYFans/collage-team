@@ -1,7 +1,7 @@
 "use client";
 
 // A stand-in for the student's chat tab: a plain chat page in the team's
-// project, where Bilal asks one question and the answer streams in. Not
+// project, where Ben asks one question and the answer streams in. Not
 // claude.ai's design; just enough to show where the chats come from.
 
 import { useEffect, useRef, useState } from "react";
@@ -54,7 +54,7 @@ export function ClaudeTab({ onTitle }: { onTitle: (title: string) => void }) {
         </ul>
         <div className="dv-claude-me">
           <span className="dv-claude-avatar">BA</span>
-          Bilal A.
+          Ben A.
         </div>
       </aside>
       <main className="dv-claude-main">
@@ -65,7 +65,7 @@ export function ClaudeTab({ onTitle }: { onTitle: (title: string) => void }) {
         <div className="dv-claude-thread">
           {!asked ? (
             <div className="dv-claude-hello">
-              <div className="dv-claude-hellot">Back at it, Bilal?</div>
+              <div className="dv-claude-hellot">Back at it, Ben?</div>
               <div className="dv-claude-hellos">New chat in {CHAT_PROJECT_NAME}</div>
             </div>
           ) : (

@@ -1,7 +1,7 @@
 // The demo video's Trace data: the design's demo team (Team Alpha, from
 // @/trace/fixture) plus four more MG486 teams, in one in-memory store that the
 // student's screens and the teaching team's screens share, as they would share
-// a database. What Bilal ticks or redacts on camera is what the teaching team
+// a database. What Ben ticks or redacts on camera is what the teaching team
 // then sees. Nothing is saved: a reload starts over.
 
 import {
@@ -89,7 +89,7 @@ function otherTeams(): Pick<RawStore, "chats" | "milestones"> {
       exchange("e2", "epsilon", "ne", "2027-02-08", "Interview: two freelance designers", "Turn my notes from two designer interviews into findings.", "Both worry about style imitation; both would pay for indemnity. Neither reads the terms."),
       exchange("e3", "epsilon", "tf", "2027-02-18", "Indemnity as a product", "Could Canva sell IP indemnity as a premium feature?", "Yes, as some image-model providers do for enterprise customers. The risk is pricing a liability you can't yet size."),
       exchange("e4", "epsilon", "rk", "2027-02-23", "Red-team prep", "What will the red team attack in our claim?", "That indemnity is a cost, not a product, and that small customers won't value it."),
-      // Team Alpha: Mei and Sam's own chats, beside Bilal's.
+      // Team Alpha: Megan and Sam's own chats, beside Ben's.
       exchange("cm2", "alpha", "ml", "2027-02-16", "Coding the interview themes", "Code my interview notes from the support lead into themes for our dossier.", "Two themes: buyers want a cap on per-resolution bills, and they don't trust the vendor's own count of resolutions."),
       exchange("cs1", "alpha", "so", "2027-02-11", "Pricing calculator formulas", "Write the formulas for our pricing calculator: seats versus per-resolution.", "Revenue with seats is agents × seat price; with resolutions it's tickets × AI share × price per resolution. Show both side by side."),
       exchange("cs2", "alpha", "so", "2027-02-20", "Calculator edge cases", "What edge cases should our calculator handle?", "Zero AI share, a cap on monthly spend, and headcount falling by a third: the case the red team will try."),
@@ -120,14 +120,14 @@ function demoStore(): RawStore {
   return s;
 }
 
-// --------------------------------------------- Bilal's claude.ai chats
+// --------------------------------------------- Ben's claude.ai chats
 
 const demoChats = () => parseClaudeExport(demoExportZip(), "demo.zip").conversations;
 
 /** What Collage Capture finds on its scan: four project chats, a chat that grew, and three that aren't group work. */
 export function waitingConversations() {
   const want = new Set<string>([DEMO.zendesk, DEMO.fin, DEMO.redteam, DEMO.interview, DEMO.lisbon, DEMO.visa, DEMO.dissertation]);
-  // The Fin chat is the one Bilal types on camera, at 11:41 on the video's day.
+  // The Fin chat is the one Ben types on camera, at 11:41 on the video's day.
   const onCamera = ["2027-02-24T11:41:02.000Z", "2027-02-24T11:41:09.000Z"];
   return demoChats()
     .filter((c) => want.has(c.claude_conversation_id))
@@ -135,7 +135,7 @@ export function waitingConversations() {
     .map((c) => (c.claude_conversation_id === DEMO.redteam ? { ...c, messages: [...c.messages, ...ASIDE] } : c));
 }
 
-/** An aside in the red-team chat that Bilal redacts on camera: group work, with one message he'd rather keep to himself. */
+/** An aside in the red-team chat that Ben redacts on camera: group work, with one message to keep private. */
 const ASIDE = [
   {
     claude_message_id: "9d1e2f3a-4b5c-4d6e-8f70-000000000503",
@@ -151,7 +151,7 @@ const ASIDE = [
   },
 ];
 
-/** On Bilal's record before the video: the Zendesk chat's first two messages and the dossier chat, from an earlier scan. */
+/** On Ben's record before the video: the Zendesk chat's first two messages and the dossier chat, from an earlier scan. */
 function earlierRecord(): ImportedChat[] {
   const chats = demoChats();
   const zendesk = chats.find((c) => c.claude_conversation_id === DEMO.zendesk)!;
@@ -163,7 +163,7 @@ function earlierRecord(): ImportedChat[] {
 
 const store = demoStore();
 const student = createFixtureTraceData(FIXTURE_STUDENT, { store });
-/** A scan by Bilal's Collage Capture: what Collage records when the extension reports one. */
+/** A scan by Ben's Collage Capture: what Collage records when the extension reports one. */
 export function scanned(at: string) {
   store.lastScanAt.alpha = at;
 }

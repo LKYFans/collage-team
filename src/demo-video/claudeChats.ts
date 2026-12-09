@@ -1,4 +1,4 @@
-// What the demo video's chat tab shows: Bilal's team project in Claude, and the
+// What the demo video's chat tab shows: Ben's team project in Claude, and the
 // one chat he has on camera. It is the Fin chat from the demo export
 // (src/student/trace/testing/demoExport.ts), so the chat he types is the one
 // Collage Capture then finds.

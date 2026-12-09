@@ -187,7 +187,7 @@ class DemoExtension {
       claudeProjectName: CHAT_PROJECT_NAME,
       scanRequestedAt: null,
       lastScanAt: this.lastScan.at,
-      // What's still waiting now: the chats Bilal has decided on are no longer counted.
+      // What's still waiting now: the chats Ben has decided on are no longer counted.
       lastScan: { counts: { ...this.lastScan.counts, waiting: this.waiting.size }, problem: null },
     };
   }
@@ -204,7 +204,7 @@ export const studentLink: CaptureLink = {
   unlink: async () => undefined,
 };
 
-/** Collage Capture's Collage side, for the teaching team: Bilal and Mei have linked it; Sam hasn't yet. */
+/** Collage Capture's Collage side, for the teaching team: Ben and Megan have linked it; Sam hasn't yet. */
 export const staffLink: CaptureLink = {
   accountId: async () => "auth-user-staff",
   statusOf: async (ids) =>

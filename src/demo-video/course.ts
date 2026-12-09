@@ -10,25 +10,25 @@ export const TEAM_SET_ID = "set-mg486";
 /** The student the video follows. */
 export const STUDENT_ID = "ba";
 export const STUDENT_ACCOUNT = "auth-user-ba";
-export const STUDENT_EMAIL = "bilal.a@example.ac.uk";
+export const STUDENT_EMAIL = "ben.a@example.ac.uk";
 
 /** Who grades Team Alpha on camera. */
 export const INSTRUCTOR_NAME = "Youngjin";
 
 export const PEOPLE = {
-  ba: { id: "ba", name: "Bilal A.", initials: "BA", tint: "#1f66a3" },
-  ml: { id: "ml", name: "Mei L.", initials: "ML", tint: "#0e7c57" },
+  ba: { id: "ba", name: "Ben A.", initials: "BA", tint: "#1f66a3" },
+  ml: { id: "ml", name: "Megan L.", initials: "ML", tint: "#0e7c57" },
   so: { id: "so", name: "Sam O.", initials: "SO", tint: "#b45309" },
-  jt: { id: "jt", name: "Jo T.", initials: "JT", tint: "#7c3aed" },
-  ps: { id: "ps", name: "Priya S.", initials: "PS", tint: "#be185d" },
+  jt: { id: "jt", name: "Jack T.", initials: "JT", tint: "#7c3aed" },
+  ps: { id: "ps", name: "Peter S.", initials: "PS", tint: "#be185d" },
   lm: { id: "lm", name: "Lucas M.", initials: "LM", tint: "#0f766e" },
-  hw: { id: "hw", name: "Hana W.", initials: "HW", tint: "#9a3412" },
-  km: { id: "km", name: "Kofi M.", initials: "KM", tint: "#1d4ed8" },
+  hw: { id: "hw", name: "Hannah W.", initials: "HW", tint: "#9a3412" },
+  km: { id: "km", name: "Kate M.", initials: "KM", tint: "#1d4ed8" },
   ab: { id: "ab", name: "Anna B.", initials: "AB", tint: "#4d7c0f" },
-  dp: { id: "dp", name: "Diego P.", initials: "DP", tint: "#a16207" },
+  dp: { id: "dp", name: "David P.", initials: "DP", tint: "#a16207" },
   cm: { id: "cm", name: "Chloe M.", initials: "CM", tint: "#6d28d9" },
-  oh: { id: "oh", name: "Omar H.", initials: "OH", tint: "#0369a1" },
-  rk: { id: "rk", name: "Ravi K.", initials: "RK", tint: "#b91c1c" },
+  oh: { id: "oh", name: "Oliver H.", initials: "OH", tint: "#0369a1" },
+  rk: { id: "rk", name: "Ryan K.", initials: "RK", tint: "#b91c1c" },
   ne: { id: "ne", name: "Nora E.", initials: "NE", tint: "#047857" },
   tf: { id: "tf", name: "Tom F.", initials: "TF", tint: "#7e22ce" },
 } satisfies Record<string, Person>;

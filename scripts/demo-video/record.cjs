@@ -44,7 +44,7 @@ async function main() {
   await d.demo("cursorShow", true);
   await d.wait(900);
 
-  await beat("chat", "Bilal works in the team's Claude project, as usual.");
+  await beat("chat", "Ben works in the team's Claude project, as usual.");
   await d.click($('[data-testid="claude-input"]'), { ms: 900 });
   await d.type("Compare Intercom Fin's per-resolution price with Zendesk's AI agent pricing for our claim.");
   await d.wait(350);
@@ -57,7 +57,7 @@ async function main() {
   await d.pointAt(popup.locator("#status"), { ms: 700 });
   await d.wait(2600);
 
-  await beat("scan", "Bilal can also scan now. Nothing is recorded yet: new chats wait for a decision.");
+  await beat("scan", "Ben can also scan now. Nothing is recorded yet: new chats wait for a decision.");
   await d.click(popup.locator("#scan"), { after: 300 });
   await page.locator(".dv-ext-badge").waitFor();
   await d.wait(900);
@@ -95,7 +95,7 @@ async function main() {
   await d.chapter(null);
   await d.wait(600);
 
-  await beat("chats", "Your chats: everything Bilal has added, newest first, with each upload marked.");
+  await beat("chats", "Your chats: everything Ben has added, newest first, with each upload marked.");
   await d.pointAt($("button.sv-ch-item").first(), { ms: 900 });
   await d.wait(1500);
   await d.pointAt($(".tu-marker").first(), { ms: 800 });
@@ -133,7 +133,7 @@ async function main() {
   await d.chapter(null);
   await d.wait(500);
 
-  await beat("redact-open", "A message in a recorded chat that Bilal would rather keep private…");
+  await beat("redact-open", "A message in a recorded chat that Ben would rather keep private…");
   const redteamRow = $("button.sv-pg-row", { hasText: "Red-team plan for our artifact" });
   await d.click(redteamRow, { ms: 900, after: 900, at: [0.3, 0.5] });
   await d.click($(".sv-pg-detail").getByRole("button", { name: "Redact a message" }), { ms: 800, after: 1500 });
@@ -176,9 +176,9 @@ async function main() {
   await beat("f-chats", "Every chat the team chose to keep, filterable by student.");
   await d.pointAt($(".fp-filter"), { ms: 800 });
   await d.wait(1600);
-  await d.click($(".fp-pill", { hasText: /^Bilal/ }), { ms: 700, after: 900 });
+  await d.click($(".fp-pill", { hasText: /^Ben/ }), { ms: 700, after: 900 });
   await d.click(role("button", { name: /Red-team plan for our artifact/ }), { ms: 800, after: 1300 });
-  await beat("f-redacted", "Bilal's redaction shows only as a marker.");
+  await beat("f-redacted", "Ben's redaction shows only as a marker.");
   await d.spot($(".tu-msg.redacted").last());
   await d.pointAt($(".tu-msg.redacted").last(), { ms: 700, at: [0.2, 0.5] });
   await d.wait(3200);
@@ -263,7 +263,7 @@ async function main() {
   const audit = page.getByLabel("AI audit flags: notes");
   await d.scrollTo(audit, { ms: 1100 });
   await d.click(audit, { ms: 800, after: 200 });
-  await d.type("Agent flagged one quote with no source in the dossier; Mei showed it was from her interview notes. No action.", 22);
+  await d.type("Agent flagged one quote with no source in the dossier; Megan showed it came from the team's interview notes. No action.", 22);
   await d.wait(2200);
 
   await beat("pj-done", "Mark done, and the team's score updates for the whole panel.");
