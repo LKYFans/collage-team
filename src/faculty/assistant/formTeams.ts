@@ -51,7 +51,10 @@ export interface BalanceRule {
 
 export interface FormSpec {
   teamSize: number;
-  /** Odd teams one smaller, one larger, or whichever mixes better (the default). */
+  /**
+   * Odd teams one smaller, one larger, or whichever mixes better (the default).
+   * Never down to a team of one: pairs asked "smaller" get a three instead.
+   */
   leftovers?: "smaller" | "larger" | "either";
   /** This many teams, as even as the class divides. Overrides teamSize. */
   teamCount?: number | null;
@@ -339,6 +342,12 @@ function polish(p: Prepared, start: Arrangement): Arrangement {
 
 const STARTS = 3;
 
+/** A team of one is not a team: no leftover layout makes one. */
+export const MIN_TEAM_SIZE = 2;
+
+/** Can the odd teams go one smaller than `size` and still be teams? Not for pairs. */
+export const canGoSmaller = (size: number) => size - 1 >= MIN_TEAM_SIZE;
+
 /**
  * The ways `n` can be split into teams of about `size`: one fewer team or one
  * more when it does not divide, sizes as even as possible either way.
@@ -351,11 +360,17 @@ export function sizeLayouts(
   if (n <= 0) return [[]];
   const s = Math.max(1, size);
   // More teams makes the odd ones smaller; fewer makes them larger.
-  const want =
-    leftovers === "smaller" ? [Math.ceil(n / s)]
-    : leftovers === "larger" ? [Math.max(1, Math.floor(n / s))]
-    : [Math.floor(n / s), Math.ceil(n / s)];
-  return [...new Set(want)].filter((k) => k >= 1).map((k) => evenSplit(n, k));
+  const fewer = Math.max(1, Math.floor(n / s));
+  const more = Math.ceil(n / s);
+  const want = leftovers === "smaller" ? [more] : leftovers === "larger" ? [fewer] : [fewer, more];
+  const layouts = [...new Set(want)].map((k) => evenSplit(n, k));
+  // Pairs from an odd class, one smaller, leave a student on their own — asked
+  // for ("smaller", even a stale one from the model) or chosen by "either",
+  // which would take it whenever a three was harder to mix, and a lone student
+  // never clashes with anyone. Fewer teams instead: the odd student makes a
+  // three. Only a class of one, or teams of one asked for outright, has ones.
+  const teams = layouts.filter((sizes) => Math.min(...sizes) >= MIN_TEAM_SIZE);
+  return teams.length ? teams : [evenSplit(n, fewer)];
 }
 
 /** `n` into `k` teams as even as it goes, the larger ones first. */

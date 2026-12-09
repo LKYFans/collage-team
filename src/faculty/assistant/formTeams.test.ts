@@ -6,7 +6,7 @@
 // as even as the class divides, and the same inputs give the same teams.
 
 import { describe, expect, it } from "vitest";
-import { formTeams, layoutsFor, sizeLayouts, sizesText, teamSizes, type Person } from "./formTeams";
+import { canGoSmaller, formTeams, layoutsFor, sizeLayouts, sizesText, teamSizes, type Person } from "./formTeams";
 
 /** A deterministic made-up class: n students, current teams of 4 in order. */
 function klass(n: number, seed = 3) {
@@ -332,5 +332,26 @@ describe("team sizes are the instructor's", () => {
     expect(pairs.teams.map((t) => t.members.length).sort()).toEqual([2, 2, 2, 3]);
     const threes = formTeams({ people, currentTeam: new Map(), spec: { teamSize: 3, avoidCurrent: false, avoidColumns: [], balance: [] } });
     expect(threes.teams.map((t) => t.members.length)).toEqual([3, 3, 3]);
+  });
+
+  // Seen filming the demo: pairs from an odd class offered "Some of 1".
+  it("never makes a team of one — pairs from an odd class get a three, however the leftovers are asked", () => {
+    expect(canGoSmaller(2)).toBe(false);
+    expect(canGoSmaller(3)).toBe(true);
+    for (const leftovers of ["smaller", "larger", "either"] as const) {
+      expect(sizeLayouts(9, 2, leftovers)).toEqual([[3, 2, 2, 2]]);
+    }
+    expect(sizeLayouts(3, 2, "smaller")).toEqual([[3]]);
+    expect(sizeLayouts(1, 2, "smaller")).toEqual([[1]]);
+
+    // "Best fit" took 2-2-1 whenever a three broke a rule, since a student on
+    // their own clashes with nobody. Any three here holds two current teammates.
+    const people: Person[] = ["a", "b", "c", "d", "e"].map((id) => ({ id, values: {} }));
+    const currentTeam = new Map([["a", "t1"], ["b", "t1"], ["c", "t1"], ["d", "t2"], ["e", "t2"]]);
+    for (const leftovers of ["smaller", "larger", "either"] as const) {
+      const r = formTeams({ people, currentTeam, spec: { teamSize: 2, leftovers, avoidCurrent: true, avoidColumns: [], balance: [] } });
+      expect(r.teams.map((t) => t.members.length)).toEqual([3, 2]);
+      expect(r.checks[0].text).toBe("Sizes: 1 team of 3 and 1 of 2.");
+    }
   });
 });

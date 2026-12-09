@@ -147,6 +147,21 @@ describe("planForm", () => {
     expect(p.result?.conflicts).toEqual([]);
   });
 
+  it("leaves nobody on a team of their own when the model asks pairs to go smaller", () => {
+    const odd = roster.slice(0, 7);
+    const p = planForm(
+      proposal({ teamSize: 2, leftovers: "smaller", balance: [], nameColumns: [], emailColumn: null }),
+      null,
+      odd,
+      [team("tA", "Team 1", 0, odd.slice(0, 4)), team("tB", "Team 2", 1, odd.slice(4))],
+      1,
+      true,
+    );
+    expect(p.problems).toEqual([]);
+    expect(p.result?.teams.map((t) => t.members.length)).toEqual([3, 2, 2]);
+    expect(p.proposal.moves).toHaveLength(7);
+  });
+
   it("says who the file and the roster disagree about", () => {
     const short = parseTable(["Name,Email,Gender", ...roster.slice(0, 7).map((s) => `${s.name},${s.email},F`), "Someone Else,se@x.edu,M"].join("\n"), "f");
     const p = planForm(proposal(), short, roster, teams, 1);
