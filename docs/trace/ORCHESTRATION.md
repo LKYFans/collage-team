@@ -53,9 +53,8 @@ collage-team that connects to a hosted database.
     reaches no database. `/` showing "Connect your database" is expected.
   - Node 22.x (as in CI), functions in `lhr1`. Branch and deployment URLs need
     a Vercel login; the URL above is public.
-  - **Waiting on the user (Vercel dashboard):** set Production → Branch
-    Tracking to `trace-dev`. Until then the public URL stays on `1f9d45b`, and
-    later `trace-dev` pushes become login-protected previews.
+  - Production branch is `trace-dev` (set by the user, 9 Dec), so every push
+    to `trace-dev` updates the public URL.
   - Connecting it to collage-team-dev is a separate decision for the user: it
     would put that project's keys in Vercel.
 
