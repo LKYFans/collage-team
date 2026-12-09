@@ -5,18 +5,59 @@ The video (`collage-demo.mp4`, 4:43, 1920×1080, silent) is made by `record.cjs`
 
 ## How to read it
 
-- Start each line at its time. Each beat has enough room at about 150 words a
-  minute, a calm presenting pace. Four lines leave under half a second to spare:
-  1:18, 1:29, 2:35 and 3:28. Read those a little briskly, or let them run
-  a beat into the next scene. The next scene opens on a card or a slow move, so
-  a short overlap won't show.
-- The captions on screen are shorter versions of the same lines. You can read
-  the full line under them.
+- Start each paragraph when the video reaches the time in front of it, and
+  read at a calm presenting pace, about 150 words a minute. Every paragraph
+  fits before the next one starts, with a second or more to spare. If you
+  finish early, wait for the next time.
+- The captions on screen are shorter versions of the same lines.
 - Ben is the student throughout, on Team Alpha with Megan and Sam. The script
   uses names, not pronouns. Youngjin teaches MG486 and grades on Demo Day.
-- The times come from the take filmed with the latest change to this file. If
-  you re-film, the beats may move by a second or so. `record.cjs` writes
-  `marks.json` alongside the video with the start of every beat.
+
+## Script
+
+**0:00** Collage turns a team's work with AI into a record that students and teachers can both use.
+
+### 1 · Students: chats are logged as they work
+
+**0:08** First, students. Their chats are logged as they work. Ben is working in the team's Claude project, comparing Intercom's and Zendesk's AI pricing for the team's claim. Collage Capture, a small browser extension, checks for new chats every few hours. Ben can also scan right away. Nothing goes on the record yet: new chats wait for a decision.
+
+**0:35** One click opens Collage, to review what was found. Collage suggests which chats look like group work. Anything that looks personal, like this visa letter, starts unticked. A chat already on the record comes back with just its new messages. Ben saves. Ticked chats go on the record. Unticked chats are never stored.
+
+### 2 · Students: every chat, on one timeline
+
+**1:01** Second: every chat, on one timeline. Your chats lists everything Ben has added, with each upload marked. Progress puts the team's chats, sources and milestones on one timeline, with deadlines still to come.
+
+**1:18** The assistant reads that timeline. Ask for a bibliography, and it builds one from every source on the record, in APA or Harvard, ready to copy. Ask what's weak, and it shows where the argument is thin: too little of the team's own evidence, and work that rests on no source. Each point links straight to the entry it's about.
+
+### 3 · Students decide what stays on the record
+
+**1:44** Third: students decide what stays on the record. Say there's a message in a recorded chat that Ben would rather keep private. It can be redacted. That can't be undone, and the teaching team will see that a message was there, but never what it said.
+
+**2:06** Or say Ben ticked a whole chat by mistake in an earlier scan, like this cover letter. Ben can delete it. The chat leaves the record for good, the teaching team never sees it, and Collage Capture won't record it again unless Ben adds it back. And any chat left unticked never reached Collage at all.
+
+### 4 · Faculty: teachers see what teams chose to share
+
+**2:30** Now, the teaching team. Youngjin, who teaches MG486, sees every team at a glance: milestones, chats, sources, and who has gone quiet. Here's Team Alpha's timeline.
+
+**2:47** Its Chats tab holds every chat the team kept, filterable by student. Ben's cover letter isn't there at all. And the redacted message shows up only as a marker.
+
+**3:04** Any chat can be exported. From here, Youngjin can go over the team's chats with an AI agent, to analyse their teamwork, how the work was divided, and how they used AI: where it helped, and where it stood in for their own thinking.
+
+### 5 · Faculty: Demo Day grading
+
+**3:23** Finally, the new Projects tab, on Demo Day. Projects holds each presentation day or project fair, graded team by team against a rubric. Every team has three judges, and their progress updates live as they grade.
+
+**3:39** While Team Alpha presents, Youngjin scores them against the MG486 panel rubric: a level for each criterion, and a line on why. Everything saves as it's typed.
+
+**3:56** Then the requirements, met or not. A missed requirement can cap a score, like a made-up citation capping grounding at a Pass. Judges-only notes stay with the teaching team, like what an AI audit flagged, and how the team answered it.
+
+**4:16** Mark done, and the team's score updates for the whole panel. When every team is graded, one step releases the results to students. Judges-only notes stay private.
+
+### Close
+
+**4:34** Collage. Students keep an honest record of how they work with AI, and teachers see the process, not just the product.
+
+Ends at 4:43.
 
 ## What chapter 3 shows
 
@@ -35,7 +76,12 @@ In the video Ben deletes "Cover letter for a summer internship", a personal
 chat ticked by mistake in an earlier scan. In chapter 4, Ben's list on the
 teaching team's Chats tab no longer has it.
 
-## Script
+## Beat by beat
+
+The same lines, split at every change on screen, for re-filming or close
+timing. The times come from the take filmed with the latest change to this
+file; if you re-film, beats may move by a second or so. `record.cjs` writes
+`marks.json` alongside the video with the start of every beat.
 
 | Time | On screen | Read |
 | :--- | :--- | :--- |
@@ -62,8 +108,8 @@ teaching team's Chats tab no longer has it.
 | 2:30 | Card: 4 · Faculty — Teachers see what teams chose to share | Now, the teaching team. |
 | 2:35 | Faculty Progress: five team cards | Youngjin, who teaches MG486, sees every team at a glance: milestones, chats, sources, and who has gone quiet. |
 | 2:42 | Team Alpha's timeline | Here's Team Alpha's timeline. |
-| 2:47 | Chats tab: Collage Capture status, Everyone / Ben / Sam / Megan filter; Ben's list has no cover letter | Chats holds every chat the team kept, filterable by student. Ben's cover letter isn't there, and nothing shows it was. |
-| 2:56 | Ben's Red-team plan chat, the redaction highlighted | Ben's redaction shows up only as a marker. |
+| 2:47 | Chats tab: Collage Capture status, Everyone / Ben / Sam / Megan filter; Ben's list has no cover letter | Its Chats tab holds every chat the team kept, filterable by student. Ben's cover letter isn't there at all. |
+| 2:56 | Ben's Red-team plan chat, the redaction highlighted | And the redacted message shows up only as a marker. |
 | 3:04 | Export | Any chat can be exported. |
 | 3:07 | Callout: Then, with your own AI agent — teamwork, work distribution, use of AI | From here, Youngjin can go over the team's chats with an AI agent, to analyse their teamwork, how the work was divided, and how they used AI: where it helped, and where it stood in for their own thinking. |
 | 3:23 | Card: 5 · Faculty — Demo Day grading, Wednesday 24 March | Finally, the new Projects tab, on Demo Day. |
@@ -75,5 +121,3 @@ teaching team's Chats tab no longer has it.
 | 4:16 | Mark done, back to teams: Team Alpha's score moves to 78% | Mark done, and the team's score updates for the whole panel. |
 | 4:25 | Release results dialog, then Cancel | When every team is graded, one step releases the results to students. Judges-only notes stay private. |
 | 4:34 | Closing card | Collage. Students keep an honest record of how they work with AI, and teachers see the process, not just the product. |
-
-Ends at 4:43.
