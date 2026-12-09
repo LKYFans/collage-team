@@ -319,7 +319,7 @@ begin
   perform pg_temp.refused(s1, format('select decide_progress_chat(%L, false)', inc),
     'an included chat can''t be excluded afterwards', 'already on your record');
   perform pg_temp.refused(null, format('delete from progress_chats where id = %L', inc),
-    'nobody deletes an included chat, the service role included', 'stays on the record');
+    'nobody deletes an included chat directly, the service role included (its author can, through 0069)', 'stays on the record');
   perform pg_temp.refused(null, format('update progress_chats set decision = %L where id = %L', 'undecided', inc),
     'nor takes it back off the record', 'stays on the record');
   perform pg_temp.refused(null, format('update progress_chats set student_id = %L where id = %L',

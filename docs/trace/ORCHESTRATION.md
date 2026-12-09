@@ -159,6 +159,11 @@ engine/  the progress engine, export parser, re-upload diff, capture guard
     reasoning: students are likelier to say yes to capture if teammates can't
     read every message. A "share with my team" choice for one chat can come
     later as an opt-in, not a default. The contract and A5 enforce it.
+    **Only the author deletes, too** (decided by the user, 9 Dec): a student can
+    take a chat of their own off the record again. It goes with everything
+    captured for it and leaves no marker, so the teaching team reads what the
+    team chose to keep; its claude.ai id is remembered as a no, as if it had
+    been left unticked. Redaction stays for keeping one message back.
 
 ## 5. Merge flow
 
@@ -206,6 +211,21 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **`deleteChat`, a student deletes a chat of their own** (9 Dec, decided by
+  the user; rule 13). `TraceData` (and `StudentTraceReads`) gain
+  `deleteChat(chatId)`: irreversible; afterwards no view lists, opens or links
+  to the chat, its words are gone, and its claude.ai id is remembered as a no
+  (`CaptureState.excluded`), so later captures leave it out unless the student
+  ticks it again, when it comes back as a new chat. Only an included chat of
+  the student's own: anything else is a `TraceAccessError`, a second delete
+  included. Contract: two rules (gone for everyone, links and course counts
+  included; only its author, only once it's on the record) and one capture
+  rule (remembered as a no, and ticking again records it afresh). Database:
+  migration `0069_progress_delete_chat.sql` (`delete_progress_chat(cid)`, and
+  `guard_progress_chat` lets exactly that chat go), checked by
+  `supabase/tests/0069_delete_chat_rules.sql` (A5). Not on collage-team-dev
+  until it merges and the user says so. Screens: "Delete chat" on Your chats,
+  with a confirmation.
 - **`StudentRecord` and `CoursePlanning`, the write sides for the rest of the
   record** (`src/trace/record.ts`, 9 Dec, session `session_0152W7h5MA24R1xaJiQdpj9C`
   on `trace-dev`). Until now nothing in the app could add a source, own
@@ -234,7 +254,8 @@ Each change to `types.ts`, `data.ts` or the contract suite, newest first.
   9 Dec). New and separate: `types.ts`, `data.ts`, `StudentCapture` and the
   contract suites are unchanged. `accountId()`, `statusOf(studentIds)` (own, or
   a course's staff for its students; counts only), `newLinkCode()`,
-  `requestScan(studentId)` ("Scan now"; the student or the course's staff) and
+  `requestScan(studentId)` ("Scan now"; the student only since 0072, 9 Dec: the
+  teaching team can't scan on a student's behalf, and its strip is read only) and
   `unlink()`; `getCaptureLink()` picks the fixture (never linked) or the
   database adapter (0068). `src/trace/captureBridge.ts` is collage-trace's
   bridge client: the page asks the extension in the same browser for its

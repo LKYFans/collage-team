@@ -155,14 +155,16 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     expect(after.conversations.find((c) => c.claude_conversation_id === leftOut.claude_conversation_id)?.decision).toBe("exclude");
   });
 
-  it("[A7-db] Scan now: the student's teaching team asks, the extension sees it and reports counts", async () => {
+  it("[A7-db] Scan now: only the student asks (not their teaching team), the extension sees it and reports counts", async () => {
     const token = await link();
     const poll = async () => ((await (await handlePoll(req("/api/capture/poll", token), rpc())).json()) as { scan_due: boolean }).scan_due;
     expect(await poll()).toBe(false);
 
-    expect((await staff2.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/can't ask/);
-    expect((await ml.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/can't ask/);
-    const asked = await staff1.rpc("capture_request_scan", { sid: BA });
+    for (const other of [staff1, staff2, ml]) {
+      expect((await other.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/only the student can ask/i);
+    }
+    expect(await poll()).toBe(false);
+    const asked = await ba.rpc("capture_request_scan", { sid: BA });
     expect(asked.error).toBeNull();
     expect(await poll()).toBe(true);
 
@@ -187,7 +189,7 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     const { data } = await ba.rpc("capture_status_of", { sids: [BA] });
     expect(data).toMatchObject([{ linked: false }]);
   });
-  it("[A7-db] the screens' CaptureLink: the student's code, status and unlink; staff read status and ask for a scan", async () => {
+  it("[A7-db] the screens' CaptureLink: the student's code, status and unlink; staff read status but can't ask for a scan", async () => {
     const mine = createSupabaseCaptureLink({ client: () => ba, studentId: BA });
     const { data: who } = await ba.auth.getUser();
     expect(await mine.accountId()).toBe(who.user!.id);
@@ -199,17 +201,18 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     const linked = await mine.statusOf([BA]);
     expect(linked).toMatchObject([{ studentId: BA, linked: true, extensionVersion: "0.1.0" }]);
 
-    // Staff on the course see it (counts only) and may ask for a scan; a teammate sees nothing and may not.
+    // Staff on the course see it (counts only) but can't ask for a scan (0072); a teammate sees nothing and can't either.
     const staff = createSupabaseCaptureLink({ client: () => staff1, studentId: null });
     expect((await staff.statusOf([BA, seedId("student", "ml")])).map((r) => r.studentId)).toEqual([BA]);
-    expect(await staff.requestScan(BA)).toMatch(/^\d{4}-/);
+    await expect(staff.requestScan(BA)).rejects.toThrow(/only the student can ask/i);
+    expect(await mine.requestScan(BA)).toMatch(/^\d{4}-/);
     const mate = createSupabaseCaptureLink({ client: () => ml, studentId: seedId("student", "ml") });
     expect(await mate.statusOf([BA])).toEqual([]);
-    await expect(mate.requestScan(BA)).rejects.toThrow(/can't ask for this scan/i);
+    await expect(mate.requestScan(BA)).rejects.toThrow(/only the student can ask/i);
     await expect(staff.newLinkCode()).rejects.toThrow(/only students link/i);
 
     await mine.unlink();
     expect((await mine.statusOf([BA]))[0].linked).toBe(false);
-    await expect(staff.requestScan(BA)).rejects.toThrow(/isn't linked/i);
+    await expect(mine.requestScan(BA)).rejects.toThrow(/isn't linked/i);
   });
 });

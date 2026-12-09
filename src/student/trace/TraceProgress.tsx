@@ -689,8 +689,9 @@ function EntryRow({
                           Open in claude.ai
                         </a>
                       )}
+                      {/* Both happen in the chat itself, where the student can see what they're taking back. */}
                       <button type="button" className="sv-pg-textbtn" onClick={() => onOpenChat(e.chatId)}>
-                        Redact a message
+                        Redact or delete
                       </button>
                     </>
                   )}

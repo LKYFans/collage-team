@@ -58,6 +58,26 @@ test("[S3] student redacts a message, warned that it can't be undone and what st
   await expectAccessible(page, "student chat after redaction");
 });
 
+test("[S7] student deletes a chat from the record, warned that it can't be undone and what staff will see", async ({ page }) => {
+  await page.goto("/trace-preview/student/chats?chat=c5");
+  const title = "Stress-testing the claim";
+  await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+  const j = journey(page, "S7 delete a chat", 3);
+  await j.act("ask to delete the chat", () => page.getByRole("button", { name: "Delete chat" }).click());
+  const confirm = page.getByRole("group", { name: "Confirm deleting this chat" });
+  await expect(confirm).toContainText("You can’t undo this.");
+  await expect(confirm).toContainText("Your teaching team won’t see it or that it was here");
+  await expectAccessible(page, "student delete-chat warning");
+  await j.act("confirm", () => confirm.getByRole("button", { name: "Delete chat", exact: true }).click());
+  await expect(page.getByRole("status")).toHaveText(`Deleted “${title}”. It’s off your record, and your teaching team won’t see it.`);
+  await expect(page.getByRole("navigation", { name: "Your chats, newest first" }).getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
+  await j.done();
+  // The next chat opens by a client navigation; let it finish before the page is checked.
+  await expect(page).not.toHaveURL(/[?&]chat=c5(&|$)/);
+  await expect(page).toHaveTitle(/\S/);
+  await expectAccessible(page, "student chats after deleting one");
+});
+
 test("[S4] student copies the reference list in Harvard", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const j = journey(page, "S4 Harvard list", 3);
@@ -90,25 +110,20 @@ test("[S5] student asks what's weak, then opens an entry the answer cites", asyn
   await expectAccessible(page, "student assistant");
 });
 
-test("[S6] student uploads a claude.ai export, reviews the suggestions and adds the group-work chats", async ({ page }) => {
+test("[S6] student uploads a claude.ai export and Collage adds the chats about the group project on its own", async ({ page }) => {
   // The preview starts with Bilal's export from a week earlier on his record.
   await page.goto("/trace-preview/student/import");
   await expect(page.getByRole("heading", { level: 1, name: "Add chats from claude.ai" })).toBeVisible();
-  const j = journey(page, "S6 add chats from an export", 3);
+  await expect(page.getByTestId("import-how")).toContainText("adds only the chats about your group project");
+  const j = journey(page, "S6 add chats from an export", 1);
   await j.act("choose the export file", () =>
     page.locator('input[type="file"]').setInputFiles({ name: DEMO_EXPORT_FILE_NAME, mimeType: "application/zip", buffer: Buffer.from(demoExportZip()) }),
   );
-  await expect(page.getByTestId("import-summary")).toHaveText(
-    "10 chats in this export: 5 new chats, 2 chats on your record with something new, 1 already on your record with nothing new, 1 that needs a look, 1 empty chat skipped.",
-  );
-  await j.act("say which Claude Project is the team's", () => page.getByLabel("Your team’s Claude Project").selectOption({ label: "MG486 Team Alpha: Zendesk" }));
-  await expect(page.getByRole("checkbox", { name: "Include “Intercom Fin vs Zendesk pricing”" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Include “Letter for my visa appointment”" })).not.toBeChecked();
-  await expect(page.getByText("claude.ai’s copy has no text Collage can read")).toBeVisible();
-  await expectAccessible(page, "student add chats (review)");
-  await j.act("save", () => page.getByRole("button", { name: "Save my choices" }).click());
-  await expect(page.getByTestId("import-result")).toContainText("Added 2 chats to your record. Added 2 new messages to 1 chat already on it.");
-  await expect(page.getByTestId("import-result")).toContainText("3 chats you left unticked stay off your record.");
+  const result = page.getByTestId("import-result");
+  await expect(result).toContainText("Added 2 chats about your group project to your record. Added 2 new messages to 1 chat already on it.");
+  await expect(result).toContainText("Left out 3 chats: 1 looks personal and 2 aren’t about the project. They never left your computer.");
+  await expect(result.getByRole("listitem")).toHaveText(["Intercom Fin vs Zendesk pricing", "Zendesk: seat vs resolution pricing", "Red-team plan for our artifact"]);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await j.done();
-  await expectAccessible(page, "student add chats (saved)");
+  await expectAccessible(page, "student add chats (added)");
 });

@@ -3,6 +3,7 @@
 //   runTraceDataContract("supabase", setupFn)   // in the adapter's own *.test.ts
 //
 // These are the accuracy and privacy rules of the Progress and Chats screens.
+// (Deleting a chat is here too: it is the one other change a student makes.)
 // The fixture adapter passes them (contract.test.ts). The Supabase adapter must
 // pass the same suite against a seeded local database before it merges into
 // trace-dev. Add a rule here, not in one adapter's tests, so every adapter is
@@ -224,6 +225,43 @@ export function runTraceDataContract(name: string, s: ContractSetup): void {
       const w = await s.world();
       await expect(w.teammate.redactMessage(s.redactable.chatId, s.redactable.messageId)).rejects.toBeInstanceOf(TraceAccessError);
       await expect(w.staff.redactMessage(s.redactable.chatId, s.redactable.messageId)).rejects.toBeInstanceOf(TraceAccessError);
+    });
+
+    it("deleting a chat takes it off the record for everyone: not listed, not opened, not linked, its words gone", async () => {
+      const w = await s.world();
+      const { chatId, text } = s.redactable;
+      const entryOf = (v: { entries: TimelineEntry[] }) => v.entries.find((e) => e.kind === "chat" && e.chatId === chatId);
+      const entryId = entryOf(await w.student.studentProgress())?.id;
+      expect(entryId, "the chat is on the timeline before it's deleted").toBeDefined();
+      const before = (await w.staff.staffCourseProgress(s.courseId)).teams.find((t) => t.team.id === s.teamId)!.counts.chats;
+
+      await w.student.deleteChat(chatId);
+
+      expect((await w.student.studentChats()).map((c) => c.id)).not.toContain(chatId);
+      expect(await w.student.studentChat(chatId)).toBeNull();
+      expect((await w.staff.staffTeamChats(s.teamId)).map((c) => c.id)).not.toContain(chatId);
+      expect(await w.staff.staffChat(s.teamId, chatId)).toBeNull();
+      for (const v of [await w.student.studentProgress(), await w.teammate.studentProgress(), await w.staff.staffTeamProgress(s.teamId)]) {
+        expect(entryOf(v)).toBeUndefined();
+        expect(v.entries.map((e) => e.id)).not.toContain(entryId);
+        for (const e of v.entries) expect(e.related, e.id).not.toContain(entryId);
+        expect(v.insights.map((i) => i.entryId)).not.toContain(entryId);
+      }
+      const after = (await w.staff.staffCourseProgress(s.courseId)).teams.find((t) => t.team.id === s.teamId)!.counts.chats;
+      expect(after).toBe(before - 1);
+      expect(JSON.stringify(await allViews(w, s))).not.toContain(text);
+      // It's gone, so there is nothing left to delete.
+      await expect(w.student.deleteChat(chatId)).rejects.toBeInstanceOf(TraceAccessError);
+    });
+
+    it("only a chat's author can delete it, and only once it's on the record", async () => {
+      const w = await s.world();
+      const { chatId } = s.redactable;
+      await expect(w.teammate.deleteChat(chatId)).rejects.toBeInstanceOf(TraceAccessError);
+      await expect(w.staff.deleteChat(chatId)).rejects.toBeInstanceOf(TraceAccessError);
+      expect(await w.student.studentChat(chatId)).not.toBeNull();
+      expect(await w.staff.staffChat(s.teamId, chatId)).not.toBeNull();
+      for (const id of s.hiddenChatIds) await expect(w.student.deleteChat(id)).rejects.toBeInstanceOf(TraceAccessError);
     });
 
     it("the teaching team sees every member's included chats, only in courses they teach", async () => {

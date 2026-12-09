@@ -3,8 +3,8 @@
 //   runStudentCaptureContract("supabase", setupFn)   // in the adapter's own *.test.ts
 //
 // These are the accuracy rules for putting chats on a student's record: only
-// what was ticked, append-only, nothing overwritten, exclusions remembered,
-// redaction kept. The fixture adapter passes them (src/trace/capture.test.ts);
+// what was ticked, append-only, nothing overwritten, exclusions remembered
+// (a deleted chat's too), redaction kept. The fixture adapter passes them (src/trace/capture.test.ts);
 // the Supabase adapter must pass the same suite against a local database
 // before it merges into trace-dev. Add a rule here, not in one adapter's tests.
 //
@@ -233,6 +233,27 @@ export function runStudentCaptureContract(name: string, s: CaptureSetup): void {
       const st = await w.capture.captureState();
       expect(st.excluded).not.toContain(a.claudeConversationId);
       expect(st.recorded.some((r) => r.claudeConversationId === a.claudeConversationId)).toBe(true);
+    });
+
+    it("a deleted chat leaves the record and is remembered as a no; ticking it again records it afresh", async () => {
+      const w = await s.world();
+      const secret = unique("Cover letter for the summer internship");
+      const a = testChat([secret, "Dear hiring manager"]);
+      const { chatId } = await one(w.capture, a);
+      await w.student.deleteChat(chatId!);
+
+      let st = await w.capture.captureState();
+      expect(st.recorded.some((r) => r.claudeConversationId === a.claudeConversationId)).toBe(false);
+      expect(st.excluded.filter((x) => x === a.claudeConversationId)).toHaveLength(1);
+      expect(await w.student.studentChat(chatId!)).toBeNull();
+      expect(await w.staff.staffChat(s.teamId, chatId!)).toBeNull();
+      expect((await w.staff.staffTeamChats(s.teamId)).map((c) => c.id)).not.toContain(chatId);
+
+      const back = await one(w.capture, a);
+      expect(back).toMatchObject({ outcome: "new", added: 2 });
+      st = await w.capture.captureState();
+      expect(st.excluded).not.toContain(a.claudeConversationId);
+      expect(texts(await w.student.studentChat(back.chatId!))).toEqual([secret, "Dear hiring manager"]);
     });
 
     it("a redacted message stays redacted when the chat is uploaded again", async () => {
