@@ -572,3 +572,40 @@
     overflow: visible;
   }
 }
+
+/* Collage Capture, per member, above a team's chat list (CaptureStatus). */
+.fp-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fv-scroll > .fp-capture {
+  margin-top: 16px;
+}
+.fp-capturehead {
+  font-size: var(--fv-xs);
+  font-weight: 600;
+  color: var(--fv-navy);
+}
+.fp-capturelist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fp-capturelist li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.fp-capturename {
+  font-weight: 600;
+  font-size: var(--fv-xs);
+}

@@ -9,6 +9,10 @@
 // id, so it stays unticked on the next upload. The record is append-only: a
 // chat already on it gets only its new messages, and text that reads
 // differently on claude.ai now never overwrites what was saved first.
+//
+// Collage Capture (a Chrome extension) is the other way in: it finds the chats
+// for the student, and they review them here in the same way. Saving tells the
+// extension which chats are decided, so they leave its waiting list.
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
@@ -16,14 +20,21 @@ import {
   ExportError,
   MAX_EXPORT_BYTES,
   TraceAccessError,
+  callExtension,
   formatDay,
   parseClaudeExport,
+  takeArrivedFromCapture,
+  type CaptureLink,
+  type CaptureSource,
   type CaptureState,
+  type ExtensionStatus,
   type ExportProject,
   type NormalizedConversation,
   type StudentCapture,
+  type WaitingChats,
 } from "@/trace";
 import { SIcon } from "../icons";
+import { CaptureCard, useCaptureExtension } from "./CaptureCard";
 import { plural } from "./format";
 import {
   grouped,
@@ -41,6 +52,8 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 type Phase = "pick" | "reading" | "review" | "saving" | "done";
 
 interface Parsed {
+  /** Where the chats came from: an export file, or Collage Capture's waiting list. */
+  via: Extract<CaptureSource, "export_upload" | "capture_extension">;
   fileName: string;
   byId: Map<string, NormalizedConversation>;
   projects: ExportProject[];
@@ -70,11 +83,17 @@ const nextFrame = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export function TraceImport({
   capture,
+  link,
+  studentId,
   sample,
   onOpenChats,
   onBack,
 }: {
   capture: StudentCapture;
+  /** Collage Capture's Collage side. Without it the screen offers the export file only. */
+  link?: CaptureLink;
+  /** The enrolment (roster id) the extension is linked to. */
+  studentId?: string;
   /** A demo export to try the screen with (preview routes only). */
   sample?: { fileName: string; bytes: () => Uint8Array };
   /** After saving: open the student's chats. */
@@ -90,7 +109,10 @@ export function TraceImport({
   const [fileError, setFileError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [capLoading, setCapLoading] = useState(false);
+  const [capError, setCapError] = useState<string | null>(null);
   const fileId = useId();
+  const cap = useCaptureExtension(link, studentId);
 
   const readRecord = useCallback(async (): Promise<CaptureState | null> => {
     try {
@@ -110,6 +132,7 @@ export function TraceImport({
   const onFile = async (file: File | undefined) => {
     if (!file || load.state !== "ready") return;
     setFileError(null);
+    setCapError(null);
     setSaveError(null);
     setResult(null);
     if (file.size > MAX_EXPORT_BYTES) {
@@ -122,7 +145,7 @@ export function TraceImport({
       const bytes = await bytesOf(file);
       const exp = parseClaudeExport(bytes, file.name);
       const byId = new Map(exp.conversations.map((c) => [c.claude_conversation_id, c]));
-      const next: Parsed = { fileName: file.name, byId, projects: exp.projects, warnings: exp.warnings };
+      const next: Parsed = { via: "export_upload", fileName: file.name, byId, projects: exp.projects, warnings: exp.warnings };
       setParsed(next);
       setTouched(new Set());
       setTeamProject(null);
@@ -136,6 +159,54 @@ export function TraceImport({
         sayError(e, "Collage couldn't read that file. Choose the .zip file claude.ai emailed you a link to, or the conversations.json inside it."),
       );
     }
+  };
+
+  /** The chats Collage Capture found, reviewed like an export's. */
+  const fromCapture = useCallback(async () => {
+    if (load.state !== "ready" || !cap.accountId) return;
+    setFileError(null);
+    setCapError(null);
+    setSaveError(null);
+    setResult(null);
+    setPhase("reading");
+    setCapLoading(true);
+    try {
+      const waiting = await callExtension<WaitingChats>({ type: "waiting", payload: { user_id: cap.accountId } }, 15_000);
+      const conversations = waiting.conversations.map((w) => w.conversation);
+      if (conversations.length === 0) {
+        setParsed(null);
+        setRows([]);
+        setPhase("pick");
+        setCapError("Collage Capture has no chats waiting for you. Press “Scan now” to look for new ones.");
+      } else {
+        const byId = new Map(conversations.map((c) => [c.claude_conversation_id, c]));
+        setParsed({ via: "capture_extension", fileName: "Collage Capture", byId, projects: waiting.projects, warnings: [] });
+        setTouched(new Set());
+        setTeamProject(waiting.claude_project_id);
+        setRows(await reviewExport(conversations, load.record, waiting.claude_project_id));
+        setPhase("review");
+      }
+    } catch (e) {
+      setParsed(null);
+      setRows([]);
+      setPhase("pick");
+      setCapError(sayError(e, "Collage Capture did not answer. Reload this page and try again."));
+    }
+    setCapLoading(false);
+  }, [load, cap.accountId]);
+
+  // Arriving from the extension's "Review" link: open its waiting chats straight away.
+  useEffect(() => {
+    if (load.state !== "ready" || !cap.checked) return;
+    if (takeArrivedFromCapture() && cap.mine && (cap.ext?.waitingCount ?? 0) > 0) void fromCapture();
+  }, [load.state, cap.checked, cap.mine, cap.ext, fromCapture]);
+
+  /** Tell the extension these chats are decided, so they leave its waiting list. */
+  const decided = async (ids: string[]) => {
+    if (!ids.length) return;
+    await callExtension<ExtensionStatus>({ type: "decided", payload: { ids } }, 5000)
+      .then((s) => cap.setExt(s))
+      .catch(() => undefined);
   };
 
   const changeProject = (id: string | null) => {
@@ -157,8 +228,10 @@ export function TraceImport({
     setSaveError(null);
     setResult(null);
     try {
-      const results = plan.include.length ? await capture.includeChats("export_upload", plan.include) : [];
+      const results = plan.include.length ? await capture.includeChats(parsed.via, plan.include) : [];
       if (plan.exclude.length) await capture.excludeChats(plan.exclude);
+      // Every chat the student saw is decided: ticked, left off, unchanged, or one Collage won't save.
+      if (parsed.via === "capture_extension") await decided(rows.map((r) => r.id));
       setResult(resultSummary(results, leftOff));
       // Done with this file: the next one is compared with the record as it is now.
       await readRecord();
@@ -223,15 +296,28 @@ export function TraceImport({
   }
 
   const busy = phase === "reading" || phase === "saving";
-  const decided = review.fresh.length + review.updates.length;
+  const toDecide = review.fresh.length + review.updates.length;
+  const fromExtension = parsed?.via === "capture_extension";
 
   return (
     <section className="sv-screen sv-im-screen" aria-label="Add chats from claude.ai" aria-busy={busy}>
       {head}
 
       <div className="sv-im-body">
+        {link && studentId && (
+          <CaptureCard
+            link={link}
+            studentId={studentId}
+            cap={cap}
+            busy={busy}
+            loading={capLoading}
+            error={capError}
+            onReview={() => void fromCapture()}
+          />
+        )}
+
         <section className="sv-im-card" aria-labelledby="tr-im-file">
-          <h2 id="tr-im-file">Your claude.ai export</h2>
+          <h2 id="tr-im-file">{link && studentId ? "Or: your claude.ai export" : "Your claude.ai export"}</h2>
           <ol className="sv-im-steps">
             <li>In claude.ai, open Settings, then Privacy, and choose Export data.</li>
             <li>claude.ai emails you a link. Download the .zip file.</li>
@@ -253,9 +339,9 @@ export function TraceImport({
             />
             <label htmlFor={fileId} className={"sv-btn primary" + (busy ? " disabled" : "")}>
               <SIcon name="upload" size={16} />
-              {parsed ? "Choose another file" : "Choose the export file"}
+              {parsed?.via === "export_upload" ? "Choose another file" : "Choose the export file"}
             </label>
-            {parsed && phase !== "reading" && <span className="sv-pg-scan">{parsed.fileName}</span>}
+            {parsed?.via === "export_upload" && phase !== "reading" && <span className="sv-pg-scan">{parsed.fileName}</span>}
             {sample && !parsed && (
               <button
                 type="button"
@@ -270,7 +356,7 @@ export function TraceImport({
           <p className="sv-pg-scan">
             The file is opened in this browser. Nothing leaves your computer until you save, and then only the chats you tick.
           </p>
-          {phase === "reading" && (
+          {phase === "reading" && !capLoading && (
             <p className="sv-im-status" role="status">
               Reading the export…
             </p>
@@ -294,7 +380,7 @@ export function TraceImport({
         {parsed && phase !== "reading" && phase !== "done" && (
           <>
             <p className="sv-im-summary" data-testid="import-summary">
-              {reviewSummary(review, parsed.byId.size)}
+              {reviewSummary(review, parsed.byId.size, fromExtension ? "waiting from Collage Capture" : "in this export")}
             </p>
 
             {parsed.projects.length > 0 && review.fresh.length > 0 && (
@@ -373,7 +459,7 @@ export function TraceImport({
               </section>
             )}
 
-            {decided > 0 ? (
+            {toDecide > 0 ? (
               <div className="sv-im-save">
                 <button type="button" className="sv-btn primary" disabled={busy} onClick={() => void save()}>
                   {phase === "saving" ? "Saving…" : "Save my choices"}
@@ -389,6 +475,23 @@ export function TraceImport({
                         .filter(Boolean)
                         .join(" · ")}
                 </span>
+              </div>
+            ) : fromExtension ? (
+              <div className="sv-im-save">
+                <button
+                  type="button"
+                  className="sv-btn outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void decided(rows.map((r) => r.id)).then(() => {
+                      setResult("Cleared Collage Capture’s list. Nothing was new to your record.");
+                      setPhase("done");
+                    })
+                  }
+                >
+                  Clear the list
+                </button>
+                <span className="sv-pg-scan">Nothing waiting is new to your record.</span>
               </div>
             ) : (
               <p className="sv-pg-empty">Nothing in this export is new to your record.</p>

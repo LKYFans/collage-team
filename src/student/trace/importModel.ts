@@ -145,7 +145,7 @@ export function savePlan(rows: ReviewRow[]): { include: ImportedChat[]; exclude:
 }
 
 /** One line on what is in the export, before anything is saved. */
-export function reviewSummary(review: Review, total: number): string {
+export function reviewSummary(review: Review, total: number, where = "in this export"): string {
   const parts = [
     review.fresh.length ? `${plural(review.fresh.length, "new chat")}` : null,
     review.updates.length ? `${plural(review.updates.length, "chat")} on your record with something new` : null,
@@ -153,7 +153,7 @@ export function reviewSummary(review: Review, total: number): string {
     review.needsLook.length ? `${review.needsLook.length} that ${review.needsLook.length === 1 ? "needs" : "need"} a look` : null,
     review.empty ? `${plural(review.empty, "empty chat")} skipped` : null,
   ].filter(Boolean);
-  return `${plural(total, "chat")} in this export${parts.length ? `: ${parts.join(", ")}` : ""}.`;
+  return `${plural(total, "chat")} ${where}${parts.length ? `: ${parts.join(", ")}` : ""}.`;
 }
 
 /** What saving did, in a sentence or two. */

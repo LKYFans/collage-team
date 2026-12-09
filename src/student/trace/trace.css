@@ -308,6 +308,13 @@
 .sv-im-file { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .sv-im-file:focus-visible + label { outline: 2px solid var(--navy-700); outline-offset: 2px; }
 .sv-im-status { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.sv-im-status { margin: 0; }
+/* Collage Capture's one-time link code: big enough to read across to the extension. */
+.sv-im-code {
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 22px; font-weight: var(--weight-bold);
+  letter-spacing: 0.12em; padding: 6px 12px; border-radius: var(--radius-md); background: var(--cream-300);
+  user-select: all;
+}
 .sv-im-summary {
   margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--cream-300);
   font-size: var(--text-sm); line-height: 1.55;
