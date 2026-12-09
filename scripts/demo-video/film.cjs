@@ -74,7 +74,28 @@ function assemble({ frames, started, ended }, out, workDir) {
 function director(page) {
   const demo = (fn, ...args) => page.evaluate(([fn, args]) => window.__demo[fn](...args), [fn, args]);
 
+  /** Smoothly scrolls `target` into view when the point the cursor will aim at is cut off by a scroller or the window. */
+  async function reveal(target, at) {
+    const hidden = await target.evaluate((el, at) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width * at[0];
+      const y = r.top + r.height * at[1];
+      const inside = (o) => y >= o.top && y <= o.bottom && x >= o.left && x <= o.right;
+      if (!inside({ top: 0, left: 0, bottom: innerHeight, right: innerWidth })) return true;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowY;
+        if ((o === "auto" || o === "scroll") && !inside(p.getBoundingClientRect())) return true;
+      }
+      return false;
+    }, at);
+    if (!hidden) return;
+    await target.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+    await page.waitForTimeout(800);
+  }
+
   async function pointAt(target, { ms = 650, at = [0.5, 0.5] } = {}) {
+    await target.waitFor({ state: "visible" });
+    await reveal(target, at);
     const box = await target.boundingBox();
     if (!box) throw new Error(`Nothing on screen to point at: ${target}`);
     const x = Math.round(box.x + box.width * at[0]);

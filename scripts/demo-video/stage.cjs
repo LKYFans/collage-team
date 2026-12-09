@@ -52,10 +52,7 @@ function extensionFiles() {
   };
 }
 
-/**
- * A browser on the stage, ready to film: { browser, context, page, cdp }.
- * `video` turns on the window size and scale the recording uses.
- */
+/** A browser on the stage, ready to film: { browser, context, page }. */
 async function openStage(baseUrl, { time = STUDENT_TIME } = {}) {
   const files = extensionFiles();
   const browser = await chromium.launch(process.env.DEMO_CHROMIUM ? { executablePath: process.env.DEMO_CHROMIUM } : {});
@@ -71,6 +68,8 @@ async function openStage(baseUrl, { time = STUDENT_TIME } = {}) {
     const file = files[name];
     return file ? route.fulfill({ status: 200, ...file }) : route.fulfill({ status: 404, body: "" });
   });
+  // The assistant's Copy button writes to the clipboard.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(baseUrl).origin });
   await context.clock.install({ time });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error("[page error]", e.message));

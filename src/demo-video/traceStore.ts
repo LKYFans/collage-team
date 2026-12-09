@@ -127,8 +127,29 @@ const demoChats = () => parseClaudeExport(demoExportZip(), "demo.zip").conversat
 /** What Collage Capture finds on its scan: four project chats, a chat that grew, and three that aren't group work. */
 export function waitingConversations() {
   const want = new Set<string>([DEMO.zendesk, DEMO.fin, DEMO.redteam, DEMO.interview, DEMO.lisbon, DEMO.visa, DEMO.dissertation]);
-  return demoChats().filter((c) => want.has(c.claude_conversation_id));
+  // The Fin chat is the one Bilal types on camera, at 11:41 on the video's day.
+  const onCamera = ["2027-02-24T11:41:02.000Z", "2027-02-24T11:41:09.000Z"];
+  return demoChats()
+    .filter((c) => want.has(c.claude_conversation_id))
+    .map((c) => (c.claude_conversation_id === DEMO.fin ? { ...c, messages: c.messages.map((m, i) => ({ ...m, created_at: onCamera[i] ?? m.created_at })) } : c))
+    .map((c) => (c.claude_conversation_id === DEMO.redteam ? { ...c, messages: [...c.messages, ...ASIDE] } : c));
 }
+
+/** An aside in the red-team chat that Bilal redacts on camera: group work, with one message he'd rather keep to himself. */
+const ASIDE = [
+  {
+    claude_message_id: "9d1e2f3a-4b5c-4d6e-8f70-000000000503",
+    sender: "human" as const,
+    created_at: "2027-02-21T18:36:00.000Z",
+    text: "Keep it short, I'm behind on this because of a family emergency at home this week.",
+  },
+  {
+    claude_message_id: "9d1e2f3a-4b5c-4d6e-8f70-000000000504",
+    sender: "assistant" as const,
+    created_at: "2027-02-21T18:36:30.000Z",
+    text: "Understood. Test the resolution rate first: every other number in the calculator depends on it.",
+  },
+];
 
 /** On Bilal's record before the video: the Zendesk chat's first two messages and the dossier chat, from an earlier scan. */
 function earlierRecord(): ImportedChat[] {
@@ -142,6 +163,10 @@ function earlierRecord(): ImportedChat[] {
 
 const store = demoStore();
 const student = createFixtureTraceData(FIXTURE_STUDENT, { store });
+/** A scan by Bilal's Collage Capture: what Collage records when the extension reports one. */
+export function scanned(at: string) {
+  store.lastScanAt.alpha = at;
+}
 const staff = createFixtureTraceData(FIXTURE_STAFF, { store });
 const capture = createFixtureCapture(FIXTURE_STUDENT, { store, now: "2027-02-17T11:00:00Z" });
 const ready = capture.includeChats("capture_extension", earlierRecord()).then(() => undefined);

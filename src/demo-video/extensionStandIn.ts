@@ -10,7 +10,7 @@
 
 import { CHAT_PROJECT_ID, CHAT_PROJECT_NAME } from "./claudeChats";
 import { STUDENT_ACCOUNT, STUDENT_EMAIL, STUDENT_ID } from "./course";
-import { waitingConversations } from "./traceStore";
+import { scanned, waitingConversations } from "./traceStore";
 import type { CaptureLink, CaptureLinkStatus, ExtensionStatus, NormalizedConversation, WaitingChats } from "@/trace";
 
 const CHANNEL = "collage-capture";
@@ -111,6 +111,7 @@ class DemoExtension {
       const found = new Date().toISOString();
       for (const c of waitingConversations()) this.waiting.set(c.claude_conversation_id, { conversation: c, found_at: found });
       this.lastScan = { at: found, trigger, counts: { chats_seen: 34, waiting: this.waiting.size }, problem: null };
+      scanned(found);
       this.nextScanAt = new Date(Date.parse(found) + 5 * HOUR).toISOString();
       this.scanning = false;
       this.emit();
@@ -186,7 +187,8 @@ class DemoExtension {
       claudeProjectName: CHAT_PROJECT_NAME,
       scanRequestedAt: null,
       lastScanAt: this.lastScan.at,
-      lastScan: { counts: this.lastScan.counts ?? {}, problem: null },
+      // What's still waiting now: the chats Bilal has decided on are no longer counted.
+      lastScan: { counts: { ...this.lastScan.counts, waiting: this.waiting.size }, problem: null },
     };
   }
 }
