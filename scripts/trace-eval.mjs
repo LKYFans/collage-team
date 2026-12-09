@@ -52,7 +52,7 @@ const CHECKS = [
   { id: "A6-export", area: "accuracy", label: "Claude export: parse, suggest, re-upload match the hand-checked exports", file: "src/trace/capture.golden.test.ts" },
   { id: "A7", area: "accuracy", label: "Collage Capture API: token, link codes, what a scan may record (included, or auto in the chosen project, never personal), capture guard", tag: "A7" },
   { id: "A7-ui", area: "accuracy", label: "Collage Capture on Add chats: link code, review what it found, only ticked chats recorded, the extension told what's decided", tag: "A7-ui" },
-  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now, unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_"] },
+  { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now, unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_", "0070_"] },
   { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
