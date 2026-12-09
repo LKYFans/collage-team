@@ -62,7 +62,7 @@ describe("[A7-ui] Collage Capture for the teaching team", () => {
     expect(link.statusOf).toHaveBeenCalledWith(["ba", "ml", "jo"]);
     const text = host.textContent ?? "";
     expect(text).toContain("Bilal A.");
-    expect(text).toContain("9 chats checked, 2 waiting to be added");
+    expect(text).toContain("9 chats checked, 2 new");
     expect(text).toContain("Maya L.Unlinked");
     expect(text).not.toContain("Jonas O.");
     expect(host.querySelectorAll("button")).toHaveLength(0);

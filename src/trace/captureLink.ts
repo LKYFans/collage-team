@@ -82,14 +82,14 @@ export function createFixtureCaptureLink(as: { role: "student" | "staff"; person
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** What a scan found, in a line: "12 chats checked, 2 waiting to be added". Counts only. */
+/** What a scan found, in a line: "12 chats checked, 2 new". Counts only. */
 export function scanSummary(counts: Record<string, number> | null | undefined): string {
   if (!counts) return "";
   const n = (k: string) => counts[k] ?? 0;
   return [
     count(n("chats_seen"), "chat") + " checked",
     n("auto_recorded") ? `${n("auto_recorded")} recorded on their own` : null,
-    n("waiting") ? `${n("waiting")} waiting to be added` : null,
+    n("waiting") ? `${n("waiting")} new` : null,
     n("held_personal") ? `${n("held_personal")} held back as possibly personal` : null,
     n("needs_check") ? `${n("needs_check")} ${n("needs_check") === 1 ? "needs" : "need"} a look` : null,
     n("errors") ? `${n("errors")} couldn’t be read` : null,

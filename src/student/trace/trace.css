@@ -375,3 +375,6 @@
   font-size: var(--text-sm); line-height: 1.55;
 }
 .sv-im-result p { margin: 0; flex: 1 1 320px; }
+.sv-im-added { list-style: none; margin: 0; padding: 0; flex: 1 1 260px; display: grid; gap: 4px; }
+.sv-im-added li { display: flex; align-items: center; gap: 6px; }
+.sv-im-added li svg { flex: none; }
