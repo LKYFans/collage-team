@@ -122,7 +122,8 @@ export function DemoStage() {
   const waiting = useWaiting();
 
   const studentGo = useCallback((screen: StudentScreen, chatId: string | null = null) => {
-    setStudent((s) => ({ screen, chatId, visit: s.visit + 1 }));
+    // Picking another chat inside Your chats keeps the screen, as the real app does (it only sets the chat).
+    setStudent((s) => ({ screen, chatId, visit: s.screen === "chats" && screen === "chats" && chatId ? s.visit : s.visit + 1 }));
   }, []);
 
   const facultyGo = useCallback((screen: FacultyScreen) => {
