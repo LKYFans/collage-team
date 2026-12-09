@@ -3,7 +3,7 @@
 //
 //   npm run eval:trace                      everything (unit + contract + journeys)
 //   npm run eval:trace -- --no-e2e          skip the Playwright journeys
-//   npm run eval:trace -- --no-db           skip the database checks (A1-db, A5)
+//   npm run eval:trace -- --no-db           skip the database checks (A1-db, A5, A6-db, A7-db, P1-db)
 //   npm run eval:trace -- --strict          a required check that doesn't exist yet fails
 //   npm run eval:trace -- --update-baseline accept today's results as the new floor
 //
@@ -53,6 +53,7 @@ const CHECKS = [
   { id: "A7", area: "accuracy", label: "Collage Capture API: token, link codes, what a scan may record (included, or auto in the chosen project, never personal), capture guard", tag: "A7" },
   { id: "A7-ui", area: "accuracy", label: "Collage Capture on Add chats: link code, review what it found, only ticked chats recorded, the extension told what's decided", tag: "A7-ui" },
   { id: "A7-db", area: "accuracy", label: "Collage Capture on a local database: token rules, Scan now, unlink, and the API end to end", tag: "A7-db", db: true, sql: ["0068_"] },
+  { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
   { id: "H1", area: "ux", label: "Preview harness loads demo data, accessible", tag: "H1", e2e: true },
@@ -115,7 +116,7 @@ const dbFull = dbRan && dbEnv !== null;
 // test files run one at a time; without one they stay parallel.
 run(
   "npx",
-  ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`, ...(dbEnv ? ["--no-file-parallelism"] : [])],
+  ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "src/projects/data.db.test.ts", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`, ...(dbEnv ? ["--no-file-parallelism"] : [])],
   dbEnv ?? {},
 );
 /** @type {{file: string, title: string, ok: boolean}[]} */
