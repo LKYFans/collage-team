@@ -1,6 +1,10 @@
 // Projects: everything worked out from the rows, with no reads or writes —
 // progress, a team's averages, what a grader has left, and the reasons they
 // gave before.
+//
+// Only scored categories — scales and measured ones — count toward a score.
+// A check (0067) is tallied, met or not, and a note is only words. A rubric
+// with a weight on any category is scored as a weighted percentage as well.
 
 import {
   MAX_SLOTS,
@@ -26,19 +30,21 @@ export function scoresOf(scores: ProjectScore[], teamId: string, slot: number): 
 }
 
 /**
- * Done once marked; started once there's a score, a reason or a measured
- * number (0062) on the sheet. A slot somebody opened and left with nothing on
+ * Done once marked; started once there's a score, a reason, a measured
+ * number (0062) or a check's verdict (0067) on the sheet. A slot somebody opened and left with nothing on
  * it — a score tapped and tapped back — is still empty: "in progress" has to
  * mean someone is grading, or a team nobody has graded looks covered.
  * `scores` are that slot's rows.
  */
 export function stateOf(
   grading: Pick<ProjectGrading, "done_at"> | undefined,
-  scores: (Pick<ProjectScore, "score" | "reason"> & Partial<Pick<ProjectScore, "value">>)[],
+  scores: (Pick<ProjectScore, "score" | "reason"> & Partial<Pick<ProjectScore, "value" | "met">>)[],
 ): GradingState {
   if (!grading) return "empty";
   if (grading.done_at) return "done";
-  return scores.some((s) => s.score !== null || s.reason.trim() !== "" || s.value != null) ? "started" : "empty";
+  return scores.some((s) => s.score !== null || s.reason.trim() !== "" || s.value != null || s.met != null)
+    ? "started"
+    : "empty";
 }
 
 /**
@@ -56,10 +62,22 @@ export function graderLabel(grading: Pick<ProjectGrading, "grader_name"> | undef
   return grading?.grader_name.trim() || `Grader ${slot}`;
 }
 
-export const outOf = (categories: unknown[]): number => POINTS_PER_CATEGORY * categories.length;
+type Kinded = Partial<Pick<ProjectCategory, "kind">>;
+
+/** Scored 1–5 and counted toward the total: a scale, or a measured category. A category with no kind is a scale. */
+export const isScored = (c: Kinded): boolean => c.kind === undefined || c.kind === "scale" || c.kind === "measured";
+
+/** Met or not met, with a reason when it isn't (0067). */
+export const isCheck = (c: Kinded): boolean => c.kind === "check";
+
+/** Free text only: nothing to give, nothing required (0067). */
+export const isNote = (c: Kinded): boolean => c.kind === "note";
+
+/** Five points for every scored category. Checks and notes aren't points. */
+export const outOf = (categories: Kinded[]): number => POINTS_PER_CATEGORY * categories.filter(isScored).length;
 
 /** A grader types a number in this category, as well as scoring it (0062). */
-export const isMeasured = (c: Partial<Pick<ProjectCategory, "kind">>): boolean => c.kind === "measured";
+export const isMeasured = (c: Kinded): boolean => c.kind === "measured";
 
 /** One category as a grader has it on screen. */
 export interface Draft {
@@ -67,59 +85,152 @@ export interface Draft {
   reason: string;
   /** A measured category's number; absent or null when there isn't one. */
   value?: number | null;
+  /** A check's verdict; absent or null until given. */
+  met?: boolean | null;
 }
 
 /**
  * Said why: a reason, or — in a measured category, where the number is the
  * point — the number. A run that never finished has no number, and its
- * reason says so. The database holds a grading to the same (0062).
+ * reason says so. The database holds a grading to the same (0062). A check
+ * that's met needs no reason; one that isn't does. A note needs nothing (0067).
  */
-export function explained(c: Partial<Pick<ProjectCategory, "kind">>, d: Pick<Draft, "reason" | "value">): boolean {
+export function explained(c: Kinded, d: Pick<Draft, "reason" | "value" | "met">): boolean {
+  if (isNote(c)) return true;
+  if (isCheck(c)) return d.met === true || Boolean(d.reason.trim());
   return Boolean(d.reason.trim()) || (isMeasured(c) && d.value != null);
+}
+
+type Capping = Pick<ProjectCategory, "id"> &
+  Partial<Pick<ProjectCategory, "name" | "kind" | "caps_category" | "cap_score">>;
+
+export interface Cap {
+  /** The highest score allowed. */
+  max: number;
+  /** The check that isn't met. */
+  by: string;
+  /** Its name. */
+  name: string;
+}
+
+/**
+ * The cap on a scored category while a check that caps it isn't met — the
+ * lowest, if more than one — or null. "One fabricated citation caps
+ * grounding at Pass" (0067).
+ */
+export function capOn(
+  categories: Capping[],
+  drafts: ReadonlyMap<string, Pick<Draft, "met">>,
+  categoryId: string,
+): Cap | null {
+  let cap: Cap | null = null;
+  for (const c of categories) {
+    if (!isCheck(c) || c.caps_category !== categoryId || c.cap_score == null) continue;
+    if (drafts.get(c.id)?.met !== false) continue;
+    if (!cap || c.cap_score < cap.max) cap = { max: c.cap_score, by: c.id, name: c.name ?? "" };
+  }
+  return cap;
 }
 
 export interface Left {
   /** No grader's name yet. */
   name: boolean;
-  /** Category ids with no score. */
+  /** Category ids with no score — or, for a check, no verdict. */
   unscored: string[];
-  /** Category ids with a score but nothing said about why (no reason, and no number where it's measured). */
+  /** Category ids with a score but nothing said about why (no reason, and no number where it's measured); a check not met, with no reason. */
   unexplained: string[];
+  /** Category ids scored above a cap that applies (0067). */
+  overCap: string[];
 }
 
-/** What stands between a grading and marking it done. */
-export function whatsLeft(
-  categories: (Pick<ProjectCategory, "id"> & Partial<Pick<ProjectCategory, "kind">>)[],
-  drafts: ReadonlyMap<string, Draft>,
-  graderName: string,
-): Left {
+/** What stands between a grading and marking it done. A note never does. */
+export function whatsLeft(categories: Capping[], drafts: ReadonlyMap<string, Draft>, graderName: string): Left {
   const unscored: string[] = [];
   const unexplained: string[] = [];
+  const overCap: string[] = [];
   for (const c of categories) {
+    if (isNote(c)) continue;
     const d = drafts.get(c.id);
-    if (!d || d.score === null) unscored.push(c.id);
-    else if (!explained(c, d)) unexplained.push(c.id);
+    if (isCheck(c) ? d?.met == null : !d || d.score === null) unscored.push(c.id);
+    else if (!explained(c, d as Draft)) unexplained.push(c.id);
+    const cap = isScored(c) && d?.score != null ? capOn(categories, drafts, c.id) : null;
+    if (cap && (d?.score as number) > cap.max) overCap.push(c.id);
   }
-  return { name: !graderName.trim(), unscored, unexplained };
+  return { name: !graderName.trim(), unscored, unexplained, overCap };
 }
 
 export const nothingLeft = (left: Left): boolean =>
-  !left.name && left.unscored.length === 0 && left.unexplained.length === 0;
+  !left.name && left.unscored.length === 0 && left.unexplained.length === 0 && left.overCap.length === 0;
+
+// ----------------------------------------------------------------- weights
+
+type Weighted = Pick<ProjectCategory, "id"> & Partial<Pick<ProjectCategory, "kind" | "weight">>;
+
+/**
+ * Each scored category's share of the score, in percent — or null when no
+ * category has a weight, and the score is simply points. A category left
+ * without a weight shares whatever the others leave of 100%.
+ */
+export function weightsOf(categories: Weighted[]): Map<string, number> | null {
+  const scored = categories.filter(isScored);
+  if (!scored.some((c) => c.weight != null)) return null;
+  const given = scored.reduce((n, c) => n + (c.weight ?? 0), 0);
+  const rest = scored.filter((c) => c.weight == null).length;
+  const each = rest ? Math.max(0, 100 - given) / rest : 0;
+  return new Map(scored.map((c) => [c.id, c.weight ?? each]));
+}
+
+/** What the weights add up to: 100 when they're as the syllabus has them. */
+export function weightTotal(categories: Weighted[]): number {
+  const w = weightsOf(categories);
+  return w ? Math.round([...w.values()].reduce((a, b) => a + b, 0) * 100) / 100 : 100;
+}
+
+/**
+ * A weighted percentage: each scored category's score as a share of its 5
+ * points, by its weight. A category nobody scored is left out and the rest
+ * scaled to fill; weights that don't add up to 100 are scaled the same way.
+ */
+export function weightedPercent(weights: Map<string, number>, scores: ReadonlyMap<string, number | null>): number | null {
+  let w = 0;
+  let got = 0;
+  for (const [id, weight] of weights) {
+    const s = scores.get(id);
+    if (s == null) continue;
+    w += weight;
+    got += (weight * s) / POINTS_PER_CATEGORY;
+  }
+  return w > 0 ? (got / w) * 100 : null;
+}
+
+/** 72%, 68.5% — at most one place. */
+export function fmtPercent(n: number | null): string {
+  return n === null ? "—" : `${Math.round(n * 10) / 10}%`;
+}
 
 /** The sum of the scores given. */
 export function total(scores: Pick<ProjectScore, "score">[]): number {
   return scores.reduce((n, s) => n + (s.score ?? 0), 0);
 }
 
+export interface CheckTally {
+  met: number;
+  notMet: number;
+}
+
 export interface TeamResult {
   /** Done gradings, which are the only ones counted. */
   graders: number;
-  /** Each category's average across them; null when none scored it. */
+  /** Each scored category's average across them; null when none scored it. */
   byCategory: Map<string, number | null>;
   /** Each measured category's number, averaged across them; null when none typed one. */
   byValue: Map<string, number | null>;
+  /** Each check's verdicts across them (0067). */
+  checks: Map<string, CheckTally>;
   /** The sum of those averages; null until a grading is done. */
   total: number | null;
+  /** The weighted percentage, when the rubric has weights; null otherwise, or until a grading is done. */
+  percent: number | null;
 }
 
 const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -131,9 +242,10 @@ const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a
  */
 export function teamResult(
   snap: {
-    categories: (Pick<ProjectCategory, "id"> & Partial<Pick<ProjectCategory, "kind">>)[];
+    categories: Weighted[];
     gradings: Pick<ProjectGrading, "team_id" | "slot" | "done_at">[];
-    scores: Pick<ProjectScore, "team_id" | "slot" | "category_id" | "score" | "value">[];
+    scores: (Pick<ProjectScore, "team_id" | "slot" | "category_id" | "score" | "value"> &
+      Partial<Pick<ProjectScore, "met">>)[];
   },
   teamId: string,
 ): TeamResult {
@@ -143,7 +255,17 @@ export function teamResult(
   const counted = theirs.filter((s) => s.score !== null);
   const byCategory = new Map<string, number | null>();
   const byValue = new Map<string, number | null>();
+  const checks = new Map<string, CheckTally>();
   for (const c of snap.categories) {
+    if (isCheck(c)) {
+      const mine = theirs.filter((s) => s.category_id === c.id);
+      checks.set(c.id, {
+        met: mine.filter((s) => s.met === true).length,
+        notMet: mine.filter((s) => s.met === false).length,
+      });
+      continue;
+    }
+    if (!isScored(c)) continue;
     byCategory.set(c.id, mean(counted.filter((s) => s.category_id === c.id).map((s) => s.score as number)));
     if (isMeasured(c)) {
       const values = theirs.filter((s) => s.category_id === c.id && s.value != null).map((s) => s.value as number);
@@ -151,7 +273,24 @@ export function teamResult(
     }
   }
   const avgs = [...byCategory.values()].filter((v): v is number => v !== null);
-  return { graders: done.length, byCategory, byValue, total: done.length ? avgs.reduce((a, b) => a + b, 0) : null };
+  const weights = weightsOf(snap.categories);
+  return {
+    graders: done.length,
+    byCategory,
+    byValue,
+    checks,
+    total: done.length ? avgs.reduce((a, b) => a + b, 0) : null,
+    percent: done.length && weights ? weightedPercent(weights, byCategory) : null,
+  };
+}
+
+/** "Met by 2 of 3" — how a check came out across the done gradings. */
+export function fmtTally(t: CheckTally | undefined): string {
+  const n = (t?.met ?? 0) + (t?.notMet ?? 0);
+  if (!t || n === 0) return "—";
+  if (t.notMet === 0) return n === 1 ? "Met" : `Met (all ${n})`;
+  if (t.met === 0) return n === 1 ? "Not met" : `Not met (all ${n})`;
+  return `Met by ${t.met} of ${n}`;
 }
 
 /** 17.5, 18, 3.33 — at most two places, none when they'd be zeros. */
@@ -261,20 +400,26 @@ export function progressOf(
  * The results as spreadsheet rows: one per team, each category averaged over
  * the done gradings — a measured one's number too, in a column of its own
  * beside its score — and every done grader's reasons so the numbers can be
- * explained later.
+ * explained later. A check (0067) gets a column saying how it came out; a
+ * note none, its words going in with the reasons. A weighted rubric has its
+ * percentage after the total.
  */
 export function resultsRows(
   snap: ProjectSnapshot,
   teams: { id: string; name: string; members: { name: string }[] }[],
 ): (string | number | null)[][] {
   const cats = snap.categories;
+  const weighted = weightsOf(cats) !== null;
+  const columns = (c: ProjectCategory): string[] =>
+    isMeasured(c) ? [c.name, measureHeading(c)] : isNote(c) ? [] : [c.name];
   const head = [
     "Team",
     "Members",
     "Graded by",
-    ...cats.flatMap((c) => (isMeasured(c) ? [c.name, measureHeading(c)] : [c.name])),
+    ...cats.flatMap(columns),
     "Total",
     "Out of",
+    ...(weighted ? ["Weighted %"] : []),
     "Reasons",
   ];
   const rows = teams.map((t) => {
@@ -284,10 +429,16 @@ export function resultsRows(
       .sort((a, b) => a.slot - b.slot);
     const reasons = done.map((g) => {
       const mine = scoresOf(snap.scores, t.id, g.slot);
-      const each = cats.map((c) => {
+      const each = cats.flatMap((c) => {
         const s = mine.find((x) => x.category_id === c.id);
+        const said = s?.reason.trim() || "—";
+        if (isNote(c)) return s?.reason.trim() ? [`${c.name}: ${s.reason.trim()}`] : [];
+        if (isCheck(c)) {
+          const verdict = s?.met === true ? "met" : s?.met === false ? "not met" : "—";
+          return [s?.reason.trim() ? `${c.name} ${verdict}: ${said}` : `${c.name} ${verdict}`];
+        }
         const measured = isMeasured(c) ? ` (${fmtMeasure(s?.value, c.unit)})` : "";
-        return `${c.name} ${s?.score ?? "—"}${measured}: ${s?.reason.trim() || "—"}`;
+        return [`${c.name} ${s?.score ?? "—"}${measured}: ${said}`];
       });
       return `${graderLabel(g, g.slot)} — ${each.join("; ")}`;
     });
@@ -297,12 +448,15 @@ export function resultsRows(
       t.name,
       t.members.map((m) => m.name).join("; "),
       done.map((g) => graderLabel(g, g.slot)).join("; "),
-      ...cats.flatMap((c) => {
+      ...cats.flatMap((c): (string | number | null)[] => {
+        if (isNote(c)) return [];
+        if (isCheck(c)) return [r.graders ? fmtTally(r.checks.get(c.id)) : null];
         const score = round(r.byCategory.get(c.id) ?? null);
         return isMeasured(c) ? [score, value(r.byValue.get(c.id))] : [score];
       }),
       round(r.total),
       outOf(cats),
+      ...(weighted ? [r.percent === null ? null : Math.round(r.percent * 10) / 10] : []),
       reasons.join(" | "),
     ];
   });
@@ -410,8 +564,12 @@ export function leaderboard(
 /** One category of a team's released results, as its students see it. */
 export interface ReleasedCategory {
   category: ProjectCategory;
-  /** The average score across the done graders; null when none scored it. */
+  /** The average score across the done graders; null when none scored it, and for a check or a note. */
   average: number | null;
+  /** A check's verdicts; null for anything else (0067). */
+  tally: CheckTally | null;
+  /** Its share of a weighted score, in percent; null when the score isn't weighted, or it isn't scored. */
+  weight: number | null;
   /** A measured category's number, averaged; null when there isn't one. */
   valueAverage: number | null;
   /** Each grader's score, number and reason, Grader 1 first. */
@@ -424,6 +582,8 @@ export interface ReleasedResult {
   /** The sum of the category averages; null until a grading is done. */
   total: number | null;
   outOf: number;
+  /** The weighted percentage, for a weighted rubric; null otherwise (0067). */
+  percent: number | null;
   categories: ReleasedCategory[];
 }
 
@@ -444,14 +604,20 @@ export function releasedResult(
     done_at: "done",
   }));
   const scores = released.scores.map((s) => ({ ...s, team_id: team, slot: s.grader }));
-  const r = teamResult({ categories, gradings, scores }, team);
+  // The database never sends a staff-only category; nor would this show one.
+  const shown = categories.filter((c) => !c.staff_only);
+  const r = teamResult({ categories: shown, gradings, scores }, team);
+  const weights = weightsOf(shown);
   return {
     graders: r.graders,
     total: r.total,
-    outOf: outOf(categories),
-    categories: categories.map((category) => ({
+    outOf: outOf(shown),
+    percent: r.percent,
+    categories: shown.map((category) => ({
       category,
       average: r.byCategory.get(category.id) ?? null,
+      tally: r.checks.get(category.id) ?? null,
+      weight: weights?.get(category.id) ?? null,
       valueAverage: r.byValue.get(category.id) ?? null,
       entries: released.scores
         .filter((s) => s.category_id === category.id)

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   boardPlaces,
+  capOn,
   earlierReasons,
   explained,
   fmt,
   fmtMeasure,
+  fmtTally,
+  outOf,
+  weightedPercent,
+  weightsOf,
   graderLabel,
   leaderboard,
   nothingLeft,
@@ -19,7 +24,7 @@ import {
   whatsLeft,
   type Draft,
 } from "./model";
-import { problemWith, defaultCategories } from "./defaults";
+import { problemWith, defaultCategories, panelCategories, TEMPLATES } from "./defaults";
 import type { ProjectCategory, ProjectGrading, ProjectScore, ProjectSnapshot } from "./types";
 
 const cat = (id: string, name: string, position = 0): ProjectCategory => ({
@@ -30,6 +35,11 @@ const cat = (id: string, name: string, position = 0): ProjectCategory => ({
   levels: ["1", "2", "3", "4", "5"],
   kind: "scale",
   unit: "",
+  guidance: "",
+  weight: null,
+  staff_only: false,
+  caps_category: null,
+  cap_score: null,
   created_at: "",
 });
 
@@ -59,6 +69,7 @@ const score = (
   score: value,
   reason,
   value: null,
+  met: null,
   updated_at: at,
 });
 
@@ -107,7 +118,7 @@ describe("what's left before done", () => {
 
   it("needs a name, a score and a reason in every category", () => {
     const left = whatsLeft(cats, drafts([["r", { score: 5, reason: "" }]]), "");
-    expect(left).toEqual({ name: true, unscored: ["t", "d"], unexplained: ["r"] });
+    expect(left).toEqual({ name: true, unscored: ["t", "d"], unexplained: ["r"], overCap: [] });
     expect(nothingLeft(left)).toBe(false);
   });
 
@@ -121,7 +132,7 @@ describe("what's left before done", () => {
       ]),
       "Will",
     );
-    expect(left).toEqual({ name: false, unscored: ["r"], unexplained: ["t"] });
+    expect(left).toEqual({ name: false, unscored: ["r"], unexplained: ["t"], overCap: [] });
   });
 
   it("is nothing once it's all there", () => {
@@ -352,7 +363,7 @@ describe("the editor's checks", () => {
     expect(problemWith("Fair", 0, cats)).toBe("Graders per team: 1 to 8");
     expect(problemWith("Fair", 2.5, cats)).toBe("Graders per team: 1 to 8");
     expect(problemWith("Fair", 2, [])).toBe("Add a category");
-    expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [], kind: "scale" as const, unit: "" }])).toBe("Category 5 needs a name");
+    expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [], kind: "scale" as const, unit: "", guidance: "", weight: null, staff_only: false, caps_category: null, cap_score: null }])).toBe("Category 5 needs a name");
     expect(problemWith("Fair", 2, cats)).toBeNull();
   });
 });
@@ -495,10 +506,10 @@ describe("a team's released results, as its students see them", () => {
   const run: ProjectCategory = { ...cat("run", "Run", 1), kind: "measured", unit: "seconds" };
   const cats = [cat("rob", "Robustness"), run];
   const scores = [
-    { grader: 2, category_id: "rob", score: 2, value: null, reason: "Wobbled" },
-    { grader: 1, category_id: "rob", score: 5, value: null, reason: "Held up" },
-    { grader: 1, category_id: "run", score: 5, value: 18.4, reason: "" },
-    { grader: 2, category_id: "run", score: 4, value: 18.9, reason: "Close call" },
+    { grader: 2, category_id: "rob", score: 2, value: null, met: null, reason: "Wobbled" },
+    { grader: 1, category_id: "rob", score: 5, value: null, met: null, reason: "Held up" },
+    { grader: 1, category_id: "run", score: 5, value: 18.4, met: null, reason: "" },
+    { grader: 2, category_id: "run", score: 4, value: 18.9, met: null, reason: "Close call" },
   ];
 
   it("averages each category over the graders and totals them, as the staff's team page does", () => {
@@ -536,5 +547,210 @@ describe("a team's released results, as its students see them", () => {
     const student = releasedResult(cats, { graders: 2, scores });
     expect(student.total).toBe(staff.total);
     expect(student.categories.map((c) => c.average)).toEqual(cats.map((c) => staff.byCategory.get(c.id)));
+  });
+});
+
+// --------------------------------------------------------- a panel (0067)
+
+describe("a panel's rubric", () => {
+  const g = { ...cat("g", "Grounding", 0), weight: 60 };
+  const d = { ...cat("d", "Design", 1), weight: 40 };
+  const cite: ProjectCategory = { ...cat("cite", "No fabricated citation", 2), kind: "check", caps_category: "g", cap_score: 2 };
+  const ev: ProjectCategory = { ...cat("ev", "Own evidence", 3), kind: "check" };
+  const qs: ProjectCategory = { ...cat("qs", "Questions asked", 4), kind: "note", staff_only: true };
+  const fb: ProjectCategory = { ...cat("fb", "Comments for the team", 5), kind: "note" };
+  const cats = [g, d, cite, ev, qs, fb];
+  const drafts = (entries: [string, Draft][]) => new Map<string, Draft>(entries);
+
+  it("counts only scored categories toward the points", () => {
+    expect(outOf(cats)).toBe(10);
+    expect(outOf([cite, qs])).toBe(0);
+  });
+
+  it("needs a verdict on each requirement, a reason when one isn't met, and nothing in a notes box", () => {
+    const left = whatsLeft(
+      cats,
+      drafts([
+        ["g", { score: 4, reason: "ok" }],
+        ["d", { score: 3, reason: "ok" }],
+        ["ev", { score: null, reason: "", met: true }],
+      ]),
+      "Will",
+    );
+    expect(left).toEqual({ name: false, unscored: ["cite"], unexplained: [], overCap: [] });
+
+    const notMet = whatsLeft(
+      cats,
+      drafts([
+        ["g", { score: 4, reason: "ok" }],
+        ["d", { score: 3, reason: "ok" }],
+        ["cite", { score: null, reason: "", met: false }],
+        ["ev", { score: null, reason: "", met: true }],
+      ]),
+      "Will",
+    );
+    // Not met with no reason, and Grounding's 4 above the cap of 2.
+    expect(notMet).toEqual({ name: false, unscored: [], unexplained: ["cite"], overCap: ["g"] });
+    expect(nothingLeft(notMet)).toBe(false);
+    expect(explained(cite, { reason: "", met: true })).toBe(true);
+    expect(explained(qs, { reason: "" })).toBe(true);
+  });
+
+  it("caps a score only while the requirement isn't met, at the lowest cap", () => {
+    const strict: ProjectCategory = { ...cite, id: "c2", name: "Stricter", cap_score: 1 };
+    expect(capOn(cats, drafts([["cite", { score: null, reason: "", met: true }]]), "g")).toBeNull();
+    expect(capOn(cats, drafts([]), "g")).toBeNull();
+    expect(capOn([...cats, strict], drafts([["cite", { score: null, reason: "", met: false }]]), "g")).toEqual({
+      max: 2,
+      by: "cite",
+      name: "No fabricated citation",
+    });
+    expect(
+      capOn(
+        [...cats, strict],
+        drafts([
+          ["cite", { score: null, reason: "", met: false }],
+          ["c2", { score: null, reason: "", met: false }],
+        ]),
+        "g",
+      )?.max,
+    ).toBe(1);
+  });
+
+  it("weighs scored categories by their weights, a blank one sharing what's left", () => {
+    expect(weightsOf([cat("a", "A"), cat("b", "B")])).toBeNull();
+    expect([...weightsOf([{ ...cat("a", "A"), weight: 50 }, cat("b", "B"), cat("c", "C"), cite])!]).toEqual([
+      ["a", 50],
+      ["b", 25],
+      ["c", 25],
+    ]);
+    const w = weightsOf(cats)!;
+    expect(weightedPercent(w, new Map([["g", 4], ["d", 5]]))).toBeCloseTo(88);
+    // Weights that don't add up to 100 are scaled; a category nobody scored is left out.
+    expect(weightedPercent(new Map([["a", 10], ["b", 10]]), new Map([["a", 5], ["b", null]]))).toBe(100);
+  });
+
+  it("tallies each requirement over the done gradings, and works out the percentage", () => {
+    const snap = {
+      categories: cats,
+      gradings: [grading("t", 1, { done_at: "x" }), grading("t", 2, { done_at: "x" }), grading("t", 3)],
+      scores: [
+        score("t", 1, "g", 2),
+        score("t", 1, "d", 5),
+        { ...score("t", 1, "cite", null, "made up"), met: false },
+        score("t", 2, "g", 2),
+        score("t", 2, "d", 5),
+        { ...score("t", 2, "cite", null), met: true },
+        // Not done: doesn't count.
+        { ...score("t", 3, "cite", null), met: true },
+      ],
+    };
+    const r = teamResult(snap, "t");
+    expect([...r.byCategory.keys()]).toEqual(["g", "d"]);
+    expect(r.checks.get("cite")).toEqual({ met: 1, notMet: 1 });
+    expect(fmtTally(r.checks.get("cite"))).toBe("Met by 1 of 2");
+    expect(fmtTally(r.checks.get("ev"))).toBe("—");
+    expect(fmtTally({ met: 0, notMet: 2 })).toBe("Not met (all 2)");
+    expect(r.total).toBe(7);
+    // 60% × 2/5 + 40% × 5/5.
+    expect(r.percent).toBeCloseTo(64);
+  });
+
+  it("puts a requirement's verdicts and the notes in the spreadsheet, and the percentage", () => {
+    const snap: ProjectSnapshot = {
+      project: { id: "p", course_id: "c", title: "Demo Day", graders_per_team: 1, team_set_id: null, position: 0, released_at: null, created_at: "", updated_at: "" },
+      categories: [g, d, cite, qs],
+      gradings: [grading("t", 1, { done_at: "x", grader_name: "Will" })],
+      scores: [
+        score("t", 1, "g", 2, "Loose"),
+        score("t", 1, "d", 5, "Clear"),
+        { ...score("t", 1, "cite", null, "Source 12"), met: false },
+        score("t", 1, "qs", null, "Q1 to Ada"),
+      ],
+    };
+    const [head, row] = resultsRows(snap, [{ id: "t", name: "Team 1", members: [{ name: "Ada" }] }]);
+    expect(head).toEqual([
+      "Team",
+      "Members",
+      "Graded by",
+      "Grounding",
+      "Design",
+      "No fabricated citation",
+      "Total",
+      "Out of",
+      "Weighted %",
+      "Reasons",
+    ]);
+    expect(row.slice(3, 9)).toEqual([2, 5, "Not met", 7, 10, 64]);
+    expect(row[9]).toBe(
+      "Will — Grounding 2: Loose; Design 5: Clear; No fabricated citation not met: Source 12; Questions asked: Q1 to Ada",
+    );
+  });
+
+  it("shows students nothing judges-only, and a requirement's tally", () => {
+    const r = releasedResult(cats, {
+      graders: 1,
+      scores: [
+        { grader: 1, category_id: "g", score: 4, value: null, met: null, reason: "ok" },
+        { grader: 1, category_id: "d", score: 5, value: null, met: null, reason: "ok" },
+        { grader: 1, category_id: "cite", score: null, value: null, met: true, reason: "" },
+        { grader: 1, category_id: "qs", score: null, value: null, met: null, reason: "secret" },
+      ],
+    });
+    expect(r.categories.map((c) => c.category.id)).toEqual(["g", "d", "cite", "ev", "fb"]);
+    expect(r.categories[2].tally).toEqual({ met: 1, notMet: 0 });
+    expect(r.categories[0].weight).toBe(60);
+    expect(r.percent).toBeCloseTo(88);
+    expect(r.outOf).toBe(10);
+  });
+});
+
+describe("the MG486 panel template", () => {
+  const cats = panelCategories();
+
+  it("has the syllabus's five criteria at 20% each, with Fail to Outstanding levels", () => {
+    const criteria = cats.filter((c) => c.kind === "scale");
+    expect(criteria.map((c) => c.name)).toEqual([
+      "Framework application",
+      "Grounding and provenance",
+      "Honesty under uncertainty",
+      "Robustness under questioning",
+      "Design rationale and ethics",
+    ]);
+    expect(criteria.every((c) => c.weight === 20 && c.levels.every(Boolean) && c.guidance)).toBe(true);
+    expect(criteria[1].levels[1]).toMatch(/^Pass:/);
+  });
+
+  it("has the six requirements, one fabricated citation capping grounding at Pass", () => {
+    const checks = cats.filter((c) => c.kind === "check");
+    expect(checks).toHaveLength(7);
+    const capping = checks.filter((c) => c.cap_score !== null);
+    expect(capping).toHaveLength(1);
+    expect(capping[0]).toMatchObject({ name: "No fabricated or misattributed citation", cap_score: 2 });
+    expect(cats.find((c) => c.id === capping[0].caps_category)?.name).toBe("Grounding and provenance");
+  });
+
+  it("has notes for the judges, all but the team's comments kept from students", () => {
+    const notes = cats.filter((c) => c.kind === "note");
+    expect(notes.map((c) => [c.name, c.staff_only])).toEqual([
+      ["Questions asked, and who answered", true],
+      ["Live news item", true],
+      ["AI audit flags", true],
+      ["Prize nomination", true],
+      ["Comments for the team", false],
+    ]);
+  });
+
+  it("is a rubric the editor accepts, for three judges", () => {
+    expect(problemWith("Demo Day", 3, cats)).toBeNull();
+    expect(TEMPLATES.find((t) => t.key === "panel")?.graders).toBe(3);
+    expect(new Set(cats.map((c) => c.id)).size).toBe(cats.length);
+  });
+
+  it("won't save a cap with nothing to cap", () => {
+    const broken = cats.map((c) => (c.cap_score !== null ? { ...c, caps_category: "gone" } : c));
+    expect(problemWith("Demo Day", 3, broken)).toBe("No fabricated or misattributed citation: pick the score it caps");
+    const heavy = cats.map((c, i) => (i === 0 ? { ...c, weight: 120 } : c));
+    expect(problemWith("Demo Day", 3, heavy)).toBe("Framework application: a weight is 0 to 100%");
   });
 });

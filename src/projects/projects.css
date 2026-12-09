@@ -769,11 +769,15 @@
 
 /* Quiet, like a live question's type switch: the category's name and levels
    are the card; this says what graders give. */
+/* Four kinds: two by two, so they fit a card of any width. */
 .fv-seg.pj-kindseg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
   padding: 2px;
 }
 .pj-kindseg > button {
-  padding: 3px 8px;
+  padding: 3px 6px;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -1011,4 +1015,299 @@
   .pj-lbrow {
     transition: none;
   }
+}
+
+/* ------------------------------------------------ a panel's rubric (0067) */
+
+/* A new project's starting point: three cards in a row. */
+.pj-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 4px 0 18px;
+}
+.pj-templates > .fv-eyebrow {
+  grid-column: 1 / -1;
+}
+.pj-template {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 13px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-md);
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.pj-template:hover {
+  border-color: var(--te-accent);
+}
+.pj-template.on {
+  border-color: var(--te-accent);
+  box-shadow: inset 0 0 0 1px var(--te-accent);
+  background: var(--te-accent-50);
+}
+.pj-templatename {
+  font-size: var(--fv-sm);
+  font-weight: 700;
+}
+.pj-templateabout {
+  font-size: var(--fv-xs);
+  line-height: 1.4;
+  color: var(--fv-muted);
+}
+.pj-rubrichint {
+  margin: -4px 0 12px;
+  font-size: var(--fv-xs);
+  line-height: 1.5;
+}
+
+/* A requirement's card and a notes box's: a tint at the edge says which. */
+.te-catcard.pj-ecat.check {
+  border-left: 3px solid var(--te-s5);
+}
+.te-catcard.pj-ecat.note {
+  border-left: 3px solid var(--fv-neutral-300);
+}
+.te-catcard.pj-ecat.staffonly {
+  background: var(--fv-cream-50, #fbfaf6);
+}
+.pj-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pj-kindhint {
+  margin: 0;
+  font-size: var(--fv-2xs);
+  line-height: 1.4;
+}
+.fv-in.pj-guidancein {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  height: auto;
+  padding: 7px 10px;
+  font-size: var(--fv-xs);
+  line-height: 1.4;
+  resize: none;
+}
+.pj-weightfield {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pj-weightbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fv-sm);
+  color: var(--fv-muted);
+}
+.fv-in.pj-weightin {
+  width: 64px;
+  height: 30px;
+  padding: 4px 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pj-weighthint {
+  font-size: var(--fv-2xs);
+}
+.pj-capfield {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fv-xs);
+}
+.pj-capfield > .fv-eyebrow {
+  flex-basis: 100%;
+}
+.fv-in.pj-capsel {
+  flex: 1 1 170px;
+  width: auto;
+  min-width: 0;
+  height: 30px;
+  padding: 3px 8px;
+  font-size: var(--fv-xs);
+}
+.fv-in.pj-capsel.num {
+  flex: 0 0 auto;
+}
+.pj-staffonly {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: var(--fv-xs);
+  cursor: pointer;
+}
+.pj-staffonly .fv-sub {
+  font-size: var(--fv-2xs);
+}
+.pj-addcats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pj-addcats > .te-addcat {
+  flex: 1;
+}
+.pj-addmore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pj-addmore > .fv-btn {
+  flex: 1 1 auto;
+}
+
+/* On the sheet: what to look for, under the name, and who may see it. */
+.pj-staffonlytag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--fv-neutral-100, #f1f1ef);
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fv-muted);
+  vertical-align: 2px;
+}
+.pj-guidance {
+  margin: -4px 0 10px;
+  font-size: var(--fv-xs);
+  line-height: 1.45;
+  color: var(--fv-muted);
+  white-space: pre-wrap;
+}
+/* Met / Not met: two wide buttons, green and red once pressed. */
+.pj-verdict {
+  display: flex;
+  gap: 8px;
+}
+.pj-verdictbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 120px;
+  padding: 9px 16px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-md);
+  background: #fff;
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.pj-verdictbtn:hover:not(:disabled) {
+  background: var(--te-accent-50);
+}
+.pj-verdictbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pj-verdictbtn.met.on {
+  background: var(--te-s5-bg);
+  border-color: var(--te-s5);
+  color: var(--te-s5);
+  opacity: 1;
+}
+.pj-verdictbtn.notmet.on {
+  background: var(--te-s1-bg);
+  border-color: var(--te-s1);
+  color: var(--te-s1);
+  opacity: 1;
+}
+.fv-in.pj-whyin.pj-notein {
+  min-height: 84px;
+  margin-top: 0;
+}
+.pj-whyread.none {
+  color: var(--fv-muted);
+  font-style: italic;
+}
+/* A level above a cap in force. */
+.pj-opt.capped:not(.on) {
+  background: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(0, 0, 0, 0.03) 6px 12px);
+}
+.pj-capnote {
+  margin: 6px 0 0;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.pj-runningpct {
+  color: var(--fv-muted);
+  font-weight: 400;
+}
+
+/* On a team's page: each criterion's weight, the requirements, the notes. */
+.pj-avgs dd.pj-avgweight {
+  font-size: var(--fv-2xs);
+  font-weight: 400;
+  color: var(--fv-muted);
+}
+.fv-card.pj-checks,
+.fv-card.pj-notes {
+  margin-top: 12px;
+  padding: 14px 18px;
+}
+.fv-card.pj-checks {
+  margin-bottom: 12px;
+}
+.pj-checks ul,
+.pj-notes ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.pj-checks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--fv-neutral-200);
+  font-size: var(--fv-sm);
+}
+.pj-checks li:first-child {
+  border-top: 0;
+}
+.pj-checktally {
+  flex: none;
+  font-weight: 600;
+  color: var(--fv-muted);
+}
+.pj-checks li.met .pj-checktally {
+  color: var(--te-s5);
+}
+.pj-checks li.notmet .pj-checktally {
+  color: var(--te-s1);
+}
+.pj-notes li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.pj-noteby {
+  font-size: var(--fv-xs);
+  font-weight: 600;
+  color: var(--fv-muted);
+}
+.pj-notes .pj-whyread {
+  margin-top: 4px;
+}
+/* On the project's list: a team short of a requirement, under its score. */
+.pj-notmet {
+  display: block;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  color: var(--te-s1);
 }

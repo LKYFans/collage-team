@@ -11,6 +11,11 @@
 // measured category in it, so a rubric of scales saves on a database without
 // 0062 just as before; making a category measured there says to run it.
 //
+// A panel rubric (0067) adds a category's guidance, weight, staff_only and
+// cap, two kinds (check, note), and a score's met. As with 0062, they're
+// written only when a rubric uses, or used, one of them; using one on a
+// database without 0067 says to run it.
+//
 // Release (0063) adds projects.released_at, which only the owner sets, and
 // the student side: a student reads their course's projects and rubrics
 // straight from the tables, and their own team's results only through
@@ -59,6 +64,17 @@ export class MeasurementsNotInstalledError extends Error {
   }
 }
 
+/** A database without 0067: no checks, notes, weights, guidance or staff-only categories. */
+export class PanelNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database can't keep requirements, notes, weights or judges-only categories yet — run " +
+        "supabase/migrations/0067_project_panel_rubric.sql in the Supabase SQL editor.",
+    );
+    this.name = "PanelNotInstalledError";
+  }
+}
+
 /** A database with 0062 and not 0063: no releasing, nothing for students. */
 export class ReleaseNotInstalledError extends Error {
   constructor() {
@@ -76,6 +92,9 @@ const MISSING = /does not exist|schema cache|could not find/i;
 const MEASURE_COLUMN = /['"](kind|unit|value)['"] (column|of relation)/i;
 /** The release column, or the function a student reads results through (0063). */
 const RELEASE_THING = /\breleased_at\b|\bproject_results\b/i;
+/** A column 0067 adds — or, written with every column there, a kind 0067 allows. */
+const PANEL_COLUMN = /['"](guidance|weight|staff_only|caps_category|cap_score|met)['"] (column|of relation)/i;
+const PANEL_KIND = /project_categories_kind_check/;
 
 function notInstalled(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e);
@@ -88,6 +107,8 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
   } catch (e) {
     const m = String((e as Error)?.message ?? e);
     // Before the tables check, which a missing column also matches.
+    if (PANEL_COLUMN.test(m) && MISSING.test(m)) throw new PanelNotInstalledError();
+    if (PANEL_KIND.test(m)) throw new PanelNotInstalledError();
     if (MEASURE_COLUMN.test(m) && MISSING.test(m)) throw new MeasurementsNotInstalledError();
     if (RELEASE_THING.test(m) && MISSING.test(m)) throw new ReleaseNotInstalledError();
     if (notInstalled(e)) throw new ProjectsNotInstalledError();
@@ -106,15 +127,6 @@ const asProject = (row: Record<string, unknown>): Project => ({
   released_at: typeof row.released_at === "string" ? row.released_at : null,
 });
 
-const asCategory = (row: Record<string, unknown>): ProjectCategory => {
-  const levels = Array.isArray(row.levels) ? (row.levels as unknown[]).map((l) => String(l ?? "")) : [];
-  while (levels.length < 5) levels.push("");
-  // Without 0062 there's no kind or unit: every category is a scale.
-  const kind: CategoryKind = row.kind === "measured" ? "measured" : "scale";
-  const unit = typeof row.unit === "string" ? row.unit : "";
-  return { ...(row as unknown as ProjectCategory), levels: levels.slice(0, 5), kind, unit };
-};
-
 /** A number however PostgREST sends a numeric, or null — never NaN. */
 const asValue = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;
@@ -122,9 +134,36 @@ const asValue = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+const KINDS: readonly CategoryKind[] = ["scale", "measured", "check", "note"];
+
+const asCategory = (row: Record<string, unknown>): ProjectCategory => {
+  const levels = Array.isArray(row.levels) ? (row.levels as unknown[]).map((l) => String(l ?? "")) : [];
+  while (levels.length < 5) levels.push("");
+  // Without 0062 there's no kind or unit: every category is a scale. Without
+  // 0067, none of the panel's columns: no guidance, an equal share, shown to
+  // students, no cap.
+  const kind: CategoryKind = KINDS.includes(row.kind as CategoryKind) ? (row.kind as CategoryKind) : "scale";
+  const unit = typeof row.unit === "string" ? row.unit : "";
+  const cap = asValue(row.cap_score);
+  return {
+    ...(row as unknown as ProjectCategory),
+    levels: levels.slice(0, 5),
+    kind,
+    unit,
+    guidance: typeof row.guidance === "string" ? row.guidance : "",
+    weight: asValue(row.weight),
+    staff_only: row.staff_only === true,
+    caps_category: typeof row.caps_category === "string" ? row.caps_category : null,
+    cap_score: cap,
+  };
+};
+
+const asMet = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
+
 const asScore = (row: Record<string, unknown>): ProjectScore => ({
   ...(row as unknown as ProjectScore),
   value: asValue(row.value),
+  met: asMet(row.met),
 });
 
 /**
@@ -276,6 +315,7 @@ const asReleasedScore = (row: Record<string, unknown>): ReleasedScore => ({
   category_id: String(row.category_id),
   score: row.score === null || row.score === undefined ? null : Number(row.score),
   value: asValue(row.value),
+  met: asMet(row.met),
   reason: typeof row.reason === "string" ? row.reason : "",
 });
 
@@ -305,26 +345,55 @@ export function myProjectResults(projectId: string): Promise<ProjectResults> {
 
 // ------------------------------------------------------- the owner's rows
 
+type Previous = Pick<ProjectCategory, "kind"> &
+  Partial<Pick<ProjectCategory, "guidance" | "weight" | "staff_only" | "caps_category" | "cap_score">>;
+
+/** Uses something only 0067 keeps. */
+export const usesPanel = (c: Previous): boolean =>
+  c.kind === "check" ||
+  c.kind === "note" ||
+  Boolean(c.guidance?.trim()) ||
+  c.weight != null ||
+  c.staff_only === true ||
+  c.caps_category != null ||
+  c.cap_score != null;
+
 /**
  * The rubric's rows, in the order shown. Kind and unit go on every row or on
  * none — PostgREST fills a key one row of a batch leaves out with null — and
  * on none only when no category is measured or was: a scale turned back from
- * measured has to say so.
+ * measured has to say so. The panel's columns (0067) the same: on every row
+ * once any category uses one, or used one, so taking the last weight off is
+ * saved too. A cap is a check's, and only with both halves.
  */
 export function categoryRows(
   projectId: string,
   drafts: CategoryDraft[],
-  previous: Pick<ProjectCategory, "kind">[] = [],
+  previous: Previous[] = [],
 ): Record<string, unknown>[] {
-  const measuring = [...drafts, ...previous].some((c) => c.kind === "measured");
-  return drafts.map((c, position) => ({
-    id: c.id,
-    project_id: projectId,
-    position,
-    name: c.name.trim(),
-    levels: c.levels.map((l) => l.trim()),
-    ...(measuring ? { kind: c.kind, unit: c.unit.trim() } : {}),
-  }));
+  const all = [...drafts, ...previous];
+  const panel = all.some(usesPanel);
+  const measuring = panel || all.some((c) => c.kind === "measured");
+  return drafts.map((c, position) => {
+    const capped = c.kind === "check" && c.caps_category !== null && c.cap_score !== null;
+    return {
+      id: c.id,
+      project_id: projectId,
+      position,
+      name: c.name.trim(),
+      levels: c.levels.map((l) => l.trim()),
+      ...(measuring ? { kind: c.kind, unit: c.unit.trim() } : {}),
+      ...(panel
+        ? {
+            guidance: c.guidance.trim(),
+            weight: c.kind === "scale" || c.kind === "measured" ? c.weight : null,
+            staff_only: c.staff_only,
+            caps_category: capped ? c.caps_category : null,
+            cap_score: capped ? c.cap_score : null,
+          }
+        : {}),
+    };
+  });
 }
 
 export function createProject(
@@ -397,13 +466,16 @@ export function deleteProject(projectId: string): Promise<void> {
 /**
  * Make the rubric what the editor shows: categories taken out are deleted
  * (their scores with them), the rest written in the order shown. New ones
- * reopen any done grading, in the database, and so does a measured category
- * turned back into a scale, for gradings that gave it a number and no reason.
+ * reopen any done grading they leave incomplete, in the database, and so does
+ * a change of kind or cap that does (0062, 0067).
+ *
+ * A cap points at another category, maybe a new one; one write is one
+ * statement, and Postgres checks the reference once every row is in.
  */
 export function saveCategories(
   projectId: string,
   drafts: CategoryDraft[],
-  existing: Pick<ProjectCategory, "id" | "kind">[],
+  existing: (Pick<ProjectCategory, "id"> & Previous)[],
 ): Promise<void> {
   return guarded(async () => {
     const keep = new Set(drafts.map((c) => c.id));
@@ -447,7 +519,7 @@ export function saveGraderName(k: GradingKey, name: string): Promise<ProjectGrad
 export function saveScore(
   k: GradingKey,
   categoryId: string,
-  draft: { score: number | null; reason: string; value?: number | null },
+  draft: { score: number | null; reason: string; value?: number | null; met?: boolean | null },
 ): Promise<ProjectScore> {
   return guarded(async () => {
     const row: Record<string, unknown> = {
@@ -457,6 +529,8 @@ export function saveScore(
       reason: draft.reason,
     };
     if (draft.value !== undefined) row.value = draft.value;
+    // A check's verdict (0067), likewise only on a check's write.
+    if (draft.met !== undefined) row.met = draft.met;
     const rows = unwrap(
       await db()
         .from("project_scores")
@@ -501,7 +575,7 @@ export function releaseGrading(k: GradingKey, onlyIfNamed?: string): Promise<boo
         .eq("team_id", k.teamId)
         .eq("slot", k.slot),
     ) as Record<string, unknown>[];
-    if (scores.map(asScore).some((s) => s.score !== null || (s.reason ?? "").trim() || s.value !== null)) {
+    if (scores.map(asScore).some((s) => s.score !== null || (s.reason ?? "").trim() || s.value !== null || s.met !== null)) {
       return false;
     }
     let q = db()

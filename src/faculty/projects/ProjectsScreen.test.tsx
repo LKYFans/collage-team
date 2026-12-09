@@ -39,7 +39,7 @@ const saveScore = vi.fn(
   async (
     k: GradingKey,
     categoryId: string,
-    v: { score: number | null; reason: string; value?: number | null },
+    v: { score: number | null; reason: string; value?: number | null; met?: boolean | null },
   ): Promise<ProjectScore> => ({
     project_id: k.projectId,
     team_id: k.teamId,
@@ -48,6 +48,7 @@ const saveScore = vi.fn(
     score: v.score,
     reason: v.reason,
     value: v.value ?? null,
+    met: v.met ?? null,
     updated_at: "2026-11-01T10:00:00Z",
   }),
 );
@@ -65,6 +66,11 @@ const setGradingDone = vi.fn(
 const clearGrading = vi.fn(async () => undefined);
 const releaseGrading = vi.fn(async (_k: GradingKey, _name?: string) => true);
 const saveCategories = vi.fn(async (_p: string, _drafts: unknown[], _existing: unknown[]) => undefined);
+const createProject = vi.fn(async (input: { title: string }, _categories: unknown[]) => ({
+  ...snapshot.project,
+  id: "p2",
+  title: input.title,
+}));
 const updateProject = vi.fn(async () => undefined);
 const setProjectReleased = vi.fn(async (_id: string, on: boolean) => ({
   ...snapshot.project,
@@ -89,6 +95,7 @@ vi.mock("@/projects/data", async (importOriginal) => {
     clearGrading,
     releaseGrading,
     saveCategories,
+    createProject,
     updateProject,
     setProjectReleased,
   };
@@ -123,8 +130,8 @@ function freshSnapshot(): ProjectSnapshot {
       updated_at: "",
     },
     categories: [
-      { id: "rob", project_id: "p1", position: 0, name: "Robustness", levels: levels("Robust"), kind: "scale", unit: "", created_at: "" },
-      { id: "time", project_id: "p1", position: 1, name: "Time", levels: levels("Time"), kind: "scale", unit: "", created_at: "" },
+      { id: "rob", project_id: "p1", position: 0, name: "Robustness", levels: levels("Robust"), kind: "scale", unit: "", guidance: "", weight: null, staff_only: false, caps_category: null, cap_score: null, created_at: "" },
+      { id: "time", project_id: "p1", position: 1, name: "Time", levels: levels("Time"), kind: "scale", unit: "", guidance: "", weight: null, staff_only: false, caps_category: null, cap_score: null, created_at: "" },
     ],
     gradings: [
       // Team 2 already has a done grader and one who's started.
@@ -156,6 +163,7 @@ function freshSnapshot(): ProjectSnapshot {
         score: 5,
         reason: "7 parts, cool pulley that actuates",
         value: null,
+        met: null,
         updated_at: "2026-11-01T09:00:00Z",
       },
       {
@@ -166,6 +174,7 @@ function freshSnapshot(): ProjectSnapshot {
         score: 4,
         reason: "6:47",
         value: null,
+        met: null,
         updated_at: "2026-11-01T09:00:00Z",
       },
     ],
@@ -198,6 +207,7 @@ const row = (
   score,
   reason,
   value,
+  met: null,
   updated_at: "2026-11-01T11:00:00Z",
 });
 
@@ -1148,5 +1158,221 @@ describe("releasing results to students", () => {
     await click([...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Release results")!);
     expect(onError).toHaveBeenCalledWith(new Error("Only the instructor can release a project's results."));
     expect(sub()).toBe("Out of 10 · Results not released to students");
+  });
+});
+
+// A panel of judges (0067): requirements met or not, a box for notes, what to
+// look for, weights, and a requirement that caps a score while it isn't met.
+describe("a panel's rubric", () => {
+  const PLAIN = { guidance: "", weight: null, staff_only: false, caps_category: null, cap_score: null };
+  const panel = () => {
+    snapshot.categories = [
+      { ...snapshot.categories[0], ...PLAIN, id: "rob", name: "Grounding", weight: 60, guidance: "Cites the dossier." },
+      { ...snapshot.categories[1], ...PLAIN, id: "time", name: "Design", weight: 40 },
+      {
+        ...snapshot.categories[1],
+        ...PLAIN,
+        id: "cite",
+        position: 2,
+        name: "No fabricated citation",
+        kind: "check",
+        levels: ["", "", "", "", ""],
+        caps_category: "rob",
+        cap_score: 2,
+      },
+      {
+        ...snapshot.categories[1],
+        ...PLAIN,
+        id: "qs",
+        position: 3,
+        name: "Questions asked",
+        kind: "note",
+        levels: ["", "", "", "", ""],
+        staff_only: true,
+      },
+    ];
+  };
+  beforeEach(panel);
+
+  it("takes met or not met, needs a reason when it isn't, and holds a capped score down", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    // What to look for, under the name; a judges-only box says so.
+    expect(section("Grounding").querySelector(".pj-guidance")?.textContent).toBe("Cites the dossier.");
+    expect(section("Questions asked").querySelector(".pj-staffonlytag")?.textContent).toBe("Judges only");
+    // The notes box asks for nothing: three to complete, not four.
+    expect(host.querySelector(".pj-left")?.textContent).toBe("0 of 3 categories complete");
+
+    await click(section("Grounding").querySelector(".pj-opt.s4") as Element);
+    await click(section("Design").querySelector(".pj-opt.s5") as Element);
+    for (const name of ["Grounding", "Design"]) {
+      const why = section(name).querySelector("textarea") as HTMLTextAreaElement;
+      await typeInto(why, "Fine");
+      await blur(why);
+    }
+    // Weighted: 60% at 4/5 and 40% at 5/5.
+    expect(host.querySelector(".pj-running")?.textContent).toBe("9 / 10 · 88%");
+
+    // Not met: saved as a verdict, no score.
+    const verdict = (label: string) =>
+      [...section("No fabricated citation").querySelectorAll(".pj-verdictbtn")].find(
+        (b) => b.textContent?.trim() === label,
+      ) as HTMLButtonElement;
+    await click(verdict("Not met"));
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "cite", { score: null, reason: "", met: false });
+    // Grounding's 4 is now above the cap: 3 to 5 can't be picked, the 4 can only come down.
+    expect(section("Grounding").textContent).toContain("Lower this to 2 or less: “No fabricated citation” isn't met.");
+    expect((section("Grounding").querySelector(".pj-opt.s5") as HTMLButtonElement).disabled).toBe(true);
+    expect((section("Grounding").querySelector(".pj-opt.s3") as HTMLButtonElement).disabled).toBe(true);
+    expect((section("Grounding").querySelector(".pj-opt.s4") as HTMLButtonElement).disabled).toBe(false);
+
+    await click(button(/Mark done/));
+    expect(setGradingDone).not.toHaveBeenCalled();
+    expect(section("No fabricated citation").textContent).toContain("Say why it isn’t met before marking it done.");
+
+    const why = section("No fabricated citation").querySelector("textarea") as HTMLTextAreaElement;
+    await typeInto(why, "Source 12 doesn't say that");
+    await blur(why);
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "cite", {
+      score: null,
+      reason: "Source 12 doesn't say that",
+      met: false,
+    });
+    await click(section("Grounding").querySelector(".pj-opt.s2") as Element);
+    expect(section("Grounding").textContent).toContain("At most 2 while “No fabricated citation” isn't met.");
+
+    // The notes box: free text, saved like a reason.
+    const box = section("Questions asked").querySelector("textarea") as HTMLTextAreaElement;
+    await typeInto(box, "Q1 to Ada, Q2 to Bo");
+    await blur(box);
+    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "qs", { score: null, reason: "Q1 to Ada, Q2 to Bo" });
+
+    await click(button(/Mark done/));
+    expect(setGradingDone).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", slot: 1 }, true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("shows a team's percentage, each requirement's verdicts and the judges' notes", async () => {
+    snapshot.scores = [
+      row("t2", 1, "rob", 2, "Loose"),
+      row("t2", 1, "time", 5, "Clear"),
+      { ...row("t2", 1, "cite", null, "Source 12"), met: false },
+      row("t2", 1, "qs", null, "Q1 to Cy"),
+    ];
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1");
+    await mount();
+    const team2 = host.querySelectorAll(".pj-teamrow")[1] as HTMLElement;
+    // 60% × 2/5 + 40% × 5/5.
+    expect(team2.querySelector(".pj-teamscore")?.textContent).toBe("64%1 not met");
+    expect(host.querySelector(".pj-topbar, h1")?.closest(".pj")?.textContent).toContain(
+      "Weighted percentage (out of 10 points)",
+    );
+
+    await click(team2.querySelector(".pj-teamopen") as Element);
+    expect(host.querySelector(".pj-big")?.textContent).toBe("64%");
+    expect(host.querySelector(".pj-checks li")?.textContent).toBe("No fabricated citationNot met");
+    expect(host.querySelector(".pj-grader.done")?.textContent).toContain("Done · 7 / 10 · 64% · 1 not met");
+    const notes = section("Questions asked");
+    expect(notes.textContent).toContain("Judges only");
+    expect(notes.textContent).toContain("Will");
+    expect(notes.textContent).toContain("Q1 to Cy");
+  });
+
+  it("warns that a new cap reopens a done grading scored above it", async () => {
+    snapshot.categories[2] = { ...snapshot.categories[2], caps_category: null, cap_score: null };
+    snapshot.scores = [
+      row("t2", 1, "rob", 5, "Great"),
+      row("t2", 1, "time", 4, "Good"),
+      { ...row("t2", 1, "cite", null, "Made up"), met: false },
+    ];
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    const card = [...host.querySelectorAll(".te-catcard")].find(
+      (c) => (c.querySelector(".te-catname") as HTMLTextAreaElement).value === "No fabricated citation",
+    ) as HTMLElement;
+    // A requirement has no levels and no weight; it can cap a score.
+    expect(card.querySelector(".te-levels")).toBeNull();
+    expect(card.querySelector(".pj-weightin")).toBeNull();
+    const target = card.querySelector(".pj-capsel") as HTMLSelectElement;
+    expect([...target.options].map((o) => o.textContent)).toEqual([
+      "no cap on any score",
+      "cap Grounding",
+      "cap Design",
+    ]);
+    await act(async () => {
+      target.value = "rob";
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("Save"));
+    expect(saveCategories).not.toHaveBeenCalled();
+    expect(host.querySelector(".fv-dialog")?.textContent).toContain(
+      "1 done grading goes back to in progress: with these changes it isn't complete",
+    );
+    await click(host.querySelector(".fv-dialog .fv-btn.primary") as Element);
+    expect(saveCategories).toHaveBeenCalledWith(
+      "p1",
+      expect.arrayContaining([expect.objectContaining({ id: "cite", caps_category: "rob", cap_score: 2 })]),
+      snapshot.categories,
+    );
+  });
+
+  it("adds a notes box without reopening anything", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    await mount();
+    await click(button(/Notes for judges/));
+    const cards = [...host.querySelectorAll(".te-catcard")];
+    const last = cards[cards.length - 1] as HTMLElement;
+    expect(last.classList.contains("note")).toBe(true);
+    await typeInto(last.querySelector(".te-catname") as HTMLTextAreaElement, "Live news item");
+    await click(last.querySelector(".pj-staffonly input") as Element);
+    await click(button("Save"));
+    // Team 2's done grading stays done: nothing to ask about.
+    expect(host.querySelector(".fv-dialog")).toBeNull();
+    expect(saveCategories).toHaveBeenCalledWith(
+      "p1",
+      expect.arrayContaining([expect.objectContaining({ name: "Live news item", kind: "note", staff_only: true })]),
+      snapshot.categories,
+    );
+  });
+});
+
+describe("starting a new project", () => {
+  it("starts from a project fair, or from MG486's panel of judges", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&edit=new");
+    await mount();
+    const pick = (name: string) =>
+      [...host.querySelectorAll(".pj-template")].find((b) => b.querySelector(".pj-templatename")?.textContent === name) as HTMLElement;
+    expect(pick("Project fair").getAttribute("aria-checked")).toBe("true");
+    expect(host.querySelectorAll(".te-catcard")).toHaveLength(4);
+
+    await click(pick("Panel of judges (MG486)"));
+    expect(host.querySelectorAll(".te-catcard.scale")).toHaveLength(5);
+    expect(host.querySelectorAll(".te-catcard.check")).toHaveLength(7);
+    expect(host.querySelectorAll(".te-catcard.note")).toHaveLength(5);
+    expect((host.querySelector('input[aria-label="Graders per team"]') as HTMLInputElement).value).toBe("3");
+    expect(host.textContent).toContain("Out of 25 · weighted, adding up to 100%");
+
+    // Written on: changing the template now asks first.
+    await typeInto(host.querySelector('input[aria-label="Project title"]') as HTMLInputElement, "Demo Day");
+    const first = host.querySelector(".te-catcard .te-catname") as HTMLTextAreaElement;
+    await typeInto(first, "Frameworks");
+    await click(pick("Project fair"));
+    expect(host.querySelector(".fv-dialog")?.textContent).toContain("Start from Project fair?");
+    await click(host.querySelector(".fv-dialog .fv-btn.ghost, .fv-dialog .fv-btn.outline") as Element);
+    expect(host.querySelectorAll(".te-catcard")).toHaveLength(17);
+
+    await click(button("Create"));
+    expect(createProject).toHaveBeenCalledTimes(1);
+    const [input, cats] = createProject.mock.calls[0] as unknown as [
+      { title: string; gradersPerTeam: number },
+      { id: string; name: string; kind: string; caps_category: string | null; cap_score: number | null }[],
+    ];
+    expect(input).toMatchObject({ title: "Demo Day", gradersPerTeam: 3 });
+    const grounding = cats.find((c) => c.name === "Grounding and provenance");
+    expect(cats.find((c) => c.name === "No fabricated or misattributed citation")).toMatchObject({
+      kind: "check",
+      caps_category: grounding?.id,
+      cap_score: 2,
+    });
   });
 });

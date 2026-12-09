@@ -14,6 +14,10 @@
 // Releasing (0063) is the instructor's: it lets each student see their own
 // team's scores and the graders' reasons on their Projects tab, never who
 // graded. Everyone on the staff sees whether it's out, beside "Out of".
+//
+// A weighted rubric (0067) shows each team's percentage instead of its
+// points, and a team any done grader found short of a requirement says how
+// many, so the panel's chair sees it from the list.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
@@ -21,7 +25,9 @@ import { setProjectReleased } from "@/projects/data";
 import { downloadCsv } from "../exportTerm";
 import {
   fmt,
+  fmtPercent,
   graderLabel,
+  isCheck,
   gradingOf,
   isMeasured,
   outOf,
@@ -32,6 +38,7 @@ import {
   stateOf,
   teamResult,
   toProjectCsv,
+  weightsOf,
 } from "@/projects/model";
 import type { Project, ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -77,6 +84,8 @@ export function ProjectPage({
 }) {
   const { project, categories } = snap;
   const total = outOf(categories);
+  const weighted = weightsOf(categories) !== null;
+  const checks = categories.filter(isCheck);
   const prog = useMemo(
     () => progressOf(snap.gradings, project, teams.map((t) => t.id)),
     [snap.gradings, project, teams],
@@ -165,7 +174,8 @@ export function ProjectPage({
           title={project.title}
           sub={
             <>
-              Out of {total} · <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
+              {weighted ? `Weighted percentage (out of ${total} points)` : `Out of ${total}`} ·{" "}
+              <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
             </>
           }
         >
@@ -285,6 +295,7 @@ export function ProjectPage({
                 {teams.map((t) => {
                   const slots = slotsFor(project, snap.gradings, t.id);
                   const r = teamResult(snap, t.id);
+                  const short = checks.filter((c) => (r.checks.get(c.id)?.notMet ?? 0) > 0);
                   return (
                     <li key={t.id} className="fv-card pj-teamrow">
                       <button type="button" className="pj-teamopen" onClick={() => onTeam(t.id)}>
@@ -319,12 +330,22 @@ export function ProjectPage({
                       >
                         {r.total === null ? (
                           "—"
+                        ) : weighted ? (
+                          fmtPercent(r.percent)
                         ) : (
                           <>
                             {fmt(r.total)}
                             <span className="pj-outof"> / {total}</span>
                           </>
                         )}
+                        {short.length ? (
+                          <span
+                            className="pj-notmet"
+                            title={`Not met, according to at least one grader: ${short.map((c) => c.name).join("; ")}`}
+                          >
+                            {short.length} not met
+                          </span>
+                        ) : null}
                       </span>
                       <FIcon name="chevronRight" size={16} />
                     </li>
@@ -344,6 +365,9 @@ export function ProjectPage({
               Each student will see the rubric, their own team&rsquo;s score in every category and the
               reason each grader gave &mdash; not who gave it. Only gradings marked done are shown, and
               anything a grader changes afterwards shows up for students too.
+              {categories.some((c) => c.staff_only)
+                ? " Categories marked “Judges only” stay hidden from students."
+                : null}
               {ungraded > 0 ? (
                 <>
                   {" "}
