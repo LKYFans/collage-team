@@ -16,10 +16,10 @@ moves here only after the user is told; never rebase or force-push it.
 
 | Session | Repo / branch | Owns | Status (8 Dec) |
 |---|---|---|---|
-| Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine sync; `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
+| Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine (`src/trace/engine/`); `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
 | Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | #45, #47 (export upload: 0066, `StudentCapture` on the database, S6) and #48 (claude.ai-style chat view in `src/trace-ui`, shared with the staff reader) merged |
 | Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | staff half, screens and F1–F4 merged into `trace-dev` (#46, 8 Dec) |
-| PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | the capture pipeline and the progress **engine** (`web/lib/progress/*`) and its evals | the user's trusted device only: other sessions can't read or message it |
+| PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | collage-trace's own app, paused: all work is on `trace-dev` since 9 Dec. The engine it wrote now lives here, in `src/trace/engine/` | the user's trusted device only: other sessions can't read or message it |
 
 **Never:** push to collage-team `main`; touch the production Supabase project
 ("Pillar 3", `vlomakaktjoertzdqnbz`), not even reads that change state; create a
@@ -34,12 +34,13 @@ different things), and collage-team's live project holds real students.
 | Project | Whose | What may go in it |
 |---|---|---|
 | "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
-| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). Sample course content added 9 Dec by the student session through the dev site as `staff1`, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Testers may also create their own accounts here, so never reseed or reset it without the user. Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). Sample course content added 9 Dec by the student session through the dev site as `staff1` and the demo students, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Week 7 "Red-team rehearsal" also has work handed in: `ba`, `ml`, `so` and `jt` each uploaded a 2-page PDF, and `staff1` graded the individual part (10, 8, 8, 7, with comments); the team part is ungraded. Testers may also create their own accounts here, so never reseed or reset it without the user. Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
 | collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
 
 collage-trace's app and scripts refuse both collage-team refs
 (`web/lib/supabase/env.ts`, `COLLAGE_TEAM_PROJECT_REFS`). Trace in collage-team
-syncs collage-trace's *code* (`src/trace/engine/`), never its database. When
+began from collage-trace's *code* (`src/trace/engine/`, collage-team's own since
+9 Dec), never its database. When
 collage-trace's project exists, add its ref here, and to anything in
 collage-team that connects to a hosted database.
 
@@ -91,9 +92,9 @@ screens (src/student/trace, src/faculty/trace, app/trace-preview/*;
    └── supabase/              rows.ts + student.ts (student session), staff.ts (faculty session),
                               capture.ts (student session)
                                   └── local DB: 0064 (+ 0065, 0066)
-engine/  read-only copy of collage-trace's progress engine, export parser,
-         re-upload diff, capture guard and rule classifier
-         (scripts/sync-trace-engine.mjs; MANIFEST.json; never edit here)
+engine/  the progress engine, export parser, re-upload diff, capture guard
+         and rule classifier. Began as collage-trace's; the original since
+         9 Dec (engine/README.md; gated by A2, A4, A6 and A6-export)
 ```
 
 ## 4. Rules for building so later changes are cheap
@@ -116,9 +117,11 @@ engine/  read-only copy of collage-trace's progress engine, export parser,
 6. **Shared display logic lives in `model.ts`.** Grouping ("Coming up", "This
    week", "Week N"), dates, milestone wording and chat capture markers are
    written once, so the student and staff screens can't disagree.
-7. **The engine is collage-trace's.** Citation formatting (and later next steps
-   and assistant grading) is synced from collage-trace, where its evals run.
-   Fix it there, re-sync, and the golden tests here confirm it.
+7. **The engine is collage-team's.** It began as a copy of collage-trace's (8
+   Dec). Since 9 Dec this copy is the original and nothing is synced: change it
+   in `src/trace/engine/`, in a PR that keeps A2, A4, A6 and A6-export at 100%.
+   An expected answer in `engine/__golden__/` changes only when it was wrong,
+   with the reason in the PR; new cases are always welcome.
 8. **Off by default.** Everything is behind `NEXT_PUBLIC_TRACE_DEV=1`
    (`isTraceEnabled()` in `src/trace/flags.ts`; please drop
    `src/lib/traceFlag.ts` for this). Merging Trace code changes nothing a

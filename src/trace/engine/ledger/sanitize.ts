@@ -1,6 +1,6 @@
-// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/ledger/sanitize.ts
-// Do not edit here. Change it in collage-trace, pass its evals, then run
-// scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
+// Began as calebynhan/collage-trace@ac9c0aecaa06:web/lib/ledger/sanitize.ts (8 Dec).
+// Since 9 Dec this copy is the original: change it here, in a PR that keeps
+// the engine's golden tests green (engine/README.md).
 // Postgres jsonb cannot store U+0000 and rejects unpaired UTF-16 surrogates.
 // Replace both with U+FFFD before a body is hashed, so the stored body and the
 // hash agree byte for byte.

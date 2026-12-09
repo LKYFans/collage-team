@@ -1,6 +1,6 @@
 // The team's reference list for the Progress tab (APA 7 or Harvard), from the
-// synced collage-trace engine. Screens call this; they never format a citation
-// themselves, so a fix to the engine reaches every screen at the next sync.
+// engine (./engine). Screens call this; they never format a citation
+// themselves, so a fix to the engine reaches every screen at once.
 
 import { bibliography, parseSourceTitle, shortName as engineShortName, type Bibliography, type Style } from "./engine/bibliography";
 import type { SourceFact } from "./engine/facts";

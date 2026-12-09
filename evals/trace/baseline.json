@@ -13,10 +13,6 @@
       "status": "pass",
       "tests": 18
     },
-    "A2-sync": {
-      "status": "pass",
-      "tests": 1
-    },
     "A3": {
       "status": "pass",
       "tests": 11

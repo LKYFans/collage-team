@@ -1,6 +1,6 @@
-// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/progress/quality.ts
-// Do not edit here. Change it in collage-trace, pass its evals, then run
-// scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
+// Began as calebynhan/collage-trace@ac9c0aecaa06:web/lib/progress/quality.ts (8 Dec).
+// Since 9 Dec this copy is the original: change it here, in a PR that keeps
+// the engine's golden tests green (engine/README.md).
 // Checks on what the progress assistant says. The same functions guard each
 // answer before a student sees it (unknown entry refs are removed) and grade
 // answers in the student eval (evals/student), so what is measured is what

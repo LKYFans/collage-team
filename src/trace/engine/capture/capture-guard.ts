@@ -1,6 +1,6 @@
-// SYNCED from calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/capture-guard.ts
-// Do not edit here. Change it in collage-trace, pass its evals, then run
-// scripts/sync-trace-engine.mjs. manifest.test.ts fails on a hand edit.
+// Began as calebynhan/collage-trace@ac9c0aecaa06:web/lib/capture/capture-guard.ts (8 Dec).
+// Since 9 Dec this copy is the original: change it here, in a PR that keeps
+// the engine's golden tests green (engine/README.md).
 // Guards against recording a chat wrongly because claude.ai changed how it
 // sends chats. Collage Capture reads claude.ai's internal endpoints, which are
 // undocumented and can change without notice (docs/DECISIONS.md). A change in
