@@ -10,6 +10,7 @@ The logic where accuracy matters most:
 | `capture/normalize.ts` | Turns an exported chat into the shape Trace records |
 | `capture/diff.ts` | Compares a re-upload with what is already recorded |
 | `capture/capture-guard.ts` | Refuses an upload that looks like claude.ai's format changed, not the student |
+| `capture/capture-rules.ts` | What Collage Capture may record from a scan: chats the student included, or chats in the Claude Project they chose that don't look personal; everything else waits for them |
 | `classify/` | Suggests which chats are project work (keyword rules) |
 | `ledger/` | Text hashing and clean-up before anything is recorded |
 | `quality.ts` | Checks on the assistant's answers |
