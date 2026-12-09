@@ -16,9 +16,11 @@ import {
   FIXTURE_COURSE_ID,
   FIXTURE_STAFF,
   formatDay,
+  getCaptureLink,
   getTraceData,
   traceDataMode,
   TraceAccessError,
+  type CaptureLink,
   type ChatSummary,
   type MilestoneMark,
   type StaffCourseProgress,
@@ -46,6 +48,7 @@ export function ProgressScreen({
   courseId: openCourse,
   home,
   reads,
+  captureLink,
 }: {
   /** The course open in the faculty app. */
   courseId: string;
@@ -56,10 +59,13 @@ export function ProgressScreen({
    * teaching team's reads: nothing on these screens can change a record.
    */
   reads?: StaffTraceReads;
+  /** Collage Capture's status and "Scan now" for the team's students; getCaptureLink's by default. */
+  captureLink?: CaptureLink;
 }): JSX.Element {
   const [where, setWhere] = useState<ProgressWhere>(AT_COURSE);
   const [ready, setReady] = useState(false);
   const trace = useMemo<StaffTraceReads>(() => reads ?? getTraceData(FIXTURE_STAFF), [reads]);
+  const link = useMemo<CaptureLink>(() => captureLink ?? getCaptureLink(FIXTURE_STAFF), [captureLink]);
   // The demo team lives in its own course; the dev database reads this one.
   const courseId = traceDataMode() === "fixture" ? FIXTURE_COURSE_ID : openCourse;
 
@@ -86,7 +92,7 @@ export function ProgressScreen({
 
   if (!ready) return <div className="fv-panel fp" />;
   if (where.team) {
-    return <TeamPage key={where.team} trace={trace} teamId={where.team} where={where} go={go} />;
+    return <TeamPage key={where.team} trace={trace} link={link} teamId={where.team} where={where} go={go} />;
   }
   return <CoursePage trace={trace} courseId={courseId} onOpen={(team) => go({ ...AT_COURSE, team })} />;
 }
@@ -184,11 +190,13 @@ function MilestoneDots({ list }: { list: MilestoneMark[] }) {
 
 function TeamPage({
   trace,
+  link,
   teamId,
   where,
   go,
 }: {
   trace: StaffTraceReads;
+  link: CaptureLink;
   teamId: string;
   where: ProgressWhere;
   go: (w: ProgressWhere, mode?: "push" | "replace") => void;
@@ -255,6 +263,7 @@ function TeamPage({
       {view && chats && where.view === "chats" ? (
         <TeamChats
           trace={trace}
+          link={link}
           team={view.team}
           chats={chats}
           entries={view.entries}

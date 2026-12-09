@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-09",
   "checks": {
     "A1": {
       "status": "pass",
@@ -40,6 +40,18 @@
     "A6-export": {
       "status": "pass",
       "tests": 3
+    },
+    "A7": {
+      "status": "pass",
+      "tests": 19
+    },
+    "A7-ui": {
+      "status": "pass",
+      "tests": 6
+    },
+    "A7-db": {
+      "status": "pass",
+      "tests": 79
     },
     "U1": {
       "status": "pass",

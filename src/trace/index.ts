@@ -8,12 +8,14 @@
 // fixture, so the other side's screens keep working.
 
 import type { StudentCapture } from "./capture";
+import { createFixtureCaptureLink, type CaptureLink } from "./captureLink";
 import { composeTraceData, type TraceData } from "./data";
 import { createFixtureTraceData, type TraceIdentity } from "./fixtureAdapter";
 import { createFixtureCapture } from "./fixtureCapture";
 import { fixtureStore, type RawStore } from "./fixture";
 import { traceDataMode } from "./flags";
 import { createSupabaseCapture } from "./supabase/capture";
+import { createSupabaseCaptureLink } from "./supabase/captureLink";
 import { createSupabaseStaffReads } from "./supabase/staff";
 import { createSupabaseStudentReads } from "./supabase/student";
 
@@ -25,6 +27,8 @@ export { isTraceEnabled, traceDataMode, type TraceDataMode } from "./flags";
 export { traceBibliography, sourceShortName, sourceTitle, type Bibliography, type BibEntry, type Style } from "./bibliography";
 export type { TraceIdentity } from "./fixtureAdapter";
 export * from "./capture";
+export * from "./captureLink";
+export { callExtension, detectExtension, takeArrivedFromCapture, ExtensionError, type ExtensionStatus, type WaitingChats } from "./captureBridge";
 
 /** Demo identities and course for fixture mode (the design's Bilal A., the teaching team, MG486). */
 export const FIXTURE_STUDENT: TraceIdentity = { role: "student", personId: "ba" };
@@ -70,5 +74,18 @@ export function getTraceCapture(as: TraceIdentity): StudentCapture {
       return createSupabaseCapture({ studentId: as.role === "student" ? as.personId : null });
     case "fixture":
       return createFixtureCapture(as, { store: demo() });
+  }
+}
+
+/**
+ * Collage Capture's Collage side: link codes, status, "Scan now", unlinking.
+ * The chats the extension finds still go through getTraceCapture.
+ */
+export function getCaptureLink(as: TraceIdentity): CaptureLink {
+  switch (traceDataMode()) {
+    case "supabase":
+      return createSupabaseCaptureLink({ studentId: as.role === "student" ? as.personId : null });
+    case "fixture":
+      return createFixtureCaptureLink(as);
   }
 }

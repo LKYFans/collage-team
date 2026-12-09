@@ -1376,6 +1376,8 @@ export function StudentApp({
     return shell(
       <TraceImport
         capture={studentTrace(enrolment.student.id).capture}
+        link={studentTrace(enrolment.student.id).link}
+        studentId={enrolment.student.id}
         onOpenChats={() => {
           setChatId(null);
           setScreen("chats");

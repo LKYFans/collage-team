@@ -13,6 +13,7 @@ import {
   chipLabel,
   formatDay,
   threadItems,
+  type CaptureLink,
   type ChatSummary,
   type ChatThread,
   type Team,
@@ -21,10 +22,12 @@ import {
 } from "@/trace";
 import { ChatColumn, ChatMessages } from "@/trace-ui/ChatView";
 import { FAvatar, FIcon } from "../icons";
+import { CaptureStatus } from "./CaptureStatus";
 import { captureLabel, chatCounts, chatMarkdown, nameIn, plural, provenanceOf, redactedLine } from "./view";
 
 export function TeamChats({
   trace,
+  link,
   team,
   chats,
   entries,
@@ -32,6 +35,8 @@ export function TeamChats({
   onPick,
 }: {
   trace: StaffTraceReads;
+  /** Collage Capture's status and "Scan now", per member. */
+  link?: CaptureLink;
   team: Team;
   chats: ChatSummary[];
   entries: TimelineEntry[];
@@ -56,6 +61,7 @@ export function TeamChats({
           <div className="fp-emptytitle">No chats yet</div>
           <p className="fv-sub">When a member of {team.name} uploads a chat with Claude and includes it, it appears here.</p>
         </div>
+        {link ? <CaptureStatus link={link} team={team} /> : null}
       </div>
     );
   }
@@ -63,6 +69,7 @@ export function TeamChats({
   return (
     <div className="fp-chats">
       <aside className="fp-chatside" aria-label="Chats">
+        {link ? <CaptureStatus link={link} team={team} /> : null}
         {authors.length > 1 ? (
           <div className="fp-filter" role="group" aria-label="Whose chats">
             <button type="button" className={`fp-pill${who === null ? " on" : ""}`} onClick={() => setWho(null)}>
