@@ -126,12 +126,16 @@ export function resuggest(rows: ReviewRow[], conversations: Map<string, Normaliz
   });
 }
 
+const isEmptyNew = (r: ReviewRow) => !r.onRecord && r.outcome === "refused" && r.refusedFor === "no_messages";
+
+/** A chat Collage won't save as it is (not an empty new one, which is just skipped): the student has to look at it. */
+export const needsLook = (r: ReviewRow): boolean => r.outcome === "refused" && !isEmptyNew(r);
+
 export function grouped(rows: ReviewRow[]): Review {
-  const isEmptyNew = (r: ReviewRow) => !r.onRecord && r.outcome === "refused" && r.refusedFor === "no_messages";
   return {
     fresh: rows.filter((r) => !r.onRecord && r.outcome === "new").sort(newestFirst),
     updates: rows.filter((r) => r.onRecord && (r.outcome === "grew" || r.outcome === "changed")).sort(newestFirst),
-    needsLook: rows.filter((r) => r.outcome === "refused" && !isEmptyNew(r)).sort(newestFirst),
+    needsLook: rows.filter(needsLook).sort(newestFirst),
     unchanged: rows.filter((r) => r.outcome === "unchanged").length,
     empty: rows.filter(isEmptyNew).length,
   };

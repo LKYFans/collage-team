@@ -14,7 +14,7 @@
 // for the student, and they review them here in the same way. Saving tells the
 // extension which chats are decided, so they leave its waiting list.
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   CaptureError,
   ExportError,
@@ -38,6 +38,7 @@ import { CaptureCard, useCaptureExtension } from "./CaptureCard";
 import { plural } from "./format";
 import {
   grouped,
+  needsLook,
   resuggest,
   refusedText,
   resultSummary,
@@ -195,11 +196,20 @@ export function TraceImport({
     setCapLoading(false);
   }, [load, cap.accountId]);
 
-  // Arriving from the extension's "Review" link: open its waiting chats straight away.
+  // Collage Capture scans by itself and the student decides here, so chats it has
+  // waiting open straight away, whether or not the student came from its link. Once
+  // per visit (cap.ext refreshes on every check, and after Save or Clear the list
+  // shouldn't come back), and never over an export the student has open.
+  const openedWaiting = useRef(false);
   useEffect(() => {
     if (load.state !== "ready" || !cap.checked) return;
-    if (takeArrivedFromCapture() && cap.mine && (cap.ext?.waitingCount ?? 0) > 0) void fromCapture();
-  }, [load.state, cap.checked, cap.mine, cap.ext, fromCapture]);
+    takeArrivedFromCapture(); // drops ?from=capture, so a reload doesn't count as arriving again
+    if (openedWaiting.current || parsed !== null) return;
+    if (cap.mine && (cap.ext?.waitingCount ?? 0) > 0) {
+      openedWaiting.current = true;
+      void fromCapture();
+    }
+  }, [load.state, cap.checked, cap.mine, cap.ext, parsed, fromCapture]);
 
   /** Tell the extension these chats are decided, so they leave its waiting list. */
   const decided = async (ids: string[]) => {
@@ -230,8 +240,9 @@ export function TraceImport({
     try {
       const results = plan.include.length ? await capture.includeChats(parsed.via, plan.include) : [];
       if (plan.exclude.length) await capture.excludeChats(plan.exclude);
-      // Every chat the student saw is decided: ticked, left off, unchanged, or one Collage won't save.
-      if (parsed.via === "capture_extension") await decided(rows.map((r) => r.id));
+      // Every chat the student saw is decided (ticked, left off, unchanged, or empty), except one
+      // that needs a look: nothing was saved for it, so it stays waiting in the extension.
+      if (parsed.via === "capture_extension") await decided(rows.filter((r) => !needsLook(r)).map((r) => r.id));
       setResult(resultSummary(results, leftOff));
       // Done with this file: the next one is compared with the record as it is now.
       await readRecord();

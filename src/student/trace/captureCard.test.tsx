@@ -59,6 +59,7 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
   const waiting = new Map(opts.waiting.map((c) => [c.claude_conversation_id, c]));
   const decided: string[][] = [];
   const asked: { type: string; payload: unknown }[] = [];
+  let linked = true;
   const status = (): ExtensionStatus => ({
     version: "0.1.0",
     linked: true,
@@ -77,6 +78,8 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
     const msg = event.data as { channel?: string; direction?: string; id: string; type: string; payload: { user_id?: string; ids?: string[] } } | null;
     if (!msg || msg.channel !== CHANNEL || msg.direction !== "to-extension") return;
     asked.push({ type: msg.type, payload: msg.payload });
+    // Unlinked, the extension refuses everything from this site (as its bridge does once it forgets the link).
+    if (!linked) return answer(msg.id, { ok: false, error: "This site is not the Collage address Collage Capture is linked to." });
     if (msg.type === "status" || msg.type === "scan") return answer(msg.id, { ok: true, data: status() });
     if (msg.type === "waiting") {
       if (msg.payload.user_id !== opts.userId) return answer(msg.id, { ok: false, error: "Collage Capture is linked to another account." });
@@ -98,7 +101,14 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
   };
   window.addEventListener("message", onMessage);
   stopExtension = () => window.removeEventListener("message", onMessage);
-  return { decided, asked };
+  return {
+    decided,
+    asked,
+    /** The extension checks in with Collage, finds itself unlinked and forgets the link. */
+    forget: () => {
+      linked = false;
+    },
+  };
 }
 
 function fakeLink(status: CaptureLinkStatus | null = null): CaptureLink {
@@ -130,7 +140,7 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(text()).toContain("It works once, for 10 minutes.");
   });
 
-  it("reviews the chats it found like an export: only ticked chats are recorded, and the extension is told they are decided", async () => {
+  it("opens the chats it found straight away and reviews them like an export: only ticked chats are recorded, and the extension is told which are decided", async () => {
     const store = fixtureStore();
     const capture = createFixtureCapture(BILAL, { store });
     const include = vi.spyOn(capture, "includeChats");
@@ -139,8 +149,8 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
 
     expect(byTestId("capture-linked")?.textContent).toContain("Linked in this browser.");
     expect(byTestId("capture-linked")?.textContent).toContain("12 chats checked, 3 waiting for a decision");
-    await click(button("Review 3 waiting chats"));
-    expect(ext.asked.find((a) => a.type === "waiting")?.payload).toEqual({ user_id: ACCOUNT });
+    // No click needed: the extension scans by itself and the student decides here.
+    expect(ext.asked.filter((a) => a.type === "waiting").map((a) => a.payload)).toEqual([{ user_id: ACCOUNT }]);
     expect(byTestId("import-summary")?.textContent).toBe("3 chats waiting from Collage Capture: 2 new chats, 1 that needs a look.");
     expect(box("Zendesk: seat vs resolution pricing").checked).toBe(true);
     expect(box("Letter for my visa appointment").checked).toBe(false);
@@ -150,9 +160,12 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(include).toHaveBeenCalledTimes(1);
     expect(include.mock.calls[0][0]).toBe("capture_extension");
     expect(include.mock.calls[0][1].map((c) => c.claudeConversationId)).toEqual([DEMO.zendesk]);
-    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa, DEMO.whiteboard].sort()]);
+    // The chat that needs a look had nothing saved: it stays waiting in the extension.
+    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa].sort()]);
     expect(byTestId("import-result")?.textContent).toContain("Added 1 chat to your record.");
-    expect(byTestId("capture-none-waiting")).toBeTruthy();
+    expect(button("Review 1 waiting chat")).toBeTruthy();
+    // Saving doesn't reopen the review by itself.
+    expect(ext.asked.filter((a) => a.type === "waiting")).toHaveLength(1);
 
     const chats = await createFixtureTraceData(BILAL, { store }).studentChats();
     expect(chats.map((c) => c.title)).toContain("Zendesk: seat vs resolution pricing");
@@ -190,5 +203,72 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(text()).toContain("Asked Collage Capture to scan.");
     await click(button("Unlink"));
     expect(link.unlink).toHaveBeenCalledTimes(1);
+    expect(byTestId("capture-linked-elsewhere")).toBeNull();
+    expect(button("Get a link code")).toBeTruthy();
   });
+
+  it("linked in another browser: the student can link this browser instead, with a new code", async () => {
+    const link = fakeLink({
+      studentId: "ba",
+      linked: true,
+      linkedAt: "2026-12-01T09:00:00Z",
+      extensionVersion: "0.1.0",
+      autoIncludeProject: false,
+      claudeProjectName: null,
+      scanRequestedAt: null,
+      lastScanAt: "2026-12-08T10:00:00Z",
+      lastScan: null,
+    });
+    await screen(undefined, link);
+    expect(byTestId("capture-linked-elsewhere")).toBeTruthy();
+    await click(button("Use this browser instead"));
+    expect(link.newLinkCode).toHaveBeenCalledTimes(1);
+    expect(link.unlink).not.toHaveBeenCalled();
+    expect(byTestId("capture-linked-elsewhere")).toBeNull();
+    expect(byTestId("capture-code")?.textContent).toBe("K7QP-M2XD");
+    expect(byTestId("capture-link-here")?.textContent).toContain("unlinks it in the other one");
+  });
+
+  it("linked in this browser: Unlink shows it unlinked at once, and the card keeps looking until the extension lets go", async () => {
+    let unlinked = false;
+    const link = fakeLink();
+    link.statusOf = vi.fn(async () => [
+      {
+        studentId: "ba",
+        linked: !unlinked,
+        linkedAt: "2026-12-01T09:00:00Z",
+        extensionVersion: "0.1.0",
+        autoIncludeProject: false,
+        claudeProjectName: null,
+        scanRequestedAt: null,
+        lastScanAt: "2026-12-08T10:00:00Z",
+        lastScan: null,
+      },
+    ]);
+    link.unlink = vi.fn(async () => {
+      unlinked = true;
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const ext = fakeExtension({ userId: ACCOUNT, waiting: [] });
+    await screen(undefined, link);
+    expect(byTestId("capture-linked")?.textContent).toContain("Linked in this browser.");
+
+    await click(button("Unlink"));
+    expect(link.unlink).toHaveBeenCalledTimes(1);
+    // The extension here still holds its link until it checks in, but the card already says unlinked.
+    expect(byTestId("capture-linked")).toBeNull();
+    expect(byTestId("capture-linked-elsewhere")).toBeNull();
+    expect(byTestId("capture-other-account")).toBeNull();
+    expect(button("Get a link code")).toBeTruthy();
+    expect(text()).toContain("Unlinked. Collage Capture stops the next time it checks in");
+
+    // It looks again every few seconds; once the extension has let go, the card stays unlinked.
+    const before = ext.asked.filter((a) => a.type === "status").length;
+    ext.forget();
+    await act(async () => new Promise((r) => setTimeout(r, 6500)));
+    await settle();
+    expect(ext.asked.filter((a) => a.type === "status").length).toBeGreaterThan(before);
+    expect(byTestId("capture-linked")).toBeNull();
+    expect(button("Get a link code")).toBeTruthy();
+  }, 15_000);
 });
