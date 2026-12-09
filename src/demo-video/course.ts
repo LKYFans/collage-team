@@ -15,6 +15,9 @@ export const STUDENT_EMAIL = "ben.a@example.ac.uk";
 /** Who grades Team Alpha on camera. */
 export const INSTRUCTOR_NAME = "Youngjin";
 
+/** The TA who forms the teams on camera. */
+export const TA_NAME = "Dan";
+
 export const PEOPLE = {
   ba: { id: "ba", name: "Ben A.", initials: "BA", tint: "#1f66a3" },
   ml: { id: "ml", name: "Megan L.", initials: "ML", tint: "#0e7c57" },

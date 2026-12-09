@@ -11,7 +11,7 @@ import { ClaudeTab } from "./ClaudeTab";
 import { CHAT_PROJECT_ID } from "./claudeChats";
 import { COURSE_ID } from "./course";
 import { extension } from "./extensionStandIn";
-import { FacultyShell, type FacultyScreen } from "./FacultyShell";
+import { FacultyShell, type FacultyScreen, type Staff } from "./FacultyShell";
 import { StudentShell, type StudentScreen } from "./StudentShell";
 import "./stage.css";
 
@@ -29,6 +29,8 @@ export interface DemoApi {
   setTab(t: Tab): void;
   studentGo(screen: StudentScreen, chatId?: string | null): void;
   facultyGo(screen: FacultyScreen): void;
+  /** Who is signed in on the faculty side: the instructor, or the TA who forms the teams. */
+  setStaff(who: Staff): void;
   popup(open: boolean): void;
   openImport(): void;
   caption(text: string | null): void;
@@ -110,6 +112,7 @@ export function DemoStage() {
   const [tab, setTab] = useState<Tab>("chat");
   const [student, setStudent] = useState<{ screen: StudentScreen; chatId: string | null; visit: number }>({ screen: "progress", chatId: null, visit: 0 });
   const [faculty, setFaculty] = useState<{ screen: FacultyScreen; home: number }>({ screen: "progress", home: 0 });
+  const [staff, setStaff] = useState<Staff>("instructor");
   const [popup, setPopup] = useState(false);
   const [chatTitle, setChatTitle] = useState<string | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
@@ -144,6 +147,7 @@ export function DemoStage() {
       setTab,
       studentGo,
       facultyGo,
+      setStaff,
       popup: setPopup,
       openImport: () => {
         setPopup(false);
@@ -198,7 +202,7 @@ export function DemoStage() {
 
   const collageTitle =
     persona === "faculty"
-      ? `${faculty.screen === "projects" ? "Projects" : "Progress"} · Collage`
+      ? `${faculty.screen === "projects" ? "Projects" : faculty.screen === "teams" ? "Roster & teams" : "Progress"} · Collage`
       : student.screen === "addChats"
         ? "Add chats · Collage"
         : student.screen === "chats"
@@ -265,7 +269,7 @@ export function DemoStage() {
             <span className="dv-nav">
               <Icon d="M10 3.5h4v3a1.5 1.5 0 0 0 3 0h0a1.5 1.5 0 0 1 3 0V10h-3a1.5 1.5 0 0 0 0 3h3v4.5a1.5 1.5 0 0 1-1.5 1.5H14v-3a1.5 1.5 0 0 0-3 0v3H6.5A1.5 1.5 0 0 1 5 17.5V14h3a1.5 1.5 0 0 0 0-3H5V5a1.5 1.5 0 0 1 1.5-1.5z" />
             </span>
-            <span className={`dv-me ${persona}`}>{persona === "student" ? "BA" : "Y"}</span>
+            <span className={`dv-me ${persona}`}>{persona === "student" ? "BA" : staff === "ta" ? "D" : "Y"}</span>
           </div>
         </div>
 
@@ -281,7 +285,7 @@ export function DemoStage() {
             </>
           ) : (
             <div className="dv-pane">
-              <FacultyShell screen={faculty.screen} home={faculty.home} go={facultyGo} />
+              <FacultyShell screen={faculty.screen} home={faculty.home} go={facultyGo} staff={staff} />
             </div>
           )}
         </div>
