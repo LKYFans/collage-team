@@ -58,6 +58,23 @@ test("[S3] student redacts a message, warned that it can't be undone and what st
   await expectAccessible(page, "student chat after redaction");
 });
 
+test("[S7] student deletes a chat from the record, warned that it can't be undone and what staff will see", async ({ page }) => {
+  await page.goto("/trace-preview/student/chats?chat=c5");
+  const title = "Stress-testing the claim";
+  await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+  const j = journey(page, "S7 delete a chat", 3);
+  await j.act("ask to delete the chat", () => page.getByRole("button", { name: "Delete chat" }).click());
+  const confirm = page.getByRole("group", { name: "Confirm deleting this chat" });
+  await expect(confirm).toContainText("You can’t undo this.");
+  await expect(confirm).toContainText("Your teaching team won’t see it or that it was here");
+  await expectAccessible(page, "student delete-chat warning");
+  await j.act("confirm", () => confirm.getByRole("button", { name: "Delete chat", exact: true }).click());
+  await expect(page.getByRole("status")).toHaveText(`Deleted “${title}”. It’s off your record, and your teaching team won’t see it.`);
+  await expect(page.getByRole("navigation", { name: "Your chats, newest first" }).getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
+  await j.done();
+  await expectAccessible(page, "student chats after deleting one");
+});
+
 test("[S4] student copies the reference list in Harvard", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const j = journey(page, "S4 Harvard list", 3);

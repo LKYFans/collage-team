@@ -271,6 +271,21 @@
   font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); line-height: 1.15;
 }
 .sv-ch-top .sv-pg-links { margin-top: 6px; }
+/* Deleting the open chat: a quiet button under the chat's details, then the same
+   inline question a redaction asks (chat.css .tu-confirm). */
+.sv-ch-acts { display: flex; gap: 8px; margin-top: 6px; }
+.sv-ch-delete {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px;
+  border: 1px solid var(--neutral-200); border-radius: 8px; background: transparent;
+  font: inherit; font-size: var(--text-xs); color: var(--muted-foreground); cursor: pointer;
+}
+.sv-ch-delete:hover { color: var(--amber-700); border-color: var(--amber-700); }
+.sv-ch-delete:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; }
+.sv-ch-confirm { margin-top: 8px; }
+.sv-ch-done {
+  margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--cream-100); border: 1px solid var(--cream-500);
+  font-size: var(--text-sm); color: var(--navy); line-height: 1.5; max-width: 72ch;
+}
 .sv-pg-error { font-size: var(--text-sm); color: var(--amber-700); line-height: 1.55; max-width: 64ch; }
 
 /* ------------------------------------------------------------- narrow */

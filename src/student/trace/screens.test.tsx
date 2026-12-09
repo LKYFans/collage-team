@@ -238,6 +238,42 @@ describe("Chats", () => {
     expect(text()).toContain("1 redacted");
   });
 
+  it("deletes a chat only after I confirm, says what that means, and moves on to the next one", async () => {
+    const data = bilal();
+    const del = vi.spyOn(data, "deleteChat");
+    const onPick = vi.fn();
+    await render(<TraceChats data={data} chatId="c5" onPick={onPick} onBack={vi.fn()} />);
+    const title = host.querySelector("#tr-chat-title")!.textContent!;
+    const confirmBox = () => host.querySelector('[aria-label="Confirm deleting this chat"]');
+
+    await click(button("Delete chat"));
+    expect(confirmBox()!.textContent).toContain("Delete this chat from your record? You can’t undo this.");
+    expect(confirmBox()!.textContent).toContain("Your teaching team won’t see it or that it was here");
+    expect(confirmBox()!.textContent).toContain("Collage Capture won’t record it again unless you add it back.");
+    await click(button("Keep it"));
+    expect(confirmBox()).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+
+    await click(button("Delete chat"));
+    await click([...confirmBox()!.querySelectorAll("button")].find((b) => b.textContent === "Delete chat")!);
+    expect(del).toHaveBeenCalledWith("c5");
+    expect(host.querySelector(".sv-ch-done")?.textContent).toBe(`Deleted “${title}”. It’s off your record, and your teaching team won’t see it.`);
+    expect([...host.querySelectorAll(".sv-ch-item .t")].map((t) => t.textContent)).not.toContain(title);
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0][0]).not.toBe("c5");
+    expect(await data.studentChat("c5")).toBeNull();
+  });
+
+  it("explains a delete that didn't go through, and keeps the chat", async () => {
+    const real = bilal();
+    await chats({ ...real, deleteChat: () => Promise.reject(new Error("offline")) }, "c5");
+    await click(button("Delete chat"));
+    await click([...host.querySelector('[aria-label="Confirm deleting this chat"]')!.querySelectorAll("button")].find((b) => b.textContent === "Delete chat")!);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("That chat wasn't deleted. Nothing changed. Try again in a moment.");
+    expect(host.querySelector("#tr-chat-title")?.textContent).toBeTruthy();
+    expect(await real.studentChat("c5")).not.toBeNull();
+  });
+
   it("says so when there are no chats yet", async () => {
     const real = bilal();
     await chats({ ...real, studentChats: async () => [], studentChat: real.studentChat, redactMessage: real.redactMessage, studentProgress: real.studentProgress });

@@ -3,11 +3,11 @@
   "checks": {
     "A1": {
       "status": "pass",
-      "tests": 18
+      "tests": 20
     },
     "A1-db": {
       "status": "pass",
-      "tests": 18
+      "tests": 20
     },
     "A2": {
       "status": "pass",
@@ -27,15 +27,15 @@
     },
     "A5": {
       "status": "pass",
-      "tests": 320
+      "tests": 345
     },
     "A6": {
       "status": "pass",
-      "tests": 20
+      "tests": 25
     },
     "A6-db": {
       "status": "pass",
-      "tests": 16
+      "tests": 17
     },
     "A6-export": {
       "status": "pass",
@@ -47,7 +47,7 @@
     },
     "A7-ui": {
       "status": "pass",
-      "tests": 6
+      "tests": 8
     },
     "A7-db": {
       "status": "pass",
@@ -95,6 +95,11 @@
       "tests": 2,
       "actions": 3
     },
+    "S7": {
+      "status": "pass",
+      "tests": 2,
+      "actions": 2
+    },
     "F1": {
       "status": "pass",
       "tests": 2,
@@ -117,6 +122,6 @@
   },
   "metrics": {
     "a11ySerious": 0,
-    "screensChecked": 12
+    "screensChecked": 14
   }
 }
