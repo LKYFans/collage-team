@@ -41,22 +41,28 @@ collage-team that connects to a hosted database.
 - **No database at all:** `NEXT_PUBLIC_TRACE_DEV=1 npm run dev`, then open
   `/trace-preview`. Screens run on the design's demo team (fixture adapter).
   This is what the UX journeys use.
-- **Shared dev site:** https://collage-team-trace-dev.vercel.app/trace-preview,
-  from the Vercel project `collage-team-trace-dev`
-  (`prj_Wos5VcWyzpSlGdpnptyVWn3sFOmx`) in the user's own Vercel team, separate
-  from the live collage-team project. The student session created it on 9 Dec
-  at the user's request.
+- **Shared dev site:** https://collage-team-trace-dev.vercel.app, from the
+  Vercel project `collage-team-trace-dev` (`prj_Wos5VcWyzpSlGdpnptyVWn3sFOmx`)
+  in the user's own Vercel team, separate from the live collage-team project.
+  The student session created it on 9 Dec at the user's request.
   - Builds only `trace-dev`: the ignored build step skips every other branch,
-    `main` included.
-  - Runs on the demo team (`NEXT_PUBLIC_TRACE_DEV=1`,
-    `NEXT_PUBLIC_TRACE_DATA=fixture`) with no Supabase or AI keys, so it
-    reaches no database. `/` showing "Connect your database" is expected.
+    `main` included. Production branch is `trace-dev` (set by the user, 9 Dec),
+    so every push to `trace-dev` updates the public URL.
+  - Connected to **collage-team-dev** since 9 Dec, at the user's request:
+    `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the browser
+    key; row-level security protects the data), `NEXT_PUBLIC_TRACE_DEV=1`,
+    `NEXT_PUBLIC_TRACE_DATA=supabase`. No service-role key, no AI keys
+    (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `ASSISTANT_ALLOWED_EMAILS`), so the
+    course assistant is off; Trace's own assistant needs none.
+  - Sign in at `/` with the demo accounts in `supabase/seed/trace_demo.sql`
+    (students `ba`, `ml`, `so`, `jt`, `rk`; staff `staff1`, `staff2`; all
+    `@trace.test`). Checked 9 Dec: `ba` and `staff1` reach their Progress tabs
+    with no page errors.
+  - `/trace-preview` uses built-in demo people who aren't in the database, so
+    with `TRACE_DATA=supabase` it shows "Sign in to see your progress" or "You
+    don't teach this course". Use `/` instead.
   - Node 22.x (as in CI), functions in `lhr1`. Branch and deployment URLs need
     a Vercel login; the URL above is public.
-  - Production branch is `trace-dev` (set by the user, 9 Dec), so every push
-    to `trace-dev` updates the public URL.
-  - Connecting it to collage-team-dev is a separate decision for the user: it
-    would put that project's keys in Vercel.
 
 ## 3. Shape of the code
 
