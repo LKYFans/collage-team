@@ -10,13 +10,15 @@
 //
 // When the class does not divide by the size she asked for, the odd teams can
 // go one smaller or one larger, and that is hers to pick on the draft — not
-// something to re-ask the assistant for, and not the optimiser's call.
+// something to re-ask the assistant for, and not the optimiser's call. Pairs
+// have no smaller: one smaller than two is a student on their own.
 
 import { useMemo, useState } from "react";
 import type { FormProposal, Leftovers } from "@/assistant/types";
 import type { Student, TeamWithMembers } from "@/checkins/types";
 import { AppliedCard } from "./AppliedCard";
 import { planForm } from "./formPlan";
+import { canGoSmaller } from "./formTeams";
 import { outcomeText } from "./SeatingCard";
 import { applyNewSet, applySeating, planSeating, type SeatRecord } from "./seating";
 import type { Table } from "./table";
@@ -45,7 +47,12 @@ interface FormTeamsCardProps {
 export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
   const { proposal, table, roster, teams, status } = props;
   const [seed, setSeed] = useState(1);
-  const [leftovers, setLeftovers] = useState<Leftovers>(proposal.leftovers ?? "either");
+  const smallerOk = canGoSmaller(proposal.teamSize);
+  // The model may still say "smaller" for pairs; what gets made then is the
+  // three (see sizeLayouts), so that is the button shown pressed.
+  const [leftovers, setLeftovers] = useState<Leftovers>(
+    proposal.leftovers === "smaller" && !smallerOk ? "larger" : (proposal.leftovers ?? "either"),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTeams, setShowTeams] = useState(false);
@@ -153,17 +160,17 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
           <span className="fv-as-quiet">Leftover teams</span>
           {(
             [
-              ["smaller", `Some of ${proposal.teamSize - 1}`],
+              ...(smallerOk ? [["smaller", `Some of ${proposal.teamSize - 1}`]] : []),
               ["larger", `Some of ${proposal.teamSize + 1}`],
               ["either", "Best fit"],
-            ] as const
+            ] as [Leftovers, string][]
           ).map(([value, label]) => (
             <button
               key={value}
               type="button"
               className={`fv-btn ${leftovers === value ? "outline" : "ghost"} sm`}
               aria-pressed={leftovers === value}
-              disabled={busy || (value === "smaller" && proposal.teamSize - 1 < 1)}
+              disabled={busy}
               onClick={() => setLeftovers(value)}
             >
               {label}
