@@ -7,8 +7,8 @@
 //     under RLS. Staff methods depend on 0065.
 //
 // Every adapter must pass `runTraceDataContract` (./contract.ts). That suite is
-// where the visibility rules live as tests: excluded chats never appear,
-// redacted text never appears, every link resolves.
+// where the visibility rules live as tests: excluded and deleted chats never
+// appear, redacted text never appears, every link resolves.
 //
 // Identity: the adapter knows who is signed in. Student methods answer for that
 // student; staff methods return only teams the signed-in staff member teaches,
@@ -32,6 +32,13 @@ export interface TraceData {
   studentChat(chatId: string): Promise<ChatThread | null>;
   /** Irreversible. Afterwards every view shows the message as redacted, never its text. */
   redactMessage(chatId: string, messageId: string): Promise<void>;
+  /**
+   * Irreversible. Takes one of the student's own chats off the record: afterwards
+   * no view lists it, opens it or links to it, and nothing it said is kept. It
+   * is remembered as a chat they said no to, so later captures leave it out
+   * unless they tick it again. Only its author can delete it.
+   */
+  deleteChat(chatId: string): Promise<void>;
 
   // Teaching team (read-only)
   /** Course overview: one row per team, with counts and every milestone's status. */
@@ -43,7 +50,7 @@ export interface TraceData {
 }
 
 /** The student half of TraceData. */
-export type StudentTraceReads = Pick<TraceData, "studentProgress" | "studentChats" | "studentChat" | "redactMessage">;
+export type StudentTraceReads = Pick<TraceData, "studentProgress" | "studentChats" | "studentChat" | "redactMessage" | "deleteChat">;
 /** The teaching-team half of TraceData (read-only). */
 export type StaffTraceReads = Pick<TraceData, "staffCourseProgress" | "staffTeamProgress" | "staffTeamChats" | "staffChat">;
 
@@ -58,6 +65,7 @@ export function composeTraceData(student: StudentTraceReads, staff: StaffTraceRe
     studentChats: () => student.studentChats(),
     studentChat: (chatId) => student.studentChat(chatId),
     redactMessage: (chatId, messageId) => student.redactMessage(chatId, messageId),
+    deleteChat: (chatId) => student.deleteChat(chatId),
     staffCourseProgress: (courseId) => staff.staffCourseProgress(courseId),
     staffTeamProgress: (teamId) => staff.staffTeamProgress(teamId),
     staffTeamChats: (teamId) => staff.staffTeamChats(teamId),

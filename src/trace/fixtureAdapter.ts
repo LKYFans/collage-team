@@ -1,5 +1,5 @@
 // TraceData over the in-memory fixture store. It applies the same rules the
-// database must (who sees what, redaction, exclusion), so it doubles as the
+// database must (who sees what, redaction, exclusion, deletion), so it doubles as the
 // reference implementation the Supabase adapter is checked against.
 
 import { sourceShortName, sourceTitle } from "./bibliography";
@@ -154,6 +154,22 @@ export function createFixtureTraceData(as: TraceIdentity, opts: FixtureOptions =
       if (!msg.redactedAt) {
         msg.redactedAt = now;
         msg.text = "";
+      }
+    },
+    async deleteChat(chatId) {
+      const t = myTeam();
+      const i = store.chats.findIndex((x) => x.id === chatId && x.teamId === t.id && x.decision === "include" && x.authorId === as.personId);
+      if (i < 0) throw new TraceAccessError("You can only delete your own chats.");
+      const [c] = store.chats.splice(i, 1);
+      // What pointed at it goes with it, as the database's cascade does.
+      for (const m of store.milestones) m.related = m.related.filter((id) => id !== chatId);
+      store.insights = store.insights.filter((x) => x.entryId !== chatId);
+      // Remembered as a no, so a later capture leaves it out unless it's ticked again.
+      if (c.claudeConversationId) {
+        const excluded = (store.excludedConversations ??= []);
+        if (!excluded.some((x) => x.studentId === as.personId && x.claudeConversationId === c.claudeConversationId)) {
+          excluded.push({ studentId: as.personId, claudeConversationId: c.claudeConversationId });
+        }
       }
     },
     async staffCourseProgress(courseId) {
