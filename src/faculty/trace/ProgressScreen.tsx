@@ -17,11 +17,13 @@ import {
   FIXTURE_STAFF,
   formatDay,
   getCaptureLink,
+  getCoursePlanning,
   getTraceData,
   traceDataMode,
   TraceAccessError,
   type CaptureLink,
   type ChatSummary,
+  type CoursePlanning,
   type MilestoneMark,
   type StaffCourseProgress,
   type StaffTeamProgressView,
@@ -30,6 +32,7 @@ import {
 } from "@/trace";
 import { FAvatar } from "../icons";
 import { TopBar } from "../projects/TopBar";
+import { CoursePlanPage } from "./CoursePlan";
 import { TeamChats } from "./TeamChats";
 import { TeamTimeline } from "./TeamTimeline";
 import { attentionOf, countsLine, milestoneWords } from "./view";
@@ -49,6 +52,7 @@ export function ProgressScreen({
   home,
   reads,
   captureLink,
+  planning,
 }: {
   /** The course open in the faculty app. */
   courseId: string;
@@ -61,11 +65,18 @@ export function ProgressScreen({
   reads?: StaffTraceReads;
   /** Collage Capture's status and "Scan now" for the team's students; getCaptureLink's by default. */
   captureLink?: CaptureLink;
+  /**
+   * The course plan (week 1, the own-evidence target, milestones): the
+   * instructor changes it, a TF reads it. getCoursePlanning's by default. It
+   * is the course's, not a team's record.
+   */
+  planning?: CoursePlanning;
 }): JSX.Element {
   const [where, setWhere] = useState<ProgressWhere>(AT_COURSE);
   const [ready, setReady] = useState(false);
   const trace = useMemo<StaffTraceReads>(() => reads ?? getTraceData(FIXTURE_STAFF), [reads]);
   const link = useMemo<CaptureLink>(() => captureLink ?? getCaptureLink(FIXTURE_STAFF), [captureLink]);
+  const plan = useMemo<CoursePlanning>(() => planning ?? getCoursePlanning(FIXTURE_STAFF), [planning]);
   // The demo team lives in its own course; the dev database reads this one.
   const courseId = traceDataMode() === "fixture" ? FIXTURE_COURSE_ID : openCourse;
 
@@ -94,12 +105,26 @@ export function ProgressScreen({
   if (where.team) {
     return <TeamPage key={where.team} trace={trace} link={link} teamId={where.team} where={where} go={go} />;
   }
-  return <CoursePage trace={trace} courseId={courseId} onOpen={(team) => go({ ...AT_COURSE, team })} />;
+  if (where.plan) {
+    return <CoursePlanPage planning={plan} courseId={courseId} onBack={() => go(AT_COURSE)} />;
+  }
+  return <CoursePage trace={trace} courseId={courseId} onOpen={(team) => go({ ...AT_COURSE, team })} onPlan={() => go({ ...AT_COURSE, plan: true })} />;
 }
 
 // ------------------------------------------------------------------ course
 
-function CoursePage({ trace, courseId, onOpen }: { trace: StaffTraceReads; courseId: string; onOpen: (teamId: string) => void }) {
+function CoursePage({
+  trace,
+  courseId,
+  onOpen,
+  onPlan,
+}: {
+  trace: StaffTraceReads;
+  courseId: string;
+  onOpen: (teamId: string) => void;
+  /** Opens the course plan: week 1, the own-evidence target, milestones and deadlines. */
+  onPlan: () => void;
+}) {
   const [view, setView] = useState<StaffCourseProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -124,6 +149,9 @@ function CoursePage({ trace, courseId, onOpen }: { trace: StaffTraceReads; cours
             What each team has recorded on its project: chats with Claude, sources, and milestones. Read-only.
           </div>
         </div>
+        <button type="button" className="fv-btn outline sm" onClick={onPlan}>
+          Course plan
+        </button>
       </div>
       <div className="fv-scroll">
         {problem ? (
@@ -137,6 +165,15 @@ function CoursePage({ trace, courseId, onOpen }: { trace: StaffTraceReads; cours
             <div className="fp-emptytitle">No teams yet</div>
             <p className="fv-sub">Progress is recorded per team. Set up teams on the Teams tab first.</p>
           </div>
+        ) : null}
+        {view && view.teams.length > 0 && view.teams.every((t) => t.milestones.length === 0) ? (
+          <p className="fp-hint">
+            No milestones yet. Set them, with their deadlines, in the{" "}
+            <button type="button" className="fp-linkbtn" onClick={onPlan}>
+              course plan
+            </button>
+            .
+          </p>
         ) : null}
         {view && view.teams.length > 0 ? (
           <ul className="fp-teams">

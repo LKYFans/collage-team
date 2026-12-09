@@ -53,9 +53,21 @@
       "status": "pass",
       "tests": 79
     },
+    "A8": {
+      "status": "pass",
+      "tests": 9
+    },
+    "A8-db": {
+      "status": "pass",
+      "tests": 58
+    },
+    "A8-ui": {
+      "status": "pass",
+      "tests": 16
+    },
     "P1-db": {
       "status": "pass",
-      "tests": 10
+      "tests": 191
     },
     "U1": {
       "status": "pass",

@@ -1350,6 +1350,7 @@ export function StudentApp({
           setScreen("chats");
         }}
         onAddChats={() => setScreen("addChats")}
+        record={studentTrace(enrolment.student.id).record}
       />,
     );
   }

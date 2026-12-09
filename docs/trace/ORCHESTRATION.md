@@ -88,11 +88,14 @@ screens (src/student/trace, src/faculty/trace, app/trace-preview/*;
          registry.ts (kinds) · bibliography.ts (→ engine) · flags.ts
    │
    │     capture.ts (StudentCapture: the write side for chats; parser, diff, guard → engine)
+   │     record.ts (StudentRecord: sources, links, project name, hand-ins;
+   │                CoursePlanning: week 1, own-evidence share, milestones)
    ├── fixtureAdapter.ts      demo team, in memory; the reference implementation
    ├── fixtureCapture.ts      StudentCapture on the same in-memory store
+   ├── fixtureRecord.ts       StudentRecord and CoursePlanning on the same store
    └── supabase/              rows.ts + student.ts (student session), staff.ts (faculty session),
-                              capture.ts (student session)
-                                  └── local DB: 0064 (+ 0065, 0066)
+                              capture.ts (student session), record.ts
+                                  └── local DB: 0064 (+ 0065, 0066, 0068, 0071)
 engine/  the progress engine, export parser, re-upload diff, capture guard
          and rule classifier. Began as collage-trace's; the original since
          9 Dec (engine/README.md; gated by A2, A4, A6 and A6-export)
@@ -202,6 +205,29 @@ work leaves room for it.
 ## 8. Contract log
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
+
+- **`StudentRecord` and `CoursePlanning`, the write sides for the rest of the
+  record** (`src/trace/record.ts`, 9 Dec, session `session_0152W7h5MA24R1xaJiQdpj9C`
+  on `trace-dev`). Until now nothing in the app could add a source, own
+  evidence, a project name, a hand-in or a milestone: they existed only in the
+  seed. New and separate: `types.ts`, `data.ts` and the TraceData contract are
+  unchanged. `StudentRecord`: `addSource(NewSource)` (a source, or own evidence
+  with only a file's name and sha256, linked to the student's own included
+  chats), `linkSource` / `unlinkSource`, `nameProject(title)`,
+  `handIn(milestoneId, body)`. `CoursePlanning`: `coursePlan(courseId)` (the
+  course's staff), `saveTerm`, `saveMilestone`, `deleteMilestone` (its
+  instructor only; a milestone a team has handed in for stays). Shared rules
+  (`cleanSource`, `cleanTerm`, `cleanMilestone`, `planOrder`) and
+  `RecordError` live in `record.ts`; `getTraceRecord(as)` /
+  `getCoursePlanning(as)` pick the adapter. Database side: migration 0071
+  (`add_progress_source`, `link_progress_source`, `unlink_progress_source`,
+  insert/update policies for `progress_projects`); it relies on 0070 for a
+  course's current team set, as `capture_team_of` does. Screens: "Add a source", "Rename" / "Name your project", "Hand in"
+  and "Sources it used" on the student's Progress; "Course plan" on the staff
+  Progress tab (`src/faculty/trace/CoursePlan.tsx`, `pplan=1`). F4 is
+  unchanged: the course plan is the course's own, not a student's record, and
+  the F4 walk doesn't visit it. Contract `runTraceRecordContract`
+  (`src/trace/testing/recordContract.ts`); evals A8, A8-db, A8-ui.
 
 - **`CaptureLink`, Collage Capture's Collage side** (`src/trace/captureLink.ts`,
   9 Dec). New and separate: `types.ts`, `data.ts`, `StudentCapture` and the

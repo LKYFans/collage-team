@@ -12,9 +12,11 @@ export interface ProgressWhere {
   view: ProgressView;
   /** The open chat, on the Chats view. */
   chat: string | null;
+  /** The course plan, instead of the teams (no team open). */
+  plan?: true;
 }
 
-export const PROGRESS_PARAMS = ["pteam", "pview", "pchat"] as const;
+export const PROGRESS_PARAMS = ["pteam", "pview", "pchat", "pplan"] as const;
 
 export const AT_COURSE: ProgressWhere = { team: null, view: "progress", chat: null };
 
@@ -23,7 +25,7 @@ export function readProgressWhere(search: string): ProgressWhere {
   const team = q.get("pteam") || null;
   const view: ProgressView = team && q.get("pview") === "chats" ? "chats" : "progress";
   const chat = view === "chats" ? q.get("pchat") || null : null;
-  return { team, view, chat };
+  return { team, view, chat, ...(!team && q.get("pplan") === "1" ? { plan: true as const } : {}) };
 }
 
 /** The query string for `w`, keeping every key this tab doesn't own. */
@@ -36,6 +38,8 @@ export function progressSearch(search: string, w: ProgressWhere): string {
       q.set("pview", "chats");
       if (w.chat) q.set("pchat", w.chat);
     }
+  } else if (w.plan) {
+    q.set("pplan", "1");
   }
   const qs = q.toString();
   return qs ? `?${qs}` : "";

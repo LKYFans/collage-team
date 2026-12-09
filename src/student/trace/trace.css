@@ -360,3 +360,26 @@
   font-size: var(--text-sm); line-height: 1.55;
 }
 .sv-im-result p { margin: 0; flex: 1 1 320px; }
+
+/* ------------------------------------------------ adding to the record
+   Add a source, Sources it used, Name your project, Hand in: each a dialog on
+   the confirm dialog's shape (student.css), wider, holding a form. */
+.sv-pg-namebtn { height: auto; padding: 0 0 0 8px; font-size: inherit; letter-spacing: normal; text-transform: none; }
+.sv-rec-dialog { max-width: 560px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.sv-rec-form { display: grid; gap: 12px; margin-top: 12px; }
+.sv-rec-form .sv-dialogbody { margin-top: 0; }
+.sv-rec-form .sv-in { padding-right: 11px; }
+.sv-rec-area { resize: vertical; min-height: 64px; line-height: 1.5; }
+.sv-rec-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .sv-rec-row { grid-template-columns: 1fr; } }
+.sv-rec-file { font: inherit; font-size: var(--text-xs); color: var(--navy); }
+.sv-rec-hint { margin: 0; font-size: var(--text-2xs); font-weight: normal; line-height: 1.5; color: var(--muted-foreground); }
+.sv-rec-picks {
+  margin: 0; padding: 10px 12px; display: grid; gap: 6px;
+  border: 1px solid var(--neutral-200); border-radius: var(--radius-md);
+  max-height: 220px; overflow-y: auto;
+}
+.sv-rec-picks legend { padding: 0 4px; font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--muted-foreground); }
+.sv-rec-pick { display: flex; align-items: flex-start; gap: 8px; font-size: var(--text-xs); line-height: 1.45; color: var(--navy); cursor: pointer; }
+.sv-rec-pick input { margin-top: 2px; flex: none; }
+.sv-rec-sub { display: block; color: var(--muted-foreground); font-size: var(--text-2xs); }
