@@ -18,7 +18,7 @@ create or replace function pg_temp.expect_error(stmt text, pattern text) returns
 begin
   begin execute stmt; exception when others then
     if sqlerrm !~* pattern then raise exception 'wrong error for [%]: % (wanted /%/)', stmt, sqlerrm, pattern; end if;
-    raise notice 'ok, refused: %', sqlerrm; return;
+    raise notice 'ok    refused: %', sqlerrm; return;
   end;
   raise exception 'expected an error for: %', stmt;
 end $$;
@@ -29,7 +29,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000b', 'student@lse.test');
 insert into courses (id, name, code, owner_id) values ('c0000000-0000-0000-0000-000000000001', 'MG486', 'MG486', '00000000-0000-0000-0000-00000000000a');
 insert into team_sets (id, course_id, name) values ('d0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Teams');
-update courses set current_team_set_id = 'd0000000-0000-0000-0000-000000000001';
+update courses set current_team_set_id = 'd0000000-0000-0000-0000-000000000001' where id = 'c0000000-0000-0000-0000-000000000001';
 insert into teams (id, team_set_id, name) values ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'Team 1');
 insert into students (id, course_id, name, email, user_id) values ('f0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Ada', 'student@lse.test', '00000000-0000-0000-0000-00000000000b');
 insert into team_members values ('e0000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001');
@@ -133,11 +133,12 @@ begin
   assert (r->>'graders')::int = 1, 'one done grading';
   assert not exists (select 1 from jsonb_array_elements(r->'scores') e where e->>'category_id' = 'b0000000-0000-0000-0000-000000000004'), 'no staff-only notes in results';
   assert exists (select 1 from jsonb_array_elements(r->'scores') e where e->>'category_id' = 'b0000000-0000-0000-0000-000000000003' and (e->>'met')::boolean = false), 'check verdict in results';
-  raise notice 'student view ok: %', jsonb_array_length(r->'scores');
+  raise notice 'ok    the student reads % released scores: no judges-only note, no other team''s, no raw rows', jsonb_array_length(r->'scores');
 end $$;
 do $$ declare n int; begin
   update project_scores set met = true; get diagnostics n = row_count;
   assert n = 0, 'a student must not write scores';
+  raise notice 'ok    a student can''t write scores';
 end $$;
 reset role;
 select 'ALL 0067 CHECKS PASSED' as result;
