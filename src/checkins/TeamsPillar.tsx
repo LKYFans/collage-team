@@ -19,7 +19,7 @@ import {
   setCurrentTeamSet,
   setTeamSetLocked,
   setTeamSetSize,
-} from "@/checkins/data"; // by alias, so the demo recording build can swap it (next.config.mjs)
+} from "./data";
 import { deleteTeamResourceObjects, deleteTeamStorage } from "./purge";
 import { countResourcesForTeams } from "./resources";
 import type { Activity, Student, TeamSet, TeamWithMembers } from "./types";

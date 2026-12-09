@@ -19,7 +19,7 @@ import { MAX_MESSAGE } from "@/assistant/request";
 import type { AttachmentSummary, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
-import { askAssistant } from "@/faculty/assistant/client"; // by alias, so the demo recording build can swap it (next.config.mjs)
+import { askAssistant } from "./client";
 import { FileImportCard, ImportCard } from "./ImportCard";
 import { FormTeamsCard } from "./FormTeamsCard";
 import { parseTable, summarize, type Table } from "./table";

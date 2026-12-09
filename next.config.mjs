@@ -5,12 +5,6 @@
 // where there's no sha, and then the check never fires.
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev";
 
-// The demo video's recording build (scripts/demo-video): Projects and the
-// team sets read in-memory stand-ins instead of Supabase, the assistant answers
-// from a stand-in instead of the model, and the dev indicator stays off the
-// frame. Never set on a deploy.
-const DEMO_VIDEO = process.env.COLLAGE_DEMO_VIDEO === "1";
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -22,18 +16,6 @@ const nextConfig = {
   // A second dev server (scripts/dev-local.sh, against a local Supabase) needs
   // its own build folder: Next locks the one a running server is using.
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  ...(DEMO_VIDEO
-    ? {
-        devIndicators: false,
-        turbopack: {
-          resolveAlias: {
-            "@/projects/data": "./src/demo-video/projectsStandIn.ts",
-            "@/checkins/data": "./src/demo-video/checkinsStandIn.ts",
-            "@/faculty/assistant/client": "./src/demo-video/assistantStandIn.ts",
-          },
-        },
-      }
-    : {}),
 };
 
 export default nextConfig;
