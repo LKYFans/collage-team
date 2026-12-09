@@ -12,7 +12,10 @@
 //
 // Collage Capture (a Chrome extension) is the other way in: it finds the chats
 // for the student, and they review them here in the same way. Saving tells the
-// extension which chats are decided, so they leave its waiting list.
+// extension which chats are decided, so they leave its waiting list. It also
+// says which chats look like they're about the team's project (it compares
+// them with what the professor wrote, in this browser): those come first, the
+// rest wait behind "Show other chats".
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -30,6 +33,7 @@ import {
   type ExtensionStatus,
   type ExportProject,
   type NormalizedConversation,
+  type ProjectMatch,
   type StudentCapture,
   type WaitingChats,
 } from "@/trace";
@@ -37,8 +41,9 @@ import { SIcon } from "../icons";
 import { CaptureCard, useCaptureExtension } from "./CaptureCard";
 import { plural } from "./format";
 import {
+  decidedIds,
   grouped,
-  needsLook,
+  isOther,
   resuggest,
   refusedText,
   resultSummary,
@@ -59,6 +64,8 @@ interface Parsed {
   byId: Map<string, NormalizedConversation>;
   projects: ExportProject[];
   warnings: string[];
+  /** Collage Capture's guess, per chat, whether it is about the team's project. Empty for an export. */
+  about: Map<string, ProjectMatch | null>;
 }
 
 const MB = 1024 * 1024;
@@ -112,6 +119,7 @@ export function TraceImport({
   const [result, setResult] = useState<string | null>(null);
   const [capLoading, setCapLoading] = useState(false);
   const [capError, setCapError] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
   const fileId = useId();
   const cap = useCaptureExtension(link, studentId);
 
@@ -146,9 +154,10 @@ export function TraceImport({
       const bytes = await bytesOf(file);
       const exp = parseClaudeExport(bytes, file.name);
       const byId = new Map(exp.conversations.map((c) => [c.claude_conversation_id, c]));
-      const next: Parsed = { via: "export_upload", fileName: file.name, byId, projects: exp.projects, warnings: exp.warnings };
+      const next: Parsed = { via: "export_upload", fileName: file.name, byId, projects: exp.projects, warnings: exp.warnings, about: new Map() };
       setParsed(next);
       setTouched(new Set());
+      setShowOthers(false);
       setTeamProject(null);
       setRows(await reviewExport(exp.conversations, load.record, null));
       setPhase("review");
@@ -181,10 +190,12 @@ export function TraceImport({
         setCapError("Collage Capture has no chats waiting for you. Press “Scan now” to look for new ones.");
       } else {
         const byId = new Map(conversations.map((c) => [c.claude_conversation_id, c]));
-        setParsed({ via: "capture_extension", fileName: "Collage Capture", byId, projects: waiting.projects, warnings: [] });
+        const about = new Map(waiting.conversations.map((w) => [w.conversation.claude_conversation_id, w.about_project ?? null]));
+        setParsed({ via: "capture_extension", fileName: "Collage Capture", byId, projects: waiting.projects, warnings: [], about });
         setTouched(new Set());
+        setShowOthers(false);
         setTeamProject(waiting.claude_project_id);
-        setRows(await reviewExport(conversations, load.record, waiting.claude_project_id));
+        setRows(await reviewExport(conversations, load.record, waiting.claude_project_id, about));
         setPhase("review");
       }
     } catch (e) {
@@ -233,7 +244,7 @@ export function TraceImport({
   const save = async () => {
     if (!parsed) return;
     const plan = savePlan(rows);
-    const leftOff = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new").length;
+    const leftOff = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new" && !isOther(r)).length;
     setPhase("saving");
     setSaveError(null);
     setResult(null);
@@ -241,8 +252,9 @@ export function TraceImport({
       const results = plan.include.length ? await capture.includeChats(parsed.via, plan.include) : [];
       if (plan.exclude.length) await capture.excludeChats(plan.exclude);
       // Every chat the student saw is decided (ticked, left off, unchanged, or empty), except one
-      // that needs a look: nothing was saved for it, so it stays waiting in the extension.
-      if (parsed.via === "capture_extension") await decided(rows.filter((r) => !needsLook(r)).map((r) => r.id));
+      // that needs a look (nothing was saved for it) and an unticked "other" chat: both stay
+      // waiting in the extension.
+      if (parsed.via === "capture_extension") await decided(decidedIds(rows));
       setResult(resultSummary(results, leftOff));
       // Done with this file: the next one is compared with the record as it is now.
       await readRecord();
@@ -254,7 +266,7 @@ export function TraceImport({
     // Some may have been saved: show the export against the record as it is now.
     const record = await readRecord();
     if (record) {
-      const fresh = await reviewExport([...parsed.byId.values()], record, teamProject);
+      const fresh = await reviewExport([...parsed.byId.values()], record, teamProject, parsed.about);
       const ticks = new Map(rows.map((r) => [r.id, r.ticked]));
       setRows(fresh.map((r) => (touched.has(r.id) && ticks.has(r.id) && r.outcome === "new" ? { ...r, ticked: ticks.get(r.id)! } : r)));
     }
@@ -307,7 +319,8 @@ export function TraceImport({
   }
 
   const busy = phase === "reading" || phase === "saving";
-  const toDecide = review.fresh.length + review.updates.length;
+  const othersTicked = review.others.filter((r) => r.ticked).length;
+  const toDecide = review.fresh.length + review.updates.length + othersTicked;
   const fromExtension = parsed?.via === "capture_extension";
 
   return (
@@ -436,6 +449,30 @@ export function TraceImport({
               </section>
             )}
 
+            {review.others.length > 0 && (
+              <section className="sv-im-group" aria-labelledby="tr-im-others" data-testid="import-others">
+                <h2 id="tr-im-others">Other chats</h2>
+                <p className="sv-im-note">
+                  {plural(review.others.length, "chat")} {review.others.length === 1 ? "doesn’t" : "don’t"} look like{" "}
+                  {review.others.length === 1 ? "it’s" : "they’re"} about your project, going by what your instructor wrote
+                  about it. Tick any you want to add. The rest stay in Collage Capture, off your record, until you decide.
+                </p>
+                {showOthers ? (
+                  <ul className="sv-im-list">
+                    {review.others.map((r) => (
+                      <Row key={r.id} row={r} disabled={busy} onToggle={toggle} />
+                    ))}
+                  </ul>
+                ) : (
+                  <div>
+                    <button type="button" className="sv-btn outline sm" disabled={busy} onClick={() => setShowOthers(true)}>
+                      Show other chats ({review.others.length})
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
             {review.updates.length > 0 && (
               <section className="sv-im-group" aria-labelledby="tr-im-updates">
                 <h2 id="tr-im-updates">Chats on your record with something new</h2>
@@ -487,25 +524,31 @@ export function TraceImport({
                         .join(" · ")}
                 </span>
               </div>
-            ) : fromExtension ? (
+            ) : fromExtension && decidedIds(rows).length > 0 ? (
               <div className="sv-im-save">
                 <button
                   type="button"
                   className="sv-btn outline"
                   disabled={busy}
                   onClick={() =>
-                    void decided(rows.map((r) => r.id)).then(() => {
-                      setResult("Cleared Collage Capture’s list. Nothing was new to your record.");
+                    void decided(decidedIds(rows)).then(() => {
+                      setResult(
+                        review.others.length
+                          ? "Cleared what was already on your record. The other chats stay in Collage Capture until you add them."
+                          : "Cleared Collage Capture’s list. Nothing was new to your record.",
+                      );
                       setPhase("done");
                     })
                   }
                 >
                   Clear the list
                 </button>
-                <span className="sv-pg-scan">Nothing waiting is new to your record.</span>
+                <span className="sv-pg-scan">
+                  {review.others.length ? "Nothing about your project is new to your record." : "Nothing waiting is new to your record."}
+                </span>
               </div>
             ) : (
-              <p className="sv-pg-empty">Nothing in this export is new to your record.</p>
+              !fromExtension && <p className="sv-pg-empty">Nothing in this export is new to your record.</p>
             )}
 
             {saveError && (
@@ -536,7 +579,9 @@ function Row({ row: r, disabled, onToggle }: { row: ReviewRow; disabled: boolean
         : plural(r.chat.messages.length, "message");
   const hint = r.saidNoBefore
     ? { cls: "", text: "You said no to this chat on an earlier upload." }
-    : r.suggestion
+    : r.aboutProject?.about && r.suggestion?.label !== "personal"
+      ? { cls: " on", text: r.aboutProject.terms.length ? `About your project: mentions ${r.aboutProject.terms.join(", ")}` : "About your project" }
+      : r.suggestion
       ? { cls: r.suggestion.label === "on_task" ? " on" : "", text: r.suggestion.reason }
       : null;
   return (

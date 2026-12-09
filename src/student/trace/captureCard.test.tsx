@@ -6,7 +6,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseClaudeExport, type CaptureLink, type CaptureLinkStatus, type ExtensionStatus, type NormalizedConversation } from "@/trace";
+import {
+  parseClaudeExport,
+  type CaptureLink,
+  type CaptureLinkStatus,
+  type ExtensionStatus,
+  type NormalizedConversation,
+  type ProjectMatch,
+} from "@/trace";
 import { fixtureStore } from "@/trace/fixture";
 import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { createFixtureCapture } from "@/trace/fixtureCapture";
@@ -55,7 +62,13 @@ async function click(el: Element) {
 const box = (title: string) => host.querySelector<HTMLInputElement>(`input[aria-label="Include “${title}”"]`)!;
 
 /** The extension's bridge, as the page sees it. */
-function fakeExtension(opts: { userId: string; email?: string; waiting: NormalizedConversation[] }) {
+function fakeExtension(opts: {
+  userId: string;
+  email?: string;
+  waiting: NormalizedConversation[];
+  /** Its match with the project text, per chat id; none: it made no match (no project text). */
+  about?: Record<string, ProjectMatch>;
+}) {
   const waiting = new Map(opts.waiting.map((c) => [c.claude_conversation_id, c]));
   const decided: string[][] = [];
   const asked: { type: string; payload: unknown }[] = [];
@@ -87,7 +100,13 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
         ok: true,
         data: {
           user_id: opts.userId,
-          conversations: [...waiting.values()].map((conversation) => ({ conversation, held_personal: false, needs_check: null, found_at: "2026-12-08T10:00:00Z" })),
+          conversations: [...waiting.values()].map((conversation) => ({
+            conversation,
+            held_personal: false,
+            needs_check: null,
+            found_at: "2026-12-08T10:00:00Z",
+            about_project: opts.about?.[conversation.claude_conversation_id] ?? null,
+          })),
           projects: [{ claude_project_id: DEMO_TEAM_PROJECT, name: "MG486 Group 4" }],
           claude_project_id: DEMO_TEAM_PROJECT,
         },
@@ -172,6 +191,51 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(chats.map((c) => c.title)).not.toContain("Letter for my visa appointment");
     expect(JSON.stringify(store)).not.toContain("student visa appointment");
     expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
+  });
+
+  it("chats that match the project come first; the rest wait behind Show other chats, and stay in the extension unless ticked", async () => {
+    const store = fixtureStore();
+    const capture = createFixtureCapture(BILAL, { store });
+    const include = vi.spyOn(capture, "includeChats");
+    const ext = fakeExtension({
+      userId: ACCOUNT,
+      waiting: pick(DEMO.zendesk, DEMO.dossier, DEMO.interview, DEMO.lisbon, DEMO.visa),
+      about: {
+        [DEMO.zendesk]: { about: true, terms: ["seat", "zendesk"] },
+        [DEMO.dossier]: { about: true, terms: ["dossier"] },
+        // No match, but it's in the team's Claude Project: the student put it there.
+        [DEMO.interview]: { about: false, terms: [] },
+        [DEMO.lisbon]: { about: false, terms: [] },
+        [DEMO.visa]: { about: false, terms: [] },
+      },
+    });
+    await screen(capture);
+
+    expect(byTestId("import-summary")?.textContent).toBe(
+      "5 chats waiting from Collage Capture: 3 new chats, 2 other chats that don’t look like project work.",
+    );
+    expect(box("Zendesk: seat vs resolution pricing").checked).toBe(true);
+    expect(box("Dossier: Zendesk 10-K risk factors").checked).toBe(true);
+    expect(box("Interview questions for a support lead").checked).toBe(true);
+    expect(text()).toContain("About your project: mentions seat, zendesk");
+    // The others are there, out of the way, and nothing about them is decided yet.
+    expect(byTestId("import-others")?.textContent).toContain("2 chats don’t look like they’re about your project");
+    expect(box("Weekend in Lisbon")).toBeNull();
+    await click(button("Show other chats (2)"));
+    expect(box("Weekend in Lisbon").checked).toBe(false);
+    expect(box("Letter for my visa appointment").checked).toBe(false);
+
+    // The student adds one of them anyway.
+    await click(box("Weekend in Lisbon"));
+    await click(button("Save my choices"));
+    const added = [DEMO.zendesk, DEMO.dossier, DEMO.interview, DEMO.lisbon].sort();
+    expect(include.mock.calls[0][1].map((c) => c.claudeConversationId).sort()).toEqual(added);
+    // The other chat left unticked wasn't said no to: it stays waiting, and off the record.
+    expect(ext.decided).toEqual([added]);
+    expect((await capture.captureState()).excluded).toEqual([]);
+    expect(button("Review 1 waiting chat")).toBeTruthy();
+    const chats = await createFixtureTraceData(BILAL, { store }).studentChats();
+    expect(chats.map((c) => c.title)).not.toContain("Letter for my visa appointment");
   });
 
   it("an extension linked to another Collage account gets nothing, and the student is told", async () => {

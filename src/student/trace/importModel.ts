@@ -7,6 +7,12 @@
 // until the student saves, and then only the chats they ticked (and, for the
 // new ones they left unticked, the claude.ai id alone, so they stay unticked
 // next time).
+//
+// Chats from Collage Capture may come marked as about the team's project or
+// not (it compares each chat with what the professor wrote, in this browser).
+// The others are listed apart and start unticked; one left unticked is not
+// said no to, it just keeps waiting in the extension. A chat in the team's
+// Claude Project is never one of them: the student put it there.
 
 import {
   classifyByRules,
@@ -21,6 +27,7 @@ import {
   type ImportResult,
   type ImportedChat,
   type NormalizedConversation,
+  type ProjectMatch,
 } from "@/trace";
 import { plural } from "./format";
 
@@ -43,6 +50,10 @@ export interface ReviewRow {
   saidNoBefore: boolean;
   /** Collage's suggestion, for chats not on the record yet. */
   suggestion: Classification | null;
+  /** Collage Capture's guess whether it is about the team's project. Null: no guess (an export, or no project text). */
+  aboutProject: ProjectMatch | null;
+  /** In the Claude Project the student picked as the team's. */
+  inTeamProject: boolean;
   ticked: boolean;
 }
 
@@ -50,6 +61,8 @@ export interface ReviewRow {
 export interface Review {
   /** Not on the record yet: tick to add, untick to say no. */
   fresh: ReviewRow[];
+  /** Not on the record yet and, by Collage Capture's guess, not about the project: tick to add; left unticked they keep waiting. */
+  others: ReviewRow[];
   /** On the record, with something new or different: tick to add the new part. */
   updates: ReviewRow[];
   /** Refused by the capture guard: shown, never sent. */
@@ -74,16 +87,33 @@ export function suggest(c: NormalizedConversation, teamProjectId: string | null)
   return classifyByRules({ title: c.title, messages: c.messages, inTeamProject: teamProjectId !== null && c.claude_project_id === teamProjectId });
 }
 
-/** What starts ticked: updates to chats already on the record, and new chats that look like group project work. */
-export function defaultTick(r: Pick<ReviewRow, "outcome" | "onRecord" | "saidNoBefore" | "suggestion">): boolean {
+/** A new chat Collage Capture guessed is not about the team's project. */
+export const isOther = (r: Pick<ReviewRow, "onRecord" | "outcome" | "aboutProject" | "inTeamProject">): boolean =>
+  !r.onRecord && r.outcome === "new" && r.aboutProject?.about === false && !r.inTeamProject;
+
+/**
+ * What starts ticked: updates to chats already on the record, and new chats
+ * that look like group project work: by Collage Capture's match with the
+ * project text when it made one (unless the chat looks personal), otherwise by
+ * Collage's suggestion.
+ */
+export function defaultTick(
+  r: Pick<ReviewRow, "outcome" | "onRecord" | "saidNoBefore" | "suggestion"> & { aboutProject?: ProjectMatch | null; inTeamProject?: boolean },
+): boolean {
   if (r.outcome === "refused" || r.outcome === "unchanged") return false;
   if (r.onRecord) return true;
   if (r.saidNoBefore) return false;
+  if (r.aboutProject && !r.inTeamProject) return r.aboutProject.about && r.suggestion?.label !== "personal";
   return r.suggestion?.label === "on_task";
 }
 
-/** Each chat in the export against the record. */
-export async function reviewExport(conversations: NormalizedConversation[], state: CaptureState, teamProjectId: string | null): Promise<ReviewRow[]> {
+/** Each chat in the export against the record. `about`: Collage Capture's project guess for each chat, by claude.ai id. */
+export async function reviewExport(
+  conversations: NormalizedConversation[],
+  state: CaptureState,
+  teamProjectId: string | null,
+  about?: ReadonlyMap<string, ProjectMatch | null>,
+): Promise<ReviewRow[]> {
   const recorded = new Map(state.recorded.map((r) => [r.claudeConversationId, r]));
   const saidNo = new Set(state.excluded);
   const seen = new Set<string>();
@@ -107,6 +137,8 @@ export async function reviewExport(conversations: NormalizedConversation[], stat
       onRecord,
       saidNoBefore: !onRecord && saidNo.has(chat.claudeConversationId),
       suggestion: onRecord || cmp.outcome === "refused" ? null : suggest(conv, teamProjectId),
+      aboutProject: about?.get(chat.claudeConversationId) ?? null,
+      inTeamProject: teamProjectId !== null && conv.claude_project_id === teamProjectId,
       ticked: false,
     };
     row.ticked = defaultTick(row);
@@ -121,7 +153,7 @@ export function resuggest(rows: ReviewRow[], conversations: Map<string, Normaliz
     if (!r.suggestion) return r;
     const conv = conversations.get(r.id);
     if (!conv) return r;
-    const next = { ...r, suggestion: suggest(conv, teamProjectId) };
+    const next = { ...r, suggestion: suggest(conv, teamProjectId), inTeamProject: teamProjectId !== null && conv.claude_project_id === teamProjectId };
     return touched.has(r.id) ? next : { ...next, ticked: defaultTick(next) };
   });
 }
@@ -133,7 +165,8 @@ export const needsLook = (r: ReviewRow): boolean => r.outcome === "refused" && !
 
 export function grouped(rows: ReviewRow[]): Review {
   return {
-    fresh: rows.filter((r) => !r.onRecord && r.outcome === "new").sort(newestFirst),
+    fresh: rows.filter((r) => !r.onRecord && r.outcome === "new" && !isOther(r)).sort(newestFirst),
+    others: rows.filter(isOther).sort(newestFirst),
     updates: rows.filter((r) => r.onRecord && (r.outcome === "grew" || r.outcome === "changed")).sort(newestFirst),
     needsLook: rows.filter(needsLook).sort(newestFirst),
     unchanged: rows.filter((r) => r.outcome === "unchanged").length,
@@ -141,17 +174,27 @@ export function grouped(rows: ReviewRow[]): Review {
   };
 }
 
-/** What saving sends: the ticked chats to add, and the new chats left unticked to say no to (ids only). */
+/**
+ * What saving sends: the ticked chats to add, and the new chats left unticked
+ * to say no to (ids only). A chat guessed not to be about the project and left
+ * unticked is neither: it keeps waiting.
+ */
 export function savePlan(rows: ReviewRow[]): { include: ImportedChat[]; exclude: string[] } {
   const include = rows.filter((r) => r.ticked && r.outcome !== "refused" && r.outcome !== "unchanged").map((r) => r.chat);
-  const exclude = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new" && !r.saidNoBefore).map((r) => r.id);
+  const exclude = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new" && !r.saidNoBefore && !isOther(r)).map((r) => r.id);
   return { include, exclude };
+}
+
+/** Chats to tell Collage Capture are decided after saving: all but one that needs a look, and an unticked chat it guessed is not about the project. Both keep waiting. */
+export function decidedIds(rows: ReviewRow[]): string[] {
+  return rows.filter((r) => !needsLook(r) && !(isOther(r) && !r.ticked)).map((r) => r.id);
 }
 
 /** One line on what is in the export, before anything is saved. */
 export function reviewSummary(review: Review, total: number, where = "in this export"): string {
   const parts = [
     review.fresh.length ? `${plural(review.fresh.length, "new chat")}` : null,
+    review.others.length ? `${plural(review.others.length, "other chat")} that ${review.others.length === 1 ? "doesn’t" : "don’t"} look like project work` : null,
     review.updates.length ? `${plural(review.updates.length, "chat")} on your record with something new` : null,
     review.unchanged ? `${review.unchanged} already on your record with nothing new` : null,
     review.needsLook.length ? `${review.needsLook.length} that ${review.needsLook.length === 1 ? "needs" : "need"} a look` : null,
