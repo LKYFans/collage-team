@@ -7,6 +7,8 @@
 //   COLLAGE_TRACE_DIR  the collage-trace checkout (default ../collage-trace)
 //   DEMO_CHROMIUM      a Chrome to film with, when this repo's Playwright has
 //                      no browser of its own installed
+//   DEMO_THEME         "cool" films Collage in a blue-grey neutral instead of
+//                      its cream (src/demo-video/theme-cool.css), popup included
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -22,6 +24,13 @@ const VIEWPORT = { width: 1600, height: 900 };
 const SCALE = 1.2;
 /** When the student's half of the video happens. */
 const STUDENT_TIME = "2027-02-24T11:40:00Z";
+const THEME = process.env.DEMO_THEME || "";
+/** The popup's own tokens (its panel.css), retoned to match theme-cool.css. */
+const POPUP_THEME = {
+  cool:
+    "\n:root { --paper: #f8fafc; --sunken: #eef2f6; --on-primary: #f8fafc; --gold: #d6e1ee;" +
+    " --gold-soft: rgb(214 225 238 / 0.6); --gold-ink: #2d4a6b; }\n",
+};
 
 function extensionFiles() {
   if (!fs.existsSync(path.join(EXT, "panel.html"))) {
@@ -34,7 +43,8 @@ function extensionFiles() {
   // The extension ships Geist in its own folder; here it comes from Google Fonts, as Collage's does.
   const css =
     "@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300..800&display=swap');\n" +
-    fs.readFileSync(path.join(EXT, "panel.css"), "utf8").replace(/@font-face\s*{[^}]*}/, "");
+    fs.readFileSync(path.join(EXT, "panel.css"), "utf8").replace(/@font-face\s*{[^}]*}/, "") +
+    (POPUP_THEME[THEME] || "");
   const js = buildSync({
     entryPoints: [path.join(EXT, "src/panel.ts")],
     bundle: true,
@@ -76,7 +86,7 @@ async function openStage(baseUrl, { time = STUDENT_TIME } = {}) {
   page.on("console", (m) => {
     if (m.type() === "error") console.error("[console]", m.text());
   });
-  await page.goto(new URL("/trace-preview/demo", baseUrl).toString());
+  await page.goto(new URL(`/trace-preview/demo${THEME ? `?theme=${THEME}` : ""}`, baseUrl).toString());
   await page.waitForFunction(() => Boolean(window.__demo));
   return { browser, context, page };
 }

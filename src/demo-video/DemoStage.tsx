@@ -15,6 +15,7 @@ import { extension } from "./extensionStandIn";
 import { FacultyShell, type FacultyScreen, type Staff } from "./FacultyShell";
 import { StudentShell, type StudentScreen } from "./StudentShell";
 import "./stage.css";
+import "./theme-cool.css";
 
 type Persona = "student" | "faculty";
 type Tab = "chat" | "collage";
@@ -139,6 +140,12 @@ export function DemoStage() {
   const facultyGo = useCallback((screen: FacultyScreen) => {
     window.history.replaceState(null, "", window.location.pathname);
     setFaculty((f) => ({ screen, home: f.home + 1 }));
+  }, []);
+
+  // A colour theme for the recording (theme-cool.css), from ?theme= on the stage's URL.
+  useEffect(() => {
+    const theme = new URLSearchParams(window.location.search).get("theme");
+    if (theme) document.documentElement.dataset.demoTheme = theme;
   }, []);
 
   useEffect(() => {
