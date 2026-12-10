@@ -19,7 +19,7 @@ moves here only after the user is told; never rebase or force-push it.
 | Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine (`src/trace/engine/`); `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
 | Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | #45, #47 (export upload: 0066, `StudentCapture` on the database, S6) and #48 (claude.ai-style chat view in `src/trace-ui`, shared with the staff reader) merged |
 | Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | staff half, screens and F1–F4 merged into `trace-dev` (#46, 8 Dec); since then, at the user's request, #51 (Assignments "This week" is the course's week) and #53 (a rubric rename is no longer undone by a refresh), merged 9 Dec |
-| Collage Capture `session_0152W7h5TqqfZRjV2KSYqC1G` | collage-team `claude/collage-capture` → PR into `trace-dev` | migration `0068_*` (Collage Capture: link codes, device tokens, status, token-checked functions), `app/api/link`, `app/api/capture/*`, `app/s/import`, `src/trace/captureLink.ts`, `src/trace/captureBridge.ts`, `src/trace/supabase/captureDevice.ts` + `captureLink.ts`, `engine/capture/capture-rules.ts`, the Collage Capture card on Add chats and the staff strip on a team's Chats view, checks A7, A7-ui, A7-db | #54 merged and 0068 on collage-team-dev (9 Dec): collage-trace's extension, unchanged, links to the dev site. #56 (fixes from the extension's end-to-end suite) merged 9 Dec. Open, for the user: a message over 200,000 characters fails the write (`progress_messages.body`'s limit), so Capture retries it every scan and Import's Save fails; the proposed fix refuses it as "needs a look", no migration. And Vercel's Security Checkpoint challenged one cloud request to `/api/capture/*` on 9 Dec (not seen again that day); if testers' extensions get a 403, the user adds a firewall bypass for `/api/link` and `/api/capture/*`, since no session can read the firewall settings |
+| Collage Capture `session_0152W7h5TqqfZRjV2KSYqC1G` | collage-team `claude/collage-capture` → PR into `trace-dev` | migration `0068_*` (Collage Capture: link codes, device tokens, status, token-checked functions), `app/api/link`, `app/api/capture/*`, `app/s/import`, `src/trace/captureLink.ts`, `src/trace/captureBridge.ts`, `src/trace/supabase/captureDevice.ts` + `captureLink.ts`, `engine/capture/capture-rules.ts`, the Collage Capture card on Add chats and the staff strip on a team's Chats view, checks A7, A7-ui, A7-db | #54 merged and 0068 on collage-team-dev (9 Dec): collage-trace's extension, unchanged, links to the dev site. #56 (fixes from the extension's end-to-end suite) merged 9 Dec. Open, for the user: a message over 200,000 characters fails the write (`progress_messages.body`'s limit), so Capture retries it every scan and Import's Save fails; the proposed fix refuses it as "needs a look", no migration. And Vercel's Security Checkpoint challenged one cloud request to `/api/capture/*` on 9 Dec (not seen again that day); if testers' extensions get a 403, the user adds a firewall bypass for `/api/link` and `/api/capture/*`, since no session can read the firewall settings. Then, at the user's request, project chats (branch `claude/capture-project-match`): migration `0073_*` (`projects.description`, written on the Projects editor; `capture_device_state` also returns the project text), and where the extension matched a chat with it (collage-trace's matching, in the student's browser) that match decides what Add chats adds on its own; the chats left out are listed behind "Show the chats left out", each with an Add button |
 | PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | collage-trace's own app, paused: all work is on `trace-dev` since 9 Dec. The engine it wrote now lives here, in `src/trace/engine/` | the user's trusted device only: other sessions can't read or message it |
 
 **Never:** push to collage-team `main`; touch the production Supabase project
@@ -95,7 +95,7 @@ screens (src/student/trace, src/faculty/trace, app/trace-preview/*;
    ├── fixtureRecord.ts       StudentRecord and CoursePlanning on the same store
    └── supabase/              rows.ts + student.ts (student session), staff.ts (faculty session),
                               capture.ts (student session), record.ts
-                                  └── local DB: 0064 (+ 0065, 0066, 0068, 0071)
+                                  └── local DB: 0064 (+ 0065, 0066, 0068, 0071, 0073)
 engine/  the progress engine, export parser, re-upload diff, capture guard
          and rule classifier. Began as collage-trace's; the original since
          9 Dec (engine/README.md; gated by A2, A4, A6 and A6-export)
@@ -211,6 +211,21 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **Collage Capture tells project chats apart by what the instructor wrote**
+  (9 Dec, asked for by the user; collage-trace decision 93). `@/trace` gains
+  `ProjectMatch` and two optional fields in `captureBridge.ts`:
+  `WaitingChats.conversations[].about_project` and `ExtensionStatus.aboutProject`.
+  No change to `types.ts`, `data.ts`, `CaptureLink` or the contract suites.
+  Migration `0073_capture_project_text.sql`: `projects.description` (the
+  Projects editor's "What the project is about"), and `/api/capture/state`
+  carries `project: { titles, description }`, made of the team's own project
+  name and the course's project titles and descriptions. It is null until a
+  project on the course has a description: titles alone are too few words. The extension
+  compares each waiting chat with that text in the browser. On Add chats its
+  match decides whether a new chat is about the project. A chat in the team's
+  Claude Project still counts, and one that looks personal never does. The
+  chats left out stay listed, each with an Add button. Checked by
+  `supabase/tests/0073_*.sql` (A7-db), `data.db.test.ts` (P1-db) and A7-ui.
 - **Collage Capture records the team's Claude Project on its own by default**
   (10 Dec, asked for by the user; collage-trace decision 94). No change to
   `types.ts`, `data.ts`, `CaptureLink` or the contract suites: the extension's

@@ -6,7 +6,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseClaudeExport, type CaptureLink, type CaptureLinkStatus, type ExtensionStatus, type NormalizedConversation } from "@/trace";
+import {
+  parseClaudeExport,
+  type CaptureLink,
+  type CaptureLinkStatus,
+  type ExtensionStatus,
+  type NormalizedConversation,
+  type ProjectMatch,
+} from "@/trace";
 import { fixtureStore } from "@/trace/fixture";
 import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { createFixtureCapture } from "@/trace/fixtureCapture";
@@ -54,7 +61,14 @@ async function click(el: Element) {
 }
 
 /** The extension's bridge, as the page sees it. */
-function fakeExtension(opts: { userId: string; email?: string; waiting: NormalizedConversation[]; settings?: ExtensionStatus["settings"] }) {
+function fakeExtension(opts: {
+  userId: string;
+  email?: string;
+  waiting: NormalizedConversation[];
+  settings?: ExtensionStatus["settings"];
+  /** Its match with the project text, per chat id; none: it made no match (no project text). */
+  about?: Record<string, ProjectMatch>;
+}) {
   const waiting = new Map(opts.waiting.map((c) => [c.claude_conversation_id, c]));
   const decided: string[][] = [];
   const asked: { type: string; payload: unknown }[] = [];
@@ -86,7 +100,13 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
         ok: true,
         data: {
           user_id: opts.userId,
-          conversations: [...waiting.values()].map((conversation) => ({ conversation, held_personal: false, needs_check: null, found_at: "2026-12-08T10:00:00Z" })),
+          conversations: [...waiting.values()].map((conversation) => ({
+            conversation,
+            held_personal: false,
+            needs_check: null,
+            found_at: "2026-12-08T10:00:00Z",
+            about_project: opts.about?.[conversation.claude_conversation_id] ?? null,
+          })),
           projects: [{ claude_project_id: DEMO_TEAM_PROJECT, name: "MG486 Group 4" }],
           claude_project_id: DEMO_TEAM_PROJECT,
         },
@@ -166,6 +186,80 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(chats.map((c) => c.title)).not.toContain("Letter for my visa appointment");
     expect(JSON.stringify(store)).not.toContain("student visa appointment");
     expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
+  });
+
+  it("while it adds the chats it found, the card doesn't say there is nothing new", async () => {
+    const store = fixtureStore();
+    const capture = createFixtureCapture(BILAL, { store });
+    const read = capture.captureState.bind(capture);
+    let release = () => {};
+    let calls = 0;
+    // The record is read once on opening, then again after saving: hold that second read.
+    vi.spyOn(capture, "captureState").mockImplementation(async () => {
+      calls += 1;
+      if (calls === 2) await new Promise<void>((r) => (release = r));
+      return read();
+    });
+    const ext = fakeExtension({ userId: ACCOUNT, waiting: pick(DEMO.zendesk, DEMO.visa) });
+    await screen(capture);
+
+    // The extension has let go of both chats; the screen is still adding.
+    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa].sort()]);
+    expect(text()).toContain("Adding the chats about your project…");
+    expect(byTestId("capture-none-waiting")).toBeNull();
+    expect(text()).not.toContain("Nothing new to add.");
+
+    await act(async () => release());
+    await settle();
+    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat about your group project to your record.");
+    expect(byTestId("capture-none-waiting")?.textContent).toContain("Nothing new to add.");
+  });
+
+  it("adds the chats that match what the instructor wrote (0073), and the student can still add one it left out", async () => {
+    const store = fixtureStore();
+    const capture = createFixtureCapture(BILAL, { store });
+    const include = vi.spyOn(capture, "includeChats");
+    const ext = fakeExtension({
+      userId: ACCOUNT,
+      waiting: pick(DEMO.zendesk, DEMO.interview, DEMO.redteam, DEMO.visa),
+      about: {
+        [DEMO.zendesk]: { about: true, terms: ["seat", "zendesk"] },
+        // No match, but it's in the team's Claude Project: the student put it there.
+        [DEMO.interview]: { about: false, terms: [] },
+        // Group-project words, but not about this project: the match decides.
+        [DEMO.redteam]: { about: false, terms: [] },
+        // A match never adds a chat that looks personal.
+        [DEMO.visa]: { about: true, terms: ["pricing"] },
+      },
+    });
+    await screen(capture);
+
+    expect(include.mock.calls[0][1].map((c) => c.claudeConversationId).sort()).toEqual([DEMO.zendesk, DEMO.interview].sort());
+    expect(byTestId("import-result")?.textContent).toContain(
+      "Left out 2 chats: 1 looks personal and 1 isn’t about the project. They never left your browser.",
+    );
+    expect((await capture.captureState()).excluded.sort()).toEqual([DEMO.redteam, DEMO.visa].sort());
+    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.interview, DEMO.redteam, DEMO.visa].sort()]);
+
+    // Out of the way until asked for, then each with its reason and a way to add it.
+    expect(byTestId("import-left-out")?.textContent).not.toContain("Red-team plan for our artifact");
+    await click(button("Show the chats left out (2)"));
+    const left = byTestId("import-left-out")?.textContent ?? "";
+    expect(left).toContain("Red-team plan for our artifact");
+    expect(left).toContain("Doesn’t match what your instructor wrote about the project.");
+    expect(left).toContain("Looks personal.");
+
+    await click(host.querySelector('button[aria-label="Add “Red-team plan for our artifact” to your record"]')!);
+    expect(include).toHaveBeenCalledTimes(2);
+    expect(include.mock.calls[1][1].map((c) => c.claudeConversationId)).toEqual([DEMO.redteam]);
+    expect(byTestId("import-result")?.textContent).toContain("You added “Red-team plan for our artifact” after all.");
+    expect(byTestId("import-left-out")?.textContent).not.toContain("Red-team plan for our artifact");
+    expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
+    const chats = await createFixtureTraceData(BILAL, { store }).studentChats();
+    expect(chats.map((c) => c.title)).toEqual(
+      expect.arrayContaining(["Zendesk: seat vs resolution pricing", "Interview questions for a support lead", "Red-team plan for our artifact"]),
+    );
+    expect(chats.map((c) => c.title)).not.toContain("Letter for my visa appointment");
   });
 
   it("an extension linked to another Collage account gets nothing, and the student is told", async () => {

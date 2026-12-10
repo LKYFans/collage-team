@@ -125,8 +125,15 @@ describe("[A7] Collage Capture API: reports and settings", () => {
     const res = await handleReport(post("/api/capture/report", { version: "0.1.0", counts: { chats_seen: 4, waiting: 1 }, problem: null }, AUTH), rpc);
     expect(res.status).toBe(200);
     expect(calls[0].args.counts).toEqual({
-      chats_seen: 4, fetched: 0, recorded_chats: 0, new_events: 0, auto_recorded: 0, waiting: 1, held_personal: 0, needs_check: 0, errors: 0,
+      chats_seen: 4, fetched: 0, recorded_chats: 0, new_events: 0, auto_recorded: 0, waiting: 1, held_personal: 0, needs_check: 0, about_project: 0, errors: 0,
     });
+  });
+
+  it("takes how many waiting chats match the project text (0073)", async () => {
+    const { rpc, calls } = fakeDb({ capture_device_report: "2027-01-20T10:00:00Z" });
+    const res = await handleReport(post("/api/capture/report", { version: "0.2.0", counts: { waiting: 5, about_project: 2 }, problem: null }, AUTH), rpc);
+    expect(res.status).toBe(200);
+    expect(calls[0].args.counts).toMatchObject({ waiting: 5, about_project: 2 });
   });
 
   it("refuses anything in a report that isn't a known count", async () => {

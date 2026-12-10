@@ -128,7 +128,8 @@ export const handleUnlink = (request: Request, rpc: Rpc) => simple(request, rpc,
 
 // ------------------------------------------------------------------ report
 
-const COUNTS = ["chats_seen", "fetched", "recorded_chats", "new_events", "auto_recorded", "waiting", "held_personal", "needs_check", "errors"] as const;
+// about_project (0073): of the waiting chats, those that match the project text. Sent only with project text.
+const COUNTS = ["chats_seen", "fetched", "recorded_chats", "new_events", "auto_recorded", "waiting", "held_personal", "needs_check", "about_project", "errors"] as const;
 
 export async function handleReport(request: Request, rpc: Rpc): Promise<Response> {
   const token = tokenOf(request);
