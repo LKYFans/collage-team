@@ -103,6 +103,14 @@ talks to the model (`app/api/assistant`), and never reaches a browser. Set a
 monthly spend limit on that key with its provider — the route's rate limit is a
 brake, not a budget.
 
+**Optional — where students install Collage Capture.** Once the extension is on
+the Chrome Web Store (collage-trace: `extension/store/README.md`), add
+`NEXT_PUBLIC_CAPTURE_INSTALL_URL` with its store page
+(`https://chromewebstore.google.com/detail/…`) and redeploy. Students then get
+an "Add Collage Capture to your browser" link on the Add chats screen; without
+it, the screen says their teaching team has it. The store listing's privacy
+policy is this site's `/capture/privacy` page.
+
 **With Gemini, use a key from a project with billing turned on.** Every request
 carries the course's student names and emails. On the Gemini API's free tier,
 Google's terms let it use prompts and responses to improve its products,

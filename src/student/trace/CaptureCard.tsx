@@ -80,6 +80,12 @@ function when(at: string): string {
   return `${formatDay(at)} at ${formatTime(at)}`;
 }
 
+/** Where students install Collage Capture (its Chrome Web Store page), if this deployment has one. */
+export function captureInstallUrl(): string | null {
+  const url = process.env.NEXT_PUBLIC_CAPTURE_INSTALL_URL;
+  return url && /^https:\/\//.test(url) ? url : null;
+}
+
 export function CaptureCard({
   link,
   studentId,
@@ -111,6 +117,7 @@ export function CaptureCard({
   // Linked in another browser, and the student wants it here instead (a new laptop, say): linking here replaces it.
   const [linkHere, setLinkHere] = useState(false);
   const { refresh } = cap;
+  const installUrl = captureInstallUrl();
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -296,9 +303,20 @@ export function CaptureCard({
             </p>
           )}
           <ol className="sv-im-steps">
-            <li>Add Collage Capture to Chrome (your teaching team has it), and sign in to claude.ai in the same browser.</li>
             <li>
-              Open Collage Capture and enter this Collage address: <b data-testid="capture-origin">{origin}</b>
+              {installUrl ? (
+                <>
+                  <a href={installUrl} target="_blank" rel="noreferrer" data-testid="capture-install">
+                    Add Collage Capture to your browser
+                  </a>{" "}
+                  (Chrome, Edge or Brave), and sign in to claude.ai in the same browser.
+                </>
+              ) : (
+                "Add Collage Capture to Chrome (your teaching team has it), and sign in to claude.ai in the same browser."
+              )}
+            </li>
+            <li>
+              Open Collage Capture and check that its Server is this Collage address: <b data-testid="capture-origin">{origin}</b>
             </li>
             <li>Enter the link code below. It works once, for 10 minutes.</li>
           </ol>
