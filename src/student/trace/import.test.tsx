@@ -140,7 +140,7 @@ describe("Add chats from claude.ai", () => {
     await screen(createFixtureCapture(BILAL));
     expect(text()).toContain("In claude.ai, open Settings, then Privacy, and choose Export data.");
     expect(host.querySelector('[data-testid="import-how"]')?.textContent).toContain(
-      "Collage knows your course brief and your team’s Claude Project, so it adds only the chats about your group project.",
+      "Collage knows your course brief, what your instructor wrote about the project and your team’s Claude Project, so it adds only the chats about your group project.",
     );
     expect(text()).toContain("Collage sends only the chats about your group project; the rest never leave your computer.");
   });

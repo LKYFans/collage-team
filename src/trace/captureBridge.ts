@@ -21,8 +21,21 @@ export interface ExtensionStatus {
   /** Of those, chats in the team's Claude Project it didn't record on its own because they look personal. */
   heldPersonal: number;
   needsCheck?: number;
+  /** Waiting chats that look like they are about the team's project; null or missing when it had no project text to compare with. */
+  aboutProject?: number | null;
   nextScanAt: string | null;
   settings: { auto_include_project: boolean; claude_project_id: string | null; claude_project_name: string | null };
+}
+
+/**
+ * Collage Capture's guess, made in the student's browser by word matching,
+ * whether a chat is about the team's project as the professor described it
+ * (collage-trace web/lib/capture/project-match.ts). `terms` are project words
+ * the chat uses, for "Mentions …".
+ */
+export interface ProjectMatch {
+  about: boolean;
+  terms: string[];
 }
 
 export interface WaitingChats {
@@ -31,6 +44,8 @@ export interface WaitingChats {
     conversation: NormalizedConversation;
     held_personal: boolean;
     needs_check?: { reason: string; message: string } | null;
+    /** Null or missing: it had no project text to compare with, or it is an older version. */
+    about_project?: ProjectMatch | null;
     found_at: string;
   }[];
   projects: { claude_project_id: string; name: string }[];

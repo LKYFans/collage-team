@@ -395,6 +395,12 @@
 .pj-gradersfield .fv-in {
   width: 110px;
 }
+.pj-aboutfield {
+  flex: 1 1 100%;
+}
+.pj-aboutfield .fv-in {
+  width: 100%;
+}
 .pj-h2 {
   margin-top: 8px;
 }

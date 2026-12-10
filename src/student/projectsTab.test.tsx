@@ -30,6 +30,7 @@ const project: StudentProject = {
     id: "p1",
     course_id: "c1",
     title: "Project fair",
+    description: "",
     graders_per_team: 2,
     team_set_id: null,
     position: 0,

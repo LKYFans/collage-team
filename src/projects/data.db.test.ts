@@ -189,6 +189,17 @@ describe.skipIf(!db)("Projects on a local database", () => {
     expect((await as("owner", () => data.loadProject(projectId)))!.gradings).toEqual([]);
   });
 
+  it("the instructor says what the project is about (0073); a blank clears it; nobody else writes it", async () => {
+    const about = "Teams advise a software company on pricing generative AI.";
+    await as("owner", () => data.updateProject(projectId, { description: `  ${about}  ` }));
+    expect((await as("owner", () => data.loadProject(projectId)))!.project.description).toBe(about);
+    await as("tf", () => data.updateProject(projectId, { description: "Written by the TF" }));
+    await as("otherOwner", () => data.updateProject(projectId, { description: "Written by an outsider" }));
+    expect((await as("owner", () => data.loadProject(projectId)))!.project.description).toBe(about);
+    await as("owner", () => data.updateProject(projectId, { description: "   " }));
+    expect((await as("owner", () => data.loadProject(projectId)))!.project.description).toBe("");
+  });
+
   it("a grading saves as it's typed and can't be marked done until every criterion and requirement is answered", async () => {
     await as("owner", async () => {
       await data.saveGraderName(alpha1(), "Youngjin");

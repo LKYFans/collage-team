@@ -236,11 +236,13 @@ export function CaptureCard({
             </p>
           ) : null}
           <div className="sv-im-pick">
-            {cap.ext.waitingCount > 0 ? (
+            {cap.ext.waitingCount > 0 && (
               <button type="button" className="sv-btn primary" disabled={disabled} onClick={onReview} data-testid="capture-review">
                 Add the {plural(cap.ext.waitingCount, "chat")} it found
               </button>
-            ) : (
+            )}
+            {/* While the screen adds the chats, the extension has already let go of them: "nothing new" would read as if nothing was found. */}
+            {cap.ext.waitingCount === 0 && !busy && (
               <span className="sv-pg-scan" data-testid="capture-none-waiting">
                 Nothing new to add.
               </span>
