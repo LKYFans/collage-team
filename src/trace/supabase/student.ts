@@ -1,6 +1,7 @@
 // The student half of the dev-database adapter: the signed-in student's
 // Progress tab and their own chats, read from the 0064 tables under RLS, and
-// the one thing they change here, redacting a message in a chat of their own.
+// the two things they change here: redacting a message in a chat of their own,
+// and deleting a chat of their own from the record (0069).
 //
 // RLS decides what comes back (a team's trail for its members; a chat's words
 // for its author). This file adds the read model's rules on top: only included
@@ -277,6 +278,20 @@ export function createSupabaseStudentReads(opts: SupabaseStudentOptions = {}): S
         const { error } = await db().rpc("redact_progress_message", { mid: messageId });
         if (error) {
           if (/only the person whose chat/i.test(error.message)) throw refuse();
+          throw dbError(error);
+        }
+      }),
+
+    deleteChat: (chatId) =>
+      guarded(async (): Promise<void> => {
+        const refuse = () => new TraceAccessError("You can only delete your own chats.");
+        if (!uuid.test(chatId)) throw refuse();
+        const m = await whoAmI();
+        // Only a chat of my own that's on the record; the database checks again.
+        if (!(await myChat(m, chatId))) throw refuse();
+        const { error } = await db().rpc("delete_progress_chat", { cid: chatId });
+        if (error) {
+          if (/only the person whose chat|isn't there any more/i.test(error.message)) throw refuse();
           throw dbError(error);
         }
       }),

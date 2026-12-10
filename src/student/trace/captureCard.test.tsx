@@ -59,13 +59,13 @@ async function click(el: Element) {
   await act(async () => (el as HTMLElement).click());
   await settle();
 }
-const box = (title: string) => host.querySelector<HTMLInputElement>(`input[aria-label="Include “${title}”"]`)!;
 
 /** The extension's bridge, as the page sees it. */
 function fakeExtension(opts: {
   userId: string;
   email?: string;
   waiting: NormalizedConversation[];
+  settings?: ExtensionStatus["settings"];
   /** Its match with the project text, per chat id; none: it made no match (no project text). */
   about?: Record<string, ProjectMatch>;
 }) {
@@ -83,7 +83,7 @@ function fakeExtension(opts: {
     waitingCount: waiting.size,
     heldPersonal: 0,
     nextScanAt: null,
-    settings: { auto_include_project: false, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" },
+    settings: opts.settings ?? { auto_include_project: false, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" },
   });
   const answer = (id: string, a: unknown) =>
     window.dispatchEvent(new MessageEvent("message", { data: { channel: CHANNEL, direction: "to-page", id, answer: a }, origin: window.location.origin, source: window }));
@@ -151,7 +151,7 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
   it("not linked: says how, and gives a one-time link code with this Collage's address", async () => {
     const link = fakeLink();
     await screen(undefined, link);
-    expect(text()).toContain("Nothing it finds goes on your record until you tick it here.");
+    expect(text()).toContain("Chats in your team’s Claude Project go on your record on their own, unless they look personal.");
     expect(byTestId("capture-origin")?.textContent).toBe(window.location.origin);
     await click(button("Get a link code"));
     expect(link.newLinkCode).toHaveBeenCalledTimes(1);
@@ -159,7 +159,7 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(text()).toContain("It works once, for 10 minutes.");
   });
 
-  it("opens the chats it found straight away and reviews them like an export: only ticked chats are recorded, and the extension is told which are decided", async () => {
+  it("adds the chats it found about the project straight away, with nothing to tick, and tells the extension which are decided", async () => {
     const store = fixtureStore();
     const capture = createFixtureCapture(BILAL, { store });
     const include = vi.spyOn(capture, "includeChats");
@@ -167,23 +167,18 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     await screen(capture);
 
     expect(byTestId("capture-linked")?.textContent).toContain("Linked in this browser.");
-    expect(byTestId("capture-linked")?.textContent).toContain("12 chats checked, 3 waiting for a decision");
-    // No click needed: the extension scans by itself and the student decides here.
+    // No click needed: the extension scans by itself and Collage adds what's about the project.
     expect(ext.asked.filter((a) => a.type === "waiting").map((a) => a.payload)).toEqual([{ user_id: ACCOUNT }]);
-    expect(byTestId("import-summary")?.textContent).toBe("3 chats waiting from Collage Capture: 2 new chats, 1 that needs a look.");
-    expect(box("Zendesk: seat vs resolution pricing").checked).toBe(true);
-    expect(box("Letter for my visa appointment").checked).toBe(false);
-    expect(include).not.toHaveBeenCalled();
-
-    await click(button("Save my choices"));
+    expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
     expect(include).toHaveBeenCalledTimes(1);
     expect(include.mock.calls[0][0]).toBe("capture_extension");
     expect(include.mock.calls[0][1].map((c) => c.claudeConversationId)).toEqual([DEMO.zendesk]);
-    // The chat that needs a look had nothing saved: it stays waiting in the extension.
+    // The chat that needs a look had nothing saved: it stays with the extension.
     expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa].sort()]);
-    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat to your record.");
-    expect(button("Review 1 waiting chat")).toBeTruthy();
-    // Saving doesn't reopen the review by itself.
+    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat about your group project to your record.");
+    expect(byTestId("import-result")?.textContent).toContain("Left out 1 chat: 1 looks personal. It never left your browser.");
+    expect(button("Add the 1 chat it found")).toBeTruthy();
+    // Adding doesn't reopen the list by itself.
     expect(ext.asked.filter((a) => a.type === "waiting")).toHaveLength(1);
 
     const chats = await createFixtureTraceData(BILAL, { store }).studentChats();
@@ -193,48 +188,50 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
   });
 
-  it("chats that match the project come first; the rest wait behind Show other chats, and stay in the extension unless ticked", async () => {
+  it("adds the chats that match what the instructor wrote (0073), and the student can still add one it left out", async () => {
     const store = fixtureStore();
     const capture = createFixtureCapture(BILAL, { store });
     const include = vi.spyOn(capture, "includeChats");
     const ext = fakeExtension({
       userId: ACCOUNT,
-      waiting: pick(DEMO.zendesk, DEMO.dossier, DEMO.interview, DEMO.lisbon, DEMO.visa),
+      waiting: pick(DEMO.zendesk, DEMO.interview, DEMO.redteam, DEMO.visa),
       about: {
         [DEMO.zendesk]: { about: true, terms: ["seat", "zendesk"] },
-        [DEMO.dossier]: { about: true, terms: ["dossier"] },
         // No match, but it's in the team's Claude Project: the student put it there.
         [DEMO.interview]: { about: false, terms: [] },
-        [DEMO.lisbon]: { about: false, terms: [] },
-        [DEMO.visa]: { about: false, terms: [] },
+        // Group-project words, but not about this project: the match decides.
+        [DEMO.redteam]: { about: false, terms: [] },
+        // A match never adds a chat that looks personal.
+        [DEMO.visa]: { about: true, terms: ["pricing"] },
       },
     });
     await screen(capture);
 
-    expect(byTestId("import-summary")?.textContent).toBe(
-      "5 chats waiting from Collage Capture: 3 new chats, 2 other chats that don’t look like project work.",
+    expect(include.mock.calls[0][1].map((c) => c.claudeConversationId).sort()).toEqual([DEMO.zendesk, DEMO.interview].sort());
+    expect(byTestId("import-result")?.textContent).toContain(
+      "Left out 2 chats: 1 looks personal and 1 isn’t about the project. They never left your browser.",
     );
-    expect(box("Zendesk: seat vs resolution pricing").checked).toBe(true);
-    expect(box("Dossier: Zendesk 10-K risk factors").checked).toBe(true);
-    expect(box("Interview questions for a support lead").checked).toBe(true);
-    expect(text()).toContain("About your project: mentions seat, zendesk");
-    // The others are there, out of the way, and nothing about them is decided yet.
-    expect(byTestId("import-others")?.textContent).toContain("2 chats don’t look like they’re about your project");
-    expect(box("Weekend in Lisbon")).toBeNull();
-    await click(button("Show other chats (2)"));
-    expect(box("Weekend in Lisbon").checked).toBe(false);
-    expect(box("Letter for my visa appointment").checked).toBe(false);
+    expect((await capture.captureState()).excluded.sort()).toEqual([DEMO.redteam, DEMO.visa].sort());
+    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.interview, DEMO.redteam, DEMO.visa].sort()]);
 
-    // The student adds one of them anyway.
-    await click(box("Weekend in Lisbon"));
-    await click(button("Save my choices"));
-    const added = [DEMO.zendesk, DEMO.dossier, DEMO.interview, DEMO.lisbon].sort();
-    expect(include.mock.calls[0][1].map((c) => c.claudeConversationId).sort()).toEqual(added);
-    // The other chat left unticked wasn't said no to: it stays waiting, and off the record.
-    expect(ext.decided).toEqual([added]);
-    expect((await capture.captureState()).excluded).toEqual([]);
-    expect(button("Review 1 waiting chat")).toBeTruthy();
+    // Out of the way until asked for, then each with its reason and a way to add it.
+    expect(byTestId("import-left-out")?.textContent).not.toContain("Red-team plan for our artifact");
+    await click(button("Show the chats left out (2)"));
+    const left = byTestId("import-left-out")?.textContent ?? "";
+    expect(left).toContain("Red-team plan for our artifact");
+    expect(left).toContain("Doesn’t match what your instructor wrote about the project.");
+    expect(left).toContain("Looks personal.");
+
+    await click(host.querySelector('button[aria-label="Add “Red-team plan for our artifact” to your record"]')!);
+    expect(include).toHaveBeenCalledTimes(2);
+    expect(include.mock.calls[1][1].map((c) => c.claudeConversationId)).toEqual([DEMO.redteam]);
+    expect(byTestId("import-result")?.textContent).toContain("You added “Red-team plan for our artifact” after all.");
+    expect(byTestId("import-left-out")?.textContent).not.toContain("Red-team plan for our artifact");
+    expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
     const chats = await createFixtureTraceData(BILAL, { store }).studentChats();
+    expect(chats.map((c) => c.title)).toEqual(
+      expect.arrayContaining(["Zendesk: seat vs resolution pricing", "Interview questions for a support lead", "Red-team plan for our artifact"]),
+    );
     expect(chats.map((c) => c.title)).not.toContain("Letter for my visa appointment");
   });
 
@@ -291,6 +288,20 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(byTestId("capture-linked-elsewhere")).toBeNull();
     expect(byTestId("capture-code")?.textContent).toBe("K7QP-M2XD");
     expect(byTestId("capture-link-here")?.textContent).toContain("unlinks it in the other one");
+  });
+
+  it("linked in this browser: says which project is recorded on its own, or that none is chosen yet (0074)", async () => {
+    fakeExtension({ userId: ACCOUNT, waiting: [], settings: { auto_include_project: true, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" } });
+    await screen();
+    expect(text()).toContain("Chats in “MG486 Group 4” are recorded on their own, unless they look personal. Change this in the extension.");
+    expect(byTestId("capture-no-project")).toBeNull();
+    stopExtension?.();
+    await act(async () => root.render(<></>));
+
+    fakeExtension({ userId: ACCOUNT, waiting: [], settings: { auto_include_project: false, claude_project_id: null, claude_project_name: null } });
+    await screen();
+    expect(byTestId("capture-no-project")?.textContent).toContain("No team Claude Project is chosen, so new chats wait for this screen.");
+    expect(text()).not.toContain("are recorded on their own");
   });
 
   it("linked in this browser: Unlink shows it unlinked at once, and the card keeps looking until the extension lets go", async () => {

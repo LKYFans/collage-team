@@ -186,11 +186,11 @@ begin
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)->'project'$q$, tok)), 'null',
     'with no projects and no project name, the state has no project text');
 
-  -- A project with no description: its title is still something to match.
+  -- A project with no description: a title alone is too few words to judge chats by.
   perform pg_temp.ok(o, format($q$insert into projects (course_id, title, position) values (%L, 'Project fair', 0)$q$, c1),
     'the instructor makes a project without a description');
-  perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)->>'project'$q$, tok)),
-    '{"titles": ["Project fair"], "description": null}', 'the state carries its title, and no description');
+  perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)->'project'$q$, tok)), 'null',
+    'a title alone is no project text: Collage''s own check decides');
 
   -- What the project is about: the instructor's to write.
   pid := pg_temp.val(null, format($q$select id from projects where course_id = %L$q$, c1));
@@ -211,6 +211,8 @@ begin
     'a student on the course can read it, as they read the title');
   perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)#>>'{project,description}'$q$, tok)), about,
     'the extension gets the description');
+  perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)#>>'{project,titles}'$q$, tok)), '["Project fair"]',
+    'and the titles with it');
 
   -- The team's own project name comes first; another team's never.
   insert into progress_projects (team_id, title) values (e2::uuid, 'Team 2: the airline loyalty question');

@@ -330,8 +330,8 @@ export function ProjectEditor({
               onChange={setDescription}
             />
             <span className="fv-sub">
-              Students who use Collage Capture see the chats that match this first. The matching happens in their
-              browser; their chats aren&rsquo;t sent anywhere until they add them.
+              Collage adds a student&rsquo;s chats that match this to their record, and leaves the rest out unless they
+              add them. The matching happens in the student&rsquo;s browser.
             </span>
           </label>
         </div>

@@ -3,9 +3,9 @@
 -- An instructor can now say, in a few sentences, what a project is about
 -- (projects.description, written on the Projects editor). Collage Capture,
 -- the extension 0068 added, gets that text with its state and compares each
--- new chat with it in the student's own browser. Chats that look like project
--- work come first on "Add chats from claude.ai"; the rest wait behind "Show
--- other chats", and a student can still add any of them.
+-- new chat with it in the student's own browser. On "Add chats from claude.ai"
+-- that match decides which new chats are about the project and go on the
+-- record; the rest are left out, and a student can still add any of them.
 --
 -- Nothing about a chat comes back to Collage from the matching: it happens in
 -- the browser, and a chat reaches the record only when the student adds it, as
@@ -15,7 +15,8 @@
 --
 --   projects.description     what the project is about, up to 4,000 characters; null for nothing
 --   capture_device_state     now also returns project: { titles, description }, or null
---                            when there's nothing to match against
+--                            until an instructor has written a description: titles
+--                            alone ("Demo Day") are too few words to judge a chat by
 --
 -- Runs after 0059, 0064 and 0068. LOCAL / DEV DATABASE ONLY: never applied to
 -- the live project. Safe to run twice.
@@ -49,8 +50,8 @@ end $$;
 /**
  * The text the extension matches chats against: the team's own project name
  * first, then the course's project titles in order, and their descriptions.
- * Null when there is none of it, and then the extension shows every chat as
- * before.
+ * Null until a project on the course has a description, and then Collage's
+ * own check decides, as before.
  */
 create or replace function capture_project_text(team uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -71,7 +72,7 @@ language sql stable security definer set search_path = public as $$
     select (select coalesce(jsonb_agg(title order by k, pos), '[]'::jsonb) from titles) as ts,
            (select left(string_agg(description, E'\n\n'), 8000) from descs) as d
   )
-  select case when jsonb_array_length(ts) = 0 and d is null then null
+  select case when d is null then null
               else jsonb_build_object('titles', ts, 'description', d) end
     from parts;
 $$;

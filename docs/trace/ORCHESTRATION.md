@@ -19,7 +19,7 @@ moves here only after the user is told; never rebase or force-push it.
 | Orchestrator `session_0152W7h2oK3VTiCRemMKdgiD` | collage-team `trace-dev` | `src/trace/` contract, registry, fixture, engine (`src/trace/engine/`); `docs/trace/`; eval loop (`scripts/trace-eval.mjs`, `e2e/trace/helpers.ts`, `playwright.trace.config.ts`, CI); shared deps in `package.json` | contract, harness, baseline on `trace-dev` |
 | Student `session_0152W7h4jxSMER9ToTsYWp6Y` | collage-team `claude/student-progress-chats` → PR into `trace-dev` | migration `0064_*` (tables + all RLS), `src/trace/supabase/rows.ts` + `student.ts` (student half of the dev-database adapter), `src/student/trace/**`, `app/trace-preview/student/**`, SQL seed, journeys S1–S5, checks A1-db, A4, A5 | #45, #47 (export upload: 0066, `StudentCapture` on the database, S6) and #48 (claude.ai-style chat view in `src/trace-ui`, shared with the staff reader) merged |
 | Faculty `session_0152W7h3tRPnjacwP5NSqgkF` | collage-team `claude/faculty-progress-chats` → PR into `trace-dev` | `src/trace/supabase/staff.ts` (staff half of the adapter), optional `0065_*` (staff summary RPC only), `src/faculty/trace/**`, `app/trace-preview/staff/**`, journeys F1–F4 | staff half, screens and F1–F4 merged into `trace-dev` (#46, 8 Dec); since then, at the user's request, #51 (Assignments "This week" is the course's week) and #53 (a rubric rename is no longer undone by a refresh), merged 9 Dec |
-| Collage Capture `session_0152W7h5TqqfZRjV2KSYqC1G` | collage-team `claude/collage-capture` → PR into `trace-dev` | migration `0068_*` (Collage Capture: link codes, device tokens, status, token-checked functions), `app/api/link`, `app/api/capture/*`, `app/s/import`, `src/trace/captureLink.ts`, `src/trace/captureBridge.ts`, `src/trace/supabase/captureDevice.ts` + `captureLink.ts`, `engine/capture/capture-rules.ts`, the Collage Capture card on Add chats and the staff strip on a team's Chats view, checks A7, A7-ui, A7-db | #54 merged and 0068 on collage-team-dev (9 Dec): collage-trace's extension, unchanged, links to the dev site. #56 (fixes from the extension's end-to-end suite) merged 9 Dec. Open, for the user: a message over 200,000 characters fails the write (`progress_messages.body`'s limit), so Capture retries it every scan and Import's Save fails; the proposed fix refuses it as "needs a look", no migration. And Vercel's Security Checkpoint challenged one cloud request to `/api/capture/*` on 9 Dec (not seen again that day); if testers' extensions get a 403, the user adds a firewall bypass for `/api/link` and `/api/capture/*`, since no session can read the firewall settings. Then, at the user's request, project chats (branch `claude/capture-project-match`): migration `0073_*` (`projects.description`, written on the Projects editor; `capture_device_state` also returns the project text), and Add chats shows the chats the extension matched with it first, the rest behind "Show other chats" (collage-trace's matching, in the student's browser) |
+| Collage Capture `session_0152W7h5TqqfZRjV2KSYqC1G` | collage-team `claude/collage-capture` → PR into `trace-dev` | migration `0068_*` (Collage Capture: link codes, device tokens, status, token-checked functions), `app/api/link`, `app/api/capture/*`, `app/s/import`, `src/trace/captureLink.ts`, `src/trace/captureBridge.ts`, `src/trace/supabase/captureDevice.ts` + `captureLink.ts`, `engine/capture/capture-rules.ts`, the Collage Capture card on Add chats and the staff strip on a team's Chats view, checks A7, A7-ui, A7-db | #54 merged and 0068 on collage-team-dev (9 Dec): collage-trace's extension, unchanged, links to the dev site. #56 (fixes from the extension's end-to-end suite) merged 9 Dec. Open, for the user: a message over 200,000 characters fails the write (`progress_messages.body`'s limit), so Capture retries it every scan and Import's Save fails; the proposed fix refuses it as "needs a look", no migration. And Vercel's Security Checkpoint challenged one cloud request to `/api/capture/*` on 9 Dec (not seen again that day); if testers' extensions get a 403, the user adds a firewall bypass for `/api/link` and `/api/capture/*`, since no session can read the firewall settings. Then, at the user's request, project chats (branch `claude/capture-project-match`): migration `0073_*` (`projects.description`, written on the Projects editor; `capture_device_state` also returns the project text), and where the extension matched a chat with it (collage-trace's matching, in the student's browser) that match decides what Add chats adds on its own; the chats left out are listed behind "Show the chats left out", each with an Add button |
 | PoC `session_0152W7h4JWzGQNMtD7ZxQmUC` | collage-trace | collage-trace's own app, paused: all work is on `trace-dev` since 9 Dec. The engine it wrote now lives here, in `src/trace/engine/` | the user's trusted device only: other sessions can't read or message it |
 
 **Never:** push to collage-team `main`; touch the production Supabase project
@@ -35,7 +35,7 @@ different things), and collage-team's live project holds real students.
 | Project | Whose | What may go in it |
 |---|---|---|
 | "Pillar 3", `vlomakaktjoertzdqnbz` | collage-team, **live** | Nothing from this work. Never touched. |
-| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). Then 0067 (MG486 panel grading, merged in #52; recorded as version `20261209081936`, name `0067_project_panel_rubric`) and 0068 (Collage Capture, merged in #54, with the user's go-ahead for its Supabase steps; recorded as `20261209085125`, name `0068_collage_capture`), both seen 9 Dec. From 0067 on the version is a timestamp and the name carries the file's number. Sample course content added 9 Dec by the student session through the dev site as `staff1` and the demo students, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Week 7 "Red-team rehearsal" also has work handed in: `ba`, `ml`, `so` and `jt` each uploaded a 2-page PDF, and `staff1` graded the individual part (10, 8, 8, 7, with comments); the team part is ungraded. Testers may also create their own accounts here, so never reseed or reset it without the user. On 9 Dec, at the user's request, `courses.current_team_set_id` was filled in for the two courses that had a team set but no current one (0045's pick, one `update`, no schema change): their students were on a team on most screens, but the Progress tab and Collage Capture said "You're not on a team yet", and team mode and team evaluations would have refused them too. `0070_current_team_set_always` keeps it filled in once it is applied (not yet). Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
+| "collage-team-dev", `jhbszuavuyluzporpbcb` (created 8 Dec) | collage-team, dev copy | Only collage-team's own `supabase/migrations` and the Trace demo seed. **Never collage-trace's migrations or data.** Loaded so far: 0001–0064 plus `supabase/seed/trace_demo.sql` shifted 77 days so today falls mid-term (8 Dec, by the faculty session, at the user's request; the shifted copy is not in the repo), and 0066 (merged in #47; recorded as version `0066 progress_export_upload`, seen 9 Dec). Then 0067 (MG486 panel grading, merged in #52; recorded as version `20261209081936`, name `0067_project_panel_rubric`) and 0068 (Collage Capture, merged in #54, with the user's go-ahead for its Supabase steps; recorded as `20261209085125`, name `0068_collage_capture`), both seen 9 Dec. From 0067 on the version is a timestamp and the name carries the file's number. Sample course content added 9 Dec by the student session through the dev site as `staff1` and the demo students, at the user's request (no SQL): 8 roster-only students in MG486 (`ps`, `lm`, `hw`, `km`, `ab`, `dp`, `cm`, `oh` @trace.test, no accounts), Teams Gamma and Delta, Weeks 1–8 with one rubric'd activity each (Week 8 hidden), and tutorial check-ins for all four teams in Weeks 1, 2, 3, 5 and 6. Week 7 "Red-team rehearsal" also has work handed in: `ba`, `ml`, `so` and `jt` each uploaded a 2-page PDF, and `staff1` graded the individual part (10, 8, 8, 7, with comments); the team part is ungraded. Testers may also create their own accounts here, so never reseed or reset it without the user. On 9 Dec, at the user's request, `courses.current_team_set_id` was filled in for the two courses that had a team set but no current one (0045's pick, one `update`, no schema change): their students were on a team on most screens, but the Progress tab and Collage Capture said "You're not on a team yet", and team mode and team evaluations would have refused them too. `0070_current_team_set_always` keeps it filled in once it is applied (not yet). 0071 (team record: sources, links, project names) merged into `trace-dev` and was applied 9 Dec, for the user's request to make the demo video's functionality work on the dev site; recorded as `20261209201418`, name `0071_progress_team_record`. 0069 (delete a chat) and 0072 (Scan now by the student only) merged in #57 and were applied 9 Dec with the user's go-ahead; recorded as `20261209223648`, name `0069_progress_delete_chat`, and `20261209223656`, name `0072_capture_scan_student_only`. 0070 isn't recorded there. Test accounts made 9 Dec by session `session_0152W7h5MA24R1xaJiQdpj9C` through the dev site (password `trace-demo-dev`): instructor `cl-prof-12091912@trace.test` with Applied Physics 50 (AP50A, and an empty AP50B), students `cl-{ben,megan,sam,jo}-12091912@trace.test` on Teams Alpha and Beta, TF `cl-tf-12091912@trace.test`; its course plan, Team Alpha's chats, sources, evidence and claim, and a released Demo Day grading are test data. collage-trace's Collage Capture suite (69/69 on the dev site) added `cl-capa-12091912` and `cl-capb-12091912` there, on teams "Capture test A" and "B". Each later migration goes on only after it merges into `trace-dev`, with the user's go-ahead, recorded as its own version. |
 | collage-trace's own project | collage-trace | Not created yet (its `docs/DEPLOY.md`: a new project in London). Until then, collage-trace runs only on its local stack. |
 
 collage-trace's app and scripts refuse both collage-team refs
@@ -159,6 +159,11 @@ engine/  the progress engine, export parser, re-upload diff, capture guard
     reasoning: students are likelier to say yes to capture if teammates can't
     read every message. A "share with my team" choice for one chat can come
     later as an opt-in, not a default. The contract and A5 enforce it.
+    **Only the author deletes, too** (decided by the user, 9 Dec): a student can
+    take a chat of their own off the record again. It goes with everything
+    captured for it and leaves no marker, so the teaching team reads what the
+    team chose to keep; its claude.ai id is remembered as a no, as if it had
+    been left unticked. Redaction stays for keeping one message back.
 
 ## 5. Merge flow
 
@@ -206,6 +211,53 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **Collage Capture tells project chats apart by what the instructor wrote**
+  (9 Dec, asked for by the user; collage-trace decision 93). `@/trace` gains
+  `ProjectMatch` and two optional fields in `captureBridge.ts`:
+  `WaitingChats.conversations[].about_project` and `ExtensionStatus.aboutProject`.
+  No change to `types.ts`, `data.ts`, `CaptureLink` or the contract suites.
+  Migration `0073_capture_project_text.sql`: `projects.description` (the
+  Projects editor's "What the project is about"), and `/api/capture/state`
+  carries `project: { titles, description }`, made of the team's own project
+  name and the course's project titles and descriptions. It is null until a
+  project on the course has a description: titles alone are too few words. The extension
+  compares each waiting chat with that text in the browser. On Add chats its
+  match decides whether a new chat is about the project. A chat in the team's
+  Claude Project still counts, and one that looks personal never does. The
+  chats left out stay listed, each with an Add button. Checked by
+  `supabase/tests/0073_*.sql` (A7-db), `data.db.test.ts` (P1-db) and A7-ui.
+- **Collage Capture records the team's Claude Project on its own by default**
+  (10 Dec, asked for by the user; collage-trace decision 94). No change to
+  `types.ts`, `data.ts`, `CaptureLink` or the contract suites: the extension's
+  API gains one optional field. While a student hasn't chosen a project, the
+  extension picks the one whose name says it is the team's (team name, or
+  course code with "team" or "group") and sends it to `/api/capture/settings`
+  with `guess: true`; `/api/capture/state` says `accepts_project_guess: true`
+  so older servers are never sent one. Migration
+  `0074_capture_auto_by_default.sql`: `capture_status.choices_saved_at`
+  (null until the student saves a choice), `capture_device_settings(…, guess)`
+  takes a pick only while nothing is chosen and turns automatic recording on
+  with it, and an unlink no longer switches it off (a new link for another
+  enrolment starts afresh). Checked by `supabase/tests/0074_*.sql` and
+  `captureDevice.db.test.ts` (A7-db), and end to end by collage-trace's
+  extension suite against a local collage-team. The Add chats card says which
+  project is recorded on its own, or that none is chosen.
+
+- **`deleteChat`, a student deletes a chat of their own** (9 Dec, decided by
+  the user; rule 13). `TraceData` (and `StudentTraceReads`) gain
+  `deleteChat(chatId)`: irreversible; afterwards no view lists, opens or links
+  to the chat, its words are gone, and its claude.ai id is remembered as a no
+  (`CaptureState.excluded`), so later captures leave it out unless the student
+  ticks it again, when it comes back as a new chat. Only an included chat of
+  the student's own: anything else is a `TraceAccessError`, a second delete
+  included. Contract: two rules (gone for everyone, links and course counts
+  included; only its author, only once it's on the record) and one capture
+  rule (remembered as a no, and ticking again records it afresh). Database:
+  migration `0069_progress_delete_chat.sql` (`delete_progress_chat(cid)`, and
+  `guard_progress_chat` lets exactly that chat go), checked by
+  `supabase/tests/0069_delete_chat_rules.sql` (A5). Merged in #57; on
+  collage-team-dev since 9 Dec, with the user's go-ahead. Screens: "Delete chat" on Your chats,
+  with a confirmation.
 - **`StudentRecord` and `CoursePlanning`, the write sides for the rest of the
   record** (`src/trace/record.ts`, 9 Dec, session `session_0152W7h5MA24R1xaJiQdpj9C`
   on `trace-dev`). Until now nothing in the app could add a source, own
@@ -234,7 +286,8 @@ Each change to `types.ts`, `data.ts` or the contract suite, newest first.
   9 Dec). New and separate: `types.ts`, `data.ts`, `StudentCapture` and the
   contract suites are unchanged. `accountId()`, `statusOf(studentIds)` (own, or
   a course's staff for its students; counts only), `newLinkCode()`,
-  `requestScan(studentId)` ("Scan now"; the student or the course's staff) and
+  `requestScan(studentId)` ("Scan now"; the student only since 0072, 9 Dec: the
+  teaching team can't scan on a student's behalf, and its strip is read only) and
   `unlink()`; `getCaptureLink()` picks the fixture (never linked) or the
   database adapter (0068). `src/trace/captureBridge.ts` is collage-trace's
   bridge client: the page asks the extension in the same browser for its

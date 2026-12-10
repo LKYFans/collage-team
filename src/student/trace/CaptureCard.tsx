@@ -154,7 +154,7 @@ export function CaptureCard({
       cap.setExt(s);
       setWorking(null);
       if (s.waitingCount > 0) onReview();
-      else setNote(s.lastScan?.problem ?? "Scan finished. No chats are waiting for you.");
+      else setNote(s.lastScan?.problem ?? "Scan finished. Nothing new to add.");
       return;
     } catch (e) {
       setProblem(sayError(e, "Collage Capture did not answer."));
@@ -218,19 +218,24 @@ export function CaptureCard({
                 : "It hasn't scanned yet."}
           </p>
           {lastScan?.problem && <p className="sv-pg-error">{lastScan.problem}</p>}
-          {autoProject && (
+          {autoProject ? (
             <p className="sv-pg-scan">
               Chats in &ldquo;{autoProject}&rdquo; are recorded on their own, unless they look personal. Change this in the extension.
             </p>
-          )}
+          ) : !cap.ext.settings.claude_project_id ? (
+            <p className="sv-pg-scan" data-testid="capture-no-project">
+              No team Claude Project is chosen, so new chats wait for this screen. Choose it in Collage Capture&rsquo;s settings to
+              record its chats on their own.
+            </p>
+          ) : null}
           <div className="sv-im-pick">
             {cap.ext.waitingCount > 0 ? (
               <button type="button" className="sv-btn primary" disabled={disabled} onClick={onReview} data-testid="capture-review">
-                Review {plural(cap.ext.waitingCount, "waiting chat")}
+                Add the {plural(cap.ext.waitingCount, "chat")} it found
               </button>
             ) : (
               <span className="sv-pg-scan" data-testid="capture-none-waiting">
-                No chats are waiting for you.
+                Nothing new to add.
               </span>
             )}
             <button type="button" className="sv-btn outline sm" disabled={disabled} onClick={() => void scanHere()}>
@@ -251,7 +256,7 @@ export function CaptureCard({
           </p>
           {cap.status.lastScan?.problem && <p className="sv-pg-error">{cap.status.lastScan.problem}</p>}
           {autoProject && <p className="sv-pg-scan">Chats in &ldquo;{autoProject}&rdquo; are recorded on their own, unless they look personal.</p>}
-          <p className="sv-pg-scan">The chats it finds wait for you on this screen in that browser.</p>
+          <p className="sv-pg-scan">The chats it finds are added when you open this screen in that browser.</p>
           <div className="sv-im-pick">
             <button type="button" className="sv-btn outline sm" disabled={disabled} onClick={() => void scanThere()}>
               {working === "scan" ? "Asking…" : "Scan now"}
@@ -275,8 +280,9 @@ export function CaptureCard({
       ) : (
         <>
           <p className="sv-pg-scan">
-            A Chrome extension that finds your claude.ai chats for you, so you don&rsquo;t have to download an export. Nothing it finds
-            goes on your record until you tick it here.
+            A Chrome extension that finds your claude.ai chats for you, so you don&rsquo;t have to download an export. Chats in your
+            team&rsquo;s Claude Project go on your record on their own, unless they look personal. Other chats wait in your browser
+            until you open this screen.
           </p>
           {linkHere && cap.status?.linked && (
             <p className="sv-pg-scan" data-testid="capture-link-here">

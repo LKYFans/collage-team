@@ -155,14 +155,16 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     expect(after.conversations.find((c) => c.claude_conversation_id === leftOut.claude_conversation_id)?.decision).toBe("exclude");
   });
 
-  it("[A7-db] Scan now: the student's teaching team asks, the extension sees it and reports counts", async () => {
+  it("[A7-db] Scan now: only the student asks (not their teaching team), the extension sees it and reports counts", async () => {
     const token = await link();
     const poll = async () => ((await (await handlePoll(req("/api/capture/poll", token), rpc())).json()) as { scan_due: boolean }).scan_due;
     expect(await poll()).toBe(false);
 
-    expect((await staff2.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/can't ask/);
-    expect((await ml.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/can't ask/);
-    const asked = await staff1.rpc("capture_request_scan", { sid: BA });
+    for (const other of [staff1, staff2, ml]) {
+      expect((await other.rpc("capture_request_scan", { sid: BA })).error?.message).toMatch(/only the student can ask/i);
+    }
+    expect(await poll()).toBe(false);
+    const asked = await ba.rpc("capture_request_scan", { sid: BA });
     expect(asked.error).toBeNull();
     expect(await poll()).toBe(true);
 
@@ -187,7 +189,7 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     const { data } = await ba.rpc("capture_status_of", { sids: [BA] });
     expect(data).toMatchObject([{ linked: false }]);
   });
-  it("[A7-db] the screens' CaptureLink: the student's code, status and unlink; staff read status and ask for a scan", async () => {
+  it("[A7-db] the screens' CaptureLink: the student's code, status and unlink; staff read status but can't ask for a scan", async () => {
     const mine = createSupabaseCaptureLink({ client: () => ba, studentId: BA });
     const { data: who } = await ba.auth.getUser();
     expect(await mine.accountId()).toBe(who.user!.id);
@@ -199,17 +201,60 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     const linked = await mine.statusOf([BA]);
     expect(linked).toMatchObject([{ studentId: BA, linked: true, extensionVersion: "0.1.0" }]);
 
-    // Staff on the course see it (counts only) and may ask for a scan; a teammate sees nothing and may not.
+    // Staff on the course see it (counts only) but can't ask for a scan (0072); a teammate sees nothing and can't either.
     const staff = createSupabaseCaptureLink({ client: () => staff1, studentId: null });
     expect((await staff.statusOf([BA, seedId("student", "ml")])).map((r) => r.studentId)).toEqual([BA]);
-    expect(await staff.requestScan(BA)).toMatch(/^\d{4}-/);
+    await expect(staff.requestScan(BA)).rejects.toThrow(/only the student can ask/i);
+    expect(await mine.requestScan(BA)).toMatch(/^\d{4}-/);
     const mate = createSupabaseCaptureLink({ client: () => ml, studentId: seedId("student", "ml") });
     expect(await mate.statusOf([BA])).toEqual([]);
-    await expect(mate.requestScan(BA)).rejects.toThrow(/can't ask for this scan/i);
+    await expect(mate.requestScan(BA)).rejects.toThrow(/only the student can ask/i);
     await expect(staff.newLinkCode()).rejects.toThrow(/only students link/i);
 
     await mine.unlink();
     expect((await mine.statusOf([BA]))[0].linked).toBe(false);
-    await expect(staff.requestScan(BA)).rejects.toThrow(/isn't linked/i);
+    await expect(mine.requestScan(BA)).rejects.toThrow(/isn't linked/i);
+  });
+
+  it("[A7-db] automatic recording is on by default (0074): the extension's pick of the team's project, never over the student's choice", async () => {
+    // A student who has never saved anything in the extension.
+    execFileSync("psql", [db!.dbUrl, "-q", "-v", "ON_ERROR_STOP=1", "-c", `delete from capture_status where student_id = '${BA}'`], { stdio: ["ignore", "ignore", "pipe"] });
+    let token = await link();
+    type Settings = { auto_include_project: boolean; claude_project_id: string | null; claude_project_name: string | null; chosen?: boolean };
+    const save = async (body: Record<string, unknown>) =>
+      ((await (await handleSettings(req("/api/capture/settings", token, body), rpc())).json()) as { settings: Settings }).settings;
+    const team = { claude_project_id: "proj-alpha", claude_project_name: "MG486 Team Alpha" };
+    const other = { claude_project_id: "proj-other", claude_project_name: "MG486 notes" };
+
+    // The extension's pick is taken, with automatic recording on, and a new chat in that project is recorded at once.
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toEqual({ ...team, auto_include_project: true, chosen: false });
+    const pricing = conv("c0ffee00-0000-4000-8000-000000000101", "Pricing tiers for Zendesk", ["Compare Zendesk's pricing tiers.", "Here are the three tiers."], "proj-alpha");
+    let res = await handleCommit(req("/api/capture/commit", token, { conversation: pricing, auto: true }), rpc());
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ outcome: "auto_record", recorded: "new" });
+
+    // A later pick doesn't replace it.
+    expect(await save({ ...other, auto_include_project: true, guess: true })).toMatchObject(team);
+
+    // Unlinking and linking again keeps it on.
+    expect((await handleUnlink(req("/api/capture/unlink", token, {}), rpc())).status).toBe(200);
+    token = await link();
+    let state = (await (await handleState(req("/api/capture/state", token), rpc())).json()) as { settings: Settings };
+    expect(state.settings).toEqual({ ...team, auto_include_project: true });
+
+    // The student switches it off: a pick never switches it back on.
+    expect(await save({ ...team, auto_include_project: false })).toEqual({ ...team, auto_include_project: false, chosen: true });
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toMatchObject({ auto_include_project: false });
+    const later = conv("c0ffee00-0000-4000-8000-000000000102", "Churn interview notes", ["Summarise the churn interviews."], "proj-alpha");
+    res = await handleCommit(req("/api/capture/commit", token, { conversation: later, auto: true }), rpc());
+    expect(((await res.json()) as { outcome: string }).outcome).toBe("wait");
+
+    // "Not chosen" is a choice too: a pick doesn't fill it in.
+    expect(await save({ claude_project_id: null, claude_project_name: null, auto_include_project: true })).toEqual({
+      claude_project_id: null, claude_project_name: null, auto_include_project: false, chosen: true,
+    });
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toMatchObject({ claude_project_id: null, auto_include_project: false });
+    state = (await (await handleState(req("/api/capture/state", token), rpc())).json()) as { settings: Settings };
+    expect(state.settings.claude_project_id).toBeNull();
   });
 });

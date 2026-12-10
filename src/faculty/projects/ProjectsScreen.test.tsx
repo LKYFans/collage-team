@@ -1343,7 +1343,7 @@ describe("what the project is about (0073)", () => {
   it("a new project saves what it's about, and says what it's for", async () => {
     window.history.replaceState(null, "", "/ck?s=projects&edit=new");
     await mount();
-    expect(host.textContent).toContain("Students who use Collage Capture see the chats that match this first");
+    expect(host.textContent).toContain("Collage adds a student’s chats that match this to their record");
     await typeInto(host.querySelector('input[aria-label="Project title"]') as HTMLInputElement, "Demo Day");
     await typeInto(about(), "Teams advise a software company on pricing generative AI.");
     await click(button("Create"));

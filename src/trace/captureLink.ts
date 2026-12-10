@@ -1,10 +1,11 @@
 // Collage Capture: the Chrome extension that finds a student's claude.ai chats
 // for them (collage-trace's extension/, unchanged). This is the Collage side
-// a screen talks to: link codes, the extension's status, "Scan now" and
-// unlinking. The chats it finds still go through StudentCapture: the student
-// reviews them on the Add chats screen, and nothing is recorded until they tick
-// it (or, if they chose it in the extension, a chat in their team's Claude
-// Project that doesn't look personal).
+// a screen talks to: link codes, the extension's status, "Scan now" (the
+// student's own; the teaching team can't scan for them, 0072) and unlinking.
+// The chats it finds still go through StudentCapture: when the student opens
+// Add chats, Collage adds the ones about the group project on its own (it knows
+// the course brief and the team's Claude Project) and leaves the rest out,
+// remembered by id only. The student deletes any they don't want from Your chats.
 //
 // Write-side and separate from TraceData, like StudentCapture. The extension
 // itself talks to /api/link and /api/capture/* with its own token (0068).
@@ -46,7 +47,11 @@ export interface CaptureLink {
   statusOf(studentIds: string[]): Promise<CaptureLinkStatus[]>;
   /** A one-time code to link the extension to your enrolment. Earlier unused codes stop working. */
   newLinkCode(): Promise<CaptureLinkCode>;
-  /** Ask the student's extension to scan on its next check (within a minute or so). Refused if it isn't linked. */
+  /**
+   * Ask your own extension to scan on its next check (within a minute or so).
+   * Only the student can ask, for their own enrolment: the teaching team can't
+   * scan on a student's behalf (0072). Refused too if it isn't linked.
+   */
   requestScan(studentId: string): Promise<IsoTime>;
   /** Unlink your extension: its token stops working at once. What it recorded stays on your record. */
   unlink(): Promise<void>;
@@ -69,21 +74,22 @@ export function createFixtureCaptureLink(as: { role: "student" | "staff"; person
       as.role === "student"
         ? Promise.resolve({ code: "DEMO-2345", expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() })
         : refuse("Only students link Collage Capture."),
-    requestScan: () => refuse("Collage Capture isn't linked for this student."),
+    requestScan: () =>
+      refuse(as.role === "student" ? "Collage Capture isn't linked for this student." : "Only the student can ask for their own scan."),
     unlink: () => Promise.resolve(),
   };
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** What a scan found, in a line: "12 chats checked, 2 waiting for a decision". Counts only. */
+/** What a scan found, in a line: "12 chats checked, 2 new". Counts only. */
 export function scanSummary(counts: Record<string, number> | null | undefined): string {
   if (!counts) return "";
   const n = (k: string) => counts[k] ?? 0;
   return [
     count(n("chats_seen"), "chat") + " checked",
     n("auto_recorded") ? `${n("auto_recorded")} recorded on their own` : null,
-    n("waiting") ? `${n("waiting")} waiting for a decision` : null,
+    n("waiting") ? `${n("waiting")} new` : null,
     n("held_personal") ? `${n("held_personal")} held back as possibly personal` : null,
     n("needs_check") ? `${n("needs_check")} ${n("needs_check") === 1 ? "needs" : "need"} a look` : null,
     n("errors") ? `${n("errors")} couldn’t be read` : null,

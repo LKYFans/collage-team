@@ -226,7 +226,7 @@ function ChooseSide({
         >
           You signed up as someone teaching a course, and this account doesn&rsquo;t have one yet.
           If you&rsquo;re taking the course, or you&rsquo;re a teaching fellow on it, enter your
-          instructor&rsquo;s code instead — that puts your work in her course rather than in a
+          instructor&rsquo;s code instead — that puts your work in their course rather than in a
           second one carrying the same name.
         </p>
       </div>
