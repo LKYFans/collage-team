@@ -188,6 +188,33 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect((await capture.captureState()).excluded).toEqual([DEMO.visa]);
   });
 
+  it("while it adds the chats it found, the card doesn't say there is nothing new", async () => {
+    const store = fixtureStore();
+    const capture = createFixtureCapture(BILAL, { store });
+    const read = capture.captureState.bind(capture);
+    let release = () => {};
+    let calls = 0;
+    // The record is read once on opening, then again after saving: hold that second read.
+    vi.spyOn(capture, "captureState").mockImplementation(async () => {
+      calls += 1;
+      if (calls === 2) await new Promise<void>((r) => (release = r));
+      return read();
+    });
+    const ext = fakeExtension({ userId: ACCOUNT, waiting: pick(DEMO.zendesk, DEMO.visa) });
+    await screen(capture);
+
+    // The extension has let go of both chats; the screen is still adding.
+    expect(ext.decided).toEqual([[DEMO.zendesk, DEMO.visa].sort()]);
+    expect(text()).toContain("Adding the chats about your project…");
+    expect(byTestId("capture-none-waiting")).toBeNull();
+    expect(text()).not.toContain("Nothing new to add.");
+
+    await act(async () => release());
+    await settle();
+    expect(byTestId("import-result")?.textContent).toContain("Added 1 chat about your group project to your record.");
+    expect(byTestId("capture-none-waiting")?.textContent).toContain("Nothing new to add.");
+  });
+
   it("adds the chats that match what the instructor wrote (0073), and the student can still add one it left out", async () => {
     const store = fixtureStore();
     const capture = createFixtureCapture(BILAL, { store });
