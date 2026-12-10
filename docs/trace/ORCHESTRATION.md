@@ -211,6 +211,23 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **Collage Capture records the team's Claude Project on its own by default**
+  (10 Dec, asked for by the user; collage-trace decision 94). No change to
+  `types.ts`, `data.ts`, `CaptureLink` or the contract suites: the extension's
+  API gains one optional field. While a student hasn't chosen a project, the
+  extension picks the one whose name says it is the team's (team name, or
+  course code with "team" or "group") and sends it to `/api/capture/settings`
+  with `guess: true`; `/api/capture/state` says `accepts_project_guess: true`
+  so older servers are never sent one. Migration
+  `0074_capture_auto_by_default.sql`: `capture_status.choices_saved_at`
+  (null until the student saves a choice), `capture_device_settings(…, guess)`
+  takes a pick only while nothing is chosen and turns automatic recording on
+  with it, and an unlink no longer switches it off (a new link for another
+  enrolment starts afresh). Checked by `supabase/tests/0074_*.sql` and
+  `captureDevice.db.test.ts` (A7-db), and end to end by collage-trace's
+  extension suite against a local collage-team. The Add chats card says which
+  project is recorded on its own, or that none is chosen.
+
 - **`deleteChat`, a student deletes a chat of their own** (9 Dec, decided by
   the user; rule 13). `TraceData` (and `StudentTraceReads`) gain
   `deleteChat(chatId)`: irreversible; afterwards no view lists, opens or links

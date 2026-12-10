@@ -120,7 +120,9 @@ async function simple(request: Request, rpc: Rpc, fn: string, wrap: (data: unkno
   return json(wrap(data));
 }
 
-export const handleState = (request: Request, rpc: Rpc) => simple(request, rpc, "capture_device_state");
+/** GET /api/capture/state. It also tells the extension it may offer its pick of the team's Claude Project (0074). */
+export const handleState = (request: Request, rpc: Rpc) =>
+  simple(request, rpc, "capture_device_state", (d) => (isObj(d) ? { ...d, accepts_project_guess: true } : d));
 export const handlePoll = (request: Request, rpc: Rpc) => simple(request, rpc, "capture_device_poll");
 export const handleUnlink = (request: Request, rpc: Rpc) => simple(request, rpc, "capture_device_unlink", (t) => ({ unlinked_at: t }));
 
@@ -169,16 +171,20 @@ export async function handleSettings(request: Request, rpc: Rpc): Promise<Respon
     !strOrNull(body.claude_project_id ?? null, 200) ||
     !strOrNull(body.claude_project_name ?? null, 300) ||
     typeof body.auto_include_project !== "boolean" ||
-    !optStr(body.version, 40)
+    !optStr(body.version, 40) ||
+    (body.guess !== undefined && typeof body.guess !== "boolean")
   ) {
     return json({ error: "Bad request." }, 422);
   }
+  // `guess` (0074): the team's project the extension picked out while the student has chosen nothing. Only sent
+  // when set, so a Save from an older extension still reaches a database without 0074.
   const { data, error } = await rpc("capture_device_settings", {
     token,
     project_id: body.claude_project_id ?? null,
     project_name: body.claude_project_name ?? null,
     auto: body.auto_include_project,
     version: body.version ?? null,
+    ...(body.guess === true ? { guess: true } : {}),
   });
   if (error) return failed(error);
   return json({ settings: data });

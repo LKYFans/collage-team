@@ -85,12 +85,12 @@ describe("[A7] Collage Capture API: who is calling", () => {
     expect(res.status).toBe(401);
   });
 
-  it("passes state through, uncached", async () => {
+  it("passes state through, uncached, saying it takes the extension's pick of the team's project (0074)", async () => {
     const state = { user: { id: "u" }, team: null, settings: {}, conversations: [] };
     const { rpc, calls } = fakeDb({ capture_device_state: state });
     const res = await handleState(get("/api/capture/state"), rpc);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual(state);
+    expect(await res.json()).toEqual({ ...state, accepts_project_guess: true });
     expect(calls).toEqual([{ fn: "capture_device_state", args: { token: TOKEN } }]);
   });
 });
@@ -146,6 +146,26 @@ describe("[A7] Collage Capture API: reports and settings", () => {
     );
     expect(await res.json()).toEqual({ settings });
     expect(calls[0].args).toEqual({ token: TOKEN, project_id: "proj-team", project_name: "Team Alpha", auto: true, version: null });
+  });
+
+  it("passes on the extension's guess at the team's project (0074), and sends nothing extra when there is none", async () => {
+    const settings = { auto_include_project: true, claude_project_id: "proj-team", claude_project_name: "MG486 Team Alpha", chosen: false };
+    const { rpc, calls } = fakeDb({ capture_device_settings: settings });
+    const guessed = await handleSettings(
+      post("/api/capture/settings", { claude_project_id: "proj-team", claude_project_name: "MG486 Team Alpha", auto_include_project: true, guess: true }, AUTH),
+      rpc,
+    );
+    expect(await guessed.json()).toEqual({ settings });
+    expect(calls[0].args).toEqual({ token: TOKEN, project_id: "proj-team", project_name: "MG486 Team Alpha", auto: true, version: null, guess: true });
+    await handleSettings(post("/api/capture/settings", { claude_project_id: null, auto_include_project: false, guess: false }, AUTH), rpc);
+    expect(calls[1].args).not.toHaveProperty("guess");
+  });
+
+  it("refuses a guess that isn't true or false", async () => {
+    const { rpc, calls } = fakeDb({});
+    const res = await handleSettings(post("/api/capture/settings", { claude_project_id: "p", auto_include_project: true, guess: "yes" }, AUTH), rpc);
+    expect(res.status).toBe(422);
+    expect(calls).toEqual([]);
   });
 });
 
