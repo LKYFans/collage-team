@@ -54,7 +54,7 @@ async function click(el: Element) {
 }
 
 /** The extension's bridge, as the page sees it. */
-function fakeExtension(opts: { userId: string; email?: string; waiting: NormalizedConversation[] }) {
+function fakeExtension(opts: { userId: string; email?: string; waiting: NormalizedConversation[]; settings?: ExtensionStatus["settings"] }) {
   const waiting = new Map(opts.waiting.map((c) => [c.claude_conversation_id, c]));
   const decided: string[][] = [];
   const asked: { type: string; payload: unknown }[] = [];
@@ -69,7 +69,7 @@ function fakeExtension(opts: { userId: string; email?: string; waiting: Normaliz
     waitingCount: waiting.size,
     heldPersonal: 0,
     nextScanAt: null,
-    settings: { auto_include_project: false, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" },
+    settings: opts.settings ?? { auto_include_project: false, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" },
   });
   const answer = (id: string, a: unknown) =>
     window.dispatchEvent(new MessageEvent("message", { data: { channel: CHANNEL, direction: "to-page", id, answer: a }, origin: window.location.origin, source: window }));
@@ -131,7 +131,7 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
   it("not linked: says how, and gives a one-time link code with this Collage's address", async () => {
     const link = fakeLink();
     await screen(undefined, link);
-    expect(text()).toContain("Nothing it finds goes on your record until you tick it here.");
+    expect(text()).toContain("Chats in your team’s Claude Project go on your record on their own, unless they look personal.");
     expect(byTestId("capture-origin")?.textContent).toBe(window.location.origin);
     await click(button("Get a link code"));
     expect(link.newLinkCode).toHaveBeenCalledTimes(1);
@@ -221,6 +221,20 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(byTestId("capture-linked-elsewhere")).toBeNull();
     expect(byTestId("capture-code")?.textContent).toBe("K7QP-M2XD");
     expect(byTestId("capture-link-here")?.textContent).toContain("unlinks it in the other one");
+  });
+
+  it("linked in this browser: says which project is recorded on its own, or that none is chosen yet (0074)", async () => {
+    fakeExtension({ userId: ACCOUNT, waiting: [], settings: { auto_include_project: true, claude_project_id: DEMO_TEAM_PROJECT, claude_project_name: "MG486 Group 4" } });
+    await screen();
+    expect(text()).toContain("Chats in “MG486 Group 4” are recorded on their own, unless they look personal. Change this in the extension.");
+    expect(byTestId("capture-no-project")).toBeNull();
+    stopExtension?.();
+    await act(async () => root.render(<></>));
+
+    fakeExtension({ userId: ACCOUNT, waiting: [], settings: { auto_include_project: false, claude_project_id: null, claude_project_name: null } });
+    await screen();
+    expect(byTestId("capture-no-project")?.textContent).toContain("No team Claude Project is chosen, so new chats wait for this screen.");
+    expect(text()).not.toContain("are recorded on their own");
   });
 
   it("linked in this browser: Unlink shows it unlinked at once, and the card keeps looking until the extension lets go", async () => {
