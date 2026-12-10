@@ -157,6 +157,21 @@ describe("[A7-ui] Collage Capture on Add chats", () => {
     expect(link.newLinkCode).toHaveBeenCalledTimes(1);
     expect(byTestId("capture-code")?.textContent).toBe("K7QP-M2XD");
     expect(text()).toContain("It works once, for 10 minutes.");
+    expect(byTestId("capture-install")).toBeNull();
+    expect(text()).toContain("your teaching team has it");
+  });
+
+  it("not linked: links to where students install it, when this Collage has a store page", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CAPTURE_INSTALL_URL", "https://chromewebstore.google.com/detail/collage-capture/abcdefghijklmnopabcdefghijklmnop");
+    try {
+      await screen();
+      const a = byTestId("capture-install") as HTMLAnchorElement | null;
+      expect(a?.href).toBe("https://chromewebstore.google.com/detail/collage-capture/abcdefghijklmnopabcdefghijklmnop");
+      expect(a?.target).toBe("_blank");
+      expect(text()).not.toContain("your teaching team has it");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("adds the chats it found about the project straight away, with nothing to tick, and tells the extension which are decided", async () => {
