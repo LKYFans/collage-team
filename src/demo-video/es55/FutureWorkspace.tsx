@@ -1,10 +1,11 @@
 "use client";
 
 // The ES 55 video's "where it could go": the Workspace as it is (the idea
-// board and Progress, the real tiles' markup from src/student/workspace), with
-// tools from the course outline beside them as dashed "idea" tiles. None of
-// them exists; they are suggestions for the instructor to react to, and the
-// video says so. Only the demo video shows this.
+// board and Progress, the real tiles' markup from src/student/workspace), each
+// tagged "On" for this class with where it came from (Progress was built for
+// another class), and tools from the course outline beside them as dashed
+// "idea" tiles. None of those exists; they are suggestions for the instructor
+// to react to, and the video says so. Only the demo video shows this.
 
 import "@/student/workspace/workspace.css";
 
@@ -121,18 +122,22 @@ export function FutureWorkspace({ eyebrow, shown }: { eyebrow: string; shown: nu
       <div className="sv-scroll">
         <ul className="ws-tools" aria-label="Tools">
           <li>
-            <button type="button" className="ws-tool">
+            <button type="button" className="ws-tool es-live">
               <span className="ws-art" aria-hidden="true">
                 <i style={{ background: "#dcecfa", transform: "rotate(-5deg)" }} />
                 <i style={{ background: "#ffe9b3", transform: "rotate(4deg)" }} />
                 <i style={{ background: "#d9f2e3", transform: "rotate(3deg)" }} />
                 <i style={{ background: "#fbe0ec", transform: "rotate(-3deg)" }} />
               </span>
-              <b>Idea board</b>
+              <span className="es-idea-name">
+                <b>Idea board</b>
+                <span className="es-idea-tag es-on">On</span>
+              </span>
+              <span className="es-idea-when">Practica 0</span>
             </button>
           </li>
           <li>
-            <button type="button" className="ws-tool">
+            <button type="button" className="ws-tool es-live">
               <span className="ws-art tl" aria-hidden="true">
                 {TIMELINE.map((t) => (
                   <span key={t.color} className="ws-tl-row">
@@ -141,7 +146,11 @@ export function FutureWorkspace({ eyebrow, shown }: { eyebrow: string; shown: nu
                   </span>
                 ))}
               </span>
-              <b>Progress</b>
+              <span className="es-idea-name">
+                <b>Progress</b>
+                <span className="es-idea-tag es-on">On</span>
+              </span>
+              <span className="es-idea-when">From another class</span>
             </button>
           </li>
           {IDEA_TILES.map((t, i) => (

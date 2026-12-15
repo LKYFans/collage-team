@@ -19,11 +19,15 @@ The four parts:
    top three are numbered).
 3. **What you see**: the instructor's Progress, Table 3's idea board played back
    step by step, then one student at a time.
-4. **Built to grow**: the Progress tile (milestones from the outline, sources,
-   the AI chats students add), then seven dashed tiles marked "Idea", each from
-   the course outline (problem statement, specs and statistics, prototype log,
-   House of Quality, morph chart, system map, design review). None of those is
-   built.
+4. **Built to grow**: the Workspace is modular, made of tiles that are turned
+   on or off for each class. Progress shows it: built for a different class
+   (MG486), turned on here and set up with ES 55's outline (milestones, sources,
+   the AI chats students add). Then the two live tiles, tagged "On" with where
+   each came from, and seven dashed tiles marked "Idea", each from the course
+   outline (problem statement, specs and statistics, prototype log, House of
+   Quality, morph chart, system map, design review). None of those is built,
+   and today one build-wide switch (`NEXT_PUBLIC_TRACE_DEV`) turns the
+   Workspace on, not a per-class setting.
 
 Nothing here touches a database. The screens run on:
 
@@ -41,8 +45,9 @@ Nothing here touches a database. The screens run on:
   `@/workspace` at `src/demo-video/es55/workspaceStandIn.ts` when
   `COLLAGE_DEMO_VIDEO=1`, so the staff screen reads these boards. That alias is
   for every stage in the recording build, the MG486 one included.
-- **The idea tiles**: `src/demo-video/es55/FutureWorkspace.tsx`, the real tile
-  markup with drawn previews. They exist only in this video.
+- **The tagged and idea tiles**: `src/demo-video/es55/FutureWorkspace.tsx`, the
+  real tile markup with "On" tags and drawn previews. It exists only in this
+  video.
 
 The stage (`/trace-preview/demo-es55`) draws the browser, the cursor and the
 overlays (captions, chapter cards, callouts), as the MG486 stage does
@@ -61,7 +66,7 @@ node scripts/demo-video/es55/record.cjs http://localhost:5180 out/demo-video-es5
 ```
 
 `out/demo-video-es55/collage-es55-demo.mp4` is the video (1920x1080, 30 fps,
-no sound, about 4:20); `out/demo-video-es55/marks.json` has the scene times.
+no sound, about 4:33); `out/demo-video-es55/marks.json` has the scene times.
 Set `DEMO_CHROMIUM` to a Chrome binary if this repo's Playwright has no browser
 installed. The recorder checks the board after Define and stops if it doesn't
 hold twelve.

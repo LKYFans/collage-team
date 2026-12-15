@@ -8,8 +8,9 @@
 //
 // Four parts: the Workspace; Practica 0, the one-day design sprint, on the
 // idea board (Analyze, Define, Ideate, Select); what the teaching team sees
-// (the board's replay, one student at a time); and what the Workspace could
-// hold next (Progress, and tools from the course outline as ideas).
+// (the board's replay, one student at a time); and how the Workspace grows,
+// tile by tile, each turned on or off for a class (Progress, built for another
+// class and turned on here, then tools from the course outline as ideas).
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -79,11 +80,11 @@ async function main() {
   await d.demo("cursorShow", true);
   await d.wait(600);
 
-  await beat("w-tiles", "Each team's Workspace: its tools, as tiles. Two so far.");
+  await beat("w-tiles", "Each team's Workspace is made of tiles, turned on or off for each class.");
   await d.pointAt($("button.ws-tool", { hasText: "Idea board" }), { ms: 900, at: [0.5, 0.4] });
-  await d.wait(2600);
+  await d.wait(3600);
   await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 800, at: [0.5, 0.4] });
-  await d.wait(2600);
+  await d.wait(3600);
   await d.caption(null);
 
   // ----------------------------------------------- 2. The design sprint
@@ -276,7 +277,7 @@ async function main() {
 
   // ------------------------------------------------- 4. Built to grow
   await beat("ch-grow");
-  await d.chapter({ kicker: "4 · Built to grow", title: "The Workspace, tile by tile", sub: "Progress today. Tools from your outline next." });
+  await d.chapter({ kicker: "4 · Built to grow", title: "A workspace made of tiles", sub: "Each one turned on or off for a class" });
   await d.demo("cursorShow", false);
   await setTime(AT.evening);
   await d.demo("setPersona", "student");
@@ -286,12 +287,16 @@ async function main() {
   await d.demo("cursorShow", true);
   await d.wait(400);
 
-  await beat("g-progress", "Progress: milestones from your outline, sources, and the AI chats students add.");
-  await d.click($("button.ws-tool", { hasText: "Progress" }), { ms: 900, after: 1500 });
+  await beat("g-progress", "Progress was built for a different class. Here it's turned on for ES 55.");
+  await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 900, at: [0.5, 0.4] });
+  await d.wait(3400);
+  await d.click($("button.ws-tool", { hasText: "Progress" }), { ms: 500, after: 1500 });
+
+  await beat("g-fit", "Set up with your outline: milestones, sources, and the AI chats students add.");
   await d.pointAt(role("region", { name: "Timeline" }), { ms: 800, at: [0.4, 0.15] });
-  await d.wait(1500);
+  await d.wait(1800);
   await d.wheel(420, 16);
-  await d.wait(1600);
+  await d.wait(2200);
 
   await beat("g-ai", "Acknowledging generative AI, as your syllabus asks, builds up as students work.");
   const pitch = $(".sv-pg-entry", { hasText: "Our pitch to the client, in one minute" });
@@ -301,11 +306,21 @@ async function main() {
   await d.wait(3600);
   await d.caption(null);
 
-  await beat("g-ideas", "Ideas, not built yet: tools from the ES 55 outline.");
+  // The same Workspace, each tile tagged: on for this class, and where it came from.
+  await beat("g-tiles", "Each tile is turned on or off for a class. These two are on for ES 55.");
   await d.demo("cursorShow", false);
   await d.demo("ideas", 0);
   await d.demo("studentGo", "future");
-  await d.wait(1200);
+  await d.wait(900);
+  await d.demo("cursorShow", true);
+  await d.pointAt($(".es-live", { hasText: "Idea board" }).locator(".es-on"), { ms: 900 });
+  await d.wait(2000);
+  await d.pointAt($(".es-live", { hasText: "Progress" }).locator(".es-idea-when"), { ms: 800, at: [0.62, 0.6] });
+  await d.wait(3000);
+
+  await beat("g-ideas", "Ideas, not built yet: tiles from the ES 55 outline.");
+  await d.demo("cursorShow", false);
+  await d.wait(600);
   for (let n = 1; n <= 7; n++) {
     await d.demo("ideas", n);
     await d.wait(n === 7 ? 1200 : 2300);
@@ -321,7 +336,7 @@ async function main() {
   await d.callout({
     title: "Yours to shape",
     items: [
-      "Which tools, and in what order you'd use them",
+      "Which tiles to turn on for ES 55, and when",
       "Votes, columns and stages to match how you run the sprint",
       "What you'd want to see as an instructor, and what you wouldn't",
     ],
@@ -332,7 +347,7 @@ async function main() {
 
   // ----------------------------------------------------------- close
   await beat("outro");
-  await d.chapter({ tone: "outro", title: "Collage for ES 55", sub: "A workspace that grows with the course. We'd love your feedback." });
+  await d.chapter({ tone: "outro", title: "Collage for ES 55", sub: "A workspace that grows with the course, tile by tile. We'd love your feedback." });
   await d.wait(15000);
 
   const take = await film.stop();

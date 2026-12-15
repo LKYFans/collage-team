@@ -44,3 +44,12 @@
   font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
+
+/* The two live tiles on the future Workspace: "On" for this class, and where each came from. */
+.sv .es-live { cursor: default; }
+.sv .es-live:hover { transform: none; border-color: var(--neutral-200); box-shadow: var(--shadow); }
+.sv .es-idea-tag.es-on {
+  border-color: #9fd3b8;
+  background: #e8f5ee;
+  color: #0e7c57;
+}
