@@ -639,8 +639,13 @@ const LIVE = ["project_categories", "project_gradings", "project_scores"] as con
  * Say when anyone writes to this project, so a copy open on another grader's
  * phone fills in as they go. The caller re-reads. Returns the unsubscribe; a
  * database without realtime simply never calls.
+ *
+ * `onLive` is the server saying changes are flowing. The channel reports
+ * SUBSCRIBED when its join is accepted, which on a cold start can be seconds
+ * before that, and a write in between is never heard: re-read on `onLive` to
+ * catch it. It may come more than once; re-reading each time does no harm.
  */
-export function watchProject(projectId: string, onChange: () => void): () => void {
+export function watchProject(projectId: string, onChange: () => void, onLive?: () => void): () => void {
   const channel = db().channel(`project:${projectId}`);
   for (const table of LIVE) {
     channel.on(
@@ -654,6 +659,9 @@ export function watchProject(projectId: string, onChange: () => void): () => voi
     { event: "*", schema: "public", table: "projects", filter: `id=eq.${projectId}` },
     () => onChange(),
   );
+  channel.on("system", {}, (p: { extension?: string; status?: string }) => {
+    if (p?.extension === "postgres_changes" && p?.status === "ok") onLive?.();
+  });
   channel.subscribe();
   return () => {
     void db().removeChannel(channel);

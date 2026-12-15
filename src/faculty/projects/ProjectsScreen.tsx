@@ -180,15 +180,17 @@ export function ProjectsScreen({
   }, [where.project, reread]);
 
   // Every grader's phone writes to the same project; this copy re-reads when
-  // any of them does, once a burst settles.
+  // any of them does, once a burst settles. It re-reads once more when the
+  // channel starts hearing changes, for a write that landed while it joined.
   useEffect(() => {
     const id = where.project;
     if (!id) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = watchProject(id, () => {
+    const soon = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void reread(id), LIVE_COALESCE_MS);
-    });
+    };
+    const stop = watchProject(id, soon, soon);
     return () => {
       stop();
       if (timer) clearTimeout(timer);
