@@ -29,12 +29,12 @@
 .ib-cols { display: flex; align-items: flex-start; gap: 12px; min-height: 100%; }
 
 .ib-col {
-  flex: 1 1 0; min-width: 200px; max-width: 290px;
+  flex: 1 1 0; min-width: 176px; max-width: 290px;
   background: var(--ib-col, #f3f5f8); border: 1px solid var(--ib-line, #e3e7ed);
   border-radius: 12px; padding: 10px 10px 8px;
   display: flex; flex-direction: column; gap: 8px;
 }
-.ib-col.parked { flex: 0 0 190px; min-width: 190px; background: transparent; border-style: dashed; }
+.ib-col.parked { flex: 0 0 172px; min-width: 172px; background: transparent; border-style: dashed; }
 .ib-col.new { flex: 0 0 200px; }
 
 .ib-colhead { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 2px; }
@@ -76,6 +76,9 @@
 .ib-edit:focus, .ib-compose:focus, .ib-whyin:focus { outline: 2px solid var(--ib-focus, #1f66a3); outline-offset: 0; border-color: transparent; }
 .ib-compose { background: var(--ib-card, #fff); }
 .ib-whyin { font-size: 12px; padding: 4px 7px; background: rgba(255, 255, 255, 0.55); }
+/* Boxes grow with what is typed in them, where the browser can. */
+.ib-edit, .ib-compose, .ib-whyin { field-sizing: content; }
+.ib-whyin { min-height: 28px; }
 
 .ib-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; }
 .ib-av {
