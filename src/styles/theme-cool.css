@@ -1,0 +1,76 @@
+/* Collage in a cool blue-grey instead of cream: the palette first tried in the
+   MG486 demo video (src/demo-video/theme-cool.css on claude/demo-video-mg486),
+   now the whole app's. On while <html> carries data-tint="cool"
+   (app/layout.tsx); take that attribute away and every screen is cream again.
+
+   Every cream token is mapped, tone for tone, onto a blue-grey ramp that sits
+   with the navy: cards, panels, page, the active / selected highlight and
+   draft borders. Status colours (amber, green, red, lavender, sky) stay as
+   they are. The muted grey is a shade darker than cream's, so small text keeps
+   4.5:1 against the cooler page (#5d7288 measured 4.42:1 on #eff2f6), and
+   the students' amber text is a touch deeper for the same reason (#b45309
+   measured 4.47:1).
+   html:root[...] outranks the :root[data-theme="light"] the
+   check-ins tokens sit under; check-ins' dark theme keeps its own colours. */
+
+html:root[data-tint="cool"]:not([data-theme="dark"]) {
+  /* design-system ramp (fig-tokens.css) and the token bridge (tokens.css) */
+  --cream-50: rgba(239, 242, 246, 0.5);
+  --cream-100: #f8fafc;
+  --cream-200: #f4f6f9;
+  --cream-300: #eff2f6;
+  --cream-400: #d6e1ee;
+  --cream-500: #b9cbe0;
+  --cream: #eff2f6;
+  --brand-cream: #eff2f6;
+  --app-bg: #e9edf2;
+  --page: #f3f5f8;
+  --divider-on-cream: #dbe1e8;
+
+  /* check-ins */
+  --paper: #f8fafc;
+  --paper2: #f8fafc;
+  --paper3: #eff2f6;
+  --canvas: #f3f5f8;
+  --activeBg: #e2e9f2;
+  --line2: #e3e7ed;
+}
+
+/* student screens */
+html:root[data-tint="cool"] .sv {
+  --cream-100: #f8fafc;
+  --cream-200: #f4f6f9;
+  --cream-300: #eff2f6;
+  --cream-400: #d6e1ee;
+  --cream-500: #b9cbe0;
+  --pg-bubble: #e6ebf2;
+  --muted-foreground: #586d83;
+  --amber-700: #ad5008;
+}
+
+/* staff screens */
+html:root[data-tint="cool"] .fv {
+  --fv-cream-50: #f6f8fa;
+  --fv-cream-100: #f8fafc;
+  --fv-cream-200: #f4f6f9;
+  --fv-cream-300: #eff2f6;
+  --fv-cream-400: #d6e1ee;
+  --fv-muted: #586d83;
+}
+
+/* live questions on the student side carry their own copy of the staff tokens (src/live/live.css) */
+html:root[data-tint="cool"] .lq-stu {
+  --fv-cream-100: #f8fafc;
+  --fv-cream-200: #f4f6f9;
+  --fv-cream-300: #eff2f6;
+  --fv-cream-400: #d6e1ee;
+  --fv-muted: #586d83;
+}
+
+/* a chat as claude.ai shows it, inside Collage */
+html:root[data-tint="cool"] .tu-chat {
+  --tu-panel: #f4f6f9;
+  --tu-card: #f8fafc;
+  --tu-inset: #eff2f6;
+  --tu-bubble: #e6ebf2;
+}

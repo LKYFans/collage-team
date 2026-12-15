@@ -1,0 +1,37 @@
+/* A team's idea board, replayed for the teaching team (Progress → a team → Idea board). */
+
+.fv .br { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.fv .br > .ib { flex: 1; min-height: 0; }
+
+.fv .br-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.fv .br-person {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 12px 5px 6px;
+  font: inherit; color: var(--fv-navy); text-align: left; cursor: pointer;
+  background: var(--fv-cream-100); border: 1px solid var(--fv-neutral-200); border-radius: 999px;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.fv .br-person:first-child { padding-left: 14px; flex-direction: column; align-items: flex-start; gap: 0; justify-content: center; }
+.fv .br-person:hover { border-color: var(--fv-neutral-300); background: var(--fv-cream-200); }
+.fv .br-person.on { border-color: var(--fv-navy); background: var(--fv-cream-400); }
+.fv .br-person:focus-visible { outline: 2px solid var(--fv-navy-700); outline-offset: 2px; }
+.fv .br-who { display: flex; flex-direction: column; min-width: 0; }
+.fv .br-name { font-size: var(--fv-xs); font-weight: 600; line-height: 1.25; }
+.fv .br-tally { font-size: var(--fv-2xs); color: var(--fv-muted); line-height: 1.3; white-space: nowrap; }
+.fv .br-person.on .br-tally { color: var(--fv-navy); }
+
+.fv .br-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; border: 1px solid var(--fv-neutral-200); border-radius: var(--fv-r-lg);
+  background: var(--fv-cream-100);
+}
+.fv .br-play {
+  flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+  border: 0; background: var(--fv-navy); color: var(--fv-cream-100); cursor: pointer;
+}
+.fv .br-play:disabled { opacity: 0.4; cursor: default; }
+.fv .br-play:focus-visible { outline: 2px solid var(--fv-navy-700); outline-offset: 2px; }
+.fv .br-scrub { flex: 0 1 220px; min-width: 120px; accent-color: var(--fv-orange); }
+.fv .br-count { font-size: var(--fv-2xs); color: var(--fv-muted); font-variant-numeric: tabular-nums; min-width: 48px; }
+.fv .br-cap { flex: 1 1 260px; min-width: 0; margin: 0; font-size: var(--fv-xs); color: var(--fv-navy); line-height: 1.4; }
+.fv .br-cap b { font-weight: 600; }
+.fv .br-when { color: var(--fv-muted); margin-right: 8px; font-variant-numeric: tabular-nums; }

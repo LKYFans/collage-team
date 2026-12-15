@@ -1,0 +1,128 @@
+/* The idea board, on either side. Colours come from the shell it sits in
+   (.sv for students, .fv for staff) through the --ib-* names below, so the
+   board follows whatever palette the app uses. */
+
+.sv .ib {
+  --ib-col: var(--cream-300);
+  --ib-line: var(--neutral-200);
+  --ib-ink: var(--navy);
+  --ib-muted: var(--muted-foreground);
+  --ib-accent: var(--orange-500);
+  --ib-focus: var(--navy-700);
+  --ib-card: var(--cream-100);
+}
+.fv .ib {
+  --ib-col: var(--fv-cream-300);
+  --ib-line: var(--fv-neutral-200);
+  --ib-ink: var(--fv-navy);
+  --ib-muted: var(--fv-muted);
+  --ib-accent: var(--fv-orange);
+  --ib-focus: var(--fv-navy-700);
+  --ib-card: var(--fv-cream-100);
+}
+
+.ib { position: relative; min-height: 0; display: flex; flex-direction: column; color: var(--ib-ink, #002341); }
+.ib-scroll {
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 2px 2px 10px;
+}
+.ib-cols { display: flex; align-items: flex-start; gap: 12px; min-height: 100%; }
+
+.ib-col {
+  flex: 1 1 0; min-width: 176px; max-width: 290px;
+  background: var(--ib-col, #f3f5f8); border: 1px solid var(--ib-line, #e3e7ed);
+  border-radius: 12px; padding: 10px 10px 8px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.ib-col.parked { flex: 0 0 172px; min-width: 172px; background: transparent; border-style: dashed; }
+.ib-col.new { flex: 0 0 200px; }
+
+.ib-colhead { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 2px; }
+.ib-colname {
+  flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default;
+}
+.ib-col.parked .ib-colname { color: var(--ib-muted, #5d7288); }
+.ib-n { font-size: 11px; color: var(--ib-muted, #5d7288); font-variant-numeric: tabular-nums; }
+.ib-name {
+  flex: 1; min-width: 0; font: inherit; font-size: 13px; font-weight: 600; color: inherit;
+  padding: 4px 6px; border: 1px solid var(--ib-focus, #1f66a3); border-radius: 6px; background: var(--ib-card, #fff);
+}
+
+.ib-list { display: flex; flex-direction: column; gap: 8px; min-height: 8px; }
+
+.ib-note {
+  position: relative; border-radius: 6px; padding: 9px 10px 7px;
+  box-shadow: 0 1px 2px rgba(0, 35, 65, 0.08), 0 1px 0 rgba(0, 35, 65, 0.04);
+  display: flex; flex-direction: column; gap: 6px;
+  transition: opacity 180ms ease, box-shadow 160ms ease, transform 160ms ease;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.ib-note.live { cursor: grab; touch-action: pan-x pan-y; }
+.ib-note.live:hover { box-shadow: 0 2px 6px rgba(0, 35, 65, 0.12); }
+.ib-note:focus-visible { outline: 2px solid var(--ib-focus, #1f66a3); outline-offset: 2px; }
+.ib-note.lifted { display: none; }
+.ib-note.dim { opacity: 0.32; }
+.ib-note.ring { box-shadow: 0 0 0 2px var(--ib-accent, #ff6713), 0 4px 12px rgba(255, 103, 19, 0.22); }
+.ib-note.parked .ib-text { text-decoration: line-through; text-decoration-color: rgba(0, 35, 65, 0.35); color: var(--ib-muted, #5d7288); }
+
+.ib-text { margin: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ib-why { margin: 0; font-size: 12px; color: var(--ib-ink, #002341); font-style: italic; }
+.ib-edit, .ib-compose, .ib-whyin {
+  width: 100%; resize: none; font: inherit; font-size: 13px; line-height: 1.4; color: inherit;
+  border-radius: 6px; padding: 6px 8px; background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 35, 65, 0.18);
+}
+.ib-edit:focus, .ib-compose:focus, .ib-whyin:focus { outline: 2px solid var(--ib-focus, #1f66a3); outline-offset: 0; border-color: transparent; }
+.ib-compose { background: var(--ib-card, #fff); }
+.ib-whyin { font-size: 12px; padding: 4px 7px; background: rgba(255, 255, 255, 0.55); }
+/* Boxes grow with what is typed in them, where the browser can. */
+.ib-edit, .ib-compose, .ib-whyin { field-sizing: content; }
+.ib-whyin { min-height: 28px; }
+
+.ib-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; }
+.ib-av {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border-radius: 999px; color: #fff; font-weight: 600; letter-spacing: 0.02em; line-height: 1;
+}
+.ib-vote {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px;
+  border-radius: 999px; border: 1px solid rgba(0, 35, 65, 0.14); background: rgba(255, 255, 255, 0.6);
+  font: inherit; font-size: 12px; color: inherit; cursor: pointer;
+}
+.ib-vote span[aria-hidden] { filter: grayscale(1); opacity: 0.7; }
+.ib-vote:hover { background: rgba(255, 255, 255, 0.95); }
+.ib-vote.on { border-color: var(--ib-ink, #002341); background: #fff; font-weight: 600; }
+.ib-vote.on span[aria-hidden] { filter: none; opacity: 1; }
+.ib-vote.ro { cursor: default; }
+.ib-vote:focus-visible { outline: 2px solid var(--ib-focus, #1f66a3); outline-offset: 1px; }
+.ib-count { font-variant-numeric: tabular-nums; }
+
+.ib-rank {
+  position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  background: var(--ib-ink, #002341); color: #fff; box-shadow: 0 0 0 2px var(--ib-col, #f3f5f8);
+}
+.ib-rank.r1 { background: var(--ib-accent, #ff6713); }
+
+.ib-add {
+  align-self: stretch; text-align: left; font: inherit; font-size: 13px; color: var(--ib-muted, #5d7288);
+  background: transparent; border: 0; border-radius: 6px; padding: 6px 6px; cursor: pointer;
+}
+.ib-add:hover { background: rgba(0, 35, 65, 0.05); color: var(--ib-ink, #002341); }
+.ib-add:focus-visible, .ib-addcol:focus-visible { outline: 2px solid var(--ib-focus, #1f66a3); outline-offset: 1px; }
+.ib-addcol {
+  flex: 0 0 40px; height: 40px; border-radius: 10px; border: 1px dashed var(--ib-line, #e3e7ed);
+  background: transparent; font: inherit; font-size: 20px; line-height: 1; color: var(--ib-muted, #5d7288); cursor: pointer;
+}
+.ib-addcol:hover { background: var(--ib-col, #f3f5f8); color: var(--ib-ink, #002341); }
+
+.ib-ph { height: 52px; border-radius: 6px; border: 2px dashed rgba(0, 35, 65, 0.2); background: rgba(255, 255, 255, 0.4); }
+.ib-ghost { position: fixed; z-index: 50; pointer-events: none; transform: rotate(2deg); }
+.ib-ghost .ib-note { box-shadow: 0 10px 24px rgba(0, 35, 65, 0.22); }
+.ib.dragging, .ib.dragging * { cursor: grabbing !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ib-note { transition: none; }
+  .ib-ghost { transform: none; }
+}

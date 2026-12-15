@@ -30,7 +30,9 @@ import {
   type StaffTeamSummary,
   type StaffTraceReads,
 } from "@/trace";
+import { DEMO_STAFF, getIdeaBoard } from "@/workspace";
 import { FAvatar } from "../icons";
+import { BoardReplay } from "../workspace/BoardReplay";
 import { TopBar } from "../projects/TopBar";
 import { CoursePlanPage } from "./CoursePlan";
 import { TeamChats } from "./TeamChats";
@@ -274,7 +276,7 @@ function TeamPage({
         }
       >
         <div className="fv-seg fp-seg" role="tablist" aria-label="View">
-          {(["progress", "chats"] as const).map((v) => (
+          {(["progress", "chats", "board"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -283,7 +285,7 @@ function TeamPage({
               className={where.view === v ? "on" : ""}
               onClick={() => go({ team: teamId, view: v, chat: null }, "replace")}
             >
-              {v === "progress" ? "Progress" : "Chats"}
+              {v === "progress" ? "Progress" : v === "chats" ? "Chats" : "Idea board"}
             </button>
           ))}
         </div>
@@ -296,6 +298,14 @@ function TeamPage({
       {!view && !problem ? <div className="fv-sub">Loading…</div> : null}
       {view && chats && where.view === "progress" ? (
         <TeamTimeline view={view} chats={chats} onReadChat={(chat) => go({ team: teamId, view: "chats", chat })} />
+      ) : null}
+      {view && where.view === "board" ? (
+        <BoardReplay
+          data={getIdeaBoard(DEMO_STAFF)}
+          teamId={teamId}
+          who={where.who ?? null}
+          onWho={(who) => go({ team: teamId, view: "board", chat: null, ...(who ? { who } : {}) }, "replace")}
+        />
       ) : null}
       {view && chats && where.view === "chats" ? (
         <TeamChats

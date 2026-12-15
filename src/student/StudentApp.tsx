@@ -35,18 +35,44 @@ import { TraceProgress } from "./trace/TraceProgress";
 import { TraceChats } from "./trace/TraceChats";
 import { TraceImport } from "./trace/TraceImport";
 import { studentTrace } from "./trace/studentTrace";
+import { getIdeaBoard } from "@/workspace";
+import { BoardScreen, WorkspaceHome } from "./workspace/Workspace";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats" | "addChats";
+type Screen =
+  | "list"
+  | "detail"
+  | "work"
+  | "submit"
+  | "tr"
+  | "trDetail"
+  | "projects"
+  | "progress"
+  | "chats"
+  | "addChats"
+  | "workspace"
+  | "board";
 
 /**
  * Progress and its chat reader (Trace, src/student/trace) are in development
  * and switched off unless NEXT_PUBLIC_TRACE_DEV is "1" (a dev copy only). Off,
- * the tab is not in the sidebar and ?s=progress / ?s=chats are not screens, so
- * a link to one lands on the assignment list like any other unknown screen.
+ * ?s=progress / ?s=chats are not screens, so a link to one lands on the
+ * assignment list like any other unknown screen.
  */
 const PROGRESS_TAB = isTraceEnabled();
+
+/**
+ * The Workspace (src/student/workspace): the team's tools as tiles, the idea
+ * board and Progress. Progress opens from its tile rather than a sidebar tab of
+ * its own, and the Workspace tab stays lit on it and on its chats. Behind the
+ * same switch as Progress, and for the same reason: ?s=workspace and ?s=board
+ * are screens only on a dev copy.
+ */
+const WORKSPACE_TAB = PROGRESS_TAB;
+
+/** Screens the Workspace tab is lit on: its tiles, and the tools they open. */
+const IN_WORKSPACE: string[] = ["workspace", "board", "progress", "chats", "addChats"];
 
 const SCREENS: string[] = [
   "list",
@@ -57,7 +83,11 @@ const SCREENS: string[] = [
   "trDetail",
   "projects",
   ...(PROGRESS_TAB ? ["progress", "chats", "addChats"] : []),
+  ...(WORKSPACE_TAB ? ["workspace", "board"] : []),
 ];
+
+/** Screens with a sidebar tab of their own, so Assignments isn't the one lit. */
+const OWN_TAB: string[] = ["tr", "trDetail", "projects", "progress", "chats", "addChats", "workspace", "board"];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -990,17 +1020,7 @@ export function StudentApp({
 
         <nav className="sv-nav">
           <button
-            className={
-              "sv-navbtn" +
-              (screen === "tr" ||
-              screen === "trDetail" ||
-              screen === "projects" ||
-              screen === "progress" ||
-              screen === "chats" ||
-              screen === "addChats"
-                ? ""
-                : " on")
-            }
+            className={"sv-navbtn" + (OWN_TAB.includes(screen) ? "" : " on")}
             onClick={() => {
               setScreen("list");
               setSelId(null);
@@ -1017,6 +1037,15 @@ export function StudentApp({
               </span>
             )}
           </button>
+          {WORKSPACE_TAB && (
+            <button
+              className={"sv-navbtn" + (IN_WORKSPACE.includes(screen) ? " on" : "")}
+              onClick={() => setScreen("workspace")}
+            >
+              <SIcon name="workspace" size={18} />
+              <span className="lbl">Workspace</span>
+            </button>
+          )}
           <button
             className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
             onClick={() => {
@@ -1037,18 +1066,6 @@ export function StudentApp({
             <SIcon name="trophy" size={18} />
             <span className="lbl">Projects</span>
           </button>
-          {PROGRESS_TAB && (
-            <button
-              className={"sv-navbtn" + (screen === "progress" || screen === "chats" || screen === "addChats" ? " on" : "")}
-              onClick={() => {
-                setScreen("progress");
-                setChatId(null);
-              }}
-            >
-              <SIcon name="progress" size={18} />
-              <span className="lbl">Progress</span>
-            </button>
-          )}
         </nav>
 
         <div className="sv-spacer" />
@@ -1340,6 +1357,32 @@ export function StudentApp({
     );
   }
 
+  if (WORKSPACE_TAB && screen === "workspace") {
+    return shell(
+      <WorkspaceHome
+        eyebrow={[enrolment.course.code, enrolment.team?.name].filter(Boolean).join(" · ")}
+        onOpenBoard={() => setScreen("board")}
+        onOpenProgress={
+          PROGRESS_TAB
+            ? () => {
+                setChatId(null);
+                setScreen("progress");
+              }
+            : undefined
+        }
+      />,
+    );
+  }
+
+  if (WORKSPACE_TAB && screen === "board") {
+    return shell(
+      <BoardScreen
+        data={getIdeaBoard({ role: "student", personId: enrolment.student.id })}
+        onBack={() => setScreen("workspace")}
+      />,
+    );
+  }
+
   if (PROGRESS_TAB && screen === "progress") {
     return shell(
       <TraceProgress
@@ -1351,6 +1394,7 @@ export function StudentApp({
         }}
         onAddChats={() => setScreen("addChats")}
         record={studentTrace(enrolment.student.id).record}
+        back={WORKSPACE_TAB ? { label: "Workspace", onClick: () => setScreen("workspace") } : undefined}
       />,
     );
   }

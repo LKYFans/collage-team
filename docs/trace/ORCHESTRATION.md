@@ -211,6 +211,27 @@ work leaves room for it.
 
 Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 
+- **The Workspace and its idea board** (15 Dec, asked for by the user; branch
+  `claude/zen-pasteur-4p5piw`). A new module beside Trace, not part of it:
+  `types.ts`, `data.ts` and the contract suites are unchanged. A student
+  Workspace tab (behind `NEXT_PUBLIC_TRACE_DEV=1`, like Progress) whose tools
+  are tiles: the idea board (sticky notes in columns, three votes each, a
+  Parked column that says why) and Progress. Progress, its chats and Add chats
+  are unchanged, but they open from the Workspace's tile and lead back to it
+  rather than having a sidebar tab of their own (`?s=progress` links still
+  work; `TraceProgress` takes an optional `back`). The board is stored as its steps (`src/workspace/board.ts`
+  plays them back), so the teaching team gets a third view on a team's page,
+  "Idea board", that replays the board one person at a time (`pview=board`,
+  `pwho=<roster id>`). Students don't see the replay. Screens import only from
+  `@/workspace` (`src/workspace/boundaries.test.ts`). Migration
+  `0075_idea_board.sql`: `idea_board_events`, insert-only for the team's
+  members as themselves (who and when set by the database), read by the team
+  and its course's staff, never changed or removed, on the realtime
+  publication. It uses 0064's helpers. **Not applied to collage-team-dev**:
+  that needs the user's go-ahead after it merges; until then the dev site's
+  Workspace says the board isn't switched on. Evals W1, W1-ui, W1-db
+  (`supabase/tests/0075_idea_board_rules.sql`).
+
 - **Collage Capture tells project chats apart by what the instructor wrote**
   (9 Dec, asked for by the user; collage-trace decision 93). `@/trace` gains
   `ProjectMatch` and two optional fields in `captureBridge.ts`:

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-15",
   "checks": {
     "A1": {
       "status": "pass",
@@ -43,15 +43,15 @@
     },
     "A7": {
       "status": "pass",
-      "tests": 21
+      "tests": 22
     },
     "A7-ui": {
       "status": "pass",
-      "tests": 9
+      "tests": 14
     },
     "A7-db": {
       "status": "pass",
-      "tests": 129
+      "tests": 152
     },
     "A8": {
       "status": "pass",
@@ -67,7 +67,19 @@
     },
     "P1-db": {
       "status": "pass",
-      "tests": 191
+      "tests": 192
+    },
+    "W1": {
+      "status": "pass",
+      "tests": 15
+    },
+    "W1-db": {
+      "status": "pass",
+      "tests": 35
+    },
+    "W1-ui": {
+      "status": "pass",
+      "tests": 5
     },
     "U1": {
       "status": "pass",

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@/styles/base.css";
+import "@/styles/theme-cool.css";
 
 export const metadata: Metadata = {
   title: "Collage-Team",
@@ -19,7 +20,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // data-tint="cool": the light blue-grey palette (src/styles/theme-cool.css).
+    // Remove the attribute to go back to cream.
+    <html lang="en" data-tint="cool">
       <body>{children}</body>
     </html>
   );
