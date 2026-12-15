@@ -30,8 +30,12 @@ export interface IdeaBoardData {
   stepsAfter(teamId: string, afterSeq: number): Promise<BoardStep[]>;
   /** Records one step on the student's own team's board, as them. */
   add(teamId: string, event: BoardEvent): Promise<BoardStep>;
-  /** Calls `onChange` when anyone adds a step to this board. Returns the unsubscribe. */
-  watch(teamId: string, onChange: () => void): () => void;
+  /**
+   * Calls `onChange` when anyone adds a step to this board. Returns the
+   * unsubscribe. `onLive` is called once changes are being heard: a step
+   * recorded before then gets no `onChange`, so read `stepsAfter` again there.
+   */
+  watch(teamId: string, onChange: () => void, onLive?: () => void): () => void;
 }
 
 /** Someone who may not see or add to this board. */

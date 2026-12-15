@@ -127,10 +127,12 @@ export function createFixtureBoards(opts: FixtureBoardOptions = {}) {
           listeners.get(teamId)?.forEach((f) => f());
           return step;
         },
-        watch(teamId, onChange) {
+        watch(teamId, onChange, onLive) {
           let set = listeners.get(teamId);
           if (!set) listeners.set(teamId, (set = new Set()));
           set.add(onChange);
+          // In memory, it hears from the start; still told after the caller returns, as a database would.
+          if (onLive) queueMicrotask(onLive);
           return () => set!.delete(onChange);
         },
       };

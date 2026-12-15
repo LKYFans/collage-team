@@ -145,9 +145,12 @@ describe("the in-memory boards", () => {
     expect(mine.people.map((p) => p.id)).toEqual(["ba", "ml", "so"]);
 
     let heard = 0;
-    const off = staff.watch("alpha", () => heard++);
+    let live = 0;
+    const off = staff.watch("alpha", () => heard++, () => live++);
+    expect(live).toBe(0); // told after watch returns, as a database would
     const s = await bilal.add("alpha", { kind: "add", note: "n1", col: IDEAS, text: "Hello" });
     off();
+    expect(live).toBe(1);
     expect(s.by).toBe("ba");
     expect(heard).toBe(1);
     const seen = await staff.teamBoard("alpha");

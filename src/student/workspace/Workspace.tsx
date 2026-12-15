@@ -135,7 +135,8 @@ export function BoardScreen({ data, onBack }: { data: IdeaBoardData; onBack: () 
   useEffect(() => {
     if (!teamId) return;
     const quiet = () => void sync().catch(() => undefined);
-    const off = data.watch(teamId, quiet);
+    // Read again once live too: a step that landed while the channel was joining gets no call of its own.
+    const off = data.watch(teamId, quiet, quiet);
     const onVisible = () => document.visibilityState === "visible" && quiet();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", quiet);

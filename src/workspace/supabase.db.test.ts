@@ -72,17 +72,23 @@ describe.skipIf(!db)("Idea board on a local database [W1-db]", () => {
     await expect(boards(as.staff1).add(ALPHA, { kind: "add", note: "x", col: IDEAS, text: "Staff" })).rejects.toBeInstanceOf(BoardAccessError);
   });
 
-  it("[W1-db] tells a teammate's open board when a step lands", async () => {
+  it("[W1-db] tells a teammate's open board when a step lands, once it says it is listening", async () => {
+    let live!: () => void;
+    const listening = new Promise<void>((r) => (live = r));
     const heard = new Promise<boolean>((resolve) => {
-      const off = boards(as.ml).watch(ALPHA, () => {
-        off();
-        resolve(true);
-      });
-      setTimeout(() => resolve(false), 8000);
+      const off = boards(as.ml).watch(
+        ALPHA,
+        () => {
+          off();
+          resolve(true);
+        },
+        live,
+      );
+      setTimeout(() => resolve(false), 20_000);
     });
-    // Let the channel join before the step lands.
-    await new Promise((r) => setTimeout(r, 1500));
+    // Not a guess at how long joining takes: on a cold start it can be seconds.
+    await listening;
     await boards(as.ba).add(ALPHA, { kind: "add", note: "n2", col: IDEAS, text: "Live" });
     expect(await heard).toBe(true);
-  }, 15_000);
+  }, 30_000);
 });

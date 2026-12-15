@@ -89,7 +89,11 @@ export function BoardReplay({
     last.current = more[more.length - 1].seq;
     setSteps((s) => [...s, ...more.filter((m) => !s.some((x) => x.id === m.id))]);
   }, [data, teamId]);
-  useEffect(() => (view ? data.watch(teamId, () => void sync().catch(() => undefined)) : undefined), [data, teamId, view, sync]);
+  useEffect(() => {
+    if (!view) return undefined;
+    const quiet = () => void sync().catch(() => undefined);
+    return data.watch(teamId, quiet, quiet);
+  }, [data, teamId, view, sync]);
 
   /** Only the steps that changed the board: a replay of no-ops would show nothing happening. */
   const real = useMemo(() => effectiveSteps(steps), [steps]);

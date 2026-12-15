@@ -114,11 +114,16 @@ export function createSupabaseBoards(opts: SupabaseBoardOptions = {}): IdeaBoard
         return step;
       }),
 
-    watch(teamId, onChange) {
+    watch(teamId, onChange, onLive) {
       // Its own topic per watcher, so closing one screen's channel doesn't deafen another's.
       const channel = db()
         .channel(`board:${teamId}:${++watchers}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "idea_board_events", filter: `team_id=eq.${teamId}` }, () => onChange())
+        // SUBSCRIBED can come before the database's changes are flowing (on a
+        // cold start, seconds before); this is the server saying they are.
+        .on("system", {}, (p: { extension?: string; status?: string }) => {
+          if (p?.extension === "postgres_changes" && p?.status === "ok") onLive?.();
+        })
         .subscribe();
       return () => {
         void db().removeChannel(channel);
