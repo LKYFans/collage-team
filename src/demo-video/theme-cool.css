@@ -1,0 +1,69 @@
+/* The demo video in a cool neutral instead of Collage's cream, so the Collage
+   screens read clearly apart from claude.ai's warm beige in the same film.
+   Only the recording uses it: stage.cjs opens the stage with ?theme=cool when
+   DEMO_THEME=cool, and DemoStage puts data-demo-theme on <html>. The product's
+   colours are unchanged.
+
+   Every cream token the filmed screens read is mapped, tone for tone, onto a
+   blue-grey ramp that sits with the navy: cards, panels, page, the active /
+   selected highlight and draft borders. Status colours (amber, green, red,
+   lavender, sky) stay as they are. html:root[...] outranks the
+   :root[data-theme="light"] the check-ins tokens sit under. */
+
+html:root[data-demo-theme="cool"] {
+  /* design-system ramp (fig-tokens.css) and the token bridge (tokens.css) */
+  --cream-50: rgba(239, 242, 246, 0.5);
+  --cream-100: #f8fafc;
+  --cream-200: #f4f6f9;
+  --cream-300: #eff2f6;
+  --cream-400: #d6e1ee;
+  --cream-500: #b9cbe0;
+  --cream: #eff2f6;
+  --brand-cream: #eff2f6;
+  --app-bg: #e9edf2;
+  --page: #f3f5f8;
+  --divider-on-cream: #dbe1e8;
+
+  /* check-ins */
+  --paper: #f8fafc;
+  --paper2: #f8fafc;
+  --paper3: #eff2f6;
+  --canvas: #f3f5f8;
+  --activeBg: #e2e9f2;
+  --line2: #e3e7ed;
+}
+
+/* student screens */
+html:root[data-demo-theme="cool"] .sv {
+  --cream-100: #f8fafc;
+  --cream-200: #f4f6f9;
+  --cream-300: #eff2f6;
+  --cream-400: #d6e1ee;
+  --cream-500: #b9cbe0;
+  --pg-bubble: #e6ebf2;
+}
+
+/* staff screens */
+html:root[data-demo-theme="cool"] .fv {
+  --fv-cream-50: #f6f8fa;
+  --fv-cream-100: #f8fafc;
+  --fv-cream-200: #f4f6f9;
+  --fv-cream-300: #eff2f6;
+  --fv-cream-400: #d6e1ee;
+}
+
+/* a chat as claude.ai shows it, inside Collage */
+html:root[data-demo-theme="cool"] .tu-chat {
+  --tu-panel: #f4f6f9;
+  --tu-card: #f8fafc;
+  --tu-inset: #eff2f6;
+  --tu-bubble: #e6ebf2;
+}
+
+/* the stage's own overlays: callouts, chapter cards, the four steps */
+html:root[data-demo-theme="cool"] .dv-callout { color: #f8fafc; }
+html:root[data-demo-theme="cool"] .dv-callout li { color: #dde6f1; }
+html:root[data-demo-theme="cool"] .dv-callout li::before { background: #b9cbe0; }
+html:root[data-demo-theme="cool"] .dv-chapter { color: #f8fafc; }
+html:root[data-demo-theme="cool"] .dv-kicker { color: #b9cbe0; }
+html:root[data-demo-theme="cool"] .dv-steps li span { background: #d6e1ee; }

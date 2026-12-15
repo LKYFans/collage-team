@@ -1,0 +1,65 @@
+/* The ES 55 demo video's own bits: the dashed "idea" tiles on the future
+   Workspace (FutureWorkspace.tsx). Everything else is ../stage.css. */
+
+.sv .es-idea {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.sv .es-idea.on { opacity: 1; transform: none; }
+
+.sv .es-idea-tool {
+  height: 100%;
+  cursor: default;
+  background: transparent;
+  border: 1.5px dashed var(--cream-500);
+  box-shadow: none;
+}
+.sv .es-idea-tool:hover { transform: none; box-shadow: none; border-color: var(--cream-500); }
+.sv .es-idea-art {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
+  background: var(--cream-200);
+}
+.sv .es-idea-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.sv .es-idea-name b { padding: 0; }
+.sv .es-idea-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--cream-500);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+.sv .es-idea-when {
+  margin-top: -6px;
+  padding: 0 4px;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+/* The two live tiles on the future Workspace: "On" for this class, and where each came from. */
+.sv .es-live { cursor: default; }
+.sv .es-live:hover { transform: none; border-color: var(--neutral-200); box-shadow: var(--shadow); }
+.sv .es-idea-tag.es-on {
+  border-color: #9fd3b8;
+  background: #e8f5ee;
+  color: #0e7c57;
+}
+
+/* A live tile turned off for this class (the narration's "we can turn it off"). */
+.sv .es-live .ws-art { transition: filter 0.4s ease, opacity 0.4s ease; }
+.sv .es-live.es-off .ws-art { filter: grayscale(1); opacity: 0.45; }
+.sv .es-live.es-off b { color: var(--muted-foreground); }
+.sv .es-idea-tag.es-offtag {
+  border-color: var(--cream-500);
+  background: var(--cream-200);
+  color: var(--muted-foreground);
+}
