@@ -1,86 +1,71 @@
-# Collage for ES 55: voiceover script
+# Collage for ES 55: the narration
 
-The video (`collage-es55-demo.mp4`, 1920×1080, silent) is made by `record.cjs`
-(see README.md). This is the script read over it, addressed to Mark Coughlin,
-who teaches ES 55, Fundamentals of Engineering Design. It follows the course's
-syllabus: Practica 0, the one-day design sprint in Lecture 4 (Analyze, Define,
-Ideate, Select), the generative AI policy, and the course outline.
+The video is narrated with eight recorded clips (IMG_1145 to IMG_1163), addressed
+to Mark Coughlin, who teaches ES 55. Only the clips' audio is used. They aren't
+in the repo. `voice.json` cuts them into cues, `record.cjs` paces each scene to
+its cue, and `mix.cjs` lays them over the film (see README.md).
 
-- Read at your own pace. Pause for about a second before each time marker, so each line can be matched to its screen. The video is fitted to your voice afterwards, so the times are only a guide to where each line falls.
-- The students (Maya, Jordan, Priya and Leo at Table 3) and the client's topic are invented. The course, the lecture numbers and the quotes are from the syllabus.
-- Progress was built for a different class (MG486). The script doesn't name it; name it if you'd like.
-- If you'd like to say how the syllabus reached you, as the MG486 script does, that goes in the first line.
+Below is what's said, at the times it plays in the current take (5:10). The words
+are the machine transcript with a few mishearings fixed: "Collage Team" (heard as
+"Clodge team"), "Post-it notes" (heard as "posting notes"), and "your syllabus"
+(heard as "our syllabus" at 0:01 and "or syllabus" at 3:16).
 
 ### Opening
 
-**0:00** Hi Mark. We used your syllabus for ES 55 to build this proof of concept. It isn't a finished product. It's a sketch of a few ways we might support your class, and we hope it sparks some ideas for working together this spring.
+**0:01** Hi Mark, I'm Caleb. Over the past few days we used your syllabus for ES 55 to build and extend the capabilities of the Collage Team platform. Specifically, I built something as a proof of concept for how we might support your first practica, your one-day design sprint.
 
-**0:17** The idea is a workspace that grows with the course, one tile at a time. We'll show it on Practica 0, your one-day design sprint, in four parts: the Workspace, the sprint on an idea board, what you see as the instructor, and how it could grow.
+**0:21** So we hope this sparks some ideas for what it may look like to work together in the spring and how we could potentially support your class. So we would love your feedback. Hope this sparks inspiration. Let's get started.
 
 ### 1 · The Workspace
 
-**0:34** First, the Workspace.
+**0:33** So the first thing that was added was what we called the Workspace.
 
-**0:37** Each table gets a Workspace made of tiles, and each tile can be turned on or off for a class. Here, two are on: an idea board, and Progress.
+**0:38** Talking to faculty, including Kelly, people are incredibly interested in seeing the process of their students' work on their projects. So the Workspace is kind of a place where students can work and complete parts of the project, so faculty gain insights of the project. Currently there are two tiles that students can work on, which is called idea board and Progress.
 
 ### 2 · The design sprint
 
-**0:46** Second, the design sprint.
+The chapter card (1:02 to 1:06) has no narration.
 
-**0:50** Say the client works on heating older homes without oil or gas. As they talk, students Analyze, recording problems, users and stakeholders, and opportunities.
+**1:06** And as you see, when I click on the idea board, the idea board is like a board of different Post-it notes. This is one way we could potentially support your design practicas, or specifically your first design practica, which involves students listening to a client's talk and their expertise and writing down different solutions, ideas they have based on specific design principles, then whittling down to 12 and less and less.
 
-**0:59** Here's Maya, at Table 3. She types a note, and Enter keeps the box open for the next one.
+**1:32** So what's nice about this is here's an example. Let's say I'm Maya, and I say Table 3. As I'm listening to this client, I can easily press add a new note, type my note, and then press Enter and automatically get saved.
 
-**1:07** Her teammates' notes land as they write them, on every screen at the table, and they stay with the team after class.
+**1:49** And the note that I wrote lands on all my teammates' screens so they can see it easily.
 
-**1:15** Then, Define.
+**1:55** So then after that, after let's say we type our 40 or 50 notes, we can easily on this platform prioritize and work together to whittle down to 12 by dragging and dropping and then eventually to one.
 
-**1:19** By the end of the talk, Table 3 has 48 notes, twelve from each student.
+**2:09 to 2:37: no narration.** The captions carry it: twelve left (5 problems, 4 users and stakeholders, 3 opportunities); Ideate, where Maya adds an Interventions column and the table's ideas come in; Select, three votes each with the top three numbered; the table's pick; and the "3 · What you see" card. A line to record for it, about 15 seconds, if you'd like one:
 
-**1:24** Your syllabus says, "Working with classmates at your table, you will reduce your 48 Post-its to 12." Here, whatever doesn't make the twelve is parked, with a short reason. Nothing is thrown away.
+> That leaves twelve. Then the table ideates: Maya adds a column for interventions, and everyone adds their ideas. To select, each student gets three votes, and the top three are numbered. That's Table 3's pick, and one representative presents it to the client.
 
-**1:39** Maya parks the last one herself, and says why: it's part of the renter note.
-
-**1:46** That leaves twelve: five problems, four users and stakeholders, and three opportunities.
-
-**1:52** Next, Ideate and Select.
-
-**1:56** Maya adds a column for interventions.
-
-**1:59** Your syllabus asks students to be optimistic and speculative here. Maya's idea is a plug-in heat pump for one room, no electrician needed.
-
-**2:07** To Select, each student gets three votes. The top three are numbered as the votes come in, and when Maya's votes run out, the board tells her.
-
-**2:20** That's Table 3's pick. One representative presents it to the client for feedback.
+To use it, add a cue with `"at": "d-twelve"` to `voice.json`, then film and mix again.
 
 ### 3 · What you see
 
-**2:25** Third, what you see.
+**2:37** On your side, in the Progress tab, now you have insight into the process, people's process during this practica.
 
-**2:28** On your side, Progress shows every table. Open one, and there's its idea board.
+**2:46** Specifically, you can see who wrote what Post-it note, how many Post-it notes they wrote, what order they wrote them in, you know, the timing between Post-it notes and so on, with a live playback of the students typing the Post-it notes.
 
-**2:35** You can play the board back step by step, from an empty board to the twelve and the pick: how a table got there, not only where it ended up.
-
-**2:47** Or follow one student at a time. With Jordan picked, Jordan's notes stay bright and the rest fade. Your syllabus asks students to work collaboratively, so this could help with feedback on each person's part.
-
-**3:00** Each step reads in plain words, with the time it was taken, so you can go back to any moment of the sprint.
+**3:03** You can also follow a specific student. Let's say I click on Jordan, then I can see Jordan's notes, they become highlighted, and I can see them relative to all the other sticky notes that the specific team or table wrote. Your syllabus asks for students to work collaboratively, so this could really help with giving feedback on each person's individual part.
 
 ### 4 · Built to grow
 
-**3:11** Finally, how it could grow.
+**3:24** And then finally, how this could grow, how Collage Team could be further extended to benefit your platform.
 
-**3:14** Progress shows how. We built it for a different class, and turned it on here for yours.
+**3:32** An example of this is really Progress, this Progress button. And we built this for a different class, where the professor wanted to have more insight into how students were using AI in his long projects.
 
-**3:20** Set up with your outline, it shows milestones, the team's sources, and the AI chats students add.
+**3:48** But we could totally see this being used for a long project in your class. For example, if you set up an outline, set milestones and potential sources to start with.
 
-**3:26** Your syllabus asks that any use of generative AI be acknowledged and cited. Here, that record builds up as students work.
+**3:58** Basically, this Progress tab keeps track of how students are using AI. Because your syllabus asks that any use of generative AI be acknowledged and cited, this could be really useful in helping students build that record of how they use generative AI.
 
-**3:35** That's the thinking behind the Workspace. It's modular: each tile is turned on or off, class by class.
+**4:15** So that's the thinking behind the Workspace. This is the new addition to Collage Team, and it's very much a work in progress.
 
-**3:43** So new tiles could come from your outline. These aren't built. They're ideas: a problem statement for Lecture 5, specs and statistics for Lecture 7, a prototype log for Practica 1, a House of Quality for Lecture 12, morphological charts, system maps, and a place for design reviews.
+**4:22** But as you can see with these different tiles, the core idea is that it's modular and each tile can be turned off or on for each class. So let's say, you know, the Progress thing is not useful. We can turn it off. *(Progress's tag flips to "Off" on "turn it off".)*
 
-**4:06** All of this is yours to shape: which tiles to turn on for ES 55, when, and what you'd want to see as the instructor. Everything here is a starting point.
+**4:32** But we can add a ton more different tiles that are specialized for your class and that work for your class. *(Seven dashed tiles marked "Idea", each from the course outline.)*
 
 ### Close
 
-**4:18** A workspace for ES 55 that grows with the course, tile by tile. We'd love your feedback, and to hear which parts would help your class most this spring.
+**4:39** So hopefully this gives you some idea for what it may look like to work together in the spring. Again, this was just a proof of concept that we created in a few days based on your syllabus, but we'd love your feedback.
+
+**4:52** We hope this is inspiring and sparks some ideas for, you know, how we can work together in the spring. So please let Ellie and Kelly know any feedback you may have. You guys could brainstorm more ideas together. I'm super excited.

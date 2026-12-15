@@ -1,0 +1,165 @@
+{
+  "about": "The recorded narration, cut into cues. Each cue plays the clip's audio from `from` to `to` (seconds), starting `offset` seconds after its scene begins (marks.json). record.cjs paces each scene to its cue; mix.cjs lays the cues over the film. `text` is a machine transcript, for finding words; the recordings themselves are not in the repo.",
+  "cues": [
+    {
+      "at": "hello",
+      "offset": 0.8,
+      "clip": "IMG_1145",
+      "from": 0.3,
+      "to": 19.7,
+      "text": "Hi Mark, I'm Caleb. Over the past few days we used our syllabus for ES55 to build and extend the capabilities of the Clodge team platform. Specifically, I built something as a proof of concept for how we might support your first practica, your one day design sprint."
+    },
+    {
+      "at": "steps",
+      "offset": 0.4,
+      "clip": "IMG_1145",
+      "from": 20.15,
+      "to": 31.4,
+      "text": "So we hope this sparks some ideas for what it may look like to work together in the spring and how we could potentially support your class. So we would love your feedback. Hope this sparks inspiration. Let's get started."
+    },
+    {
+      "at": "ch-workspace",
+      "offset": 0.3,
+      "clip": "IMG_1146",
+      "from": 0.0,
+      "to": 4.4,
+      "text": "So the first thing that was added was what we called the workspace."
+    },
+    {
+      "at": "w-tiles",
+      "offset": 0.2,
+      "clip": "IMG_1146",
+      "from": 4.45,
+      "to": 28.7,
+      "text": "Talking to faculty, including Kelly, people are incredibly interested in seeing the process of their students' work on their projects. So the workspace is kind of a place where students can work and complete parts of the project, so faculty gain insights of the project. Currently there are two tiles that students can work on, which is called idea board in progress."
+    },
+    {
+      "at": "analyze",
+      "offset": 0.2,
+      "clip": "IMG_1151",
+      "from": 0.8,
+      "to": 26.4,
+      "text": "And as you see, when I click on the idea board, the idea board is like a board of different posting notes. This is one way we could potentially support your design practicas, or specifically your first design practica, which involves students listening to a client's talk and their expertise and writing down different solutions, ideas they have based on specific design principles, then whittling down to 12 and less and less."
+    },
+    {
+      "at": "a-type",
+      "offset": 0.0,
+      "clip": "IMG_1151",
+      "from": 26.9,
+      "to": 42.9,
+      "text": "So what's nice about this is here's an example. Let's say I'm Maya, and I say table three. As I'm listening to this client, I can easily press add a new note, type my note, and then press enter and automatically get saved."
+    },
+    {
+      "at": "a-live",
+      "offset": 0.0,
+      "clip": "IMG_1151",
+      "from": 43.1,
+      "to": 48.4,
+      "text": "And the note that I wrote lands on all my teammates screen so they can see it easily."
+    },
+    {
+      "at": "define-card",
+      "offset": 0.3,
+      "clip": "IMG_1151",
+      "from": 49.45,
+      "to": 63.75,
+      "text": "So then after that, after let's say we type our 40 or 50 notes, we can easily on this platform prioritize and work together to whittle down to 12 by dragging and dropping and then eventually to one."
+    },
+    {
+      "at": "f-grid",
+      "offset": 0.2,
+      "clip": "IMG_1153",
+      "from": 0.1,
+      "to": 8.85,
+      "text": "On your side in the progress tab now you have insight into the process People's process during this practica"
+    },
+    {
+      "at": "f-replay",
+      "offset": 0.0,
+      "clip": "IMG_1153",
+      "from": 8.9,
+      "to": 25.6,
+      "text": "Specifically you can see who wrote what post-it note How many post-it notes they wrote what order they wrote them in? You know the timing between post-it notes and so on with a live playback of the students typing the post-it notes"
+    },
+    {
+      "at": "f-person",
+      "offset": 0.2,
+      "clip": "IMG_1157",
+      "from": 0.1,
+      "to": 20.5,
+      "text": "You can also follow a specific student. Let's say I click on Jordan, then I can see Jordan's notes, they become highlighted, and I can see them relative to all the other sticky notes that the specific team or table wrote. Or syllabus asks for students to work collaboratively, collaboratively, so this could really help with giving feedback on each person's individual part."
+    },
+    {
+      "at": "ch-grow",
+      "offset": 0.3,
+      "clip": "IMG_1159",
+      "from": 0.0,
+      "to": 7.25,
+      "text": "And then finally, how this could grow, how collage team could be further extended to benefit your platform."
+    },
+    {
+      "at": "g-progress",
+      "offset": 0.0,
+      "clip": "IMG_1159",
+      "from": 7.35,
+      "to": 23.25,
+      "text": "An example of this is really progress, this progress button. And we built this for a different class, who the professor wanted to have more insight into how students were using AI in his long projects."
+    },
+    {
+      "at": "g-fit",
+      "offset": 0.0,
+      "clip": "IMG_1159",
+      "from": 24.5,
+      "to": 33.5,
+      "text": "But we could totally see this being used for a long project in your class. For example, if you set up an outline, set milestones and potential sources to start with."
+    },
+    {
+      "at": "g-ai",
+      "offset": 0.0,
+      "clip": "IMG_1159",
+      "from": 35.1,
+      "to": 51.75,
+      "text": "Basically, this progress tab keeps track of how students are using AI. Because your syllabus asks that any use of generative AI be acknowledged and cited, this could be really useful in helping students build that record of how they use generative AI."
+    },
+    {
+      "at": "g-tiles",
+      "offset": 0.3,
+      "clip": "IMG_1159",
+      "from": 52.2,
+      "to": 58.55,
+      "text": "So that's the thinking behind the workspace. This is the new addition to collage team, and it's very much a work in progress."
+    },
+    {
+      "at": "g-modular",
+      "offset": 0.0,
+      "clip": "IMG_1160",
+      "from": 0.3,
+      "to": 9.95,
+      "text": "But as you can see with these different tiles the core idea is that it's modular and each tile can be turned off or on for each class So we let's say, you know, the progress thing is not useful. We can turn it off"
+    },
+    {
+      "at": "g-ideas",
+      "offset": 0.0,
+      "clip": "IMG_1160",
+      "from": 10.05,
+      "to": 16.12,
+      "text": "But we can add a ton more different tiles that are specialized for your class and that work for your class"
+    },
+    {
+      "at": "g-shape",
+      "offset": 0.4,
+      "clip": "IMG_1163",
+      "from": 0.05,
+      "to": 12.6,
+      "text": "So hopefully this gives you some idea for what it may look like to work together in the spring. Again this was just a proof of concept that we created in a few days based on your syllabus but we'd love your feedback."
+    },
+    {
+      "at": "outro",
+      "offset": 0.3,
+      "clip": "IMG_1163",
+      "from": 12.75,
+      "to": 27.5,
+      "text": "We hope this is inspiring and sparks some ideas for you know how we can work together in the spring. So please let Ellie and Kelly know any feedback you may have. You guys could brainstorm more ideas together. I'm super excited."
+    }
+  ]
+}

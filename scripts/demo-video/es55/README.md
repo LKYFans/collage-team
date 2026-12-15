@@ -6,8 +6,11 @@ for a spring partnership, not a finished product: it shows the Workspace on
 Practica 0, the one-day design sprint of Lecture 4, then what the teaching team
 sees, then tools from the course outline as ideas. Filmed from the real screens
 on invented data (twenty invented students at five tables; the instructor is
-named). `record.cjs` films it and writes an MP4 plus the times each scene starts
-(`marks.json`); the voiceover script (`voiceover.md`) follows the same scenes.
+named). It is narrated with recorded clips: `voice.json` cuts them into cues,
+`record.cjs` films each scene for as long as its cue (so clicks land on the
+words that describe them) and writes an MP4 plus the times each scene starts
+(`marks.json`), and `mix.cjs` lays the narration over it. `voiceover.md` is
+what's said, and when.
 
 The four parts:
 
@@ -16,18 +19,20 @@ The four parts:
    Users & stakeholders and Opportunities while the client talks; 48 in all,
    twelve from each student), Define (the table parks all but twelve, each with
    a reason), Ideate (an Interventions column) and Select (three votes each; the
-   top three are numbered).
+   top three are numbered). Ideate and Select have no narration of their own,
+   so they are kept short.
 3. **What you see**: the instructor's Progress, Table 3's idea board played back
    step by step, then one student at a time.
 4. **Built to grow**: the Workspace is modular, made of tiles that are turned
    on or off for each class. Progress shows it: built for a different class
    (MG486), turned on here and set up with ES 55's outline (milestones, sources,
    the AI chats students add). Then the two live tiles, tagged "On" with where
-   each came from, and seven dashed tiles marked "Idea", each from the course
-   outline (problem statement, specs and statistics, prototype log, House of
-   Quality, morph chart, system map, design review). None of those is built,
-   and today one build-wide switch (`NEXT_PUBLIC_TRACE_DEV`) turns the
-   Workspace on, not a per-class setting.
+   each came from; Progress is switched "Off" to show a tile turned off for a
+   class. Then seven dashed tiles marked "Idea", each from the course outline
+   (problem statement, specs and statistics, prototype log, House of Quality,
+   morph chart, system map, design review). None of those is built, the On/Off
+   tag is drawn for the video, and today one build-wide switch
+   (`NEXT_PUBLIC_TRACE_DEV`) turns the Workspace on, not a per-class setting.
 
 Nothing here touches a database. The screens run on:
 
@@ -46,8 +51,8 @@ Nothing here touches a database. The screens run on:
   `COLLAGE_DEMO_VIDEO=1`, so the staff screen reads these boards. That alias is
   for every stage in the recording build, the MG486 one included.
 - **The tagged and idea tiles**: `src/demo-video/es55/FutureWorkspace.tsx`, the
-  real tile markup with "On" tags and drawn previews. It exists only in this
-  video.
+  real tile markup with On/Off tags and drawn previews (the recorder turns a
+  tile off with `window.__es55.off`). It exists only in this video.
 
 The stage (`/trace-preview/demo-es55`) draws the browser, the cursor and the
 overlays (captions, chapter cards, callouts), as the MG486 stage does
@@ -63,13 +68,30 @@ COLLAGE_DEMO_VIDEO=1 NEXT_PUBLIC_TRACE_DEV=1 NEXT_DIST_DIR=.next-demo npx next s
 
 # 2. Film it (needs ffmpeg on PATH; no collage-trace checkout, no extension).
 node scripts/demo-video/es55/record.cjs http://localhost:5180 out/demo-video-es55
+
+# 3. Lay the narration over it. The folder holds the recorded clips (IMG_1145.MOV
+#    and so on, in any subfolders); only their audio is used.
+node scripts/demo-video/es55/mix.cjs path/to/recordings out/demo-video-es55
 ```
 
-`out/demo-video-es55/collage-es55-demo.mp4` is the video (1920x1080, 30 fps,
-no sound, about 4:33); `out/demo-video-es55/marks.json` has the scene times.
-Set `DEMO_CHROMIUM` to a Chrome binary if this repo's Playwright has no browser
+`out/demo-video-es55/collage-es55-demo.mp4` is the film (1920x1080, 30 fps, no
+sound, about 5:09) and `marks.json` has the scene times. `mix.cjs` writes
+`narration.wav` and `collage-es55-demo-voiced.mp4`, the finished video. Set
+`DEMO_CHROMIUM` to a Chrome binary if this repo's Playwright has no browser
 installed. The recorder checks the board after Define and stops if it doesn't
 hold twelve.
+
+### The narration
+
+The recordings aren't in the repo. `voice.json` cuts them into cues: each plays
+a clip from `from` to `to` (seconds), `offset` seconds after its scene starts.
+Its `text` is a machine transcript, used to find the words that clicks should
+land on. In `record.cjs`, each scene waits for its cue to finish
+(`spoken(label)`), and a click that a line describes waits for its word
+(`word(label, t)`, t seconds into the clip). To change a line, re-record it,
+update its cue's `from` and `to` (and any `word` times in its scene), then film
+and mix again. The mix cleans the voice up a little (low cut, light denoise,
+gentle compression) and brings it to -16 LUFS.
 
 To look at the stage by hand, open `/trace-preview/demo-es55` on that server.
 The route only works in the recording build.

@@ -53,3 +53,13 @@
   background: #e8f5ee;
   color: #0e7c57;
 }
+
+/* A live tile turned off for this class (the narration's "we can turn it off"). */
+.sv .es-live .ws-art { transition: filter 0.4s ease, opacity 0.4s ease; }
+.sv .es-live.es-off .ws-art { filter: grayscale(1); opacity: 0.45; }
+.sv .es-live.es-off b { color: var(--muted-foreground); }
+.sv .es-idea-tag.es-offtag {
+  border-color: var(--cream-500);
+  background: var(--cream-200);
+  color: var(--muted-foreground);
+}

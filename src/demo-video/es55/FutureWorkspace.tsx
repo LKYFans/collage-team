@@ -112,7 +112,37 @@ export const IDEA_TILES: { name: string; when: string; art: JSX.Element }[] = [
   },
 ];
 
-export function FutureWorkspace({ eyebrow, shown }: { eyebrow: string; shown: number }) {
+/** The tiles this class has now, each with where it came from. */
+const LIVE: { name: string; from: string; art: JSX.Element }[] = [
+  {
+    name: "Idea board",
+    from: "Practica 0",
+    art: (
+      <span className="ws-art" aria-hidden="true">
+        <i style={{ background: "#dcecfa", transform: "rotate(-5deg)" }} />
+        <i style={{ background: "#ffe9b3", transform: "rotate(4deg)" }} />
+        <i style={{ background: "#d9f2e3", transform: "rotate(3deg)" }} />
+        <i style={{ background: "#fbe0ec", transform: "rotate(-3deg)" }} />
+      </span>
+    ),
+  },
+  {
+    name: "Progress",
+    from: "From another class",
+    art: (
+      <span className="ws-art tl" aria-hidden="true">
+        {TIMELINE.map((t) => (
+          <span key={t.color} className="ws-tl-row">
+            <span className="ws-tl-dot" style={{ background: t.color }} />
+            <span className="ws-tl-bar" style={{ width: t.width }} />
+          </span>
+        ))}
+      </span>
+    ),
+  },
+];
+
+export function FutureWorkspace({ eyebrow, shown, off = [] }: { eyebrow: string; shown: number; off?: string[] }) {
   return (
     <section className="sv-screen" aria-label="Workspace">
       <div className="sv-head ws-head">
@@ -121,38 +151,21 @@ export function FutureWorkspace({ eyebrow, shown }: { eyebrow: string; shown: nu
       </div>
       <div className="sv-scroll">
         <ul className="ws-tools" aria-label="Tools">
-          <li>
-            <button type="button" className="ws-tool es-live">
-              <span className="ws-art" aria-hidden="true">
-                <i style={{ background: "#dcecfa", transform: "rotate(-5deg)" }} />
-                <i style={{ background: "#ffe9b3", transform: "rotate(4deg)" }} />
-                <i style={{ background: "#d9f2e3", transform: "rotate(3deg)" }} />
-                <i style={{ background: "#fbe0ec", transform: "rotate(-3deg)" }} />
-              </span>
-              <span className="es-idea-name">
-                <b>Idea board</b>
-                <span className="es-idea-tag es-on">On</span>
-              </span>
-              <span className="es-idea-when">Practica 0</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" className="ws-tool es-live">
-              <span className="ws-art tl" aria-hidden="true">
-                {TIMELINE.map((t) => (
-                  <span key={t.color} className="ws-tl-row">
-                    <span className="ws-tl-dot" style={{ background: t.color }} />
-                    <span className="ws-tl-bar" style={{ width: t.width }} />
+          {LIVE.map((t) => {
+            const isOff = off.includes(t.name);
+            return (
+              <li key={t.name}>
+                <button type="button" className={`ws-tool es-live${isOff ? " es-off" : ""}`}>
+                  {t.art}
+                  <span className="es-idea-name">
+                    <b>{t.name}</b>
+                    <span className={`es-idea-tag ${isOff ? "es-offtag" : "es-on"}`}>{isOff ? "Off" : "On"}</span>
                   </span>
-                ))}
-              </span>
-              <span className="es-idea-name">
-                <b>Progress</b>
-                <span className="es-idea-tag es-on">On</span>
-              </span>
-              <span className="es-idea-when">From another class</span>
-            </button>
-          </li>
+                  <span className="es-idea-when">{t.from}</span>
+                </button>
+              </li>
+            );
+          })}
           {IDEA_TILES.map((t, i) => (
             <li key={t.name} className={`es-idea${i < shown ? " on" : ""}`} data-idea={t.name}>
               <div className="ws-tool es-idea-tool">

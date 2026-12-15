@@ -42,6 +42,8 @@ export interface Es55DemoApi {
   facultyGo(): void;
   /** On the future Workspace: how many of the idea tiles show. */
   ideas(n: number): void;
+  /** On the future Workspace: the live tiles turned off for this class, by name. */
+  off(names: string[]): void;
   caption(text: string | null): void;
   chapter(c: Chapter): void;
   callout(c: Callout): void;
@@ -107,12 +109,14 @@ function StudentShell({
   chatId,
   visit,
   ideas,
+  off,
   go,
 }: {
   screen: StudentScreen;
   chatId: string | null;
   visit: number;
   ideas: number;
+  off: string[];
   go: (screen: StudentScreen, chatId?: string | null) => void;
 }) {
   const assistant = useMemo(() => createOfflineAssistant(), []);
@@ -171,7 +175,7 @@ function StudentShell({
           {screen === "workspace" ? (
             <WorkspaceHome eyebrow={`${COURSE_CODE} · ${table.name}`} onOpenBoard={() => go("board")} onOpenProgress={() => go("progress")} />
           ) : null}
-          {screen === "future" ? <FutureWorkspace eyebrow={`${COURSE_CODE} · ${table.name}`} shown={ideas} /> : null}
+          {screen === "future" ? <FutureWorkspace eyebrow={`${COURSE_CODE} · ${table.name}`} shown={ideas} off={off} /> : null}
           {screen === "board" ? <BoardScreen data={studentBoard} onBack={() => go("workspace")} /> : null}
           {screen === "progress" ? (
             <TraceProgress data={studentData} assistant={assistant} onOpenChat={(id) => go("chats", id)} back={toWorkspace} />
@@ -245,6 +249,7 @@ export function Es55Stage() {
   const [student, setStudent] = useState<{ screen: StudentScreen; chatId: string | null; visit: number }>({ screen: "workspace", chatId: null, visit: 0 });
   const [home, setHome] = useState(0);
   const [ideas, setIdeas] = useState(0);
+  const [off, setOff] = useState<string[]>([]);
   const [caption, setCaption] = useState<string | null>(null);
   const [chapter, setChapter] = useState<Chapter>(null);
   const [callout, setCallout] = useState<Callout>(null);
@@ -273,6 +278,7 @@ export function Es55Stage() {
       studentGo,
       facultyGo,
       ideas: setIdeas,
+      off: setOff,
       caption: setCaption,
       chapter: setChapter,
       callout: setCallout,
@@ -360,7 +366,7 @@ export function Es55Stage() {
         <div className="dv-content">
           <div className="dv-pane">
             {persona === "student" ? (
-              <StudentShell screen={student.screen} chatId={student.chatId} visit={student.visit} ideas={ideas} go={studentGo} />
+              <StudentShell screen={student.screen} chatId={student.chatId} visit={student.visit} ideas={ideas} off={off} go={studentGo} />
             ) : (
               <FacultyShell home={home} go={facultyGo} />
             )}

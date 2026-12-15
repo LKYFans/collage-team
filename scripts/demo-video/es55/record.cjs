@@ -3,8 +3,13 @@
 // teammates' steps on Table 3's board are played in through window.__es55, so
 // they arrive on Maya's screen live, as a teammate's would. The cursor,
 // captions, chapter cards and callouts are the stage's overlays. Writes
-// collage-es55-demo.mp4 and marks.json (when each beat starts, for the
-// voiceover) to out-dir.
+// collage-es55-demo.mp4 (silent) and marks.json (when each scene starts) to
+// out-dir; mix.cjs then lays the recorded narration over it.
+//
+// Paced to the narration: each scene lasts as long as its cue in voice.json,
+// and the clicks that a line describes land on its words (word(label, t) waits
+// for the moment t seconds into that cue's recording, as voice.json's
+// transcript times it).
 //
 // Four parts: the Workspace; Practica 0, the one-day design sprint, on the
 // idea board (Analyze, Define, Ideate, Select); what the teaching team sees
@@ -25,6 +30,13 @@ const AT = {
   evening: "2027-02-05T00:15:00Z",
 };
 
+const VOICE = JSON.parse(fs.readFileSync(path.join(__dirname, "voice.json"), "utf8"));
+const cue = (label) => {
+  const c = VOICE.cues.find((c) => c.at === label);
+  if (!c) throw new Error(`No narration cue for ${label}`);
+  return c;
+};
+
 async function main() {
   const base = process.argv[2] || "http://localhost:5180";
   const out = path.resolve(process.argv[3] || "out/demo-video-es55");
@@ -41,6 +53,7 @@ async function main() {
 
   const column = (name) => $(".ib-col").filter({ has: page.locator(".ib-colname", { hasText: new RegExp(`^${name}$`) }) });
   const note = (text) => $(".ib-note").filter({ hasText: text });
+  const live = (name) => $(".es-live", { hasText: name });
   /** Teammates' steps, spaced out the way people type. */
   const playIn = async (steps, gap) => {
     for (const [by, e] of steps) {
@@ -53,15 +66,32 @@ async function main() {
   await d.wait(2500);
 
   const film = await startFilming(page, path.join(out, "frames"));
+  const started = {};
   const beat = async (label, caption) => {
     film.mark(label);
+    started[label] = Date.now();
     if (caption !== undefined) await d.caption(caption);
+  };
+  /** Waits until `sec` seconds after the scene `label` began. */
+  const sync = async (label, sec) => {
+    const ms = started[label] + sec * 1000 - Date.now();
+    if (ms > 0) await d.wait(ms);
+  };
+  /** Waits for the word said `t` seconds into the recording that `label`'s cue comes from. */
+  const word = (label, t) => {
+    const c = cue(label);
+    return sync(label, c.offset + t - c.from);
+  };
+  /** Waits for `label`'s narration to end, then `pad` seconds more. */
+  const spoken = (label, pad = 0.5) => {
+    const c = cue(label);
+    return sync(label, c.offset + c.to - c.from + pad);
   };
 
   // ---------------------------------------------------------- opening
   await beat("hello");
   await d.chapter({ tone: "title", title: "Collage for ES 55", sub: "A sketch, not a finished product: a few ways we might support your class this spring" });
-  await d.wait(17000);
+  await spoken("hello", 0.3);
 
   await beat("steps");
   await d.chapter({
@@ -70,21 +100,25 @@ async function main() {
     sub: "Shown on Practica 0, the one-day design sprint",
     steps: ["The Workspace", "The design sprint", "What you see", "Built to grow"],
   });
-  await d.wait(17000);
+  await spoken("steps", 0.6);
 
   // ---------------------------------------------------- 1. The Workspace
   await beat("ch-workspace");
   await d.chapter({ kicker: "1 · The Workspace", title: "One place for a team's design work", sub: "Maya, at Table 3" });
-  await d.wait(2800);
+  await spoken("ch-workspace", 0.2);
   await d.chapter(null);
   await d.demo("cursorShow", true);
-  await d.wait(600);
 
-  await beat("w-tiles", "Each team's Workspace is made of tiles, turned on or off for each class.");
-  await d.pointAt($("button.ws-tool", { hasText: "Idea board" }), { ms: 900, at: [0.5, 0.4] });
-  await d.wait(3600);
-  await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 800, at: [0.5, 0.4] });
-  await d.wait(3600);
+  await beat("w-tiles", "The Workspace: students do parts of the project, and you see the process.");
+  await word("w-tiles", 15.6); // "So the workspace is kind of a place where students can work"
+  await d.pointAt($(".ws-tools"), { ms: 1200, at: [0.3, 0.45] });
+  await word("w-tiles", 24.3); // "Currently there are two tiles"
+  await d.caption("Two tiles so far: the idea board and Progress.");
+  await word("w-tiles", 26.6); // "idea board"
+  await d.pointAt($("button.ws-tool", { hasText: "Idea board" }), { ms: 700, at: [0.5, 0.4] });
+  await word("w-tiles", 27.6); // "in progress"
+  await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 600, at: [0.5, 0.4] });
+  await spoken("w-tiles", 0.8);
   await d.caption(null);
 
   // ----------------------------------------------- 2. The design sprint
@@ -94,140 +128,122 @@ async function main() {
   await d.wait(3000);
   await d.chapter(null);
   await d.demo("cursorShow", true);
-  await d.wait(400);
 
   await beat("analyze", "Analyze: problems, users and stakeholders, opportunities, written as the client talks.");
-  await d.click($("button.ws-tool", { hasText: "Idea board" }), { ms: 800, after: 1400 });
+  await word("analyze", 1.0); // "when I click on the idea board"
+  await d.click($("button.ws-tool", { hasText: "Idea board" }), { ms: 700, after: 600 });
+  await word("analyze", 7.4); // "This is one way we could potentially support your design practicas"
   await d.pointAt(column("Problems").locator(".ib-colname"), { ms: 800 });
-  await d.wait(1200);
+  await word("analyze", 13.4); // "which involves students listening to a client's talk"
   await d.pointAt(column("Users & stakeholders").locator(".ib-colname"), { ms: 700 });
-  await d.wait(1100);
+  await word("analyze", 19.4); // "and writing down different solutions, ideas"
   await d.pointAt(column("Opportunities").locator(".ib-colname"), { ms: 700 });
-  await d.wait(2600);
+  await spoken("analyze", 0.4);
 
-  await beat("a-type", "Maya adds a note. Enter keeps the box open for the next.");
-  await d.click(column("Problems").locator(".ib-add"), { ms: 900, after: 400 });
-  await d.type(MAYA.analyze[0], 45);
-  await d.wait(300);
+  await beat("a-type", "Maya adds a note. Enter saves it, and the box stays open for the next.");
+  await word("a-type", 35.9); // "I can easily press add a new note"
+  await d.click(column("Problems").locator(".ib-add"), { ms: 800, after: 200 });
+  await d.type(MAYA.analyze[0], 45); // "type my note"
+  await word("a-type", 40.9); // "and then press enter"
   await page.keyboard.press("Enter");
   await es("step", ...script.LIVE_ANALYZE[0]);
-  await d.wait(700);
-  await d.type(MAYA.analyze[1], 45);
-  await d.wait(300);
-  await page.keyboard.press("Enter");
   await d.wait(500);
+  await d.type(MAYA.analyze[1], 40);
+  await page.keyboard.press("Enter");
+  await d.wait(400);
   await page.keyboard.press("Escape");
 
-  await beat("a-live", "Teammates' notes land as they write them, on every screen.");
-  await d.wait(400);
+  await beat("a-live", "Every note lands on every screen at the table as it's written.");
+  await d.wait(300);
   await es("step", ...script.LIVE_ANALYZE[1]);
-  await d.pointAt(note("Rooms upstairs stay cold"), { ms: 800, at: [0.4, 0.4] });
-  await d.wait(1500);
+  await d.pointAt(note("Rooms upstairs stay cold"), { ms: 700, at: [0.4, 0.4] });
+  await d.wait(1200);
   await es("step", ...script.LIVE_ANALYZE[2]);
-  await d.pointAt(note("Utilities pay people"), { ms: 900, at: [0.4, 0.4] });
-  await d.wait(2400);
+  await d.pointAt(note("Utilities pay people"), { ms: 700, at: [0.4, 0.4] });
+  await spoken("a-live", 0.6);
   await d.caption(null);
 
-  // Define: the rest of the talk plays in under the card.
+  // Define: the rest of the talk plays in under the card, then the table
+  // parks all but twelve while the narration says so, in one breath.
   await beat("define-card");
   await d.chapter({ kicker: "Define", title: "48 notes down to 12", sub: "Twelve from each of the four, as your syllabus has it" });
   await d.demo("cursorShow", false);
   for (const [at, by, e] of script.LATE_ANALYZE) await es("step", by, e, at);
   await setTime(AT.define);
   await page.evaluate(() => document.querySelector(".ib-scroll")?.scrollTo({ top: 0 }));
-  await d.wait(3600);
+  await word("define-card", 53.7); // "... our 40 or 50 notes,"
   await d.chapter(null);
   await d.demo("cursorShow", true);
-  await d.wait(500);
-
-  await beat("d-board", "By the end of the talk: 48 notes, twelve from each of the four.");
-  await d.pointAt($(".ws-faces"), { ms: 900 });
-  await d.wait(4200);
 
   await beat("d-park", "Define: whatever isn't in the twelve is parked, with a reason. Not thrown away.");
-  await d.pointAt(column("Parked").locator(".ib-colname"), { ms: 900 });
-  await playIn(script.LIVE_DEFINE, 150);
-  await d.wait(600);
-  await d.pointAt(column("Parked").locator(".ib-note").first(), { ms: 700, at: [0.4, 0.6] });
-  await d.wait(1800);
+  await d.pointAt(column("Parked").locator(".ib-colname"), { ms: 700 });
+  await playIn(script.LIVE_DEFINE, 55);
+  await d.pointAt(column("Parked").locator(".ib-note").first(), { ms: 500, at: [0.4, 0.6] });
 
-  await beat("d-last", "Maya parks the last one, and says why.");
+  await word("define-card", 60.1); // "by dragging and dropping"
+  await beat("d-last", "Maya drags the last one to Parked, and says why.");
   const last = note(MAYA.park);
-  await d.drag(last, column("Parked").locator(".ib-colhead"), { at: [0.35, 0.3], to: [0.4, 1.6], ms: 1300 });
-  await d.wait(900);
-  const whyBox = note(MAYA.park).locator(".ib-whyin");
-  await d.click(whyBox, { ms: 700, after: 200 });
-  await d.type(MAYA.why, 50);
+  await d.drag(last, column("Parked").locator(".ib-colhead"), { at: [0.35, 0.3], to: [0.4, 1.6], ms: 1200 });
+  await d.wait(500);
+  await d.click(note(MAYA.park).locator(".ib-whyin"), { ms: 600, after: 150 });
+  await d.type(MAYA.why, 40);
   await page.keyboard.press("Enter");
-  await d.wait(900);
+  await d.wait(600);
 
   await beat("d-twelve", "Twelve left in play: 5 problems, 4 users and stakeholders, 3 opportunities.");
   const counts = await es("counts");
   if (counts.Problems !== 5 || counts["Users & stakeholders"] !== 4 || counts.Opportunities !== 3) throw new Error(`Define didn't leave twelve: ${JSON.stringify(counts)}`);
   await d.spot($(".ib-cols"));
-  await d.pointAt(column("Problems").locator(".ib-n"), { ms: 800 });
-  await d.wait(1000);
-  await d.pointAt(column("Users & stakeholders").locator(".ib-n"), { ms: 600 });
-  await d.wait(900);
-  await d.pointAt(column("Opportunities").locator(".ib-n"), { ms: 600 });
-  await d.wait(2200);
+  await d.pointAt(column("Problems").locator(".ib-n"), { ms: 600 });
+  await d.wait(700);
+  await d.pointAt(column("Users & stakeholders").locator(".ib-n"), { ms: 500 });
+  await d.wait(600);
+  await d.pointAt(column("Opportunities").locator(".ib-n"), { ms: 500 });
+  await d.wait(1500);
   await d.spot(null);
-  await d.caption(null);
 
-  // Ideate and Select.
-  await beat("ideate-card");
-  await d.chapter({ kicker: "Ideate · Select", title: "From twelve to one pick", sub: "Optimistic and speculative first, then a vote" });
-  await d.demo("cursorShow", false);
+  // Ideate and Select: no narration of their own, so kept short.
   await setTime(AT.ideate);
-  await d.wait(3000);
-  await d.chapter(null);
-  await d.demo("cursorShow", true);
-  await d.wait(400);
-
   await beat("i-column", "Ideate: Maya adds a column for interventions.");
-  await d.click($(".ib-addcol"), { ms: 1000, after: 400 });
-  await d.type(MAYA.column, 60);
-  await d.wait(300);
+  await d.click($(".ib-addcol"), { ms: 800, after: 300 });
+  await d.type(MAYA.column, 45);
   await page.keyboard.press("Enter");
-  await d.wait(900);
+  await d.wait(500);
 
-  await beat("i-ideas", "The table's ideas come in. Maya's is a plug-in heat pump for one room.");
+  await beat("i-ideas", "The table's ideas come in. Maya's: a plug-in heat pump for one room.");
   for (const [by, text] of script.LIVE_IDEATE.slice(0, 3)) {
     await es("addTo", by, MAYA.column, text);
-    await d.wait(700);
+    await d.wait(350);
   }
-  await d.click(column(MAYA.column).locator(".ib-add"), { ms: 900, after: 300 });
-  await d.type(MAYA.idea, 42);
-  await d.wait(250);
+  await d.click(column(MAYA.column).locator(".ib-add"), { ms: 700, after: 200 });
+  await d.type(MAYA.idea, 30);
   await page.keyboard.press("Enter");
-  await d.wait(300);
+  await d.wait(200);
   await page.keyboard.press("Escape");
   for (const [by, text] of script.LIVE_IDEATE.slice(3)) {
     await es("addTo", by, MAYA.column, text);
-    await d.wait(700);
+    await d.wait(350);
   }
-  await d.wait(600);
+  await d.wait(300);
 
   await beat("s-vote", "Select: three votes each. The top three are numbered.");
-  await d.pointAt($(".ws-left"), { ms: 900 });
-  await d.wait(1000);
   const votes = script.LIVE_SELECT;
   for (let i = 0; i < MAYA.votes.length; i++) {
-    await d.click(note(MAYA.votes[i]).locator(".ib-vote"), { ms: 800, after: 500 });
+    await d.click(note(MAYA.votes[i]).locator(".ib-vote"), { ms: 650, after: 250 });
     for (const v of votes.slice(i * 3, i * 3 + 3)) {
       await es("voteFor", ...v);
-      await d.wait(260);
+      await d.wait(150);
     }
   }
-  await d.pointAt($(".ws-left"), { ms: 800 });
-  await d.wait(900);
+  await d.pointAt($(".ws-left"), { ms: 600 });
+  await d.wait(500);
   // A fourth vote: none left, and the counter says so.
-  await d.click(note("Street install days").locator(".ib-vote"), { ms: 800, after: 1200 });
+  await d.click(note("Street install days").locator(".ib-vote"), { ms: 650, after: 900 });
 
   await beat("s-pick", "The table's pick. One representative presents it to the client for feedback.");
   await d.spot(note(MAYA.idea));
-  await d.pointAt(note(MAYA.idea).locator(".ib-rank"), { ms: 800 });
-  await d.wait(4200);
+  await d.pointAt(note(MAYA.idea).locator(".ib-rank"), { ms: 700 });
+  await d.wait(3000);
   await d.spot(null);
   await d.caption(null);
 
@@ -238,41 +254,34 @@ async function main() {
   await setTime(AT.replay);
   await d.demo("setPersona", "faculty");
   await d.demo("facultyGo");
-  await d.wait(3000);
+  await d.wait(2600);
   await d.chapter(null);
   await d.demo("cursorShow", true);
-  await d.wait(500);
 
   await beat("f-grid", "Mark sees every table on Progress, and opens Table 3's idea board.");
-  await d.pointAt($("button.fp-team", { hasText: "Table 1" }), { ms: 900, at: [0.6, 0.3] });
-  await d.wait(1200);
-  await d.click($("button.fp-team", { hasText: "Table 3" }), { ms: 900, after: 1100 });
-  await d.click(role("tab", { name: "Idea board" }), { ms: 900, after: 1200 });
+  await d.pointAt($("button.fp-team", { hasText: "Table 1" }), { ms: 800, at: [0.6, 0.3] });
+  await d.wait(900);
+  await d.click($("button.fp-team", { hasText: "Table 3" }), { ms: 800, after: 900 });
+  await d.click(role("tab", { name: "Idea board" }), { ms: 800, after: 600 });
+  await spoken("f-grid", 0.3);
 
-  await beat("f-replay", "Played back step by step, from an empty board to the twelve and the pick.");
+  await beat("f-replay", "Played back step by step: who wrote what, how many, and in what order.");
   const scrub = $(".br-scrub");
-  await d.drag(scrub, scrub, { at: [0.01, 0.5], to: [1, 0.5], ms: 7000, hold: 400 });
-  await d.wait(1600);
+  await word("f-replay", 9.3); // "Specifically you can see who wrote what post-it note"
+  await d.drag(scrub, scrub, { at: [0.01, 0.5], to: [0.5, 0.5], ms: 7500, hold: 300 });
+  await word("f-replay", 18.0); // "the timing between post-it notes ... with a live playback"
+  await d.click(role("button", { name: "Play" }), { ms: 600, after: 200 });
+  await spoken("f-replay", 0.5);
 
-  await beat("f-person", "Or one student at a time: their notes stay bright, the rest fade.");
-  await d.click(role("radio", { name: /Jordan P\./ }), { ms: 900, after: 900 });
-  await d.pointAt(role("radio", { name: /Jordan P\./ }), { ms: 500, at: [0.7, 0.75] });
-  await d.wait(1400);
-  await d.click(role("button", { name: "Play" }), { ms: 800, after: 300 });
-  await d.pointAt($(".br-cap"), { ms: 900, at: [0.2, 0.5] });
-  await d.wait(6400);
-  await d.click(role("button", { name: "Pause" }), { ms: 700, after: 500 });
-
-  await beat("f-maya", "Each step in plain words, with the time it was taken.");
-  await d.click(role("radio", { name: /Maya R\./ }), { ms: 900, after: 700 });
-  await scrub.focus();
-  for (let i = 0; i < 11; i++) {
-    await page.keyboard.press("ArrowRight");
-    await d.wait(180);
-  }
-  await d.pointAt($(".br-cap"), { ms: 800, at: [0.25, 0.5] });
-  await d.wait(3800);
-  await d.click(role("button", { name: "Now" }), { ms: 800, after: 900 });
+  await beat("f-person", "Or one student's part: their notes highlighted, everyone else's greyed out.");
+  await word("f-person", 2.1); // "Let's say I click on Jordan"
+  await d.click(role("radio", { name: /Jordan P\./ }), { ms: 800, after: 300 });
+  await word("f-person", 4.3); // "then I can see Jordan's notes, they become highlighted"
+  await d.click(role("button", { name: "Play" }), { ms: 600, after: 200 });
+  await word("f-person", 6.6); // "relative to all the other sticky notes that the table wrote"
+  // To Jordan's last step: the whole board, Jordan's notes in full colour. ("Now" would go back to everyone.)
+  await d.drag(scrub, scrub, { at: [0.06, 0.5], to: [1, 0.5], ms: 2200, hold: 200 });
+  await spoken("f-person", 0.6);
   await d.caption(null);
 
   // ------------------------------------------------- 4. Built to grow
@@ -282,56 +291,68 @@ async function main() {
   await setTime(AT.evening);
   await d.demo("setPersona", "student");
   await d.demo("studentGo", "workspace");
-  await d.wait(3000);
+  await spoken("ch-grow", 0.2);
   await d.chapter(null);
   await d.demo("cursorShow", true);
-  await d.wait(400);
 
   await beat("g-progress", "Progress was built for a different class. Here it's turned on for ES 55.");
-  await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 900, at: [0.5, 0.4] });
-  await d.wait(3400);
-  await d.click($("button.ws-tool", { hasText: "Progress" }), { ms: 500, after: 1500 });
+  await word("g-progress", 8.1); // "An example of this is really progress"
+  await d.pointAt($("button.ws-tool", { hasText: "Progress" }), { ms: 700, at: [0.5, 0.4] });
+  await word("g-progress", 10.3); // "this progress button"
+  await d.click($("button.ws-tool", { hasText: "Progress" }), { ms: 400, after: 1200 });
+  await d.pointAt(role("region", { name: "Timeline" }), { ms: 800, at: [0.4, 0.15] });
+  await spoken("g-progress", 0.4);
 
   await beat("g-fit", "Set up with your outline: milestones, sources, and the AI chats students add.");
-  await d.pointAt(role("region", { name: "Timeline" }), { ms: 800, at: [0.4, 0.15] });
-  await d.wait(1800);
+  await word("g-fit", 29.0); // "if you set up an outline, set milestones"
+  await d.pointAt(role("region", { name: "Timeline" }), { ms: 700, at: [0.3, 0.06] });
+  await word("g-fit", 31.0); // "and potential sources"
   await d.wheel(420, 16);
-  await d.wait(2200);
+  await spoken("g-fit", 0.4);
 
   await beat("g-ai", "Acknowledging generative AI, as your syllabus asks, builds up as students work.");
   const pitch = $(".sv-pg-entry", { hasText: "Our pitch to the client, in one minute" });
-  await d.click(pitch.locator(".sv-pg-row"), { ms: 900, after: 1100 });
-  await d.click(pitch.getByRole("button", { name: "Read the whole chat" }), { ms: 900, after: 1600 });
-  await d.pointAt($(".tu-msg").first(), { ms: 800, at: [0.4, 0.4] });
-  await d.wait(3600);
+  await word("g-ai", 36.0); // "this progress tab keeps track of how students are using AI"
+  await d.click(pitch.locator(".sv-pg-row"), { ms: 800, after: 600 });
+  await word("g-ai", 41.2); // "Because your syllabus asks"
+  await d.click(pitch.getByRole("button", { name: "Read the whole chat" }), { ms: 800, after: 1200 });
+  await d.pointAt($(".tu-msg").first(), { ms: 700, at: [0.4, 0.4] });
+  await spoken("g-ai", 0.5);
   await d.caption(null);
 
   // The same Workspace, each tile tagged: on for this class, and where it came from.
-  await beat("g-tiles", "Each tile is turned on or off for a class. These two are on for ES 55.");
+  await beat("g-tiles", "The Workspace: new to Collage, and very much a work in progress.");
   await d.demo("cursorShow", false);
   await d.demo("ideas", 0);
+  await d.demo("off", []);
   await d.demo("studentGo", "future");
-  await d.wait(900);
+  await d.wait(700);
   await d.demo("cursorShow", true);
-  await d.pointAt($(".es-live", { hasText: "Idea board" }).locator(".es-on"), { ms: 900 });
-  await d.wait(2000);
-  await d.pointAt($(".es-live", { hasText: "Progress" }).locator(".es-idea-when"), { ms: 800, at: [0.62, 0.6] });
-  await d.wait(3000);
+  await d.pointAt(live("Idea board").locator(".es-idea-when"), { ms: 800, at: [0.3, 0.6] });
+  await spoken("g-tiles", 0.2);
 
-  await beat("g-ideas", "Ideas, not built yet: tiles from the ES 55 outline.");
+  await beat("g-modular", "Each tile is turned on or off for a class. These two are on for ES 55.");
+  await word("g-modular", 3.5); // "it's modular and each tile can be turned off or on"
+  await d.pointAt(live("Idea board").locator(".es-idea-tag"), { ms: 600 });
+  await d.wait(700);
+  await d.pointAt(live("Progress").locator(".es-idea-tag"), { ms: 500 });
+  await word("g-modular", 7.7); // "the progress thing is not useful"
+  await d.caption("Not useful for a class? Turn that tile off.");
+  await word("g-modular", 8.6); // "We can turn it off"
+  await d.click(live("Progress").locator(".es-idea-tag"), { ms: 300, after: 0 });
+  await d.demo("off", ["Progress"]);
+  await d.pointAt(live("Progress"), { ms: 500, at: [1.1, 0.85] });
+  await spoken("g-modular", 0.1);
+
+  await beat("g-ideas", "Or add tiles made for your class. Ideas, not built yet, from the ES 55 outline.");
   await d.demo("cursorShow", false);
-  await d.wait(600);
   for (let n = 1; n <= 7; n++) {
     await d.demo("ideas", n);
-    await d.wait(n === 7 ? 1200 : 2300);
+    await d.wait(750);
   }
-  await d.demo("cursorShow", true);
-  await d.pointAt($('[data-idea="House of Quality"]'), { ms: 900, at: [0.5, 0.4] });
-  await d.wait(2600);
-  await d.pointAt($('[data-idea="Morph chart"]'), { ms: 800, at: [0.5, 0.4] });
-  await d.wait(3000);
+  await spoken("g-ideas", 0.8);
   await d.caption(null);
-  await d.demo("cursorShow", false);
+
   await beat("g-shape");
   await d.callout({
     title: "Yours to shape",
@@ -342,13 +363,13 @@ async function main() {
     ],
     foot: "Everything here is a starting point. We'd build from your feedback.",
   });
-  await d.wait(12000);
+  await spoken("g-shape", 0.5);
   await d.callout(null);
 
   // ----------------------------------------------------------- close
   await beat("outro");
   await d.chapter({ tone: "outro", title: "Collage for ES 55", sub: "A workspace that grows with the course, tile by tile. We'd love your feedback." });
-  await d.wait(15000);
+  await spoken("outro", 2.0);
 
   const take = await film.stop();
   await browser.close();
