@@ -92,6 +92,16 @@ async function refused(fn: () => Promise<unknown>, why: RegExp): Promise<string>
   return message;
 }
 
+/** `p`, or a failure saying `what` once `ms` pass without it. */
+async function within(p: Promise<void>, ms: number, what: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([p, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(what)), ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const byName = (snap: ProjectSnapshot, name: string): ProjectCategory => {
   const c = snap.categories.find((x) => x.name === name);
   if (!c) throw new Error(`No category "${name}"`);
@@ -322,25 +332,22 @@ describe.skipIf(!db)("Projects on a local database", () => {
   });
 
   it("a grader's open copy hears another grader's writes as they happen", async () => {
-    const heard = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("No live update within 15 s")), 15_000);
-      acting.client = people.owner;
-      const stop = data.watchProject(projectId, () => {
-        clearTimeout(timer);
-        resolve();
-        // Unsubscribing asks for the client again: the owner's, whose channel it is.
-        const was = acting.client;
-        acting.client = people.owner;
-        stop();
-        acting.client = was;
-      });
-      acting.client = null;
-    });
-    // Give the subscription a moment to join before the write.
-    await new Promise((r) => setTimeout(r, 2500));
-    await as("tf", () => data.saveGraderName({ projectId, teamId: BETA, slot: 2 }, "Dan (TF)"));
-    await heard;
-  }, 30_000);
+    let live!: () => void;
+    const listening = new Promise<void>((r) => (live = r));
+    let changed!: () => void;
+    const heard = new Promise<void>((r) => (changed = r));
+    const stop = await as("owner", async () => data.watchProject(projectId, () => changed(), () => live()));
+    try {
+      // Not a guess at how long joining takes: on a cold start it can be
+      // seconds after SUBSCRIBED before changes flow, and the server says when.
+      await within(listening, 15_000, "The open copy wasn't listening within 15 s");
+      await as("tf", () => data.saveGraderName({ projectId, teamId: BETA, slot: 2 }, "Dan (TF)"));
+      await within(heard, 15_000, "No live update within 15 s");
+    } finally {
+      // Unsubscribing asks for the client again: the owner's, whose channel it is.
+      await as("owner", async () => stop());
+    }
+  }, 40_000);
 
   it("a TF can't grade once the instructor turns TF grading off", async () => {
     psql(`update courses set tf_can_grade = false where id = '${MG486}'`);

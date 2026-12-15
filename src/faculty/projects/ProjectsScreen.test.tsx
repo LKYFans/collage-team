@@ -13,6 +13,8 @@ import type { FacultyData } from "../FacultyApp";
 let snapshot: ProjectSnapshot;
 /** The project's live channel, captured so a test can play "someone else wrote". */
 let live: (() => void) | null = null;
+/** The same channel saying changes now flow to it, so a test can play a slow join. */
+let listening: (() => void) | null = null;
 
 const listProjects = vi.fn(
   async (): Promise<ProjectsOverview> => ({
@@ -86,10 +88,12 @@ vi.mock("@/projects/data", async (importOriginal) => {
     saveGraderName,
     saveScore,
     setGradingDone,
-    watchProject: vi.fn((_: string, onChange: () => void) => {
+    watchProject: vi.fn((_: string, onChange: () => void, onLive?: () => void) => {
       live = onChange;
+      listening = onLive ?? null;
       return () => {
         live = null;
+        listening = null;
       };
     }),
     clearGrading,
@@ -452,6 +456,23 @@ describe("the Projects tab", () => {
     expect((section("Time").querySelector("textarea") as HTMLTextAreaElement).value).toBe("still typing");
     // Same name, same person: no warning.
     expect(host.querySelector(".pj-clash")).toBeNull();
+  });
+
+  it("catches up on a write made while its channel was still joining, once the channel hears changes", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&team=t1&slot=1");
+    await mount();
+    // Another phone saves before this copy's channel is listening: no change arrives for it.
+    snapshot.gradings.push({ project_id: "p1", team_id: "t1", slot: 1, grader_name: "Will", done_at: null, updated_by: "u1", updated_at: "" });
+    snapshot.scores.push(row("t1", 1, "rob", 2, "Saved while this copy joined"));
+    expect(section("Robustness").querySelector(".pj-opt.s2")?.getAttribute("aria-checked")).not.toBe("true");
+
+    await act(async () => {
+      listening?.();
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    await settle();
+    expect(section("Robustness").querySelector(".pj-opt.s2")?.getAttribute("aria-checked")).toBe("true");
+    expect((section("Robustness").querySelector("textarea") as HTMLTextAreaElement).value).toBe("Saved while this copy joined");
   });
 
   it("warns when someone else takes the same slot, and offers a free one", async () => {
