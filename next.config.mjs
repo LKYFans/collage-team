@@ -30,6 +30,8 @@ const nextConfig = {
             "@/projects/data": "./src/demo-video/projectsStandIn.ts",
             "@/checkins/data": "./src/demo-video/checkinsStandIn.ts",
             "@/faculty/assistant/client": "./src/demo-video/assistantStandIn.ts",
+            // The ES 55 video: the teaching team's replay reads its in-memory boards.
+            "@/workspace": "./src/demo-video/es55/workspaceStandIn.ts",
           },
         },
       }

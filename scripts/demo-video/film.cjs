@@ -124,6 +124,34 @@ function director(page) {
       await target.evaluate((el, block) => el.scrollIntoView({ behavior: "smooth", block }), block);
       await page.waitForTimeout(ms);
     },
+    /**
+     * Presses on `source`, carries it to the point `to` of `target` (fractions
+     * of its box) over `ms`, and lets go: a mouse drag, with the stage's
+     * cursor riding along.
+     */
+    async drag(source, target, { at = [0.5, 0.5], to = [0.5, 0.5], ms = 1200, hold = 250 } = {}) {
+      const from = await pointAt(source, { ms: 700, at });
+      await page.waitForTimeout(120);
+      await demo("press");
+      await page.mouse.down();
+      await page.waitForTimeout(hold);
+      await target.waitFor({ state: "visible" });
+      const box = await target.boundingBox();
+      if (!box) throw new Error(`Nowhere to drop: ${target}`);
+      const end = { x: box.x + box.width * to[0], y: box.y + box.height * to[1] };
+      const steps = Math.max(10, Math.round(ms / 40));
+      for (let i = 1; i <= steps; i++) {
+        const k = i / steps;
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const x = Math.round(from.x + (end.x - from.x) * e);
+        const y = Math.round(from.y + (end.y - from.y) * e);
+        await page.mouse.move(x, y);
+        await demo("cursorTo", x, y, 0);
+        await page.waitForTimeout(25);
+      }
+      await page.waitForTimeout(hold);
+      await page.mouse.up();
+    },
     /** Scrolls the scroller under the cursor by `dy` pixels in small steps. */
     async wheel(dy, steps = 12) {
       for (let i = 0; i < steps; i++) {

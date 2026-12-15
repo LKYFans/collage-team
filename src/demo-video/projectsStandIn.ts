@@ -45,6 +45,7 @@ function project(id: string, title: string, graders: number, position: number, r
     id,
     course_id: COURSE_ID,
     title,
+    description: "",
     graders_per_team: graders,
     team_set_id: TEAM_SET_ID,
     position,
