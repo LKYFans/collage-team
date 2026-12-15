@@ -22,18 +22,22 @@
   align-content: center; justify-content: center;
 }
 .sv .ws-art i { display: block; border-radius: 4px; box-shadow: 0 1px 2px rgba(0, 35, 65, 0.1); }
+/* Progress: a timeline in miniature, a dot per entry in its kind's colour. */
+.sv .ws-art.tl {
+  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  padding: 0 28px;
+}
+.sv .ws-art.tl::before {
+  content: ""; position: absolute; left: 33px; top: 24px; bottom: 24px; width: 2px;
+  background: var(--cream-500); border-radius: 1px;
+}
+.sv .ws-tl-row { position: relative; display: flex; align-items: center; gap: 10px; }
+.sv .ws-tl-dot { flex: none; width: 12px; height: 12px; border-radius: 999px; box-shadow: 0 0 0 3px var(--cream-300); }
+.sv .ws-tl-bar { height: 8px; border-radius: 4px; background: rgba(0, 35, 65, 0.13); }
 
 .sv .ws-board { gap: 12px; }
 .sv .ws-board > .ib { flex: 1; min-height: 0; margin: 0 -30px; }
 .sv .ws-board > .ib .ib-scroll { padding: 2px 30px 12px; }
-.sv .ws-back {
-  display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; margin-bottom: 6px;
-  font: inherit; font-size: var(--text-xs); color: var(--muted-foreground);
-  background: none; border: 0; cursor: pointer;
-}
-.sv .ws-back span { font-size: 16px; line-height: 1; }
-.sv .ws-back:hover { color: var(--navy); }
-.sv .ws-back:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; border-radius: 4px; }
 .sv .ws-titlerow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .sv .ws-titlerow .sv-h1 { flex: 1; min-width: 0; }
 .sv .ws-right { display: flex; align-items: center; gap: 12px; }

@@ -214,9 +214,12 @@ Each change to `types.ts`, `data.ts` or the contract suite, newest first.
 - **The Workspace and its idea board** (15 Dec, asked for by the user; branch
   `claude/zen-pasteur-4p5piw`). A new module beside Trace, not part of it:
   `types.ts`, `data.ts` and the contract suites are unchanged. A student
-  Workspace tab (behind `NEXT_PUBLIC_TRACE_DEV=1`, like Progress) with one tool,
-  the idea board: sticky notes in columns, three votes each, a Parked column
-  that says why. The board is stored as its steps (`src/workspace/board.ts`
+  Workspace tab (behind `NEXT_PUBLIC_TRACE_DEV=1`, like Progress) whose tools
+  are tiles: the idea board (sticky notes in columns, three votes each, a
+  Parked column that says why) and Progress. Progress, its chats and Add chats
+  are unchanged, but they open from the Workspace's tile and lead back to it
+  rather than having a sidebar tab of their own (`?s=progress` links still
+  work; `TraceProgress` takes an optional `back`). The board is stored as its steps (`src/workspace/board.ts`
   plays them back), so the teaching team gets a third view on a team's page,
   "Idea board", that replays the board one person at a time (`pview=board`,
   `pwho=<roster id>`). Students don't see the replay. Screens import only from

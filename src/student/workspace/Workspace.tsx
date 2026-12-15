@@ -1,8 +1,9 @@
 "use client";
 
 // The student Workspace: a place for the tools a team works on its project
-// with. One tool so far, the idea board. Behind isWorkspaceEnabled()
-// (NEXT_PUBLIC_TRACE_DEV=1), like Progress.
+// with, as tiles. Two so far: the idea board, and Progress (the team's record,
+// src/student/trace), which opens from here rather than from a tab of its own.
+// Behind isWorkspaceEnabled() (NEXT_PUBLIC_TRACE_DEV=1), like Progress.
 //
 // The board saves every change as a step (src/workspace/board.ts) and shows
 // the steps played back, so teammates working at once see each other's notes
@@ -22,8 +23,24 @@ import {
 import { Avatar, IdeaBoard } from "@/workspace-ui/IdeaBoard";
 import "./workspace.css";
 
-/** The Workspace's front page: its tools, as tiles. */
-export function WorkspaceHome({ eyebrow, onOpenBoard }: { eyebrow: string; onOpenBoard: () => void }) {
+/** Progress's tile: a timeline in miniature, in the kinds' colours (src/trace/registry.ts). */
+const TIMELINE: { color: string; width: string }[] = [
+  { color: "#0e7c57", width: "56%" }, // milestone
+  { color: "#6d28d9", width: "78%" }, // chat
+  { color: "#0369a1", width: "64%" }, // source
+  { color: "#b45309", width: "46%" }, // own evidence
+];
+
+/** The Workspace's front page: its tools, as tiles. Progress shows when there is somewhere to open it. */
+export function WorkspaceHome({
+  eyebrow,
+  onOpenBoard,
+  onOpenProgress,
+}: {
+  eyebrow: string;
+  onOpenBoard: () => void;
+  onOpenProgress?: () => void;
+}) {
   return (
     <section className="sv-screen" aria-label="Workspace">
       <div className="sv-head ws-head">
@@ -43,6 +60,21 @@ export function WorkspaceHome({ eyebrow, onOpenBoard }: { eyebrow: string; onOpe
               <b>Idea board</b>
             </button>
           </li>
+          {onOpenProgress && (
+            <li>
+              <button type="button" className="ws-tool" onClick={onOpenProgress}>
+                <span className="ws-art tl" aria-hidden="true">
+                  {TIMELINE.map((t) => (
+                    <span key={t.color} className="ws-tl-row">
+                      <span className="ws-tl-dot" style={{ background: t.color }} />
+                      <span className="ws-tl-bar" style={{ width: t.width }} />
+                    </span>
+                  ))}
+                </span>
+                <b>Progress</b>
+              </button>
+            </li>
+          )}
         </ul>
       </div>
     </section>
@@ -138,7 +170,7 @@ export function BoardScreen({ data, onBack }: { data: IdeaBoardData; onBack: () 
   return (
     <section className="sv-screen ws-board" aria-label="Idea board">
       <div className="sv-head ws-bhead">
-        <button type="button" className="ws-back" onClick={onBack}>
+        <button type="button" className="sv-back" onClick={onBack}>
           <span aria-hidden="true">‹</span> Workspace
         </button>
         <div className="ws-titlerow">

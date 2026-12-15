@@ -1,6 +1,7 @@
-// The Progress tab in the student app: off unless NEXT_PUBLIC_TRACE_DEV is "1"
-// (a dev copy only). On, with no database (fixture mode), it shows the demo
-// team's Progress and chats, and puts itself on the URL.
+// Progress in the student app: off unless NEXT_PUBLIC_TRACE_DEV is "1" (a dev
+// copy only). On, it is a tile in the Workspace rather than a tab of its own;
+// with no database (fixture mode) it shows the demo team's Progress and chats,
+// puts itself on the URL, and leads back to the Workspace.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -58,23 +59,35 @@ async function mountApp(flag: string | undefined) {
   await settle();
 }
 
-const navProgress = () => [...host.querySelectorAll(".sv-navbtn")].find((b) => b.textContent?.includes("Progress"));
+const nav = (name: string) => [...host.querySelectorAll<HTMLElement>(".sv-navbtn")].find((b) => b.textContent?.includes(name));
+const tile = (name: string) => [...host.querySelectorAll<HTMLElement>(".ws-tool")].find((b) => b.textContent === name);
+const lit = () => [...host.querySelectorAll(".sv-navbtn.on")].map((b) => b.querySelector(".lbl")?.textContent);
 
-describe("the Progress tab", () => {
+describe("Progress", () => {
   it("is not there unless the flag is on, and a link to it lands on the assignments", async () => {
     window.history.replaceState(null, "", "/ck?s=progress");
     await mountApp(undefined);
-    expect(navProgress()).toBeUndefined();
+    expect(nav("Progress")).toBeUndefined();
+    expect(nav("Workspace")).toBeUndefined();
     expect(host.querySelector('[aria-label="Timeline"]')).toBeNull();
   });
 
-  it("with the flag on, opens the timeline and puts itself on the URL", async () => {
+  it("with the flag on, opens from its Workspace tile, puts itself on the URL, and leads back", async () => {
     await mountApp("1");
-    await act(async () => (navProgress() as HTMLElement).click());
+    // Not a tab of its own any more: the Workspace's second tile.
+    expect(nav("Progress")).toBeUndefined();
+    await act(async () => nav("Workspace")!.click());
+    await act(async () => tile("Progress")!.click());
     await settle();
     expect(window.location.search).toContain("s=progress");
+    expect(lit()).toEqual(["Workspace"]);
     const groups = [...host.querySelectorAll(".sv-pg-group h2")].map((h) => h.textContent);
     expect(groups[0]).toBe("Coming up");
+
+    const back = [...host.querySelectorAll<HTMLElement>(".sv-back")].find((b) => b.textContent?.includes("Workspace"));
+    await act(async () => back!.click());
+    expect(window.location.search).toContain("s=workspace");
+    expect(tile("Idea board")).toBeDefined();
   });
 
   it("opens a chat from a link", async () => {

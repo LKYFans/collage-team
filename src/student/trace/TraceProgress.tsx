@@ -58,6 +58,7 @@ export function TraceProgress({
   onOpenChat,
   onAddChats,
   record,
+  back,
 }: {
   data: Pick<TraceData, "studentProgress">;
   assistant: TraceAssistant;
@@ -66,6 +67,8 @@ export function TraceProgress({
   onAddChats?: () => void;
   /** Where sources, links, the project's name and hand-ins go. Without it, the timeline is read-only. */
   record?: StudentRecord;
+  /** A way back to where Progress was opened from (the Workspace), above the title. */
+  back?: Back;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
@@ -88,7 +91,7 @@ export function TraceProgress({
   if (load.state === "loading") {
     return (
       <section className="sv-screen" aria-label="Progress" aria-busy="true">
-        <Head eyebrow="" scan={null} onAddChats={onAddChats} />
+        <Head eyebrow="" scan={null} onAddChats={onAddChats} back={back} />
         <p className="sv-pg-empty" role="status">
           Loading your progress…
         </p>
@@ -98,7 +101,7 @@ export function TraceProgress({
   if (load.state === "error") {
     return (
       <section className="sv-screen" aria-label="Progress">
-        <Head eyebrow="" scan={null} onAddChats={onAddChats} />
+        <Head eyebrow="" scan={null} onAddChats={onAddChats} back={back} />
         <p className="sv-pg-error" role="alert">
           {load.message}
         </p>
@@ -121,9 +124,12 @@ export function TraceProgress({
       onAddChats={onAddChats}
       record={record}
       reload={read}
+      back={back}
     />
   );
 }
+
+type Back = { label: string; onClick: () => void };
 
 function Head({
   eyebrow,
@@ -131,6 +137,7 @@ function Head({
   onAddChats,
   onAddSource,
   projectAction,
+  back,
 }: {
   eyebrow: string;
   scan: string | null;
@@ -138,10 +145,16 @@ function Head({
   onAddSource?: () => void;
   /** "Name your project" or "Rename", after the eyebrow. */
   projectAction?: React.ReactNode;
+  back?: Back;
 }) {
   return (
     <div className="sv-head sv-pg-head">
       <div className="sv-pg-headtext">
+        {back && (
+          <button type="button" className="sv-back" onClick={back.onClick}>
+            <span aria-hidden="true">‹</span> {back.label}
+          </button>
+        )}
         {(eyebrow || projectAction) && (
           <div className="sv-eyebrow">
             {eyebrow}
@@ -182,6 +195,7 @@ function ProgressBody({
   onAddChats,
   record,
   reload,
+  back,
 }: {
   view: StudentProgressView;
   assistant: TraceAssistant;
@@ -189,6 +203,7 @@ function ProgressBody({
   onAddChats?: () => void;
   record?: StudentRecord;
   reload: () => Promise<void>;
+  back?: Back;
 }) {
   const groups = useMemo(() => groupTimeline(view.entries, view.asOf, view.course.weekOneMonday), [view]);
   const byId = useMemo(() => new Map(view.entries.map((e) => [e.id, e])), [view.entries]);
@@ -331,6 +346,7 @@ function ProgressBody({
         scan={scan}
         onAddChats={onAddChats}
         onAddSource={record ? () => setDialog({ kind: "source" }) : undefined}
+        back={back}
         projectAction={
           record ? (
             <button type="button" className="sv-pg-textbtn sv-pg-namebtn" onClick={() => setDialog({ kind: "project" })}>

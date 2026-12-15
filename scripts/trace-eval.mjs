@@ -60,7 +60,7 @@ const CHECKS = [
   { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", tag: "P1-db", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
   { id: "W1", area: "accuracy", label: "Idea board: played from its steps (three votes, parking hands votes back, only the author rewords), the demo board, the in-memory boards, screens import only @/workspace", file: "src/workspace/board.test.ts", tag: "W1" },
   { id: "W1-db", area: "accuracy", label: "Idea board on a local database: a member adds as themselves, the team and its staff read, nobody changes or removes a step, live updates", file: "src/workspace/supabase.db.test.ts", tag: "W1-db", db: true, sql: ["0075_"] },
-  { id: "W1-ui", area: "ux", label: "Workspace: one tile opens the board; add a note and vote; the teaching team replays one person's steps and can change nothing", tag: "W1-ui" },
+  { id: "W1-ui", area: "ux", label: "Workspace: tiles open the idea board and Progress, and Progress leads back; add a note and vote; the teaching team replays one person's steps and can change nothing", tag: "W1-ui" },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
   { id: "H1", area: "ux", label: "Preview harness loads demo data, accessible", tag: "H1", e2e: true },

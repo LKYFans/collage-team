@@ -1,11 +1,15 @@
-// The Workspace screens on the in-memory boards: the student's toolbox and
-// board, and the teaching team's replay of one person's steps. [W1-ui]
+// The Workspace screens on the in-memory boards: the student's toolbox, its
+// board and the way back from Progress, and the teaching team's replay of one
+// person's steps. [W1-ui]
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BoardScreen, WorkspaceHome } from "@/student/workspace/Workspace";
 import { BoardReplay } from "@/faculty/workspace/BoardReplay";
+import { TraceProgress } from "@/student/trace/TraceProgress";
+import { createOfflineAssistant } from "@/student/trace/assistant";
+import { createFixtureTraceData } from "@/trace/fixtureAdapter";
 import { createFixtureBoards } from "./fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,14 +39,42 @@ const type = (el: HTMLTextAreaElement, value: string) => {
 };
 
 describe("[W1-ui] the student Workspace", () => {
-  it("is one tile, the idea board, and the tile opens it", async () => {
-    let opened = 0;
-    await act(async () => root.render(<WorkspaceHome eyebrow="MG486 · Team Alpha" onOpenBoard={() => opened++} />));
-    const tiles = host.querySelectorAll(".ws-tool");
-    expect(tiles).toHaveLength(1);
-    expect(tiles[0].textContent).toBe("Idea board");
-    await act(async () => (tiles[0] as HTMLButtonElement).click());
-    expect(opened).toBe(1);
+  it("is two tiles, the idea board and Progress, and each opens its tool", async () => {
+    const opened: string[] = [];
+    await act(async () =>
+      root.render(
+        <WorkspaceHome eyebrow="MG486 · Team Alpha" onOpenBoard={() => opened.push("board")} onOpenProgress={() => opened.push("progress")} />,
+      ),
+    );
+    const tiles = [...host.querySelectorAll<HTMLButtonElement>(".ws-tool")];
+    expect(tiles.map((t) => t.textContent)).toEqual(["Idea board", "Progress"]);
+    await act(async () => tiles[1].click());
+    await act(async () => tiles[0].click());
+    expect(opened).toEqual(["progress", "board"]);
+  });
+
+  it("leaves Progress out when there is nowhere to open it", async () => {
+    await act(async () => root.render(<WorkspaceHome eyebrow="" onOpenBoard={() => undefined} />));
+    expect([...host.querySelectorAll(".ws-tool")].map((t) => t.textContent)).toEqual(["Idea board"]);
+  });
+
+  it("Progress, opened from its tile, leads back to the Workspace", async () => {
+    let back = 0;
+    await act(async () =>
+      root.render(
+        <TraceProgress
+          data={createFixtureTraceData({ role: "student", personId: "ba" })}
+          assistant={createOfflineAssistant()}
+          onOpenChat={() => undefined}
+          back={{ label: "Workspace", onClick: () => back++ }}
+        />,
+      ),
+    );
+    await settle();
+    expect(host.querySelector("h1")?.textContent).toBe("Progress");
+    expect(host.querySelector(".sv-pg-tl")).not.toBeNull();
+    await act(async () => button("‹ Workspace")!.click());
+    expect(back).toBe(1);
   });
 
   it("adds a note and spends a vote, with no replay on the student's side", async () => {

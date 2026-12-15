@@ -160,6 +160,16 @@
   background: var(--cream-100); border: 1px solid var(--neutral-200);
   border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow);
 }
+/* "‹ Workspace": the way back from a tool to the Workspace's tiles. */
+.sv-back {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 0; margin-bottom: 6px;
+  font: inherit; font-size: var(--text-xs); color: var(--muted-foreground);
+  background: none; border: 0; cursor: pointer;
+}
+.sv-back span { font-size: 16px; line-height: 1; }
+.sv-back:hover { color: var(--navy); }
+.sv-back:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; border-radius: 4px; }
 .sv-eyebrow {
   font-size: var(--text-2xs); letter-spacing: var(--tracking-wide);
   text-transform: uppercase; color: var(--muted-foreground);
