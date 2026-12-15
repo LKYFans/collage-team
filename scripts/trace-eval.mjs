@@ -58,6 +58,9 @@ const CHECKS = [
   { id: "A8-db", area: "accuracy", label: "Team record and course plan on a local database: the same contract, and the database's own refusals", file: "src/trace/supabase/record.db.test.ts", tag: "A8-db", db: true, sql: ["0071_"] },
   { id: "A8-ui", area: "accuracy", label: "Adding to the record on Progress, and the course plan: dialogs, refusals in the record's words, a TF reads only", tag: "A8-ui" },
   { id: "P1-db", area: "accuracy", label: "Projects on a local database: panel rubric, who may grade, done only when complete, caps, score from done gradings, release, what each student sees, live updates", file: "src/projects/data.db.test.ts", tag: "P1-db", db: true, sql: ["0059_", "0062_", "0063_", "0067_"] },
+  { id: "W1", area: "accuracy", label: "Idea board: played from its steps (three votes, parking hands votes back, only the author rewords), the demo board, the in-memory boards, screens import only @/workspace", file: "src/workspace/board.test.ts", tag: "W1" },
+  { id: "W1-db", area: "accuracy", label: "Idea board on a local database: a member adds as themselves, the team and its staff read, nobody changes or removes a step, live updates", file: "src/workspace/supabase.db.test.ts", tag: "W1-db", db: true, sql: ["0075_"] },
+  { id: "W1-ui", area: "ux", label: "Workspace: one tile opens the board; add a note and vote; the teaching team replays one person's steps and can change nothing", tag: "W1-ui" },
   { id: "U1", area: "ux", label: "Plain language on every Trace screen", file: "src/trace/copy.test.ts" },
   { id: "U1-mod", area: "ux", label: "Screens import only from @/trace", file: "src/trace/boundaries.test.ts" },
   { id: "H1", area: "ux", label: "Preview harness loads demo data, accessible", tag: "H1", e2e: true },
@@ -121,7 +124,7 @@ const dbFull = dbRan && dbEnv !== null;
 // test files run one at a time; without one they stay parallel.
 run(
   "npx",
-  ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "src/projects/data.db.test.ts", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`, ...(dbEnv ? ["--no-file-parallelism"] : [])],
+  ["vitest", "run", "src/trace", "src/student/trace", "src/faculty/trace", "src/workspace", "src/projects/data.db.test.ts", "--reporter=json", `--outputFile=${join(OUT, "vitest.json")}`, ...(dbEnv ? ["--no-file-parallelism"] : [])],
   dbEnv ?? {},
 );
 /** @type {{file: string, title: string, ok: boolean}[]} */

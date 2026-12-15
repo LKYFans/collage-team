@@ -35,10 +35,24 @@ import { TraceProgress } from "./trace/TraceProgress";
 import { TraceChats } from "./trace/TraceChats";
 import { TraceImport } from "./trace/TraceImport";
 import { studentTrace } from "./trace/studentTrace";
+import { getIdeaBoard } from "@/workspace";
+import { BoardScreen, WorkspaceHome } from "./workspace/Workspace";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "progress" | "chats" | "addChats";
+type Screen =
+  | "list"
+  | "detail"
+  | "work"
+  | "submit"
+  | "tr"
+  | "trDetail"
+  | "projects"
+  | "progress"
+  | "chats"
+  | "addChats"
+  | "workspace"
+  | "board";
 
 /**
  * Progress and its chat reader (Trace, src/student/trace) are in development
@@ -47,6 +61,13 @@ type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "proje
  * a link to one lands on the assignment list like any other unknown screen.
  */
 const PROGRESS_TAB = isTraceEnabled();
+
+/**
+ * The Workspace (src/student/workspace): the team's tools, the idea board
+ * first. Behind the same switch as Progress, and for the same reason: ?s=workspace
+ * and ?s=board are screens only on a dev copy.
+ */
+const WORKSPACE_TAB = PROGRESS_TAB;
 
 const SCREENS: string[] = [
   "list",
@@ -57,7 +78,11 @@ const SCREENS: string[] = [
   "trDetail",
   "projects",
   ...(PROGRESS_TAB ? ["progress", "chats", "addChats"] : []),
+  ...(WORKSPACE_TAB ? ["workspace", "board"] : []),
 ];
+
+/** Screens with a sidebar tab of their own, so Assignments isn't the one lit. */
+const OWN_TAB: string[] = ["tr", "trDetail", "projects", "progress", "chats", "addChats", "workspace", "board"];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -990,17 +1015,7 @@ export function StudentApp({
 
         <nav className="sv-nav">
           <button
-            className={
-              "sv-navbtn" +
-              (screen === "tr" ||
-              screen === "trDetail" ||
-              screen === "projects" ||
-              screen === "progress" ||
-              screen === "chats" ||
-              screen === "addChats"
-                ? ""
-                : " on")
-            }
+            className={"sv-navbtn" + (OWN_TAB.includes(screen) ? "" : " on")}
             onClick={() => {
               setScreen("list");
               setSelId(null);
@@ -1017,6 +1032,15 @@ export function StudentApp({
               </span>
             )}
           </button>
+          {WORKSPACE_TAB && (
+            <button
+              className={"sv-navbtn" + (screen === "workspace" || screen === "board" ? " on" : "")}
+              onClick={() => setScreen("workspace")}
+            >
+              <SIcon name="workspace" size={18} />
+              <span className="lbl">Workspace</span>
+            </button>
+          )}
           <button
             className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
             onClick={() => {
@@ -1336,6 +1360,24 @@ export function StudentApp({
         openId={projId}
         onOpen={(id) => setProjId(id)}
         onBack={() => setProjId(null)}
+      />,
+    );
+  }
+
+  if (WORKSPACE_TAB && screen === "workspace") {
+    return shell(
+      <WorkspaceHome
+        eyebrow={[enrolment.course.code, enrolment.team?.name].filter(Boolean).join(" · ")}
+        onOpenBoard={() => setScreen("board")}
+      />,
+    );
+  }
+
+  if (WORKSPACE_TAB && screen === "board") {
+    return shell(
+      <BoardScreen
+        data={getIdeaBoard({ role: "student", personId: enrolment.student.id })}
+        onBack={() => setScreen("workspace")}
       />,
     );
   }
