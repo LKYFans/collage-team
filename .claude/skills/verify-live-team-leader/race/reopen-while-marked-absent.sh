@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Finding F1, on the real database: a student the roll has just marked absent
-# can still reopen the team's vote, because reopen_live_leader checks absence
-# (live_team_caller) BEFORE it takes the team's live_team_setup lock.
+# must not be able to reopen the team's vote. Before 0064 they could, because
+# live_team_caller checked absence BEFORE the team's live_team_setup lock was
+# taken; 0064 takes the lock first. This is the regression check for that.
 #
 #   .claude/skills/verify-live-team-leader/race/reopen-while-marked-absent.sh
 #
@@ -12,15 +13,14 @@
 # The two connections:
 #   L  A2, the team's leader, taps A3 absent on the roll: set_live_absences
 #      takes the lock, writes the absence, and holds the transaction open 3 s.
-#   R  1 s later, A3 presses Change leader: reopen_live_leader passes
-#      live_team_caller (L has not committed, so A3 is not absent yet), then
-#      waits on L's lock.
-# L commits; R goes on and clears the leader.
+#   R  1 s later, A3 presses Change leader: reopen_live_leader waits on L's
+#      lock. Before 0064 it had already passed the absence check (L had not
+#      committed) and went on to clear the leader; since 0064 it checks after
+#      the lock, sees L's absence, and is refused.
 #
-# In either serial order this cannot happen: L first and R is refused
-# ("You're marked absent"); R first and L is refused ("Only your team's
-# leader takes the roll"). Exit 0 = REPRODUCED, 1 = NOT REPRODUCED (the code
-# has changed: re-check the model), 2 = setup failed.
+# Exit 0 = OK: R waited on L's lock and was refused, A2 still leads.
+# Exit 1 = REPRODUCED F1: R cleared the leader (0064 is missing or undone).
+# Exit 2 = setup failed, or R never waited on L (the race wasn't exercised).
 #
 # --serial runs the same two calls one after the other (L commits, then R) as
 # a control: there A3 must be refused, which shows the harness is not the bug.
@@ -84,22 +84,30 @@ SERIAL=0; [ "${1:-}" = "--serial" ] && SERIAL=1
 as_user "$A2" "select set_live_absences('$N', array['$S3']::uuid[], false); select pg_sleep($([ $SERIAL = 1 ] && echo 0 || echo 3));" >/dev/null &
 L=$!
 if [ $SERIAL = 1 ]; then wait "$L"; else sleep 1; fi
+r_start=$(date +%s%N)
 R_OUT="$(as_user "$A3" "select reopen_live_leader('$N');" 2>&1)" && R_OK=1 || R_OK=0
+r_ms=$(( ($(date +%s%N) - r_start) / 1000000 ))
 [ $SERIAL = 1 ] || wait "$L" || { echo "setup failed: the leader's roll was refused"; exit 2; }
 
 absent="$(psql_ -c "select count(*) from tutorial_absences where activity_id = '$N' and student_id = '$S3'")"
 leader="$(psql_ -c "select coalesce(leader_id::text, 'none') from live_team_setup where activity_id = '$N' and team_id = '$T'")"
 echo "L: A2's roll marking A3 absent committed"
-echo "R: A3's reopen_live_leader $([ $R_OK = 1 ] && echo 'SUCCEEDED' || echo "was refused: $(printf '%s' "${R_OUT##*ERROR:  }" | head -1)")"
+echo "R: A3's reopen_live_leader $([ $R_OK = 1 ] && echo 'SUCCEEDED' || echo "was refused: $(printf '%s' "${R_OUT##*ERROR:  }" | head -1)") after ${r_ms} ms"
 echo "after: A3 absent rows = $absent, team leader = $([ "$leader" = "$S2" ] && echo A2 || echo "$leader")"
 
 if [ $SERIAL = 1 ]; then
   if [ "$R_OK" = 0 ] && [ "$leader" = "$S2" ]; then echo "CONTROL OK: one after the other, A3 is refused and A2 still leads"; exit 0; fi
   echo "CONTROL FAILED: even one after the other, A3's reopen went through"; exit 1
 fi
+# L holds its lock about 2 s past R's start; a quicker R never met it.
+[ "$r_ms" -ge 1500 ] || { echo "setup failed: R took ${r_ms} ms, so it never waited on L's lock (the race wasn't exercised)"; exit 2; }
 if [ "$R_OK" = 1 ] && [ "$absent" = 1 ] && [ "$leader" = none ]; then
   echo "REPRODUCED F1: a student marked absent took the team's leader away"
+  exit 1
+fi
+if [ "$R_OK" = 0 ] && [ "$absent" = 1 ] && [ "$leader" = "$S2" ]; then
+  echo "OK: A3 waited for the roll, saw it, and was refused; A2 still leads"
   exit 0
 fi
-echo "NOT REPRODUCED: the code no longer behaves as finding F1 describes"
+echo "UNEXPECTED: neither F1 nor the fixed behaviour (see the lines above)"
 exit 1

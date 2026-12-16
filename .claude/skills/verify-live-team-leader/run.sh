@@ -2,11 +2,11 @@
 # Model-check the live team-leader protocol (model/LiveLeader.tla) and compare
 # every result with what is expected. One command, ~1 minute, needs Java 11+.
 #
-#   .claude/skills/verify-live-team-leader/run.sh            all five checks
+#   .claude/skills/verify-live-team-leader/run.sh            all four checks
 #   .claude/skills/verify-live-team-leader/run.sh code-safety   one check, by config name
 #
-# Exit 0: every check came out as expected (including known finding F1 still
-# failing) and the covered code is unchanged since sync-commit. Exit 1: a check
+# Exit 0: every check came out as expected (the code passes, each break-*
+# variant fails) and the covered code is unchanged since sync-commit. Exit 1: a check
 # came out unexpectedly. Exit 3: checks as expected, but the covered code has
 # changed since sync-commit (the model may no longer describe it).
 # Full TLC output, counterexamples included, goes to .verify/formal/<time>/.
@@ -55,9 +55,8 @@ git -C "$REPO" rev-parse HEAD >"$OUT/commit.txt" 2>/dev/null || true
 
 # config | expected | what it means
 CHECKS=(
-  "code-safety|pass|SQL as written: a leader is agreed (2) and a team is never stuck (3)"
-  "code-finding|fail:LeaderRemovedOnlyByPresent|SQL as written: known finding F1 (1)"
-  "fix|pass|proposed fix for F1: all three properties hold"
+  "code-safety|pass|SQL as written: all three properties hold"
+  "break-check-before-lock|fail:LeaderRemovedOnlyByPresent|sanity: property 1 catches the absence check before the lock (F1, before 0064)"
   "break-two-vote|fail:LeaderIsAgreed|sanity: property 2 catches confirm without the two-vote rule"
   "break-raw-leader|fail:TeamNeverStuck|sanity: property 3 catches a vote guard on leader_id"
 )
@@ -83,7 +82,7 @@ for row in "${CHECKS[@]}"; do
   fi
   states="$(grep -oE '[0-9]+ distinct states found' "$log" | tail -1 | awk '{print $1}')"
   if [ "$got" = "$want" ]; then mark="ok  "; else mark="UNEXPECTED"; bad=1; fi
-  printf '%-10s %-17s %-34s %6s states %4ss  %s\n' "$mark" "$cfg" "$got" "${states:-?}" "$secs" "$what"
+  printf '%-10s %-23s %-34s %6s states %4ss  %s\n' "$mark" "$cfg" "$got" "${states:-?}" "$secs" "$what"
   if [ "$got" != "$want" ]; then
     echo "           expected $want — see $log"
     [ "$got" = error ] && sed -n '/Error\|error\|Exception/{p}' "$log" | head -5 | sed 's/^/           /'

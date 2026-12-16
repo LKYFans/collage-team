@@ -7,12 +7,14 @@
 (* Every operator below names the SQL it mirrors (supabase/migrations).    *)
 (* Each student RPC is TWO steps, because it is two steps in the code:     *)
 (*                                                                         *)
-(*   Begin  = live_team_caller (0051:176): reads COMMITTED rows. Refuses a *)
-(*            caller marked absent. Takes live_state FOR SHARE only.       *)
-(*   Finish = everything after live_setup_for_update (0051:202), which     *)
-(*            locks the team's live_team_setup row FOR UPDATE. Every       *)
-(*            leader RPC takes that lock, so their bodies are serialised:  *)
-(*            one step each.                                               *)
+(*   Begin  = the call reaching live_team_caller (0064:53): the checks     *)
+(*            that need no team lock (team mode running, caller on a       *)
+(*            team). Takes live_state FOR SHARE only.                      *)
+(*   Finish = everything from live_setup_for_update (0051:202) on, which   *)
+(*            locks the team's live_team_setup row FOR UPDATE: since 0064  *)
+(*            live_team_caller's absence check, then the RPC's body. Every *)
+(*            leader RPC takes that lock, so this part is serialised: one  *)
+(*            step each.                                                   *)
 (*                                                                         *)
 (* Staff sheet edits take no live_team_setup lock, so they land anywhere,  *)
 (* including between a student's Begin and Finish.                         *)
@@ -24,7 +26,7 @@ CONSTANTS
   None,
   Variant     \* "code" = the SQL as written. The others mirror one code change each; see the skill.
 
-ASSUME Variant \in {"code", "fix_recheck_absent", "no_two_vote_rule", "vote_checks_raw_leader"}
+ASSUME Variant \in {"code", "check_before_lock", "no_two_vote_rule", "vote_checks_raw_leader"}
 
 VARIABLES
   leader,     \* live_team_setup.leader_id
@@ -64,9 +66,10 @@ VoteRefused(s, c) ==
   \/ IF Variant = "vote_checks_raw_leader" THEN leader # None ELSE TeamLeader # None
   \/ Absent(c)
 
-\* The fix this model proposes: repeat live_team_caller's absence check after
-\* live_setup_for_update. As written, the code checks it only BEFORE the lock.
-CallerRefusedAfterLock(s) == Variant = "fix_recheck_absent" /\ Absent(s)
+\* live_team_caller's "You're marked absent" (0064:53), checked once it holds
+\* the team's lock. Before 0064 it was checked before the lock, in Begin: the
+\* variant "check_before_lock" (finding F1).
+CallerRefusedAfterLock(s) == Variant # "check_before_lock" /\ Absent(s)
 
 -----------------------------------------------------------------------------
 Init ==
@@ -78,12 +81,14 @@ Init ==
   /\ pc = [s \in Students |-> "idle"]
   /\ arg = [s \in Students |-> None]
 
-\* live_team_caller (0051:176): phase is 'team' (the model starts in team mode and
-\* close_live cannot land mid-RPC: it takes live_state FOR UPDATE, 0047:609), the
-\* caller is on the team (every Student is), and the caller is not marked absent.
+\* live_team_caller (0064:53) up to the team's lock: phase is 'team' (the model
+\* starts in team mode and close_live cannot land mid-RPC: it takes live_state
+\* FOR UPDATE, 0047:609) and the caller is on the team (every Student is). The
+\* absence check comes after the lock (CallerRefusedAfterLock), except in
+\* "check_before_lock", the code before 0064, which checked it here.
 Begin(s, op, a) ==
   /\ pc[s] = "idle"
-  /\ ~Absent(s)
+  /\ Variant = "check_before_lock" => ~Absent(s)
   /\ pc' = [pc EXCEPT ![s] = op]
   /\ arg' = [arg EXCEPT ![s] = a]
   /\ UNCHANGED <<leader, hadLeader, votes, sheetAbs, rollAbs>>

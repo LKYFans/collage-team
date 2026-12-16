@@ -69,6 +69,12 @@ cmd_up() {
   fi
 
   # 3. Database + every migration in supabase/migrations, via the repo's own script.
+  #    A Docker restart brings the old containers back by itself; wait for the
+  #    database to finish starting, or `supabase start` refuses it as "not ready".
+  for _ in $(seq 1 60); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' supabase_db_localdev 2>/dev/null)" = starting ] || break
+    sleep 2
+  done
   if ! sb status >/dev/null 2>&1; then
     touch "$RUN_DIR/db.started-by-ck"
   fi
