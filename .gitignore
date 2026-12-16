@@ -21,3 +21,6 @@ tsconfig.tsbuildinfo
 
 # Supabase CLI cache
 supabase/.temp/
+
+# verify-collage-team skill: run state, evidence, scratch scripts
+.verify/

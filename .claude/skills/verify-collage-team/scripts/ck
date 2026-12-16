@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# ck: launch, check, drive and tear down Collage-Team for verification.
+#
+#   ck up                 local Supabase (Docker) + every migration + the app on :5181
+#   ck doctor             read-only: is the instance on :5181 ours, local, and usable?
+#   ck journeys           list the ready-made journeys
+#   ck drive <journey>    run scripts/journeys/<journey>.mjs, evidence to .verify/evidence/
+#   ck run <script.mjs>   run your own driver script the same way (keep it inside the repo)
+#   ck down [--wipe]      stop what `ck up` started; --wipe also deletes the local database
+#
+# Never points at the live Supabase project: the app it starts gets the LOCAL
+# stack's URL and anon key (scripts/dev-local.sh), whatever .env.local says.
+set -euo pipefail
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="$(cd "$SKILL_DIR/../../.." && pwd)"
+cd "$REPO"
+
+RUN_DIR="$REPO/.verify/run"          # pid files and logs for what `ck up` started
+EVIDENCE_ROOT="$REPO/.verify/evidence" # proof; `ck down` never touches it
+APP_PORT=5181
+APP_URL="http://localhost:$APP_PORT"
+API_URL="http://127.0.0.1:54321"
+DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+mkdir -p "$RUN_DIR" "$EVIDENCE_ROOT"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'ck: %s\n' "$*" >&2; exit 1; }
+sb() { npx --yes supabase@2 --workdir .localdev "$@"; }
+
+# lsof on macOS; fuser where lsof cannot read the socket table (some Linux VMs).
+port_pid() {
+  local p
+  p="$(lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | awk 'NR==1' || true)"
+  [ -n "$p" ] || p="$(fuser -n tcp "$1" 2>/dev/null | awk '{print $1}' || true)"
+  printf '%s' "$p"
+}
+pgid_of() { ps -o pgid= -p "$1" 2>/dev/null | tr -d ' '; }
+anon_key() { sb status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' | awk 'NR==1'; }
+
+# Is the process listening on :5181 one that `ck up` started?
+app_is_ours() {
+  local pid pg
+  pid="$(port_pid $APP_PORT)"; [ -n "$pid" ] || return 1
+  [ -f "$RUN_DIR/app.pgid" ] || return 1
+  pg="$(pgid_of "$pid")"
+  [ "$pg" = "$(cat "$RUN_DIR/app.pgid")" ]
+}
+
+cmd_up() {
+  # 1. Docker. A cloud container ships dockerd but does not run it.
+  if ! docker info >/dev/null 2>&1; then
+    if command -v dockerd >/dev/null && [ "$(id -u)" = 0 ]; then
+      # A daemon that is still shutting down holds /var/run/docker.pid; let it go first.
+      for _ in $(seq 1 30); do pgrep -x dockerd >/dev/null || break; sleep 1; done
+      say "starting dockerd (log: $RUN_DIR/dockerd.log)"
+      setsid dockerd >"$RUN_DIR/dockerd.log" 2>&1 < /dev/null &
+      echo $! >"$RUN_DIR/dockerd.pid"
+      for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+    fi
+    docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop (or dockerd) and retry."
+  fi
+
+  # 2. The local Supabase config. scripts/local-db.sh expects .localdev/ (gitignored)
+  #    with an empty migrations folder; a fresh checkout does not have it yet.
+  if [ ! -f .localdev/supabase/config.toml ]; then
+    say "creating .localdev/ (local Supabase config)"
+    sb init >/dev/null
+  fi
+
+  # 3. Database + every migration in supabase/migrations, via the repo's own script.
+  if ! sb status >/dev/null 2>&1; then
+    touch "$RUN_DIR/db.started-by-ck"
+  fi
+  say "starting local Supabase and applying migrations (first run pulls images: minutes)"
+  scripts/local-db.sh >"$RUN_DIR/local-db.log" 2>&1 || { tail -30 "$RUN_DIR/local-db.log" >&2; die "scripts/local-db.sh failed (log: $RUN_DIR/local-db.log)"; }
+
+  # 4. The app, against the local stack. Refuse a port somebody else holds.
+  if [ -n "$(port_pid $APP_PORT)" ]; then
+    app_is_ours && { say "app already running on $APP_URL (started by ck)"; cmd_doctor; return; }
+    die "port $APP_PORT is held by a process ck did not start (pid $(port_pid $APP_PORT)). Not driving it; stop it or ask its owner."
+  fi
+  [ -d node_modules ] || { say "installing npm dependencies"; npm ci --no-audit --no-fund >"$RUN_DIR/npm-ci.log" 2>&1; }
+  say "starting the app on $APP_URL (log: $RUN_DIR/app.log)"
+  setsid scripts/dev-local.sh >"$RUN_DIR/app.log" 2>&1 < /dev/null &
+  echo $! >"$RUN_DIR/app.pgid" # setsid: the child's pid is its process group id
+
+  # Ready means usable: the page compiles and auth answers, not just a socket.
+  for _ in $(seq 1 90); do
+    if curl -sf -o /dev/null "$APP_URL/ck" && curl -sf -o /dev/null "$API_URL/auth/v1/health" -H "apikey: $(anon_key)"; then
+      say "ready: $APP_URL/ck"
+      cmd_doctor
+      return
+    fi
+    sleep 2
+  done
+  tail -30 "$RUN_DIR/app.log" >&2
+  die "the app did not become ready within 3 minutes"
+}
+
+cmd_doctor() {
+  local bad=0 key applied want pid
+  check() { if eval "$2" >/dev/null 2>&1; then say "  ok    $1"; else say "  FAIL  $1"; bad=1; fi; }
+  say "doctor:"
+  check "docker reachable" "docker info"
+  for c in db auth rest kong realtime storage; do
+    check "supabase_${c}_localdev running" "docker ps --format '{{.Names}}' | grep -qx supabase_${c}_localdev"
+  done
+  applied="$(psql "$DB_URL" -tAc 'select count(*) from public.local_applied_migrations' 2>/dev/null || echo 0)"
+  want="$(ls supabase/migrations/*.sql | wc -l | tr -d ' ')"
+  check "migrations applied: $applied of $want" "[ '$applied' = '$want' ]"
+  key="$(anon_key)"
+  check "auth healthy at $API_URL" "curl -sf '$API_URL/auth/v1/health' -H 'apikey: $key'"
+  pid="$(port_pid $APP_PORT)"
+  check "app listening on :$APP_PORT (pid ${pid:-none})" "[ -n '$pid' ]"
+  check "app on :$APP_PORT was started by ck up" "app_is_ours"
+  check "app was started against the LOCAL Supabase" "grep -q '(local)' '$RUN_DIR/app.log'"
+  check "GET /ck answers 200" "curl -sf -o /dev/null '$APP_URL/ck'"
+  check "GET /api/version answers" "curl -sf '$APP_URL/api/version'"
+  say "  build: $(curl -s "$APP_URL/api/version" 2>/dev/null || echo '?')   commit: $(git rev-parse --short HEAD)"
+  [ $bad = 0 ] || die "doctor found problems; fix them (or ck down && ck up) before driving"
+}
+
+run_node() {
+  local file="$1" name="$2" id
+  [ -f "$file" ] || die "no such script: $file"
+  app_is_ours || die "the app on :$APP_PORT is not one ck started. Run: ck up"
+  id="$(date -u +%Y%m%dT%H%M%SZ)-$name"
+  export CK_RUN_ID="$id" CK_EVIDENCE="$EVIDENCE_ROOT/$id" CK_BASE_URL="$APP_URL" CK_DB_URL="$DB_URL"
+  mkdir -p "$CK_EVIDENCE"
+  git rev-parse HEAD >"$CK_EVIDENCE/commit.txt"
+  say "evidence: $CK_EVIDENCE"
+  set +e
+  node "$file" 2>&1 | tee "$CK_EVIDENCE/output.log"
+  local rc=${PIPESTATUS[0]}
+  set -e
+  echo "$rc" >"$CK_EVIDENCE/exit-code.txt"
+  [ "$rc" = 0 ] && say "PASS ($name) — evidence in $CK_EVIDENCE" || say "FAIL ($name, exit $rc) — evidence in $CK_EVIDENCE"
+  return "$rc"
+}
+
+cmd_down() {
+  local wipe="${1:-}" pg
+  if [ -f "$RUN_DIR/app.pgid" ]; then
+    pg="$(cat "$RUN_DIR/app.pgid")"
+    if pgrep -g "$pg" >/dev/null 2>&1; then
+      say "stopping the app (process group $pg)"
+      kill -TERM -- "-$pg" 2>/dev/null || true
+      for _ in $(seq 1 10); do pgrep -g "$pg" >/dev/null 2>&1 || break; sleep 1; done
+      kill -KILL -- "-$pg" 2>/dev/null || true
+    fi
+    rm -f "$RUN_DIR/app.pgid"
+  fi
+  if [ "$wipe" = "--wipe" ]; then
+    say "stopping local Supabase and DELETING its data"
+    sb stop --no-backup >/dev/null 2>&1 || true
+    rm -f "$RUN_DIR/db.started-by-ck"
+  elif [ -f "$RUN_DIR/db.started-by-ck" ]; then
+    say "stopping local Supabase (data kept; ck down --wipe deletes it)"
+    scripts/local-db.sh stop >/dev/null 2>&1 || true
+    rm -f "$RUN_DIR/db.started-by-ck"
+  else
+    say "local Supabase was already running before ck up; leaving it"
+  fi
+  if [ -f "$RUN_DIR/dockerd.pid" ]; then
+    say "stopping the dockerd ck started"
+    kill -TERM "$(cat "$RUN_DIR/dockerd.pid")" 2>/dev/null || true
+    rm -f "$RUN_DIR/dockerd.pid"
+  fi
+  # `next dev` with NEXT_DIST_DIR=.next-local rewrites next-env.d.ts to import
+  # from .next-local/. Put it back, but only when that rewrite is the whole diff.
+  if ! git diff --quiet -- next-env.d.ts 2>/dev/null \
+     && ! git diff -U0 -- next-env.d.ts | grep -E '^[+-][^+-]' | grep -qvE '\.next(-local)?/dev/types/'; then
+    git checkout -- next-env.d.ts && say "restored next-env.d.ts (rewritten by next dev)"
+  fi
+  say "evidence kept in $EVIDENCE_ROOT"
+}
+
+case "${1:-}" in
+  up) cmd_up ;;
+  doctor) cmd_doctor ;;
+  journeys) ls "$SKILL_DIR/scripts/journeys" | sed 's/\.mjs$//' ;;
+  drive) [ -n "${2:-}" ] || die "usage: ck drive <journey>   (ck journeys lists them)"
+         run_node "$SKILL_DIR/scripts/journeys/$2.mjs" "$2" ;;
+  run) [ -n "${2:-}" ] || die "usage: ck run <script.mjs>"
+       run_node "$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" "$(basename "$2" .mjs)" ;;
+  down) cmd_down "${2:-}" ;;
+  *) sed -n '2,12p' "$SKILL_DIR/scripts/ck" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
