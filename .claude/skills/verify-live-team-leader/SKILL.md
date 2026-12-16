@@ -31,7 +31,7 @@ Not covered: submitting (`lock_team_answer`, `move_team_on`, `cast_vote`), scori
 
 Coverage record. `run.sh` reads these three lines; keep their format.
 
-sync-commit: dc86eaba8a67ce979467704b651a2a24371de979
+sync-commit: c4284a8542f71b61e8c4fd548240ceed1b433af5
 covered-files: supabase/migrations/0047_live_questions.sql supabase/migrations/0051_live_team_leader.sql supabase/migrations/0052_live_roll_for_everyone.sql supabase/migrations/0057_live_change_leader.sql supabase/migrations/0064_live_absence_after_lock.sql
 covered-functions: live_absent live_team_leader live_leads live_leader_tally live_team_caller live_setup_for_update live_set_leader vote_live_leader confirm_live_leader set_live_absences reopen_live_leader close_live
 
