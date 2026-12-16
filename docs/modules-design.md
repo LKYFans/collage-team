@@ -8,6 +8,8 @@ Related:
 - [Verification](verification.md): what the rework must prove, and how.
 - Admin page mockups: `docs/mockups/admin/` (open `admin.html`, or the PNGs).
 - Instructor view mockups: `docs/mockups/instructor/` (open `instructor.html`, or the PNGs).
+- Student view mockups: `docs/mockups/student/` (open `student.html`, or the PNGs).
+- Walkthrough video of all three: `docs/mockups/walkthrough.mp4` (about 2 minutes). `docs/mockups/record-walkthrough.js` records it again after the mockups change.
 
 ## Summary
 
@@ -274,6 +276,16 @@ Drawn in `docs/mockups/instructor/`.
 - **The class switcher** becomes one list of every class, with the person's role in each.
 - **New assignments use the standard kind.** The instructor picks who hands in (each student, each team or both) and how it's graded (points or completion). AP 50's kinds appear only where its rule is on.
 - **Forming new teams starts a new team set** from the current week, and the dialog lists what the old set keeps.
+
+### What changes for students
+
+Drawn in `docs/mockups/student/`.
+
+- **A class switcher.** A student in two classes picks between them; each shows what's due. "Join another class" moves into the same menu.
+- **Each class shows only what it has.** In a class without Team files, that tab isn't there. Activities read "Assignment" unless the class has AP 50's kinds switched on.
+- **Late and closed come from the class's rules.** By default a hand-in after the deadline is accepted and marked Late, and the page says so before the upload. Where "Hand-ins close at the deadline" is on (AP 50), the page says the hand-in is closed and to ask staff to reopen it, as today.
+- **A bucket switched off mid-term takes away its screens, not the student's grades.** Grades already earned stay in Graded, read-only (Decision 1), so the total doesn't move. Students aren't told about buckets; they just see a class with fewer things in it.
+- **On-platform work and AI for students** are a concept only (screen 5): drafts saved as the student works, sticky notes and a timeline to show how the answer developed, and an AI helper that says plainly the instructor can read the conversation.
 
 ## 8. Admin page
 
