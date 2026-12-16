@@ -7,6 +7,7 @@ Related:
 - [AP 50 rules](ap50-rules.md): every rule in the code that is specific to AP 50.
 - [Verification](verification.md): what the rework must prove, and how.
 - Admin page mockups: `docs/mockups/admin/` (open `admin.html`, or the PNGs).
+- Instructor view mockups: `docs/mockups/instructor/` (open `instructor.html`, or the PNGs).
 
 ## Summary
 
@@ -261,6 +262,18 @@ Permissions and buckets stay separate questions, and a screen needs both: `capab
 - **Students** get a class switcher. Today the student app shows only the oldest class joined (`src/checkins/studentData.ts:104`), although "Join another class" exists.
 - **Which app opens** is decided per class, not per account. Today one account gets one app (`app/ck/page.tsx:83-128`), so an instructor enrolled as a student somewhere is sent to the student app. The switcher lists every class with the person's role in it; picking one opens the right app.
 - **New instructors no longer get two AP 50 courses** (`ensureSessions`, `src/checkins/data.ts:259-306`). An instructor with no class sees "Your class is being set up" (or a way to create one; Decision 3).
+
+### What changes for instructors
+
+Drawn in `docs/mockups/instructor/`.
+
+- **The sidebar shows only what the class has.** Check-in appears only with Live discussion grading, Projects only with Project grading. Live questions and Team evaluation leave the "+ Activity" menu when their buckets are off.
+- **The roster stays when Teams is off.** Today the roster and the class code live on the Teams screen. They're part of the basics, so in a class without Teams that tab becomes "Students", with no team tools.
+- **First sign-in has a short checklist:** share the class code, add TFs (optional), form teams (only with Teams), add the first activity. The class arrives with Week 1 so "+ Activity" works at once.
+- **A "Class" page** shows what the class includes and its class rules, read-only, with "Ask your admin for a change". The instructor owns the name, the word for a week and the class code.
+- **The class switcher** becomes one list of every class, with the person's role in each.
+- **New assignments use the standard kind.** The instructor picks who hands in (each student, each team or both) and how it's graded (points or completion). AP 50's kinds appear only where its rule is on.
+- **Forming new teams starts a new team set** from the current week, and the dialog lists what the old set keeps.
 
 ## 8. Admin page
 
