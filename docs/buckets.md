@@ -1,0 +1,240 @@
+# Buckets: definitions
+
+A **bucket** is one piece of functionality that a platform admin switches on or off for a class. This page defines each bucket: what it's for, who uses it, what exists today and what still has to be built.
+
+Status:
+
+- **Built**: works today, in AP 50.
+- **Partly built**: some pieces exist and are scattered; the bucket as described doesn't exist yet.
+- **To build**: nothing usable exists.
+- **To define**: requested, but what it should do isn't settled.
+
+## Rules every bucket follows
+
+1. **Off hides, never deletes.** Switching a bucket off hides its screens and stops new work in it. Its activities, grades, files and settings stay where they are. Switching it back on shows everything as it was.
+2. **A bucket deletes only its own data.** Nothing done in one bucket may delete another bucket's data. (Today re-forming teams deletes other buckets' data. That gets fixed before any switch exists.)
+3. **A bucket shows only when everything it needs is on.** If Teams is off, Project grading is hidden too, and comes back when Teams does.
+4. **Class rules change how a bucket works for one class.** A bucket works the standard way in every class. A class rule (for example, AP 50's "a week is worth 30") is written once and switched on only for the classes that want it. See [AP 50 rules](ap50-rules.md).
+
+## The basics (always on, not a bucket)
+
+Every class has these, whatever buckets are on:
+
+- the class itself: name, term, instructor;
+- the roster and the student join code;
+- TFs and what each is allowed to do;
+- weeks (the class's schedule);
+- the activity list, which every bucket that adds activities shares;
+- the gradebook and the grade export.
+
+## Summary
+
+| Bucket | Status | Asked for by | Needs |
+|---|---|---|---|
+| [Assignments](#assignments) | Built | Kelly ("post assignments") | – |
+| [Teams](#teams) | Built | Kelly ("form teams") | – |
+| [Live discussion grading](#live-discussion-grading) | Built | Kelly | Teams, Assignments |
+| [Live questions](#live-questions) | Built | Kelly ("student live practice") | – (team mode needs Teams) |
+| [Project grading](#project-grading) | Built | Kelly, Mark ("live project grading"); Youngjin ("project grading") | Teams |
+| [Peer evaluation](#peer-evaluation) | Built | No one; it exists already | Teams |
+| [Team files](#team-files) | Built | No one; it exists already | Teams |
+| [Instructor AI helper](#instructor-ai-helper) | Built | No one; it exists already | – |
+| [Student progress](#student-progress) | Partly built | Kelly; Youngjin ("mainly AI use") | – |
+| [On-platform work](#on-platform-work) | To build | Mark (no AI), Youngjin (with AI) | – |
+| [AI for students](#ai-for-students) | To build | Youngjin | On-platform work |
+| [Formative checks](#formative-checks) | To define | Mark ("formative assessment") | – |
+
+## Assignments
+
+**For:** posting work, collecting it from students, and grading it.
+
+**Who uses it:** the instructor posts and releases grades; TFs grade; students hand work in and see feedback.
+
+**Built:**
+- weekly activity list, with dates and visibility;
+- students hand in typed answers, PDFs (with each page matched to a question) or team audio;
+- rubric builder and grading screen; feedback with images;
+- TFs mark, the instructor reviews and releases;
+- reopening a hand-in for one student; duplicating an activity.
+
+**To build:**
+- a standard "Assignment" kind where the instructor chooses individual, team or both. Today the only kinds are AP 50's (Challenge, Combo, Skills, Amplify), which become a class rule.
+
+**Its data:** `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook, shared with other buckets), `activity_questions`, `rubric_items`, `submission_marks`, `submission_files`, `submission_pages`, `hand_in_reopens`, `feedback_images`, `recordings`.
+
+**Code:** `src/faculty/ActivitiesScreen.tsx`, `ActivityDetail.tsx`, `RubricBuilder.tsx`, `GradingScreen.tsx`, `ReviewScreen.tsx`; `src/student/Assignments.tsx`, `MyWork.tsx`, `PdfSubmit.tsx`; `src/checkins/data.ts`, `studentData.ts`, `submissions.ts`.
+
+## Teams
+
+**For:** putting students into teams and keeping those teams across the term.
+
+**Who uses it:** the instructor forms teams; students see their team.
+
+**Built:**
+- form teams by size, import them from a spreadsheet, or have the AI helper form them by rules;
+- several team sets, with one marked current;
+- undo for imports and team changes; the Canvas team export.
+
+**To build:**
+- re-forming teams makes a new team set and keeps the old one. Today it deletes the old teams, and with them other buckets' data (check-in marks, live-question votes, project grades, team files);
+- archiving a single team instead of deleting it.
+
+**Its data:** `team_sets`, `teams`, `team_members`, `activity_rosters` (who was on which team for each activity), `courses.current_team_set_id`.
+
+**Code:** `src/faculty/TeamsScreen.tsx`, `src/checkins/TeamsPillar.tsx`, `teamImport.ts`, `rosterImport.ts`, `src/faculty/assistant/formTeams.ts`.
+
+## Live discussion grading
+
+**For:** staff marking each team's discussion while it happens in class. (In the code this is the "check-in sheet".)
+
+**Who uses it:** the instructor and TFs mark; students see their own marks.
+
+**Built:**
+- one shared sheet per team activity that updates live across all graders;
+- marks per presenter, absences, and which grader has which team;
+- students see their marks with the activity.
+
+**To build:**
+- each class names its own scores. Today there are always two presenter slots scored 1–5 for "accuracy" and "discussion", which becomes an AP 50 class rule;
+- a separate TF permission from Live questions (they share one today);
+- instructors play back team recordings (no screen does today).
+
+**Its data:** `tutorial_marks`, `tutorial_absences` (also used by Live questions; becomes part of the basics as attendance), `tutorial_graders`.
+
+**Code:** `src/faculty/CheckInScreen.tsx`, `CheckInPicker.tsx`, `ActivityTeamPanel.tsx`; `src/checkins/tutorial.ts`.
+
+## Live questions
+
+**For:** in-class questions that students answer alone, then together as a team, with results shown at the end.
+
+**Who uses it:** the instructor runs the session; students answer; afterwards students can practise.
+
+**Built:**
+- question builder; the AI helper drafts questions from a PDF and writes explanations;
+- answer alone, then team vote with a team leader and roll call;
+- lock rules, results, releasing answers, practice after the session;
+- scores go to the gradebook, individually or by team.
+
+**To build:**
+- its own TF permission and its own attendance, so it doesn't depend on Live discussion grading;
+- individual-only mode when Teams is off.
+
+**Its data:** `live_state`, `live_questions`, `live_keys`, `live_responses`, `live_votes`, `live_locks`, `live_attempts`, `live_leader_votes`, `live_team_setup`, `live_explanations`.
+
+**Code:** `src/live/`, `src/faculty/live/`, `src/student/live/`.
+
+## Project grading
+
+**For:** grading project presentations, usually live at a fair, by several graders at once.
+
+**Who uses it:** the instructor sets up projects; graders (TFs, guest judges) score; students see released results.
+
+**Built:**
+- projects with categories and measured values;
+- several graders per team, including guest judges by name;
+- live-updating grading sheets, a leaderboard, released results, CSV export.
+
+**To build:**
+- decide whether projects can belong to one student instead of a team (Mark's and Youngjin's classes may need it);
+- decide whether project grades go into the gradebook and Canvas export (today they don't).
+
+**Its data:** `projects`, `project_categories`, `project_gradings`, `project_scores`.
+
+**Code:** `src/projects/`, `src/faculty/projects/`, `src/student/projects/`.
+
+## Peer evaluation
+
+**For:** students rating their teammates' contribution (CATME-style).
+
+**Who uses it:** the instructor sets it up and reads results; students fill it in.
+
+**Built:** categories and questions, comments, anonymity options, late penalties, results, instructor notes; the AI helper can fill in the setup.
+
+**To build:** nothing essential.
+
+**Its data:** `te_settings`, `te_categories`, `te_questions`, `te_ratings`, `te_comments`, `te_submissions`, `te_notes`.
+
+**Code:** `src/teameval/`, `src/faculty/teameval/`, `src/student/teameval/`.
+
+## Team files
+
+**For:** a shared drive for each team.
+
+**Who uses it:** students.
+
+**Built:** folders, file previews, team recordings shown in the drive.
+
+**To build:** an instructor view of each team's files (today instructors can only delete them in bulk at the end of term).
+
+**Its data:** `team_resources`, `team_folders`.
+
+**Code:** `src/student/TeamResources.tsx`, `FileViewer.tsx`; `src/checkins/resources.ts`.
+
+## Instructor AI helper
+
+**For:** saving the instructor time: drafting, sorting and filling in.
+
+**Who uses it:** the course owner only.
+
+**Built:** forms teams by rules, seats students, imports rosters from attachments, fills in peer-evaluation setup, drafts live questions from a PDF and writes explanations. It only proposes changes; the instructor applies them.
+
+**To build:** on or off per class from the admin page. Today one setting turns it on or off for the whole server, with an email allow-list.
+
+**Its data:** none of its own.
+
+**Code:** `src/assistant/`, `src/faculty/assistant/`, `app/api/assistant/`, `app/api/live-import/`, `app/api/live-explain/`.
+
+## Student progress
+
+**For:** one page per student showing how they're doing across everything their class uses.
+
+**Who uses it:** the instructor and TFs; later perhaps the student.
+
+**Built (scattered):** the gradebook view, per-activity numbers, "to grade" and "due" counts, per-student live-question views, per-student check-in marks, grade and Canvas exports.
+
+**To build:**
+- the per-student page, built from whichever buckets are on;
+- progress over time, and students who are falling behind;
+- an AI-use section when AI for students is on.
+
+**Its data:** none of its own; it reads other buckets.
+
+## On-platform work
+
+**For:** students doing their work inside the platform, so their thinking process is kept and can be seen, not just the final answer.
+
+**Who uses it:** students work; the instructor and TFs look at how the work developed.
+
+**Built (pieces only):** a typed-answer box (each save overwrites the last), PDF upload, team audio, team files.
+
+**To build:**
+- a work space that saves every draft;
+- notes and a sticky-note board (Mark's example);
+- a view that replays how a student's work developed.
+
+**Its data:** new.
+
+## AI for students
+
+**For:** an AI helper students can use while working, with every use recorded.
+
+**Who uses it:** students use it; the instructor sees how it was used.
+
+**Built:** nothing for students. (The AI that exists helps instructors only.)
+
+**To build:**
+- an AI panel inside On-platform work;
+- on or off per class, and per assignment;
+- every exchange recorded, summarised in Student progress.
+
+**Needs:** On-platform work.
+
+**Its data:** new.
+
+## Formative checks
+
+**For:** low-stakes checks that give feedback rather than grades. The details are Mark's to define.
+
+**Built:** nearest today: live questions, completion-only activities, the check-in sheet.
+
+**To define:** what it does that Live questions and completion-only assignments don't. It might turn out to be an option on other buckets ("doesn't count toward the grade") rather than a bucket of its own.

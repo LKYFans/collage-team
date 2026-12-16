@@ -1,0 +1,158 @@
+# Verification: what the rework must prove
+
+The rework (buckets, class rules, many classes) touches most of the repo. This page defines what "working" means, as properties that a test either proves or doesn't, and which kind of test proves each one.
+
+## Where verification stands today
+
+**What exists:**
+
+- **About 1,400 Vitest cases** in 116 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
+- **13 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects).
+- **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
+- **`npm run typecheck`.**
+
+**What's missing:**
+
+- **Nothing runs by itself.** There's no CI, no command that runs the SQL tests, no lint, and no end-to-end tests (`test:e2e` exists but has no tests).
+- **Nothing checks that one feature can't destroy another's data.** Some SQL tests assert the opposite: `supabase/tests/0059_projects.sql:329-335` checks that a team's project grades "went with it" when the team is deleted.
+- **No permission tests for the core tables.** 128 of the 172 row-level security policies are in migrations before 0047 and have no test. That covers courses, students, results, submissions, recordings, team files and the check-in sheet.
+- **No test of isolation between courses** outside projects and peer evaluation.
+- **Nothing tests a person who is in more than one class.**
+- **Some tests treat AP 50's rules as everyone's rules.** "A week is worth 30", Kelly's Canvas columns and the check-in average.
+
+## The properties
+
+Each property is stated so that a test can pass or fail it. "Layer" says which kind of test proves it:
+
+- **SQL:** a `supabase/tests/` file run against a fresh local database.
+- **Unit:** Vitest.
+- **Browser:** Playwright against the local app and database.
+
+### P1. Switching a bucket off and on loses nothing
+
+For any class and any bucket: switch it off, then on.
+
+- Every row count in every table is unchanged.
+- Every stored file is unchanged.
+- The class's grades CSV and Canvas CSV are byte-identical before and after.
+
+Layers: SQL (counts across `information_schema.tables` before and after) and unit (export equality).
+
+### P2. No bucket can delete another bucket's data
+
+- No foreign key from one bucket's table to another bucket's table, or to a table in the basics (`teams`, `activities`, `students`), is `ON DELETE CASCADE`. Checked by reading the schema; the table-to-bucket map is the "Its data" lines in [buckets.md](buckets.md).
+- Re-forming teams leaves every row in the 13 tables that hang off teams unchanged (marks, absences, graders, team files and folders, team history, live votes, locks, attempts, leader votes, team setup, project grades, team results).
+- Deleting a team that has any recorded work is refused, and the team is archived instead.
+- The warning before deleting or re-forming counts every table the schema says depends on teams, read from the schema rather than a hand-kept list.
+
+Layers: SQL (schema check and behaviour) and unit (warning counts).
+
+### P3. "Off" is enforced, not only hidden
+
+With a bucket off:
+
+- every student write to its tables and functions is refused;
+- staff can still read it;
+- neither the faculty nor the student sidebar shows it;
+- a pasted link to one of its screens redirects.
+
+Layers: SQL (per bucket, as student, TF and owner) and unit (sidebars and screens are built from the bucket state).
+
+### P4. One class can't see another
+
+Two classes, every role. In every table and every storage bucket, anyone in class A reads no rows of class B and can't write any.
+
+Layer: SQL, generated from the list of tables so a new table is covered automatically.
+
+### P5. Each role can do exactly what it should
+
+- **Students:**
+  - read only their own results, submissions and recordings, and their own team's files and marks;
+  - can't set a score, status or flag;
+  - can't hand in after a closed deadline without a reopen.
+- **TFs:** their powers follow the class's TF switches: grade, run check-ins, release, edit rubrics.
+- **Anonymous users:** can't read any table or run any function.
+- **Platform admins:** can read class settings and counts, never student work.
+
+Layer: SQL.
+
+### P6. People in several classes
+
+One account that owns class A, is a TF on class B and a student on class C:
+
+- gets owner powers on A, TF powers on B and the student view of C;
+- can switch between all three;
+- has its permissions worked out per class.
+
+Layers: unit (the routing and class loading as pure functions), SQL (policies) and browser (the switcher).
+
+### P7. Class rules switch cleanly
+
+- With AP 50's rules on, AP 50 behaves exactly as today:
+  - a week totals 30;
+  - Kelly's Canvas columns;
+  - the check-in day is the average of the marked scores out of 5;
+  - hand-ins close at the deadline;
+  - and the rest in [ap50-rules.md](ap50-rules.md).
+- With them off, the standard behaviour applies, and nothing of AP 50 shows: no AP 50 activity kinds, no combo roll-up, no fixed 30, and no AP 50 courses created for a new instructor.
+- **AP 50 unchanged:** on a copy of AP 50's data, the grades CSV and Canvas CSV before the rework and after it are identical.
+
+Layers: unit (every grading and export test runs with the rules on and with them off) and SQL (rules enforced in the database, such as the hand-in deadline).
+
+### P8. Grades agree everywhere
+
+For the same data, the gradebook screen, the grades CSV, the Canvas CSV and the student's own view show the same numbers.
+
+Layer: unit, one fixture checked through every path.
+
+### P9. The main flows work in a real browser
+
+Against a fresh local database:
+
+1. An admin creates a class with some buckets.
+2. The instructor signs in to it.
+3. A student joins with the code and hands in work.
+4. A TF grades it and the instructor releases it.
+5. The student sees the grade.
+6. The admin switches that bucket off and on.
+7. The student's work and grade are still there.
+
+Layer: browser.
+
+## Tests that must change
+
+- **SQL tests that assert data is destroyed** become tests that the delete is refused:
+  - `supabase/tests/0059_projects.sql:301-335`;
+  - `0047_live_questions.sql:407-409`;
+  - activity deletes in 0049 and 0058.
+- **AP 50 tests become class-rule tests**, run with the rule on and off:
+  - `canvasCsv` ("the five columns Kelly listed", "Total (30)");
+  - `comboTotal`;
+  - `checkInCsv`;
+  - the AP 50 course setup (`ensureSessions`), which has no test today.
+- **Tests that can't fail** get real data paths. In `src/checkins/teamUndo.test.ts`, "keeps a new team that has a score, a mark or a photo" uses the same three counters as the code, so it can't notice a table nobody counts. P2's schema-driven check replaces it.
+
+## What to build to run all this
+
+1. **`npm run test:sql`:** reset the local database (`scripts/local-db.sh reset`) and run every file in `supabase/tests/` in order, failing on the first `FAIL`. Today each file is run by hand, and some may have drifted from the current schema.
+2. **CI** (GitHub Actions) on every pull request: typecheck, `npm test`, `npm run test:sql`, and later the browser tests. It needs Docker for the local Supabase.
+3. **A verification skill** (`.claude/skills/verify-collage-team/`). A step-by-step guide an agent follows to start the app against a local database, sign in as each role, drive the real screens and capture screenshots as proof, plus a feature map listing each bucket's user journeys. Generated with `/pstack:create-verification-skill` once the app can start in a session (see below).
+4. **Shared fixtures for SQL tests:**
+   - two classes;
+   - an owner, two TFs with different switches, students on and off teams, and an outsider;
+   - one account that owns A, is a TF on B and a student on C.
+
+**Not possible in this cloud session yet:** the local database needs Docker, and Docker isn't running here. Building and proving the verification skill needs a session where `scripts/local-db.sh` starts, either on a computer with Docker or in a cloud environment whose setup starts Docker.
+
+## Done when, per phase
+
+| Phase | Done when |
+|---|---|
+| Before any change | `npm run test:sql` and CI exist and are green on `main` as it is. |
+| 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. AP 50's exports are unchanged (P7, last part). |
+| 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. |
+| 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. |
+| 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |
+| 4. Database enforcement | P3 (database part) passes for every bucket. |
+| 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. |

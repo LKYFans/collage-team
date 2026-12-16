@@ -1,80 +1,80 @@
-# Modules and multi-class setup: design draft
+# Buckets, class rules and multi-class setup: design draft
 
 Status: draft for discussion. Nothing here is built yet.
 
+Related:
+- [Bucket definitions](buckets.md): what each bucket is, what exists, what to build. Defining these is step one.
+- [AP 50 rules](ap50-rules.md): every rule in the code that is specific to AP 50.
+- [Verification](verification.md): what the rework must prove, and how.
+- Admin page mockups: `docs/mockups/admin/` (open `admin.html`, or the PNGs).
+
 ## Summary
 
-Collage-Team today is one course's tool (AP 50) with every feature always on. This design turns each feature into a **module** that a **platform admin** switches on or off **per class**, and turns AP 50's way of teaching into a **template**, one of several starting points.
+Collage-Team today is one course's tool (AP 50) with every feature always on. This design:
+
+1. splits the product into **buckets**, which a **platform admin** switches on or off **per class**;
+2. makes the product's standard behaviour general, for any kind of class;
+3. moves everything specific to AP 50 into **class rules**: kept in their own place in the code, and switched on per class from the admin page. AP 50's classes switch them on; no other class sees them.
+
+There are **no templates**. A new class doesn't start from AP 50 or from any other class. The admin ticks the buckets the class needs, and the buckets work the standard way until a class rule says otherwise.
 
 What an admin does to set up a new class:
 
 1. Open `/admin`, click **New class**.
 2. Type the class name, the term and the instructor's email.
-3. Pick a template ("Team-based learning", "Studio with AI", "Studio, no AI", …). The modules it switches on are ticked; untick or tick any.
+3. Tick the buckets the class needs. Ticking one also ticks what it needs (Project grading ticks Teams).
 4. Click **Create**. The instructor signs in to a class that is ready, with a join code for students.
+5. Only if the class needs special behaviour: open the class's **Class rules** tab and switch on the rules it needs.
 
 Three rules hold throughout:
 
-- **Off never deletes.** Switching a module off changes one row. Its data, files and settings stay where they are, and switching it back on shows everything as it was.
-- **No module can delete another module's data.** Today re-forming teams silently deletes project grades, check-in marks, live-question votes and team files. That is fixed first, before any switch exists.
-- **AP 50 keeps working unchanged** at every step. Its courses start with every current module on.
+- **Off never deletes.** Switching a bucket off changes one row. Its data, files and settings stay where they are, and switching it back on shows everything as it was.
+- **No bucket can delete another bucket's data.** Today re-forming teams silently deletes project grades, check-in marks, live-question votes and team files. That is fixed first, before any switch exists.
+- **AP 50 keeps working unchanged** at every step: its classes start with every current bucket and every AP 50 rule on.
 
 ## 1. Words used here
 
 | Word | Meaning |
 |---|---|
-| **Module** | One bucket of functionality: its screens, the activity types it adds, the tables it owns, its settings. |
-| **Core** | What every class has and can't switch off: the class itself, the roster and join codes, TFs, weeks, the activity list, the gradebook and export. |
-| **On / off** | The switch an admin sets for one module in one class. |
-| **Active** | On, and every module it needs is active too. Screens show only active modules. |
-| **Template** | A named starting set of modules and settings for a kind of class. It is copied into the class when the class is created; changing a template later doesn't change existing classes. |
-| **Platform admin** | A new role. Creates classes for instructors and switches modules. Can't read student work. |
+| **Bucket** | One piece of functionality: its screens, the activity types it adds, the tables it owns. Defined in [buckets.md](buckets.md). |
+| **The basics** | What every class has and can't switch off: the class itself, the roster and join code, TFs, weeks, the activity list, the gradebook and export. |
+| **On / off** | The switch an admin sets for one bucket in one class. |
+| **Active** | On, and every bucket it needs is active too. Screens show only active buckets. |
+| **Standard behaviour** | How a bucket works in any class with no class rules on. General, not AP 50's. |
+| **Class rule** | A named change to how a bucket works, written once in code and switched on per class. Every rule is off unless switched on. AP 50's rules are the first set. |
+| **Platform admin** | A new role. Creates classes, switches buckets and class rules. Can't read student work. |
 
-## 2. The modules
+## 2. Buckets
 
-Each fellow's bucket maps onto one module. "Exists", "Partial" and "Missing" describe the code today.
+The full definitions, with what exists and what to build, are in [buckets.md](buckets.md). In short:
 
-| Module | Fellows' bucket | Status | Needs | Adds |
-|---|---|---|---|---|
-| `assignments` | Post assignments (Kelly) | Exists | core | Hand-in activity kinds, rubrics, grading, TF review, PDF/typed/audio hand-in |
-| `teams` | Form teams (Kelly) | Exists | core | Teams screen, team sets, team import, AI team forming, the student team chip |
-| `checkin_sheet` | Live discussion grading (Kelly) | Exists, fixed shape | `teams`, `assignments` | Check-in screen; per-team marks during class |
-| `live_questions` | Student live practice (Kelly) | Exists | core (team mode needs `teams`) | `live` activity type: answer alone, team vote, results, practice |
-| `projects` | Live project grading, project grading (Kelly, Mark, Youngjin) | Exists | `teams` | Projects screens, multi-grader sheets, leaderboard |
-| `team_eval` | (not requested; exists) | Exists | `teams` | `teameval` activity type: students rate teammates |
-| `team_files` | (not requested; exists) | Exists | `teams` | Student "Team files" drive |
-| `progress` | Student progress tracking (Kelly; Youngjin for AI use) | Partial | core | One page per student, built from whichever modules are active |
-| `workspace` | On-platform work, with AI (Youngjin) and without (Mark) | Missing | core | A work surface that keeps the student's thinking: notes, a sticky-note board, every revision. Setting: AI off or on. |
-| `assistant` | (not requested; exists) | Exists | core | The instructor's AI helper (team forming, question import, team-eval drafting) |
-
-Not a module yet:
-
-- **Formative assessment (Mark).** The code has no such idea, and the request doesn't say what it should do. Likely it becomes an option shared by several modules ("doesn't count toward the grade; feedback only") rather than its own screen. Needs Mark's definition first; see Decisions.
-
-### Why `workspace` is one module with an AI setting
-
-Mark's and Youngjin's requests share the hard part: a place to work on the platform that keeps how the student got there (each draft, each note, each moved sticky note). AI is a panel inside that surface, and recording AI use is more of the same history. So one module, with a class-wide setting `ai: "off" | "on"` that an assignment can override. Youngjin's "progress tracking (mainly AI use)" is then a section of `progress` that appears when `workspace` has AI on.
-
-### Templates for the three fellows
-
-| Template | Modules on | Notable settings |
+| Bucket | Status | Needs |
 |---|---|---|
-| **Team-based learning** (AP 50, Kelly) | assignments, teams, checkin_sheet, live_questions, projects, team_eval, team_files, progress, assistant | AP 50 activity kinds, combo rubric, "a week is worth 30", hand-in closes at the deadline, Kelly's Canvas columns |
-| **Studio with AI** (Youngjin) | assignments, workspace, progress, teams, projects | `workspace.ai = on`, AI-use section in progress |
-| **Studio, no AI** (Mark) | assignments, workspace, teams, projects, live_questions | `workspace.ai = off`; live questions as quick checks |
+| Assignments | Built | – |
+| Teams | Built | – |
+| Live discussion grading | Built | Teams, Assignments |
+| Live questions | Built | – (team mode needs Teams) |
+| Project grading | Built | Teams |
+| Peer evaluation | Built | Teams |
+| Team files | Built | Teams |
+| Instructor AI helper | Built | – |
+| Student progress | Partly built | – |
+| On-platform work | To build | – |
+| AI for students | To build | On-platform work |
+| Formative checks | To define | – |
 
-The two studio templates include `teams` only because `projects` needs it: projects are graded team by team today. If Mark's or Youngjin's projects are individual, that's a gap, and `teams` could drop out of these templates once individual projects exist; see Decisions.
+**AI for students is its own bucket**, not a setting of On-platform work, because an admin should be able to see and flip it on its own: Mark's class has On-platform work without it, Youngjin's has both. Recording AI use is part of the AI bucket, and shows up in Student progress when both are on.
 
 ## 3. What on and off mean
 
-A module is **active** when it is on and everything in its "Needs" column is active. Switching `teams` off makes `projects` inactive too; switching `teams` back on brings `projects` back. Nothing is forbidden and nothing cascades: the state is computed, not enforced by deleting or blocking.
+A bucket is **active** when it is on and everything it needs is active. Switching Teams off makes Project grading inactive too; switching Teams back on brings Project grading back. Nothing is forbidden and nothing cascades: the state is worked out, never enforced by deleting or blocking.
 
 | | Active | Not active |
 |---|---|---|
 | Faculty tabs and screens | Shown | Hidden. A pasted link lands on Activities with a short note. |
 | Student tabs and screens | Shown | Hidden |
 | "Add activity" offers its types | Yes | No |
-| Its existing activities | Normal | Staff see them greyed, marked "module off", read-only. Students don't see them. |
+| Its existing activities | Normal | Staff see them greyed, marked "bucket off", read-only. Students don't see them. |
 | Grades already earned | Count | **Decision 1.** Recommended: keep them in the gradebook, the export and the student's grade list, read-only. |
 | Student writes in the database | Allowed | Refused (from phase 4) |
 | Staff reads in the database | Allowed | Allowed, so exports and the read-only view work |
@@ -87,7 +87,7 @@ Switching back on flips the row. There is nothing to restore because nothing was
 
 ### The problem
 
-Fourteen tables reference `teams(id) ON DELETE CASCADE` (`0001`, `0016`, `0017`, `0035`, `0040`, `0045`, `0047`, `0049`, `0051`, `0059`). Re-forming teams calls `deleteTeamsOfSet` (`src/checkins/data.ts:608`, used by `autoFormTeams` at `:693`), which deletes the team rows. That deletes, through the cascade:
+Fourteen tables reference `teams(id) ON DELETE CASCADE` (`0001`, `0016`, `0017`, `0035`, `0040`, `0045`, `0047`, `0049`, `0051`, `0059`). Re-forming teams calls `deleteTeamsOfSet` (`src/checkins/data.ts:608`, used by `autoFormTeams` at `:693`), which deletes the team rows. Through the cascade that deletes:
 
 - gradebook rows for teams (`check_in_results`);
 - check-in marks, absences and graders;
@@ -96,59 +96,83 @@ Fourteen tables reference `teams(id) ON DELETE CASCADE` (`0001`, `0016`, `0017`,
 - live-question votes, locks, attempts, leader votes and team setup;
 - project grades and their scores.
 
-The warning before re-forming counts only gradebook rows, project grades and check-in marks (`data.ts:635-690`). Once modules can be hidden, an instructor could wipe a hidden module's data without ever seeing it.
+The warning before re-forming counts only gradebook rows, project grades and check-in marks (`data.ts:635-690`). Once buckets can be hidden, an instructor could wipe a hidden bucket's data without ever seeing it.
 
 ### The fix
 
 1. **Re-forming makes a new team set instead of deleting teams.** `team_sets` and `courses.current_team_set_id` already exist. "Form new teams" creates a set, fills it and makes it current. The old teams stay, so everything that points at them stays. `activity_rosters` already records who was on which team for past activities. A set with nothing attached can still be deleted.
-2. **The database refuses cross-module deletes.** Change every foreign key from another module's table (or the gradebook) to `teams` from `ON DELETE CASCADE` to `ON DELETE RESTRICT`. `team_members` keeps its cascade: membership belongs to Teams. Deleting a single team that has data becomes "archive team" (`teams.archived_at`).
-3. **Make it a rule a test enforces.** A module may cascade-delete only its own tables. An SQL test in `supabase/tests/` lists foreign keys between tables of different modules and fails on any `CASCADE`.
-4. **Untangle Live questions from the check-in sheet.** Live questions borrows the check-in sheet's absence table for roll call (`0051`) and its permission (`can_run_checkins_course`). Make absences core ("attendance", written by either module) and give Live questions its own TF permission, so each can be off without breaking the other.
-5. **Remove the one rule tied to a person.** `can_write_rubric` grants rubric edits to one TF by a hard-coded email (`0036`, `0037`). Replace it with a per-class switch, `tf_can_write_rubric`, next to the existing `tf_can_*` switches.
+2. **The database refuses cross-bucket deletes.** Every foreign key from another bucket's table (or the gradebook) to `teams` changes from `ON DELETE CASCADE` to `ON DELETE RESTRICT`. `team_members` keeps its cascade: membership belongs to Teams. Deleting a single team that has data becomes "archive team" (`teams.archived_at`).
+3. **A test enforces the rule.** A bucket may cascade-delete only its own tables. An SQL test lists foreign keys between tables of different buckets and fails on any `CASCADE`. The table-to-bucket map is the "Its data" lines in [buckets.md](buckets.md).
+4. **Live questions stops borrowing from Live discussion grading.** It uses that bucket's absence table for roll call (`0051`) and its permission (`can_run_checkins_course`). Absences become part of the basics ("attendance"), and Live questions gets its own TF permission.
+5. **The one rule tied to a person goes.** `can_write_rubric` grants rubric edits to one TF by a hard-coded email (`0036`, `0037`). It becomes a per-class TF permission, next to the existing `tf_can_*` switches.
 
 Deleting a whole class stays a full delete, admin only, after an export.
 
-## 5. Database
+## 5. Class rules
 
-New migration, following the existing conventions (safe to re-run, header saying why, prerequisite check, `security definer` helpers with `search_path = public`).
+### Where they live
+
+- **Code:** one folder per rule set, apart from the general product: `src/classRules/ap50/`. Each rule is a small module that names the bucket it changes and supplies the changed behaviour (the kinds it adds, a rubric to seed, a grade calculation, an export layout). General code asks "is rule X on for this class?" at the few places a rule plugs in, and never mentions AP 50.
+- **Database:** `course_rules(course_id, rule_id, enabled, updated_by, updated_at)`. A missing row is off. Where a rule must hold in the database (for example "hand-ins close at the deadline", enforced by a trigger today), the trigger reads `course_rule_on(course_id, 'ap50.handins_close')`.
+- **Registry:** `src/classRules/registry.ts` lists every rule: id, name, plain description, which bucket it changes, and what the standard behaviour is when it's off. The admin page is drawn from it.
+
+### What AP 50's rules are
+
+Listed, with where each lives in the code today and what the standard behaviour should be instead, in [ap50-rules.md](ap50-rules.md).
+
+### New rules
+
+The admin page has a "Need a rule that isn't here?" box. A request is a note to the developers, not a setting: a rule has to be built once, and after that any class can switch it on. Free text can't change how the app behaves by itself.
+
+## 6. Database
+
+New migration, following the existing conventions (safe to re-run, a header saying why, a prerequisite check, `security definer` helpers with `search_path = public`).
 
 ```sql
--- The module ids and what each needs. Seeded here; the TypeScript registry
--- must match it (a test checks).
-create table if not exists modules (
+-- Bucket ids and what each needs. The TypeScript registry must match (a test checks).
+create table if not exists buckets (
   id       text primary key,
   requires text[] not null default '{}'
 );
 
-create table if not exists course_modules (
+create table if not exists course_buckets (
   course_id  uuid not null references courses(id) on delete cascade,
-  module_id  text not null references modules(id),
+  bucket_id  text not null references buckets(id),
   enabled    boolean not null default true,
-  settings   jsonb   not null default '{}',
   updated_at timestamptz not null default now(),
   updated_by uuid references auth.users(id),
-  primary key (course_id, module_id)
+  primary key (course_id, bucket_id)
+);
+
+create table if not exists course_rules (
+  course_id  uuid not null references courses(id) on delete cascade,
+  rule_id    text not null,
+  enabled    boolean not null default true,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id),
+  primary key (course_id, rule_id)
 );
 
 -- Who switched what, when. Answers "why did Projects disappear?"
-create table if not exists module_changes (
+create table if not exists class_changes (
   id         bigserial primary key,
   course_id  uuid not null references courses(id) on delete cascade,
-  module_id  text not null,
+  kind       text not null check (kind in ('bucket', 'rule')),
+  item_id    text not null,
   enabled    boolean not null,
-  settings   jsonb,
   changed_by uuid references auth.users(id),
   changed_at timestamptz not null default now()
 );
 
 -- Active = on, and everything it needs is active. Missing row = off.
-create or replace function module_on(cid uuid, mid text) returns boolean ...
+create or replace function bucket_on(cid uuid, bid text) returns boolean ...
+create or replace function course_rule_on(cid uuid, rid text) returns boolean ...
 ```
 
-- **Backfill:** every existing course gets a row for every module that exists today, `enabled = true`. AP 50 sees no change.
-- **New modules default to off** for existing classes (missing row = off), so adding a module never changes a running class.
-- **Who may write `course_modules`:** platform admins (and course owners, if Decision 2 says so), through an RPC `set_course_module(course, module, enabled, settings)` that also writes `module_changes`.
-- **Who may read it:** course staff and enrolled students (the apps need it to draw their tabs).
+- **Backfill:** every existing course gets every bucket that exists today, on, and every AP 50 rule, on. AP 50 sees no change.
+- **Defaults afterwards:** a missing row is off, so adding a new bucket or rule never changes a running class.
+- **Writes** go through `set_course_bucket` and `set_course_rule` RPCs, which also write `class_changes`.
+- **Reads:** course staff and enrolled students can read their class's rows; the apps need them to draw their tabs.
 
 ### Platform admins
 
@@ -159,148 +183,121 @@ create table if not exists platform_admins (
 create or replace function is_platform_admin() returns boolean ...
 ```
 
-Admins **do not** get a blanket bypass of the course rules. Student work is student records. The dashboard reads class metadata only, through `security definer` functions that return names, terms, the instructor's email, counts and module states, never submissions or grades.
+Admins **don't** get a blanket bypass of the course rules. Student work is student records. The admin page reads class metadata only (names, terms, the instructor's email, counts, bucket and rule states) through `security definer` functions, never submissions or grades.
 
 ### Creating a class for someone else
 
-`admin_create_course(name, term, code, instructor_email, modules jsonb)`:
+`admin_create_course(name, term, code, instructor_email, buckets text[])`:
 
 - If the instructor has an account, they become `owner_id`.
-- If not, the class is created with `pending_owner_email` and claimed when that person signs up or signs in. This follows the existing TF-invitation-by-email pattern (`course_tfs`, `0007`).
-- Writes the `course_modules` rows from the template in the same transaction, and creates the join codes (`course_invites`).
+- If not, the class is created with `pending_owner_email` and claimed when that person signs up or signs in, following the existing TF-invitation-by-email pattern (`course_tfs`, `0007`).
+- Writes the `course_buckets` rows and the join codes (`course_invites`) in the same transaction.
 
-## 6. Code
+## 7. Code
 
-### One registry
+### Two registries
 
 ```
-src/modules/
-  types.ts       ModuleId, ModuleDef, per-module settings types
-  registry.ts    MODULES: the only list of modules
-  templates.ts   TEMPLATES: the starting points an admin picks from
-  active.ts      isActive(), useModules(courseId)
-  <module>/module.ts
+src/buckets/
+  types.ts       BucketId, BucketDef
+  registry.ts    BUCKETS: the only list of buckets
+  active.ts      isActive(), useBuckets(courseId)
+src/classRules/
+  types.ts       RuleId, RuleDef
+  registry.ts    RULES: the only list of class rules
+  active.ts      ruleOn(), useRules(courseId)
+  ap50/          one file per AP 50 rule
 ```
 
 ```ts
-type ModuleId =
-  | "assignments" | "teams" | "checkin_sheet" | "live_questions" | "projects"
-  | "team_eval" | "team_files" | "progress" | "workspace" | "assistant";
+type BucketId =
+  | "assignments" | "teams" | "live_discussion" | "live_questions" | "projects"
+  | "peer_eval" | "team_files" | "instructor_ai" | "progress" | "workspace"
+  | "student_ai" | "formative";
 
-interface ModuleDef<S> {
-  id: ModuleId;
-  label: string;                 // shown on the admin dashboard
+interface BucketDef {
+  id: BucketId;
+  label: string;                 // admin page
   blurb: string;                 // one line under the label
-  requires: ModuleId[];
+  requires: BucketId[];
   activityTypes: ActivityType[]; // offered by "Add activity" when active
   facultyTabs: FacultyTab[];     // { screen, label, icon }
   studentTabs: StudentTab[];
-  defaults: S;                   // settings when switched on the first time
+  tables: string[];              // the data it owns; drives the cascade test
 }
 
-interface ModuleSettings {
-  checkin_sheet: { scaleLabels: [string, string] };
-  workspace: { ai: "off" | "on" };
-  assignments: AssignmentSettings; // section 7
-  // ...one entry per module that has settings
+interface RuleDef {
+  id: RuleId;                    // e.g. "ap50.week_worth_30"
+  set: "ap50";                   // which rule set it belongs to
+  bucket: BucketId;              // the bucket it changes
+  label: string;
+  description: string;           // what it does when on
+  standard: string;              // what happens when it's off
 }
 ```
 
-Templates live in code too: typed, reviewed in pull requests, and applied once (copied) when a class is created.
-
 ### Where the switches go
 
-Each place below already exists; the change is to read the registry instead of a hard-coded list.
+Each place below exists today; the change is to read the registry instead of a fixed list.
 
 | Today | Change |
 |---|---|
-| Faculty tabs, a literal list with capability filters (`src/faculty/FacultyApp.tsx:1207-1233`) | Build from `facultyTabs` of active modules, then apply the existing capability filters |
-| Faculty screen switch (`FacultyApp.tsx:884`) and its "not allowed here" redirect (`:770`) | Look up the screen's module; inactive redirects the same way |
+| Faculty tabs, a fixed list with permission filters (`src/faculty/FacultyApp.tsx:1207-1233`) | Built from `facultyTabs` of active buckets, then the existing permission filters |
+| Faculty screen switch (`FacultyApp.tsx:884`) and its "not allowed here" redirect (`:770`) | Look up the screen's bucket; inactive redirects the same way |
 | Faculty activity-type screens (`FacultyApp.tsx:937`, `:954`) | Same check by type |
-| Student tabs, three fixed buttons (`src/student/StudentApp.tsx:934-975`) | Build from `studentTabs` of active modules |
+| Student tabs, three fixed buttons (`src/student/StudentApp.tsx:934-975`) | Built from `studentTabs` of active buckets |
 | Student activity-type screens (`StudentApp.tsx:1154`, `:1171`) | Same check by type |
-| "Add activity" menu (`src/faculty/live/AddActivityMenu.tsx`) | Offer `activityTypes` of active modules |
-| Kind dropdown (`src/faculty/ActivityDetail.tsx:1558`) | Offer the class's assignment kinds (section 7) |
-| Faculty data load (`FacultyApp.tsx:564`) and the student's enrolment load | One more query: the class's `course_modules` |
+| "Add activity" menu (`src/faculty/live/AddActivityMenu.tsx`) | Offers `activityTypes` of active buckets |
+| Kind dropdown (`src/faculty/ActivityDetail.tsx:1558`) | The standard "Assignment" kind, plus AP 50's kinds when that rule is on |
+| Faculty data load (`FacultyApp.tsx:564`) and the student's enrolment load | One more query: the class's buckets and rules |
 
-Capabilities and modules stay separate questions, and a screen needs both: `capabilitiesFor` (`FacultyApp.tsx:113`) answers "may this person do it?"; modules answer "does this class have it?".
-
-## 7. AP 50 becomes a template
-
-Everything below is hard-coded today and becomes a setting, with AP 50's current behaviour as the value the Team-based learning template sets.
-
-| Hard-coded today | Becomes |
-|---|---|
-| Every new faculty account gets two "Applied Physics 50" courses (`COURSE_NAME`, `SESSION_CODES`, `ensureSessions`; `src/checkins/data.ts:259-306`) | Removed. Admins create classes. An instructor with no class sees "Your class is being set up", or a template picker (Decision 3). |
-| Activity kinds `challenge`, `combo`, `skills`, `amplify` (`src/checkins/types.ts:60`; database rule in `0058`) | Kept as built-in kinds for the AP 50 template. Add one generic kind, `assignment`, whose individual/team/both scope is chosen per activity. Each template picks which kinds "Add activity" offers. |
-| The combo rubric filled in automatically (`src/faculty/comboRubric.ts`) | `assignments.autoRubric: "ap50_combo" \| null` |
-| "A week is worth 30" (`src/faculty/model.ts:260-354`) | `assignments.grading: "ap50_week" \| "points"` |
-| Kelly's Canvas columns (`src/faculty/exportTerm.ts:155-253`) | `export.canvasLayout: "ap50_weekly" \| "per_activity"` |
-| Hand-in closes at the deadline for everyone (`0044`) | `assignments.lateWork: "closed" \| "allowed"`, read by the existing trigger |
-| Check-in sheet: 2 slots, "accuracy" and "discussion" (`src/checkins/tutorial.ts:69-83`, `0016`) | Labels become settings; the two score columns stay as they are in the first version |
-| "Physics" in the default project categories (`src/projects/defaults.ts`) | Per-template project defaults |
-| "Week" as the only unit | Kept as the structure; the label becomes a setting ("Week", "Unit", "Session") |
+Permissions and buckets stay separate questions, and a screen needs both: `capabilitiesFor` (`FacultyApp.tsx:113`) answers "may this person do it?"; buckets answer "does this class have it?".
 
 ### Students and instructors in several classes
 
 - **Students** get a class switcher. Today the student app shows only the oldest class joined (`src/checkins/studentData.ts:104`), although "Join another class" exists.
 - **Which app opens** is decided per class, not per account. Today one account gets one app (`app/ck/page.tsx:83-128`), so an instructor enrolled as a student somewhere is sent to the student app. The switcher lists every class with the person's role in it; picking one opens the right app.
+- **New instructors no longer get two AP 50 courses** (`ensureSessions`, `src/checkins/data.ts:259-306`). An instructor with no class sees "Your class is being set up" (or a way to create one; Decision 3).
 
-## 8. Admin dashboard
+## 8. Admin page
 
-A new page, `app/admin/page.tsx`, separate from `/ck`, open only to platform admins.
+A new page, `app/admin/page.tsx`, separate from `/ck`, open only to platform admins. Mockups in `docs/mockups/admin/`.
 
-**Classes.** Every class: name, term, instructor, student count, the modules on (as chips), created date. Search by name or instructor.
-
-**New class.** One screen: name, term, instructor email, template. Picking a template ticks its modules below; the admin can change any. Create.
-
-**A class's modules.**
-
-```
-Applied Physics 50 · Fall 2026 · Kelly Miller
-
-  [on ] Assignments        Hand-in work, rubrics, grading, TF review
-  [on ] Teams              Form and import teams
-  [on ] Check-in sheet     Mark each team's discussion in class
-  [off] Projects           Off since 3 Mar · 4 projects, 61 grades kept
-  [on ] Team files         Needs Teams
-  [ - ] Workspace          Not built yet
-```
-
-Each row opens that module's settings. Switching off asks for confirmation and says what will be hidden and that nothing is deleted.
-
-**Platform.** The list of admins; AI on or off for the platform; the AI allow-list, moved from the `ASSISTANT_ALLOWED_EMAILS` environment variable into the database so it can change without a redeploy.
+- **Classes:** every class, its instructor, student count, the buckets on, the class rules on. Search by name or instructor.
+- **New class:** name, term, instructor's email, course code (optional), then the buckets, grouped. Buckets that aren't built yet are shown but can't be ticked.
+- **A class:** tabs for **Buckets** (switches, what each holds, what it needs), **Class rules** (switches grouped by rule set), **People**, and a **Change log**. Switching a bucket off asks for confirmation and says what's kept.
+- **Buckets:** the catalogue: every bucket, what it's for, built or not, who asked for it.
+- **Class rules:** every rule set and rule, and the classes using each.
+- **Platform:** admins; AI on or off for the platform; the AI allow-list, moved from the `ASSISTANT_ALLOWED_EMAILS` environment variable into the database so it can change without a redeploy.
 
 After an admin creates a class, the instructor's only setup is sharing the join code, plus forming teams if the class uses them.
 
 ## 9. Order of work
 
-Each phase ships on its own and leaves AP 50 working.
+Each phase ships on its own and leaves AP 50 working. [verification.md](verification.md) says how each is proved.
 
-| Phase | What | Visible change | Proof it works |
-|---|---|---|---|
-| 0. Data safety | Re-forming makes a new team set; cross-module `RESTRICT`; foreign-key test; attendance as core; Live's own permission; rubric email rule replaced | None, except that re-forming keeps old teams | SQL tests: deleting a team with project grades fails; re-forming leaves every row count unchanged |
-| 1. Module switches | `modules`, `course_modules`, `module_changes`, backfill; registry; every switch point in section 6 | None for AP 50 | For each module, in the local database: switch off, check tabs hide and row counts are unchanged; switch on, check everything is back |
-| 2. Admin and many classes | `platform_admins`, `/admin`, create class from template, pending-owner claim; remove AP 50 auto-setup; student class switcher; per-class app choice | The dashboard; new instructors get no AP 50 courses | Create a class for a new email, sign up as that person, land in a ready class |
-| 3. AP 50 as a template | The settings in section 7; the generic `assignment` kind | AP 50 unchanged; other templates usable | AP 50's grades CSV and Canvas export are byte-identical before and after |
-| 4. Database enforcement | `module_on()` in student write rules and RPCs of each module | None in the app | SQL tests: a student write to a switched-off module is refused; staff reads still work |
-| 5. New buckets | `progress` page; `workspace` without AI (history, sticky-note board); `workspace` AI plus AI-use log; formative assessment once defined; individual projects if needed | New features | Per feature |
+| Phase | What | Visible change |
+|---|---|---|
+| 0. Data safety | Re-forming makes a new team set; cross-bucket `RESTRICT`; the cascade test; attendance in the basics; Live questions' own permission; the rubric email rule replaced | None, except that re-forming keeps old teams |
+| 1. Bucket switches | `buckets`, `course_buckets`, `class_changes`, backfill; the bucket registry; every switch point in section 7 | None for AP 50 |
+| 2. Class rules | `course_rules`, backfill; `src/classRules/ap50/`; each AP 50 rule moved out of general code, with the standard behaviour beside it | None for AP 50; other classes get standard behaviour |
+| 3. Admin and many classes | `platform_admins`, `/admin`, create class, pending-owner claim; stop creating AP 50 courses for new instructors; student class switcher; per-class app choice | The admin page; new instructors get no AP 50 courses |
+| 4. Database enforcement | `bucket_on()` in student write rules and RPCs of each bucket | None in the app |
+| 5. New buckets | Student progress page; On-platform work; AI for students; Formative checks once defined; individual projects if needed | New features |
 
 Phase 0 comes first because without it "off" isn't lossless.
 
 ## 10. Decisions needed
 
-1. **Grades from a module that's off.** Recommended: they stay in the gradebook, the export and the student's grade list, read-only. The alternative hides them, which changes students' totals when a module is switched off mid-term.
-2. **Who switches modules.** Recommended for the first version: platform admins only. Instructors could get the switch later, perhaps limited to modules the admin allowed.
-3. **Instructors creating their own class.** Should an instructor without an admin-made class be able to create one from a template, or only wait for an admin?
+1. **Grades from a bucket that's off.** Recommended: they stay in the gradebook, the export and the student's grade list, read-only. The alternative hides them, which changes students' totals when a bucket is switched off mid-term.
+2. **Who switches buckets and class rules.** Recommended for the first version: platform admins only.
+3. **Instructors creating their own class.** Should an instructor without an admin-made class be able to create one, or only wait for an admin?
 4. **Individual projects.** Projects are graded per team today. Do Mark's or Youngjin's classes grade projects per student?
-5. **Formative assessment.** What should it do that live questions and completion-only assignments don't?
-6. **Workspace.** One module with an AI setting (recommended), or two modules?
-7. **Schools or departments.** Not in this design: one level of admins over all classes. Needed later if each school runs its own classes.
-8. **Templates copied or linked.** Recommended: copied at creation, so changing a template never changes a running class.
+5. **Formative checks.** What should it do that live questions and completion-only assignments don't?
+6. **Schools or departments.** Not in this design: one level of admins over all classes. Needed later if each school runs its own classes.
 
 ## 11. Things to keep in mind
 
 - Production migrations are pasted by hand and not recorded. Every new migration must be safe to re-run and gets a check in `supabase/check_migrations.sql`.
-- The README and most of `docs/team-module/` describe an earlier prototype. Update the README when phase 1 lands, so the module registry is the documented way in.
+- The README and most of `docs/team-module/` describe an earlier prototype. Update the README when phase 1 lands, so the registries are the documented way in.
 - AP 50 runs on the live database throughout. Each phase's proof includes "AP 50 unchanged".
