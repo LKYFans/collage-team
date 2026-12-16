@@ -19,7 +19,7 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 - **No permission tests for the core tables.** 128 of the 172 row-level security policies are in migrations before 0047 and have no test. That covers courses, students, results, submissions, recordings, team files and the check-in sheet.
 - **No test of isolation between courses** outside projects and peer evaluation.
 - **Nothing tests a person who is in more than one class.**
-- **Some tests treat AP 50's rules as everyone's rules.** "A week is worth 30", Kelly's Canvas columns and the check-in average.
+- **Some tests treat AP 50's rules as everyone's rules.** "A week is worth 30" and the check-in sheet's two scores and daily average.
 
 ## The properties
 
@@ -91,9 +91,9 @@ Layers: unit (the routing and class loading as pure functions), SQL (policies) a
 
 - With AP 50's rules on, AP 50 behaves exactly as today:
   - a week totals 30;
-  - Kelly's Canvas columns;
+  - earlier weeks show Late;
   - the check-in day is the average of the marked scores out of 5;
-  - hand-ins close at the deadline;
+  - hand-ins close at the deadline (a common rule AP 50 has on);
   - and the rest in [ap50-rules.md](ap50-rules.md).
 - With them off, the standard behaviour applies, and nothing of AP 50 shows: no AP 50 activity kinds, no combo roll-up, no fixed 30, and no AP 50 courses created for a new instructor.
 - **AP 50 unchanged:** on a copy of AP 50's data, the grades CSV and Canvas CSV before the rework and after it are identical.
@@ -127,7 +127,7 @@ Layer: browser.
   - `0047_live_questions.sql:407-409`;
   - activity deletes in 0049 and 0058.
 - **AP 50 tests become class-rule tests**, run with the rule on and off:
-  - `canvasCsv` ("the five columns Kelly listed", "Total (30)");
+  - the "Total (30)" case in `canvasCsv` (the per-activity columns stay a standard test, since that export stays standard);
   - `comboTotal`;
   - `checkInCsv`;
   - the AP 50 course setup (`ensureSessions`), which has no test today.

@@ -95,7 +95,7 @@ Every class has these, whatever buckets are on:
 - students see their marks with the activity.
 
 **To build:**
-- each class names its own scores. Today there are always two presenter slots scored 1–5 for "accuracy" and "discussion", which becomes an AP 50 class rule;
+- each class names its own scores. Today there are always two check-ins per team, each presenter scored 1–5 on "Preparation and understanding" and "Engagement and reflection". That becomes an AP 50 class rule;
 - a separate TF permission from Live questions (they share one today);
 - instructors play back team recordings (no screen does today).
 

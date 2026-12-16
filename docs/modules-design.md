@@ -112,13 +112,15 @@ Deleting a whole class stays a full delete, admin only, after an export.
 
 ### Where they live
 
-- **Code:** one folder per rule set, apart from the general product: `src/classRules/ap50/`. Each rule is a small module that names the bucket it changes and supplies the changed behaviour (the kinds it adds, a rubric to seed, a grade calculation, an export layout). General code asks "is rule X on for this class?" at the few places a rule plugs in, and never mentions AP 50.
-- **Database:** `course_rules(course_id, rule_id, enabled, updated_by, updated_at)`. A missing row is off. Where a rule must hold in the database (for example "hand-ins close at the deadline", enforced by a trigger today), the trigger reads `course_rule_on(course_id, 'ap50.handins_close')`.
+- **Code:** one folder per rule set, apart from the general product: `src/classRules/ap50/` for AP 50's own rules, `src/classRules/common/` for rules any class may want. Each rule is a small module that names the bucket it changes and supplies the changed behaviour (the kinds it adds, a rubric to seed, a grade calculation, when work counts as late). General code asks "is rule X on for this class?" at the few places a rule plugs in, and never mentions AP 50.
+- **Database:** `course_rules(course_id, rule_id, enabled, updated_by, updated_at)`. A missing row is off. Where a rule must hold in the database (for example "hand-ins close at the deadline", enforced by a trigger today), the trigger reads `course_rule_on(course_id, 'common.handins_close')`.
 - **Registry:** `src/classRules/registry.ts` lists every rule: id, name, plain description, which bucket it changes, and what the standard behaviour is when it's off. The admin page is drawn from it.
 
 ### What AP 50's rules are
 
-Listed, with where each lives in the code today and what the standard behaviour should be instead, in [ap50-rules.md](ap50-rules.md).
+Seven AP 50 rules: AP 50 activity kinds; Amplify is answered on Amplify; Combo rubric filled in automatically; A Combo is one PDF; A week is worth 30; Earlier weeks turn Late; AP 50's check-in sheet. One common rule, on for AP 50: Hand-ins close at the deadline. The hard-coded rubric editor becomes a TF permission, not a rule. Several things that started in AP 50 stay standard for every class, such as the per-activity grade export.
+
+Each one, with where it lives in the code today and the standard behaviour when it's off, is in [ap50-rules.md](ap50-rules.md).
 
 ### New rules
 
@@ -207,6 +209,7 @@ src/classRules/
   registry.ts    RULES: the only list of class rules
   active.ts      ruleOn(), useRules(courseId)
   ap50/          one file per AP 50 rule
+  common/        rules any class can switch on
 ```
 
 ```ts
