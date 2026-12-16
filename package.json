@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:sql": "scripts/test-sql.sh",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

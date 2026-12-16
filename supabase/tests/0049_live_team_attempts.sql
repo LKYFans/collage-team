@@ -3,6 +3,10 @@
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0049_live_team_attempts.sql
 --
+-- `npm run test:sql` runs it after every migration, so where a later migration
+-- changed a promise (0050: typed answers no longer stop at three tries) the
+-- check follows the later one and says so.
+--
 -- LOCAL DATABASE ONLY, after every migration through 0049. Like the 0047
 -- checks, everything runs in one transaction that is rolled back, and each
 -- check runs as the `authenticated` role with that person's JWT claims.
@@ -199,6 +203,10 @@ begin
   $q$, q2, q2, q2, q2), 'two wrong numbers');
   perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2, 0, 'two wrong tries: still going');
   perform pg_temp.ok(A1, format('select cast_vote(%s, ''0.2''); select lock_team_answer(%s)', q2, q2), 'a third wrong number');
+  -- Since 0050 a typed answer never runs out of tries: the team moves on
+  -- instead, which locks it wrong as running out did here.
+  perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2, 0, 'three wrong tries: not locked since 0050');
+  perform pg_temp.ok(A1, format('select move_team_on(%s)', q2), 'the team moves on');
   perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2 || ' and correct = false', 1, 'out of tries: locked, wrong');
   perform pg_temp.refused(A1, format('select cast_vote(%s, ''0.3'')', q2), 'no fourth try', 'already locked');
 
