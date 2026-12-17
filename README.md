@@ -32,11 +32,13 @@ Supabase setup is in [`supabase/SETUP.md`](supabase/SETUP.md); `scripts/local-db
 
 ```
 app/ck/            the app: signs you in and opens the faculty or student app
+app/admin/         the admin page, for platform admins: classes, their buckets and rules
 app/api/           server routes for the AI helpers
 src/buckets/       THE BUCKET REGISTRY: which buckets exist, what each needs, its tabs,
                    activity kinds and tables; whether one is on in a class
 src/classRules/    THE CLASS RULES: AP 50's own way of working (ap50/) and rules any class
                    may want (common/); whether one is on in a class
+src/admin/         the admin page's screens and the calls behind them
 src/faculty/       the instructor and TF app
 src/student/       the student app
 src/checkins/      data access shared by both apps (courses, roster, activities, grades)
@@ -79,6 +81,21 @@ To add one:
 
 Rules are switched by platform admins with
 `select set_course_rule('<class id>', '<rule id>', true | false)`, logged in `class_changes`.
+
+## The admin page
+
+Classes are set up at `/admin` by platform admins: name, term, the instructor's email and the
+buckets the class needs. The instructor finds the class ready when they sign in with that email;
+nothing is created for a new account any more. Admins also switch a class's buckets and rules,
+add other admins, and decide who may use the AI helper. They see class details and counts, never
+students' names or work.
+
+The first admin is added by hand, once, in the SQL editor:
+
+```sql
+insert into platform_admins (user_id)
+select id from auth.users where email = '<your sign-in email>';
+```
 
 ## Production migrations
 

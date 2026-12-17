@@ -6,7 +6,7 @@ import { FacultyApp } from "@/faculty/FacultyApp";
 import { StudentApp, JoinPanel, JoinScreen } from "@/student/StudentApp";
 import { getEnrolment, getRole } from "@/checkins/studentData";
 import { myTFCourses } from "@/faculty/facultyData";
-import { listCourses } from "@/checkins/data";
+import { claimMyClasses, listCourses } from "@/checkins/data";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { UpdateBar } from "@/lib/UpdateBar";
 import type { Role } from "@/checkins/types";
@@ -60,6 +60,10 @@ function RoleRouter({
 }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const [ready, setReady] = useState(false);
+  // Whether this account also owns a class, and is also on a class's roster.
+  // An account that is both gets a link from each app to the other.
+  const [teaches, setTeaches] = useState(false);
+  const [enrolled, setEnrolled] = useState(false);
   // Redeeming a code changes the answer to every question below it — a TF code
   // in particular turns a student-app account into a TF one — so the whole
   // resolution runs again rather than the join screen guessing where to go.
@@ -80,12 +84,23 @@ function RoleRouter({
       // Each carries its own fallback so one refusal cannot sink the wave, and
       // the fallbacks are the same ones the sequential version used: a missing
       // profile means faculty, a failed lookup means "carry on".
-      const [role, tfCourses, enrolment, owned] = await Promise.all([
+      //
+      // The claim runs in the same wave: a class a platform admin made for this
+      // address (0069) becomes theirs. It almost always claims nothing, so the
+      // course list is read beside it and only read again when it did.
+      const [claimed, role, tfCourses, enrolment, ownedFirst] = await Promise.all([
+        claimMyClasses(),
         getRole().then((r) => r ?? "faculty").catch((): Role => "faculty"),
         myTFCourses().catch(() => []),
         getEnrolment().catch(() => null),
         listCourses().catch(() => null),
       ]);
+      const owned = claimed > 0 ? await listCourses().catch(() => null) : ownedFirst;
+      const ownsOne = Boolean(owned?.some((c) => c.owner_id === uid));
+      if (alive) {
+        setTeaches(ownsOne);
+        setEnrolled(Boolean(enrolment && enrolment.course.owner_id !== uid));
+      }
 
       // Being on an instructor's TF list is a fact the instructor asserted, not
       // a claim this account made, so honouring it grants nothing the owner did
@@ -97,7 +112,11 @@ function RoleRouter({
         return "tf" as Kind;
       }
 
-      if (role === "student") return "student" as Kind;
+      // A student account that owns a class and is on nobody's roster is
+      // teaching: an admin made the class for this address, or they pressed
+      // "I'm teaching" before. One that is on a roster too starts in the
+      // student app, which links to their class.
+      if (role === "student") return (ownsOne && !enrolment ? "faculty" : "student") as Kind;
 
       // Self-heal a wrong pick. "Faculty" is the default button, so a student
       // who signs up without noticing would otherwise be stranded in an empty
@@ -114,16 +133,14 @@ function RoleRouter({
       if (enrolment && enrolment.course.owner_id !== uid) return "student" as Kind;
 
       // Last stop: does this account have a course at all? One that says it
-      // teaches and owns nothing is either an instructor about to be handed
-      // AP50A/AP50B, or a student who picked the wrong side — and those two want
-      // opposite things. Ask at the only moment it is still free: ensureSessions
-      // runs inside FacultyApp, so a moment later they own courses and the
-      // question stops being askable.
+      // teaches and owns nothing is either an instructor whose class an admin
+      // hasn't made yet, or a student who picked the wrong side — and those two
+      // want opposite things, so ask.
       //
       // A null here means the select failed, not that they own nothing — go to
       // the faculty app rather than stranding an instructor on a question
       // because one read timed out.
-      if (owned && !owned.some((c) => c.owner_id === uid)) return "choose" as Kind;
+      if (owned && !ownsOne) return "choose" as Kind;
 
       return "faculty" as Kind;
     })()
@@ -171,6 +188,7 @@ function RoleRouter({
         onSignOut={onSignOut}
         onRerouted={() => setPass((p) => p + 1)}
         onTeachInstead={() => setKind("faculty")}
+        teaches={teaches}
       />
     );
   }
@@ -187,7 +205,13 @@ function RoleRouter({
   // The team BUILDER is not retired — TeamsScreen still embeds TeamsPillar
   // behind "Form teams", because the redesign has no replacement for it.
   return (
-    <FacultyApp account={account} uid={uid} onSignOut={onSignOut} mode={kind === "tf" ? "tf" : "owner"} />
+    <FacultyApp
+      account={account}
+      uid={uid}
+      onSignOut={onSignOut}
+      mode={kind === "tf" ? "tf" : "owner"}
+      onStudentView={enrolled ? () => setKind("student") : undefined}
+    />
   );
 }
 
@@ -213,7 +237,7 @@ function ChooseSide({
     <JoinScreen>
       <div className="sv-card" style={{ maxWidth: 620, marginBottom: 14 }}>
         <div className="sv-h1" style={{ fontSize: "var(--text-xl)" }}>
-          Before we set up a course
+          You don&rsquo;t have a class yet
         </div>
         <p
           style={{
@@ -224,10 +248,9 @@ function ChooseSide({
             maxWidth: "62ch",
           }}
         >
-          You signed up as someone teaching a course, and this account doesn&rsquo;t have one yet.
-          If you&rsquo;re taking the course, or you&rsquo;re a teaching fellow on it, enter your
-          instructor&rsquo;s code instead — that puts your work in her course rather than in a
-          second one carrying the same name.
+          You signed up as someone teaching a class, and this account doesn&rsquo;t have one yet.
+          If you&rsquo;re taking a class, or you&rsquo;re a teaching fellow on one, enter your
+          instructor&rsquo;s code — that puts you in their class.
         </p>
       </div>
 
@@ -237,11 +260,12 @@ function ChooseSide({
         footer={
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--neutral-200)" }}>
             <p className="sv-sub" style={{ marginBottom: 8 }}>
-              Running the course yourself? Then you don&rsquo;t need a code.
+              Teaching the class yourself? Then you don&rsquo;t need a code: your platform admin
+              sets your class up for you.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               <button className="sv-btn outline" type="button" onClick={onTeach}>
-                Set up my course
+                I&rsquo;m teaching
               </button>
               <button className="sv-btn link" type="button" onClick={() => void onSignOut()}>
                 Sign out

@@ -9,6 +9,7 @@
 
 import type { ExplainQuestion, LiveExplainRequest, LiveExplainResponse } from "../liveExplain";
 import { bearer, wait, type Verified } from "./handle";
+import { AI_OFF, aiVerdict } from "./allowList";
 import { describeQuestion, LIVE_EXPLAIN_PROMPT, parseExplainQuestion, parseExplanation, WRITE_EXPLANATION } from "./liveExplain";
 import { ModelError, type Model, type ModelResult } from "./model";
 import type { RateLimiter } from "./rateLimit";
@@ -88,7 +89,9 @@ async function gate(token: string, activityId: string, deps: LiveExplainDeps): P
   if (!who.ok) {
     return refuse(who.status, who.status === 403 ? "Only this course's instructor can write explanations." : who.error);
   }
-  if (!deps.allowed(who.email)) {
+  const verdict = aiVerdict(deps.allowed, who);
+  if (verdict === "off") return refuse(403, AI_OFF);
+  if (verdict !== "yes") {
     return refuse(403, "AI explanations are not switched on for your account. Ask whoever runs this site to add you.");
   }
   const taken = deps.limiter.take(who.userId);

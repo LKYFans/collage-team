@@ -459,6 +459,20 @@ select '0068 class rules',
                                 and c.created_at < (select min(updated_at) from course_rules))
             then 'applied'
             else 'NOT APPLIED — run 0068_class_rules.sql' end
+union all
+select '0069 admin page',
+       case when to_regprocedure('public.admin_create_course(text, text, text, text, text[], text[])') is not null
+             and to_regprocedure('public.claim_my_classes()') is not null
+             and to_regprocedure('public.admin_classes()') is not null
+             and to_regprocedure('public.my_ai_access()') is not null
+             and to_regclass('public.ai_allowed') is not null
+             and exists (select 1 from platform_settings)
+             -- The course guard lets an instructor claim a class made for them.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.guard_course_live_week()')
+                            and prosrc like '%pending_owner_email%')
+            then 'applied'
+            else 'NOT APPLIED — run 0069_admin_classes.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

@@ -28,7 +28,7 @@ Every class has these, whatever buckets are on:
 - the gradebook and the grade export;
 - attendance (who was absent from an activity), which Live discussion grading and Live questions both use.
 
-**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance); the switches: `buckets`, `course_buckets`, `class_changes`, `platform_admins`, `class_rules`, `course_rules`.
+**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance); the switches: `buckets`, `course_buckets`, `class_changes`, `platform_admins`, `class_rules`, `course_rules`; the platform's own settings: `platform_settings`, `ai_allowed` (who may use the AI helper).
 
 ## Summary
 

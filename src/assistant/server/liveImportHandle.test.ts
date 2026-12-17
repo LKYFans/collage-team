@@ -125,6 +125,25 @@ describe("handleLiveImport", () => {
     expect(d.download).not.toHaveBeenCalled();
   });
 
+  // The admin page (0069): its switch keeps everyone out, its list lets in
+  // someone the site's own setting doesn't name.
+  it("follows the admin page: off keeps everyone out, listed lets someone in", async () => {
+    const off = deps({
+      verify: vi.fn(async () => ({ ok: true as const, userId: "u1", email: "kelly@x.edu", access: "off" as const })),
+    });
+    const refused = await call(off);
+    expect(refused.status).toBe(403);
+    expect(!refused.body.ok && refused.body.error).toMatch(/switched off on this site/);
+    expect(off.model).not.toHaveBeenCalled();
+
+    const listed = deps({
+      allowed: vi.fn(() => false),
+      verify: vi.fn(async () => ({ ok: true as const, userId: "u1", email: "kelly@x.edu", access: "listed" as const })),
+    });
+    await call(listed);
+    expect(listed.limiter.take).toHaveBeenCalled();
+  });
+
   it("refuses past the rate limit, before the download", async () => {
     const d = deps({ limiter: { take: vi.fn(() => ({ ok: false as const, retryAfterSec: 30 })) } });
     const out = await call(d);

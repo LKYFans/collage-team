@@ -71,11 +71,11 @@ These started in AP 50 but suit any class. They stay in the general product, unc
 
 ## 4. Wording, branding and dead code
 
-**Remove:** the two "Applied Physics 50" sections every new instructor gets. This isn't a class rule; it stops for everyone. Classes are created from the admin page instead, so that path must exist first (today the app has no way to create a class at all).
+**Removed in phase 3:** the two "Applied Physics 50" sections every new instructor got. This wasn't a class rule; it stopped for everyone, and classes are made on the admin page instead (0069).
 
-- `src/checkins/data.ts:258-366` (`COURSE_NAME`, `SESSION_CODES`, `ensureSessions`), called from `src/faculty/FacultyApp.tsx:544`.
-- Its error message ("Couldn't create your AP 50 sessions", `data.ts:52-57`).
-- The "Applied Physics 50" fallback titles (`src/faculty/FacultyApp.tsx:1144`, `src/student/StudentApp.tsx:917`).
+- `COURSE_NAME`, `SESSION_CODES` and `ensureSessions` in `src/checkins/data.ts`.
+- Its error message ("Couldn't create your AP 50 sessions"), now about saving to the class.
+- The "Applied Physics 50" fallback titles in both apps, now "Your class".
 
 **Make general:**
 

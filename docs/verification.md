@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,550 Vitest cases** in 129 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,610 Vitest cases** in 135 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **18 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches and 0068's class rules. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **19 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules and 0069's admin page. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -84,6 +84,8 @@ Layer: SQL, generated from the list of tables so a new table is covered automati
 
 Layer: SQL.
 
+**Phase 3 (admins):** `supabase/tests/0069_admin_classes.sql` checks that only an admin creates a class, reads the class list, a class's staff or its change log, adds or removes admins, or changes the AI helper. It checks that what the admin page reads has no student names (the functions' columns are pinned, so adding one fails the test), and that being an admin gives no read on a class's students or the class itself. A class waits for its instructor's address and goes only to that address once confirmed; nobody else can say who a class is for. `src/admin/AdminApp.test.tsx` and `src/admin/model.test.ts` cover the page: admins only, the list's search, New class taking what its buckets need, switching off asking first and saying nothing is deleted, switching on what a bucket needs first, rules that wait for the rules they need, staff without students, the change log, and the last admin. Breaking any of these on purpose fails a test (each was tried, in the app and in the migration).
+
 ### P6. People in several classes
 
 One account that owns class A, is a TF on class B and a student on class C:
@@ -93,6 +95,8 @@ One account that owns class A, is a TF on class B and a student on class C:
 - has its permissions worked out per class.
 
 Layers: unit (the routing and class loading as pure functions), SQL (policies) and browser (the switcher).
+
+**Phase 3:** `src/checkins/roleRouter.test.tsx` covers which app opens: a class claimed on this sign-in counts at once, an account with nothing to teach is asked and nothing is made for it, and an account that teaches and is a student gets a link each way. `src/student/classSwitch.test.tsx` covers the student's class picker and that a reload opens the class picked; `src/checkins/ownedClasses.test.ts` that the class asked for is the one opened, and that an instructor's classes are claimed, then read, and never created. `src/faculty/waitingForClass.test.tsx` covers "Your class is being set up". Still to do: the one account that owns A, is a TF on B and a student on C, in one test.
 
 ### P7. Class rules switch cleanly
 
@@ -136,7 +140,7 @@ Layer: browser.
   - the "Total (30)" case in `canvasCsv` (the per-activity columns stay a standard test, since that export stays standard);
   - `comboTotal`;
   - `checkInCsv`;
-  - the AP 50 course setup (`ensureSessions`), which has no test today.
+  - the AP 50 course setup (`ensureSessions`): gone in phase 3, and `ownedClasses.test.ts` checks nothing is created.
 - **Tests that can't fail: done in phase 0.** Team undo now asks the database what is recorded (`team_recorded_work`, read from the schema), and `0064_team_data_safety.sql` checks that it counts every table.
 
 ## What to build to run all this
@@ -159,6 +163,6 @@ Layer: browser.
 | 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. Live questions has its own TF switch (P5). AP 50's exports are unchanged (P7, last part). Status: P2 passes, the SQL tests are changed, and the live switch and the per-TF rubric setting are built and tested; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
 | 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. Status: done (0067). |
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. Status: done (0068). Each rule is tested on and off where it plugs in (P7, Phase 2); the older tests run with the rules on. "No AP 50 courses for a new instructor" is phase 3. |
-| 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |
+| 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. Status: built (0069). P5 (admins) passes in SQL; P6 is covered piece by piece (Phase 3 under P6), not yet by the one three-class account; no new instructor gets AP 50 courses. P4 isn't generated from the table list yet, and P9 needs the browser. |
 | 4. Database enforcement | P3 (database part) passes for every bucket. |
 | 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. |

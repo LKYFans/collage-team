@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { allowListFrom } from "./allowList";
+import { describe, expect, it, vi } from "vitest";
+import { aiVerdict, allowListFrom } from "./allowList";
+import { aiAccess } from "./verify";
 
 describe("allowListFrom", () => {
   it("reads addresses separated by commas, spaces or new lines, in any case", () => {
@@ -38,5 +39,48 @@ describe("allowListFrom", () => {
     const allowed = allowListFrom("", "development");
     expect(allowed.on).toBe(true);
     expect(allowed.may("anyone@x.edu")).toBe(true);
+  });
+});
+
+// The admin page's list and switch (0069) beside the site's own setting.
+describe("aiVerdict", () => {
+  const nobody = () => false;
+  const everyone = () => true;
+
+  it("lets in someone on either list", () => {
+    expect(aiVerdict(nobody, { email: "a@x.edu", access: "listed" })).toBe("yes");
+    expect(aiVerdict(everyone, { email: "a@x.edu", access: "unlisted" })).toBe("yes");
+    expect(aiVerdict(nobody, { email: "a@x.edu", access: "unlisted" })).toBe("unlisted");
+  });
+
+  it("keeps everyone out when the admin page has it off, the site's list included", () => {
+    expect(aiVerdict(everyone, { email: "a@x.edu", access: "off" })).toBe("off");
+  });
+
+  it("leaves the site's list to decide when the database can't say", () => {
+    expect(aiVerdict(everyone, { email: "a@x.edu", access: null })).toBe("yes");
+    expect(aiVerdict(nobody, { email: "a@x.edu" })).toBe("unlisted");
+  });
+});
+
+describe("aiAccess", () => {
+  const sb = (answer: { data: unknown; error: unknown } | Error) => ({
+    rpc: vi.fn(async () => {
+      if (answer instanceof Error) throw answer;
+      return answer;
+    }),
+  });
+
+  it("reads my_ai_access", async () => {
+    const client = sb({ data: "listed", error: null });
+    expect(await aiAccess(client as never)).toBe("listed");
+    expect(client.rpc).toHaveBeenCalledWith("my_ai_access");
+    expect(await aiAccess(sb({ data: "off", error: null }) as never)).toBe("off");
+  });
+
+  it("is null when it can't tell: no 0069, an error, or an answer it doesn't know", async () => {
+    expect(await aiAccess(sb({ data: null, error: { message: "Could not find the function" } }) as never)).toBeNull();
+    expect(await aiAccess(sb(new Error("network")) as never)).toBeNull();
+    expect(await aiAccess(sb({ data: "maybe", error: null }) as never)).toBeNull();
   });
 });

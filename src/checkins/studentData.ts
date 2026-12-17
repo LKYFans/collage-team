@@ -93,14 +93,20 @@ export interface Enrolment {
    * before rules: hand-built data, or a database before 0068.
    */
   rules?: ClassRules;
+  /**
+   * Every class this account is a student in, this one included, in the order
+   * they joined. The student app offers a switch when there is more than one.
+   */
+  classes?: Course[];
 }
 
 /**
- * Who this student is, in which session, on which team. Returns null when the
+ * Who this student is, in which class, on which team. `preferred` is the class
+ * to open when they are in more than one. Returns null when the
  * account has no roster row yet — the instructor has not imported them, or
  * imported them under a different address.
  */
-export async function getEnrolment(): Promise<Enrolment | null> {
+export async function getEnrolment(preferred?: string | null): Promise<Enrolment | null> {
 // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
   // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
   // four of them sat in series on the cold path, each returning a user the app
@@ -113,19 +119,24 @@ export async function getEnrolment(): Promise<Enrolment | null> {
   const uid = auth.session?.user.id;
   if (!uid) return null;
 
-  // Ordered, because one account can sit on more than one roster (a student in
-  // both AP50A and AP50B). Which session they land in is arbitrary either way,
-  // but it must not change between reloads.
-  const me = (unwrap(
-    await db().from("students").select("*")
-      .eq("user_id", uid).order("created_at").limit(1),
-  ) as Student[] ?? [])[0];
-  if (!me) return null;
+  // Every roster row, oldest first: one account can be in more than one class.
+  // They land in the one asked for (the class they last picked), else the
+  // first they joined, so it doesn't change between reloads.
+  const rows = unwrap(
+    await db().from("students").select("*").eq("user_id", uid).order("created_at"),
+  ) as Student[] ?? [];
+  if (!rows.length) return null;
+  const me = rows.find((r) => r.course_id === preferred) ?? rows[0];
 
-  const course = (unwrap(
-    await db().from("courses").select("*").eq("id", me.course_id).limit(1),
-  ) as Course[] ?? [])[0];
+  const classIds = [...new Set(rows.map((r) => r.course_id))];
+  const found = unwrap(
+    await db().from("courses").select("*").in("id", classIds),
+  ) as Course[] ?? [];
+  const course = found.find((c) => c.id === me.course_id);
   if (!course) return null;
+  const classes = classIds
+    .map((id) => found.find((c) => c.id === id))
+    .filter((c): c is Course => Boolean(c));
 
   // Team membership: RLS only returns rows for teams this student is in.
   const links = unwrap(
@@ -166,7 +177,7 @@ export async function getEnrolment(): Promise<Enrolment | null> {
   // Never fails the load: anything wrong reading them shows everything.
   const [buckets, rules] = await Promise.all([loadActiveBuckets(course.id), loadClassRules(course.id)]);
 
-  return { student: me, course, team, teammates, buckets, rules };
+  return { student: me, course, team, teammates, buckets, rules, classes };
 }
 
 // ------------------------------------------------------------ assignments

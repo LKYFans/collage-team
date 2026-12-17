@@ -13,9 +13,13 @@
 //                       becomes the only budget. A deliberate choice, never a
 //                       default.
 //
-// In production an unset list means NOBODY, so forgetting it leaves the
-// assistant off rather than open to the internet. Locally an unset list lets
-// any course owner in, so trying it needs no setup.
+// In production an unset list means nobody FROM THIS LIST, so forgetting it
+// never opens the assistant to the internet. Locally an unset list lets any
+// course owner in, so trying it needs no setup.
+//
+// The admin page keeps a second list, and a switch for the whole site, in the
+// database (0069); aiVerdict below puts the two together. Either list lets
+// someone in, and the switch, off, keeps everyone out.
 
 export interface AllowList {
   /** False when the assistant is off for everyone. */
@@ -49,3 +53,25 @@ export function allowListFrom(raw: string | undefined, env: string | undefined):
     },
   };
 }
+
+/** What the admin page says about this account (0069): my_ai_access(). */
+export type AiAccess = "off" | "listed" | "unlisted";
+
+/**
+ * Whether this account may use the AI helper, from both lists: the site's
+ * ASSISTANT_ALLOWED_EMAILS (`allowed`) and the admin page's (0069, `access`).
+ * Either list lets someone in. The admin page's switch for the whole site,
+ * when off, keeps everyone out. A null access — a database without 0069, or
+ * the question failing — leaves the site's list to decide alone.
+ */
+export function aiVerdict(
+  allowed: (email: string | null) => boolean,
+  who: { email: string | null; access?: AiAccess | null },
+): "yes" | "off" | "unlisted" {
+  if (who.access === "off") return "off";
+  if (who.access === "listed" || allowed(who.email)) return "yes";
+  return "unlisted";
+}
+
+/** What a refusal says when the admin page has the AI helper off. */
+export const AI_OFF = "The AI helper is switched off on this site just now.";

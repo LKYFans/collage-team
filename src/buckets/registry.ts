@@ -104,6 +104,7 @@ export const BASICS_TABLES: readonly string[] = [
   "courses", "profiles", "students", "course_invites", "course_tfs", "tf_invitation_declines",
   "course_weeks", "activities", "check_ins", "check_in_results", "tutorial_absences",
   "buckets", "course_buckets", "class_changes", "platform_admins", "class_rules", "course_rules",
+  "platform_settings", "ai_allowed",
 ];
 
 const byId = new Map(BUCKETS.map((b) => [b.id, b]));

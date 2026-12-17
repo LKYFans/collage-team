@@ -41,10 +41,10 @@ export function InviteCodeCard({
   courseId: string;
   courseName: string;
   /**
-   * The section label — "AP50A". Load-bearing, not decoration: every section of
-   * a course carries the SAME name (ensureSessions writes one COURSE_NAME for
-   * both), so without this the two cards are identical apart from the code
-   * itself, and the one mistake that matters is handing 50B's code to 50A.
+   * The section label — "AP50A". Load-bearing, not decoration: sections of one
+   * course often carry the SAME name (AP 50's two did), so without this the two
+   * cards are identical apart from the code itself, and the one mistake that
+   * matters is handing 50B's code to 50A.
    */
   section?: string | null;
   kind: InviteKind;

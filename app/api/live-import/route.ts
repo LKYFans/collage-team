@@ -38,9 +38,10 @@ function getDeps(): LiveImportDeps {
   if (!url || !anonKey) throw new Error("Supabase is not configured on the server.");
   const allowList = allowListFrom(process.env.ASSISTANT_ALLOWED_EMAILS, process.env.NODE_ENV);
   deps = {
-    // Off without a key, and off in production without a list of who may use it.
+    // Off without a key. Who may use it is asked per request: the site's list
+    // here and the admin page's (0069), which verify reads.
     model:
-      choice && allowList.on
+      choice
         ? choice.provider === "gemini"
           ? geminiModel({ apiKey: choice.apiKey, model: choice.model })
           : anthropicModel({ apiKey: choice.apiKey, model: choice.model })

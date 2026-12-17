@@ -473,6 +473,12 @@
   outline: 2px solid var(--fv-navy-700);
   outline-offset: 2px;
 }
+/* The way across to the student app, for an account that is both. */
+.fv-otherapp {
+  display: block;
+  margin: 0 0 10px;
+  text-align: left;
+}
 
 .fv-main {
   flex: 1;

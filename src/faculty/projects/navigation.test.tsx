@@ -37,7 +37,7 @@ vi.mock("@/lib/supabaseClient", async (orig) => ({
 }));
 vi.mock("@/checkins/data", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  ensureSessions: vi.fn(async () => [course]),
+  loadOwnedClasses: vi.fn(async () => [course]),
   listCourses: vi.fn(async () => [course]),
   listStudents: vi.fn(async () => []),
   listActivities: vi.fn(async () => []),

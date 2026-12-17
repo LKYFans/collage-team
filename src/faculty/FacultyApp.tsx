@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
+import { WaitingForClass } from "./WaitingForClass";
 import {
   currentSetOf,
-  ensureSessions,
+  loadOwnedClasses,
   renameCourse,
   listCourses,
   listActivities,
@@ -328,14 +329,13 @@ export function FacultyApp({
   account,
   onSignOut,
   /**
-   * "owner" provisions the AP 50 sessions and runs them. "tf" attaches to
-   * courses somebody else owns — crucially it must NOT call ensureSessions,
-   * which would read the instructor's courses through the TF read policy,
-   * conclude nothing is missing, and hand a teaching fellow the full authoring
-   * UI on a course they cannot write to.
+   * "owner" runs the classes this account owns (and claims any an admin made
+   * for it). "tf" attaches to courses somebody else owns, and loads its own
+   * only by reading what it already owns.
    */
   uid,
   mode = "owner",
+  onStudentView,
 }: {
   account?: string;
   /**
@@ -345,6 +345,11 @@ export function FacultyApp({
   uid?: string;
   onSignOut?: () => Promise<void>;
   mode?: "owner" | "tf";
+  /**
+   * Present when this account is also on a class's roster as a student: a link
+   * to the student app, for the classes where they are one.
+   */
+  onStudentView?: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>("activities");
   // Remembered, because it is a preference about how somebody wants to work and
@@ -514,6 +519,8 @@ export function FacultyApp({
   }, [screen, selId, courseId]);
   const [data, setData] = useState<FacultyData | null>(null);
   const [ready, setReady] = useState(false);
+  /** "Check again" on the waiting screen, while it looks. */
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [namingCourse, setNamingCourse] = useState(false);
   const [courseDraft, setCourseDraft] = useState("");
@@ -550,15 +557,14 @@ export function FacultyApp({
    * Every course this account can work on — the ones it owns AND the ones it
    * helps teach.
    *
-   * These used to be alternatives: `mode === "tf" ? myTFCourses() : ensureSessions()`.
+   * These used to be alternatives: `mode === "tf" ? myTFCourses() : <owned>`.
    * That was fine while an account was one or the other, and a lockout the
    * moment somebody was both — an instructor who also TFs for a colleague was
    * routed to the TF app by app/ck (the TF test runs first), and the TF app
    * loaded only TF courses, so HER OWN COURSE became invisible with no way back
    * from inside the app.
    *
-   * ensureSessions still only runs for an account that owns nothing, so a pure
-   * TF is never handed a course of their own to bootstrap.
+   * Nothing is created here for anyone: an admin sets classes up (0069).
    */
   const loadCourses = useCallback(async () => {
     const [owned, helping] = await Promise.all([
@@ -567,7 +573,7 @@ export function FacultyApp({
       // and the faculty app would try to run it.
       mode === "tf"
         ? listCourses().then((cs) => cs.filter((c) => c.owner_id === uid))
-        : ensureSessions(),
+        : loadOwnedClasses(),
       myTFCourses().catch(() => [] as Course[]),
     ]);
     // Owned first, and owned wins on a tie: being a TF on a course you own is a
@@ -1150,6 +1156,25 @@ export function FacultyApp({
   // what made the rubric and check-in failures look like hangs.
   const banner = <FacultyError error={error} onClear={() => setError(null)} />;
 
+  // Signed in to teach, with no class: an admin hasn't made one for this
+  // account yet. After every hook above, because this changes between renders.
+  if (isSupabaseConfigured && ready && !error && courses.length === 0) {
+    return (
+      <WaitingForClass
+        account={account}
+        checking={checking}
+        onCheck={() => {
+          setChecking(true);
+          loadCourses()
+            .catch(fail)
+            .finally(() => setChecking(false));
+        }}
+        onStudentView={onStudentView}
+        onSignOut={onSignOut}
+      />
+    );
+  }
+
   return (
     <FormBridgeContext.Provider value={formBridge}>
       <div className={`fv${canAssist ? " fv-assisted" : ""}`}>
@@ -1200,7 +1225,7 @@ export function FacultyApp({
                   setSelId(null);
                 }}
               >
-                <span className="fv-coursetitle">{data?.course.name ?? "Applied Physics 50"}</span>
+                <span className="fv-coursetitle">{data?.course.name ?? "Your class"}</span>
                 <span className="fv-meta">
                   <span>{data ? `${data.roster.length} students` : "—"}</span>
                   {data?.course.term ? <span>· {data.course.term}</span> : null}
@@ -1348,6 +1373,11 @@ export function FacultyApp({
             </div>
 
             <div className="fv-sidefoot">
+              {onStudentView ? (
+                <button type="button" className="fv-pwlink fv-otherapp" onClick={onStudentView}>
+                  {railed ? "Student" : "Open my student view"}
+                </button>
+              ) : null}
               <div className="fv-acct">
                 <span className="fv-email" title={account}>
                   {account ?? "Signed in"}

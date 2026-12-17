@@ -12,7 +12,8 @@
 // let in here could draft and preview a change that would then fail on Apply,
 // which is the "control that always fails" the faculty app avoids everywhere.
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { AiAccess } from "./allowList";
 import type { Verified } from "./handle";
 
 export function supabaseVerifier(url: string, anonKey: string) {
@@ -31,11 +32,10 @@ export function supabaseVerifier(url: string, anonKey: string) {
       };
     }
 
-    const { data: course, error } = await sb
-      .from("courses")
-      .select("id, owner_id")
-      .eq("id", courseId)
-      .maybeSingle();
+    const [{ data: course, error }, access] = await Promise.all([
+      sb.from("courses").select("id, owner_id").eq("id", courseId).maybeSingle(),
+      aiAccess(sb),
+    ]);
     if (error) throw new Error(`reading the course failed: ${error.message}`);
     if (!course || course.owner_id !== auth.user.id) {
       return {
@@ -46,8 +46,23 @@ export function supabaseVerifier(url: string, anonKey: string) {
           "and teams are the instructor's to change.",
       };
     }
-    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null };
+    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access };
   };
+}
+
+/**
+ * The admin page's word on this account (0069): the AI helper off for the
+ * site, or this address on its list. Null when it can't say — a database
+ * without 0069, or the call failing — and the site's own list decides alone.
+ */
+export async function aiAccess(sb: Pick<SupabaseClient, "rpc">): Promise<AiAccess | null> {
+  try {
+    const { data, error } = await sb.rpc("my_ai_access");
+    if (error) return null;
+    return data === "off" || data === "listed" || data === "unlisted" ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -68,11 +83,14 @@ export function supabaseActivityVerifier(url: string, anonKey: string) {
       return { ok: false, status: 401, error: "Your sign-in has expired. Reload the page and sign in again." };
     }
 
-    const { data: owns, error } = await sb.rpc("owns_activity", { aid: activityId });
+    const [{ data: owns, error }, access] = await Promise.all([
+      sb.rpc("owns_activity", { aid: activityId }),
+      aiAccess(sb),
+    ]);
     if (error) throw new Error(`checking the activity failed: ${error.message}`);
     if (owns !== true) {
       return { ok: false, status: 403, error: "Only this course's instructor can write explanations." };
     }
-    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null };
+    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access };
   };
 }

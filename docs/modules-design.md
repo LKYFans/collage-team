@@ -266,7 +266,7 @@ Permissions and buckets stay separate questions, and a screen needs both: `capab
 
 - **Students** get a class switcher. Today the student app shows only the oldest class joined (`src/checkins/studentData.ts:104`), although "Join another class" exists.
 - **Which app opens** is decided per class, not per account. Today one account gets one app (`app/ck/page.tsx:83-128`), so an instructor enrolled as a student somewhere is sent to the student app. The switcher lists every class with the person's role in it; picking one opens the right app.
-- **New instructors no longer get two AP 50 courses** (`ensureSessions`, `src/checkins/data.ts:259-306`). An instructor with no class sees "Your class is being set up" (or a way to create one; Decision 3).
+- **New instructors no longer get two AP 50 courses.** They used to, from `ensureSessions` in `src/checkins/data.ts`. An instructor with no class sees "Your class is being set up" (or a way to create one; Decision 3).
 
 ### What changes for instructors
 
@@ -338,6 +338,18 @@ Phase 2 is done (`0068_class_rules.sql`, `src/classRules/`):
 - The standard kind is "Assignment" (`activities.type = 'assignment'`), and its scope is the instructor's choice (`activities.scope`). Every screen reads scope through `scopeOf()`.
 - A class without AP 50's sheet names its own two check-in scores (`courses.checkin_scores`).
 - The database's hand-in deadline (`hand_in_open`) reads "Hand-ins close at the deadline". Without it a late hand-in goes in and is marked Late.
+
+Phase 3 is done (`0069_admin_classes.sql`, `app/admin/`, `src/admin/`):
+
+- **The admin page** is at `/admin`, for platform admins only; anyone else is told it isn't for them. It has the class list (search, term filter), New class (picking a bucket picks what it needs; unbuilt buckets are shown, not tickable), a class's page (Buckets, Class rules, People, Change log), the bucket and rule catalogues, and Platform (admins and the AI helper).
+- **Creating a class** (`admin_create_course`) makes it ready in one step: the buckets asked for and what they need, its class rules, week 1, and a student and a TF join code. Every switch is in the change log.
+- **The instructor claims it.** For someone who has signed in, the class is theirs at once. Otherwise it waits for their email (`courses.pending_owner_email`), and `claim_my_classes()` hands it over the first time they sign in with that address, confirmed. Only an admin can say who a class is for, and a class that has an owner is never claimed.
+- **Nothing is created for new accounts any more.** An instructor with no class sees "Your class is being set up", naming the email the admin needs. The choose-side screen says "I'm teaching" rather than "Set up my course". Decision 3 stays open: instructors can't create their own class from the app.
+- **What admins can read** is class details only: names, terms, codes, the instructor's and TFs' names and emails, counts, switches and the change log. No student names, work or grades, and no wider read on any class table; each read is a function that checks the caller is an admin.
+- **Students in several classes** pick the class in the sidebar; the choice is remembered on that device.
+- **An account that teaches and is a student** gets a link from each app to the other. A student account that owns a class and is on nobody's roster opens the instructor app.
+- **The AI allow-list is in the database** (`ai_allowed`), with a switch for the whole platform (`platform_settings`). The server asks `my_ai_access()` with the person's own sign-in. Either list lets someone in; the switch, off, keeps everyone out. `ASSISTANT_ALLOWED_EMAILS` still works beside it.
+- **Admins add and remove admins** on the Platform screen, by the email someone has signed in with. The last admin can't be removed. The first admin is still added by hand in SQL.
 
 ## 10. Decisions needed
 

@@ -63,7 +63,7 @@ export function dbError(error: { message: string }): Error {
   }
   if (/row-level security policy for table "courses"/i.test(m)) {
     return new Error(
-      "Couldn't create your AP 50 sessions. This usually means the page is an " +
+      "Couldn't save that to the class. This usually means the page is an " +
         "older build that predates accounts, or the sign-in has lapsed — reload, " +
         "and sign out and back in if it persists.",
     );
@@ -267,31 +267,14 @@ export async function deleteCourse(id: string): Promise<void> {
   if (error) throw dbError(error);
 }
 
-/** The course this tool is built for. Its sessions are fixed, not user-created. */
-export const COURSE_NAME = "Applied Physics 50";
-/**
- * What a brand-new account is given to start with, and nothing more. These were
- * once the only codes the app would show — pickSessions dropped everything else
- * — which is why renaming a course was impossible. A course may now be called
- * whatever its owner calls it.
- */
-export const SESSION_CODES = ["AP50A", "AP50B"] as const;
-
-
 /**
  * The account's courses, oldest first, one per code.
- *
- * It used to KEEP only AP50A and AP50B and drop everything else, which made
- * renaming a course impossible in the worst way: rename the code and the course
- * vanished from the switcher while ensureSessions created a fresh AP50A beside
- * it. The two seeded codes are a starting point, not the set of courses that may
- * exist.
  *
  * Still de-duplicated by code, because 0002 de-duplicates by (owner, code) in
  * the database and a client that disagreed with that would show a row the next
  * reload deletes. A course with no code stands on its own id.
  */
-function pickSessions(all: Course[]): Course[] {
+function oneEach(all: Course[]): Course[] {
   const byKey = new Map<string, Course>();
   for (const c of all) {
     const key = c.code ?? `id:${c.id}`;
@@ -303,78 +286,47 @@ function pickSessions(all: Course[]): Course[] {
   );
 }
 
-/** In-flight provisioning, so concurrent callers share one attempt. */
-let sessionsInFlight: Promise<Course[]> | null = null;
+/**
+ * Hands this account every class a platform admin made for its confirmed
+ * email (0069), and says how many. Run on every sign-in; 0 almost always.
+ *
+ * Never throws. It is a step on the way to reading the account's classes, and
+ * a database without 0069, or a dropped request, must not stop anyone signing
+ * in: the class is still there to claim next time.
+ */
+export async function claimMyClasses(): Promise<number> {
+  try {
+    const { data, error } = await db().rpc("claim_my_classes");
+    if (error) return 0;
+    return typeof data === "number" ? data : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /**
- * Guarantees the two AP 50 sessions exist and returns them in order. The app is
- * single-course, so sessions are provisioned rather than created by hand.
+ * The classes this account owns, oldest first, after claiming any an admin
+ * made for it.
  *
- * Concurrent callers are a real case (React's dev double-invoke, two tabs, two
- * people opening at once). Three guards: callers share one in-flight promise, a
- * duplicate-key rejection from the DB is treated as success, and the read
- * de-duplicates by code — so a race can never surface two AP50A sessions.
+ * Nothing is created here. Every new account used to be handed two Applied
+ * Physics 50 courses on first sign-in; classes are now set up by a platform
+ * admin, with the buckets and rules they need (docs/modules-design.md,
+ * section 8), and an account that owns none sees "Your class is being set up".
+ *
+ * OWNED, not merely visible. listCourses reads through three SELECT policies —
+ * your own (0003), one you are enrolled on (0006), one you are a TF on (0007) —
+ * so a new instructor who is already a TF on a colleague's course would
+ * otherwise be handed that colleague's course as though it were hers.
  */
-export async function ensureSessions(term = "Fall"): Promise<Course[]> {
-  if (sessionsInFlight) return sessionsInFlight;
-  sessionsInFlight = (async () => {
-    const sb = db();
-    // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
-    // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
-    // four of them sat in series on the cold path, each returning a user the app
-    // was already holding. getSession() reads local storage.
-    //
-    // Safe because the uid here only SHAPES a query, never authorises one. Every
-    // request carries the JWT and Postgres re-derives auth.uid() from it, so a
-    // tampered local session buys nothing: it just builds a query RLS refuses.
-    const { data: auth } = await sb.auth.getSession();
-    const ownerId = auth.session?.user.id;
-    if (!ownerId) throw new Error("Not signed in.");
-
-    // RLS already limits reads to this account; owner_id is set explicitly so
-    // the row passes the WITH CHECK on insert.
-    // OWNED, not merely visible. listCourses reads through three SELECT policies
-    // — your own (0003), one you are enrolled on (0006), one you are a TF on
-    // (0007) — so "did anything come back" is not the same question as "have you
-    // been set up". A new instructor who is already a TF on a colleague's course
-    // would otherwise be told she was provisioned and handed that colleague's
-    // course as though it were hers.
-    const visible = await listCourses();
-    const existing = visible.filter((c) => c.owner_id === ownerId);
-
-    // BOOTSTRAP ONCE, not forever. This used to re-provision whichever of
-    // AP50A/AP50B it could not see, which meant renaming a course silently grew
-    // a replacement for it on the next load — and deleting one you did not want
-    // was impossible, because it came straight back.
-    //
-    // An account that owns any course has been set up. What it owns after that
-    // is its own business.
-    if (existing.length) return pickSessions(existing);
-    const missing = [...SESSION_CODES];
-
-    const { error } = await sb
-      .from("courses")
-      .insert(missing.map((code) => ({ name: COURSE_NAME, code, term, owner_id: ownerId })));
-    // 23505 = unique_violation: another caller won the race, which is fine.
-    if (error && !/duplicate key|23505/i.test(error.message)) throw dbError(error);
-    // A silent no-op (RLS filtering the insert away) would otherwise show as an
-    // empty workspace rather than a problem.
-    const after = pickSessions(
-      (await listCourses()).filter((c) => c.owner_id === ownerId),
-    );
-    if (!after.length) {
-      throw new Error(
-        "Signed in, but the first sessions could not be created. The database refused them — " +
-          "check that migrations 0003-0005 have been run in Supabase.",
-      );
-    }
-    return after;
-  })();
-  try {
-    return await sessionsInFlight;
-  } finally {
-    sessionsInFlight = null;
-  }
+export async function loadOwnedClasses(): Promise<Course[]> {
+  const sb = db();
+  // getSession, not getUser: getUser() is a network call, and the uid here only
+  // shapes a query. Postgres re-derives auth.uid() from the JWT for the rest.
+  const { data: auth } = await sb.auth.getSession();
+  const ownerId = auth.session?.user.id;
+  if (!ownerId) throw new Error("Not signed in.");
+  await claimMyClasses();
+  return oneEach((await listCourses()).filter((c) => c.owner_id === ownerId));
 }
 
 // ---------------- students ----------------

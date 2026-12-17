@@ -39,6 +39,8 @@ import { ClosedActivity } from "./ClosedActivity";
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
 
 const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail", "projects"];
+/** Where the class a student last opened is remembered, on this device. */
+const CLASS_KEY = "sv-class";
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -633,6 +635,7 @@ export function StudentApp({
   onSignOut,
   onRerouted,
   onTeachInstead,
+  teaches = false,
 }: {
   account: string;
   onSignOut: () => Promise<void>;
@@ -640,6 +643,11 @@ export function StudentApp({
   onRerouted?: () => void;
   /** They are here by a wrong pick at sign-up and want the other side. */
   onTeachInstead?: () => void;
+  /**
+   * This account also owns a class. The sidebar then links to the instructor
+   * app, for the classes where they teach.
+   */
+  teaches?: boolean;
 }) {
   const [screen, setScreen] = useState<Screen>("list");
   const [selId, setSelId] = useState<string | null>(null);
@@ -807,10 +815,24 @@ export function StudentApp({
   // Returns the enrolment it found, because redeeming a code has to know
   // whether this app now has anything to show — a TF code leaves it null and
   // needs the router, not a re-render.
+  /**
+   * The class open, for a student in more than one. Remembered on this device,
+   * so a reload opens the class they were in rather than the first they joined.
+   */
+  const [classId, setClassId] = useState<string | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : window.localStorage.getItem(CLASS_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const classRef = useRef(classId);
+  classRef.current = classId;
+
   const load = useCallback(async (): Promise<Enrolment | null> => {
     // Nothing to claim before reading: an address sweep used to run here, and
     // redeeming a code is the only thing that enrols anyone now.
-    const e = await getEnrolment();
+    const e = await getEnrolment(classRef.current);
     setEnrolment(e);
     // Only what the class's buckets include, plus grades already given.
     setAssignments(e ? forClassBuckets(await listAssignments(e), e.buckets) : []);
@@ -822,6 +844,23 @@ export function StudentApp({
       .catch((err: unknown) => setError(String((err as Error)?.message ?? err)))
       .finally(() => setReady(true));
   }, [load]);
+
+  /** Opens another of their classes, at its assignment list. */
+  const switchClass = (id: string) => {
+    if (id === enrolment?.course.id) return;
+    try {
+      window.localStorage.setItem(CLASS_KEY, id);
+    } catch {
+      // A private window: the choice lasts until reload, which is fine.
+    }
+    classRef.current = id;
+    setClassId(id);
+    setScreen("list");
+    setSelId(null);
+    setTrId(null);
+    setProjId(null);
+    load().catch((err: unknown) => setError(String((err as Error)?.message ?? err)));
+  };
 
   // An activity opens at a time the instructor picked, so a student sitting on
   // this page at 8:59 should not have to know to reload at 9:00. Re-fetch when
@@ -927,11 +966,27 @@ export function StudentApp({
   const shell = (body: React.ReactNode) => (
     <div className="sv">
       <aside className="sv-sidebar">
-        <div className="sv-title">{enrolment?.course.name ?? "Applied Physics 50"}</div>
+        <div className="sv-title">{enrolment?.course.name ?? "Your class"}</div>
         <div className="sv-meta">
           {enrolment?.course.code && <span>{enrolment.course.code}</span>}
           {enrolment?.course.term && <span>· {enrolment.course.term}</span>}
         </div>
+        {enrolment && (enrolment.classes?.length ?? 0) > 1 ? (
+          <label className="sv-classpick">
+            <span>Class</span>
+            <select
+              id="sv-class"
+              value={enrolment.course.id}
+              onChange={(e) => switchClass(e.target.value)}
+            >
+              {(enrolment.classes ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code ? `${c.name} · ${c.code}` : c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         {enrolment?.team && (
           <div className="sv-teamchip">
@@ -992,6 +1047,22 @@ export function StudentApp({
         </nav>
 
         <div className="sv-spacer" />
+        {teaches && onTeachInstead ? (
+          <button
+            type="button"
+            className="sv-btn link"
+            id="sv-teach"
+            style={{
+              justifyContent: "flex-start",
+              padding: "8px 10px",
+              margin: "0 0 0",
+              fontSize: "var(--text-xs)",
+            }}
+            onClick={onTeachInstead}
+          >
+            Open my instructor view
+          </button>
+        ) : null}
         {/* The code box used to live only on the empty state, which meant it
             vanished the moment you got in — so a student in a second course, or
             one handed a corrected code after their instructor rotated it, had
