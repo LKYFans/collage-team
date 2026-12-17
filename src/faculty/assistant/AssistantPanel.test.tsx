@@ -24,10 +24,8 @@ vi.mock("@/checkins/data", () => ({
   deleteTeam,
   createTeamSet: vi.fn(),
   listTeamSets: vi.fn(),
-  countOneTeamResults: vi.fn(async () => 0),
   countOneTeamMarks: vi.fn(async () => 0),
 }));
-vi.mock("@/checkins/resources", () => ({ countResourcesForTeams: vi.fn(async () => 0) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -2152,6 +2152,10 @@ button.lq-reviewrow {
   background: #ccfbf1;
   color: #0f766e;
 }
+.lq-newicon.quiz {
+  background: #fce7f3;
+  color: #be185d;
+}
 
 .lq-titlein {
   font-size: 30px;

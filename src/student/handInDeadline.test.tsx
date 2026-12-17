@@ -275,3 +275,41 @@ describe("the hand-in screen", () => {
     expect(host.textContent).toContain("Closed");
   });
 });
+
+// A class can keep hand-ins open past the deadline (class rule
+// common.handins_close off, 0068). Nothing closes there, nothing needs
+// reopening, and what arrives late is marked Late.
+describe("in a class that keeps hand-ins open", () => {
+  const open = (a: Assignment): Assignment => ({ ...a, closes: false });
+  const openClass = { ...enrolment, rules: new Set() } as unknown as Enrolment;
+
+  it("the assignment page still offers the hand-in past the deadline, and says it will be late", async () => {
+    await showDetail(open(assignment({ due: iso(-DAY) })));
+
+    expect(button("Submit assignment")?.disabled).toBe(false);
+    expect(button("Closed")).toBeFalsy();
+    expect(host.textContent).toContain("Past the deadline");
+    expect(host.textContent).toContain("marked late");
+    expect(host.textContent).not.toContain("reopened");
+  });
+
+  it("the hand-in screen makes a draft and offers Submit past the deadline, saying it will be late", async () => {
+    hasFile.value = true;
+    await act(async () => {
+      root.render(
+        <SubmitScreen
+          assignment={assignment({ due: iso(-DAY) })}
+          enrolment={openClass}
+          onBack={() => undefined}
+          onChanged={() => undefined}
+        />,
+      );
+    });
+
+    expect(ensureMyResult).toHaveBeenCalled();
+    expect(button("Submit")?.disabled).toBe(false);
+    expect(host.textContent).toContain("marked late");
+    expect(host.textContent).not.toContain("reopened this for you");
+    expect(host.querySelector("[data-testid=pdf]")?.getAttribute("data-locked")).toBe("false");
+  });
+});

@@ -27,6 +27,7 @@ vi.mock("./facultyData", () => ({
   countWorkForStudent,
   removeTF: vi.fn(async () => undefined),
   setTFPermissions: vi.fn(async () => undefined),
+  setTFRubric: vi.fn(async () => undefined),
 }));
 
 vi.mock("./FacultyApp", () => ({ FacultyError: () => null }));
@@ -78,6 +79,7 @@ function facultyData(roster: Student[], tfs: CourseTF[] = []): FacultyData {
       author: true,
       grade: true, rubric: true, release: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },
@@ -195,5 +197,82 @@ describe("the Release grades switch", () => {
   it("is not offered while TFs cannot grade", async () => {
     await mount({ ...facultyData([]), course: { ...course, tf_can_grade: false, tf_can_release: true } });
     expect(sw()).toBeNull();
+  });
+});
+
+// 0065: running live questions is its own switch.
+describe("the Live questions switch", () => {
+  const sw = () => host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Live questions"]');
+
+  it("reads the course, and turning it on writes tf_can_run_live and nothing else", async () => {
+    const { setTFPermissions } = await import("./facultyData");
+    vi.mocked(setTFPermissions).mockClear();
+    await mount({ ...facultyData([]), course: { ...course, tf_can_checkin: true, tf_can_run_live: false } });
+
+    expect(sw()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => sw()!.click());
+    expect(setTFPermissions).toHaveBeenCalledTimes(1);
+    expect(setTFPermissions).toHaveBeenCalledWith("c1", { tf_can_run_live: true });
+    expect(sw()?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("isn't offered on a database without 0065, where the check-in switch decides", async () => {
+    await mount(facultyData([]));
+    expect(sw()).toBeNull();
+  });
+});
+
+// 0066: who edits rubrics is set for each TF, beside their name.
+describe("rubric editing per TF", () => {
+  const tf = (id: string, name: string, can_edit_rubric?: boolean): CourseTF => ({
+    id,
+    course_id: "c1",
+    name,
+    email: `${id}@example.test`,
+    avatar_tint: null,
+    // Signed in, so the screen doesn't look up declined invitations.
+    user_id: `u-${id}`,
+    position: 0,
+    created_at: "",
+    ...(can_edit_rubric === undefined ? {} : { can_edit_rubric }),
+  });
+  const toggle = (name: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${name} edits rubrics"]`);
+  const gradingText = () =>
+    host.querySelector('[role="switch"][aria-label="Grading"]')?.parentElement?.textContent ?? "";
+
+  it("shows each TF's own setting, and turning one on writes that TF only", async () => {
+    const { setTFRubric } = await import("./facultyData");
+    vi.mocked(setTFRubric).mockClear();
+    await mount(facultyData([], [tf("t1", "Ana", true), tf("t2", "Bo", false)]));
+
+    expect(toggle("Ana")?.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => toggle("Bo")!.click());
+    expect(setTFRubric).toHaveBeenCalledTimes(1);
+    expect(setTFRubric).toHaveBeenCalledWith("t2", true);
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Ana")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("goes back when the write is refused", async () => {
+    const { setTFRubric } = await import("./facultyData");
+    vi.mocked(setTFRubric).mockRejectedValueOnce(new Error("Only the instructor can change who edits rubrics."));
+    await mount(facultyData([], [tf("t2", "Bo", false)]));
+
+    await act(async () => toggle("Bo")!.click());
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("the Grading switch no longer claims every grader edits rubrics", async () => {
+    await mount(facultyData([], [tf("t1", "Ana", false)]));
+    expect(gradingText()).toContain("set for each TF");
+    expect(gradingText()).not.toContain("edit rubric criteria");
+  });
+
+  it("isn't offered on a database without 0066", async () => {
+    await mount(facultyData([], [tf("t1", "Ana")]));
+    expect(toggle("Ana")).toBeNull();
+    expect(gradingText()).not.toContain("set for each TF");
   });
 });

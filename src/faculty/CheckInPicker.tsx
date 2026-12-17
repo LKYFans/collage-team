@@ -9,7 +9,7 @@
 // happens to be first is a sheet that gets marked against the wrong week.
 
 import type { Activity } from "@/checkins/types";
-import { SCOPE_OF } from "@/checkins/types";
+import { scopeOf } from "@/checkins/types";
 import type { WeekGroup } from "./model";
 import { FIcon } from "./icons";
 
@@ -60,7 +60,7 @@ function Tile({
   activity: Activity;
   onOpen: () => void;
 }) {
-  const scope = SCOPE_OF[activity.type] === "team" ? "Team" : "Ind + team";
+  const scope = scopeOf(activity) === "team" ? "Team" : "Ind + team";
   return (
     <button
       type="button"

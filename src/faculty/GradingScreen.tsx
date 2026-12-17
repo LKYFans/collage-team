@@ -11,16 +11,17 @@
 // recomputes it from the marks (migration 0007), so there is one writer and the
 // number can't drift from what produced it.
 
+import { oneCombinedPdf } from "@/classRules/ap50/comboOnePdf";
+import { answeredElsewhere } from "@/classRules/ap50/amplifyElsewhere";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openResultsFor, type ResultRow } from "@/checkins/data";
 import {
-  INDIV_ELSEWHERE,
   isCompletion,
-  SCOPE_OF,
   type Activity,
   type ActivityQuestion,
   type RubricItem,
   type SubmissionMark,
+  scopeOf,
 } from "@/checkins/types";
 import {
   addRubricItem,
@@ -213,7 +214,7 @@ export function GradingScreen({
   onChanged: () => void;
   onError: (e: unknown) => void;
 }) {
-  const scope = SCOPE_OF[activity.type];
+  const scope = scopeOf(activity);
   const stat = data.stats.get(activity.id);
   /**
    * Which question is being marked — an index into `questions` below, and only
@@ -288,7 +289,7 @@ export function GradingScreen({
    * individual half, where the answers are on Amplify and nothing is handed in
    * here. The team half of the same activity is unaffected.
    */
-  const elsewhere = kind === "individual" ? INDIV_ELSEWHERE[activity.type] : null;
+  const elsewhere = kind === "individual" ? answeredElsewhere(activity.type, data.rules) : null;
 
   /**
    * Somewhere for a mark to go.
@@ -373,7 +374,7 @@ export function GradingScreen({
         // way it does on the Rubric page. Without this, a combo opened straight
         // from grading was one 0-point question with nothing to pick, and the
         // marker had no way to find out why.
-        if (live && rows.length === 0 && (await seedComboIfBlank(activity, data.can.author))) {
+        if (live && rows.length === 0 && (await seedComboIfBlank(activity, data.can.author, data.rules))) {
           if (!live) return;
           rows = await ensureRubric(activity, data.can.author);
           if (!live) return;
@@ -607,9 +608,10 @@ export function GradingScreen({
       data.activities,
       data.checkIns,
       data.results,
+      data.rules,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, subject, half, score?.earned, data.activities, data.checkIns, data.results]);
+  }, [activity, subject, half, score?.earned, data.activities, data.checkIns, data.results, data.rules]);
 
   // A completion activity has no criteria to pick — the rubric collapses to one
   // Complete/Not complete for the whole assignment — so requiring a pick per
@@ -958,7 +960,7 @@ export function GradingScreen({
             questionLabel={question?.label ?? String(qIdx + 1)}
             // A combo's students hand in one PDF without filing pages under
             // questions (SubmitScreen), so the whole file is the normal case.
-            mapped={activity.type !== "combo"}
+            mapped={!oneCombinedPdf(activity, data.rules)}
           />
           )}
         </div>

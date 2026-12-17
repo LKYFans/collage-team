@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  forClassBuckets,
   getEnrolment,
   listAssignments,
   submitMyWork,
@@ -18,10 +19,11 @@ import {
   type TFInvitation,
 } from "@/checkins/invites";
 import { initials, tintFor } from "@/checkins/data";
-import { SCOPE_OF, type Student } from "@/checkins/types";
+import { type Student, scopeOf } from "@/checkins/types";
 import { SIcon } from "./icons";
 import { Assignments } from "./Assignments";
 import { MyWork } from "./MyWork";
+import { Workspace } from "./Workspace";
 import { assignmentKey, TeamResources } from "./TeamResources";
 import { GradedView } from "./GradedView";
 import { SubmitScreen } from "./SubmitScreen";
@@ -29,13 +31,20 @@ import "./student.css";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
+import { QuizAssignment } from "./quiz/QuizAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
+import { studentScreenActive } from "@/buckets/active";
+import { workspaceOn } from "@/work/model";
+import { tutorOn } from "@/work/tutor";
+import { ClosedActivity } from "./ClosedActivity";
 
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
 
 const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail", "projects"];
+/** Where the class a student last opened is remembered, on this device. */
+const CLASS_KEY = "sv-class";
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -630,6 +639,7 @@ export function StudentApp({
   onSignOut,
   onRerouted,
   onTeachInstead,
+  teaches = false,
 }: {
   account: string;
   onSignOut: () => Promise<void>;
@@ -637,6 +647,11 @@ export function StudentApp({
   onRerouted?: () => void;
   /** They are here by a wrong pick at sign-up and want the other side. */
   onTeachInstead?: () => void;
+  /**
+   * This account also owns a class. The sidebar then links to the instructor
+   * app, for the classes where they teach.
+   */
+  teaches?: boolean;
 }) {
   const [screen, setScreen] = useState<Screen>("list");
   const [selId, setSelId] = useState<string | null>(null);
@@ -804,12 +819,27 @@ export function StudentApp({
   // Returns the enrolment it found, because redeeming a code has to know
   // whether this app now has anything to show — a TF code leaves it null and
   // needs the router, not a re-render.
+  /**
+   * The class open, for a student in more than one. Remembered on this device,
+   * so a reload opens the class they were in rather than the first they joined.
+   */
+  const [classId, setClassId] = useState<string | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : window.localStorage.getItem(CLASS_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const classRef = useRef(classId);
+  classRef.current = classId;
+
   const load = useCallback(async (): Promise<Enrolment | null> => {
     // Nothing to claim before reading: an address sweep used to run here, and
     // redeeming a code is the only thing that enrols anyone now.
-    const e = await getEnrolment();
+    const e = await getEnrolment(classRef.current);
     setEnrolment(e);
-    setAssignments(e ? await listAssignments(e) : []);
+    // Only what the class's buckets include, plus grades already given.
+    setAssignments(e ? forClassBuckets(await listAssignments(e), e.buckets) : []);
     return e;
   }, []);
 
@@ -818,6 +848,23 @@ export function StudentApp({
       .catch((err: unknown) => setError(String((err as Error)?.message ?? err)))
       .finally(() => setReady(true));
   }, [load]);
+
+  /** Opens another of their classes, at its assignment list. */
+  const switchClass = (id: string) => {
+    if (id === enrolment?.course.id) return;
+    try {
+      window.localStorage.setItem(CLASS_KEY, id);
+    } catch {
+      // A private window: the choice lasts until reload, which is fine.
+    }
+    classRef.current = id;
+    setClassId(id);
+    setScreen("list");
+    setSelId(null);
+    setTrId(null);
+    setProjId(null);
+    load().catch((err: unknown) => setError(String((err as Error)?.message ?? err)));
+  };
 
   // An activity opens at a time the instructor picked, so a student sitting on
   // this page at 8:59 should not have to know to reload at 9:00. Re-fetch when
@@ -839,6 +886,15 @@ export function StudentApp({
   }, [load]);
 
   const selected = assignments.find((a) => a.activity.id === selId) ?? null;
+
+  // A tab the class doesn't have, reached by a link or switched off while
+  // open: back to the list, quietly. Students aren't told about buckets; the
+  // class simply has fewer things in it.
+  useEffect(() => {
+    if (!enrolment || studentScreenActive(enrolment.buckets, screen)) return;
+    replaceNext.current = true;
+    setScreen("list");
+  }, [enrolment, screen]);
 
   // The instructor can now hide an activity that is already open, so one can
   // vanish from under a student mid-session. Without this the work and detail
@@ -878,7 +934,7 @@ export function StudentApp({
   // minutes later is too late for a class that's waiting. Only the sessions
   // still running are watched.
   const liveIds = assignments
-    .filter((a) => a.activity.type === "live" && a.live?.phase !== "closed")
+    .filter((a) => a.activity.type === "live" && !a.bucketOff && a.live?.phase !== "closed")
     .map((a) => a.activity.id)
     .join(",");
   useEffect(() => {
@@ -907,18 +963,34 @@ export function StudentApp({
   const openAssignment = (id: string) => {
     const a = assignments.find((x) => x.activity.id === id);
     setSelId(id);
-    setTab(a && SCOPE_OF[a.activity.type] === "team" ? "team" : "indiv");
+    setTab(a && scopeOf(a.activity) === "team" ? "team" : "indiv");
     setScreen("detail");
   };
 
   const shell = (body: React.ReactNode) => (
     <div className="sv">
       <aside className="sv-sidebar">
-        <div className="sv-title">{enrolment?.course.name ?? "Applied Physics 50"}</div>
+        <div className="sv-title">{enrolment?.course.name ?? "Your class"}</div>
         <div className="sv-meta">
           {enrolment?.course.code && <span>{enrolment.course.code}</span>}
           {enrolment?.course.term && <span>· {enrolment.course.term}</span>}
         </div>
+        {enrolment && (enrolment.classes?.length ?? 0) > 1 ? (
+          <label className="sv-classpick">
+            <span>Class</span>
+            <select
+              id="sv-class"
+              value={enrolment.course.id}
+              onChange={(e) => switchClass(e.target.value)}
+            >
+              {(enrolment.classes ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code ? `${c.name} · ${c.code}` : c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         {enrolment?.team && (
           <div className="sv-teamchip">
@@ -952,29 +1024,49 @@ export function StudentApp({
               </span>
             )}
           </button>
-          <button
-            className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
-            onClick={() => {
-              setScreen("tr");
-              setTrId(null);
-            }}
-          >
-            <SIcon name="groups" size={18} />
-            <span className="lbl">Team files</span>
-          </button>
-          <button
-            className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
-            onClick={() => {
-              setScreen("projects");
-              setProjId(null);
-            }}
-          >
-            <SIcon name="trophy" size={18} />
-            <span className="lbl">Projects</span>
-          </button>
+          {studentScreenActive(enrolment?.buckets, "tr") ? (
+            <button
+              className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
+              onClick={() => {
+                setScreen("tr");
+                setTrId(null);
+              }}
+            >
+              <SIcon name="groups" size={18} />
+              <span className="lbl">Team files</span>
+            </button>
+          ) : null}
+          {studentScreenActive(enrolment?.buckets, "projects") ? (
+            <button
+              className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
+              onClick={() => {
+                setScreen("projects");
+                setProjId(null);
+              }}
+            >
+              <SIcon name="trophy" size={18} />
+              <span className="lbl">Projects</span>
+            </button>
+          ) : null}
         </nav>
 
         <div className="sv-spacer" />
+        {teaches && onTeachInstead ? (
+          <button
+            type="button"
+            className="sv-btn link"
+            id="sv-teach"
+            style={{
+              justifyContent: "flex-start",
+              padding: "8px 10px",
+              margin: "0 0 0",
+              fontSize: "var(--text-xs)",
+            }}
+            onClick={onTeachInstead}
+          >
+            Open my instructor view
+          </button>
+        ) : null}
         {/* The code box used to live only on the empty state, which meant it
             vanished the moment you got in — so a student in a second course, or
             one handed a corrected code after their instructor rotated it, had
@@ -1149,11 +1241,41 @@ export function StudentApp({
     );
   }
 
+  // Graded work from something the class no longer uses: the grade, and
+  // nothing to do. Its own screens would offer work that can't be handed in.
+  if (OF_ASSIGNMENT.includes(screen) && selected?.bucketOff) {
+    return shell(
+      <ClosedActivity
+        assignment={selected}
+        onBack={() => {
+          setSelId(null);
+          setScreen("list");
+        }}
+      />,
+    );
+  }
+
   // Live questions open on their own screen: answering, team voting and
   // results in one place, following the session as the instructor runs it.
   if (screen === "detail" && selected?.activity.type === "live") {
     return shell(
       <LiveAssignment
+        key={selected.activity.id}
+        assignment={selected}
+        enrolment={enrolment}
+        onBack={() => {
+          setSelId(null);
+          setScreen("list");
+          void load().catch(() => undefined);
+        }}
+      />,
+    );
+  }
+
+  // A quiz opens on its own screen: the form, then how they did.
+  if (screen === "detail" && selected?.activity.type === "quiz") {
+    return shell(
+      <QuizAssignment
         key={selected.activity.id}
         assignment={selected}
         enrolment={enrolment}
@@ -1205,54 +1327,69 @@ export function StudentApp({
   }
 
   if (screen === "work" && selected) {
+    const onSubmit = async (text: string, expectedUpdatedAt: string | null): Promise<void> => {
+      // expectedUpdatedAt has to be threaded through, not defaulted: it is
+      // the stamp the screen read, and it is what makes a teammate's
+      // concurrent submit detectable rather than silently overwritten.
+      // Passing null instead would send every re-submit down the INSERT
+      // branch, hit the unique index, and read as a permanent conflict.
+      if (workMode === "team") {
+        // Guarded in MyWork too, but never write a submission we cannot
+        // attribute to a team.
+        // The activity's team: the one it was recorded against, once
+        // anything was (0045), so a resubmit lands on the same row.
+        const teamId = selected.teamId ?? enrolment.team?.id ?? null;
+        if (!selected.teamCheckIn || !teamId) return;
+        await submitTeamWork(
+          selected.teamCheckIn.id,
+          teamId,
+          text,
+          expectedUpdatedAt,
+        );
+      } else {
+        if (!selected.indivCheckIn) return;
+        await submitMyWork(
+          selected.indivCheckIn.id,
+          enrolment.student.id,
+          text,
+          expectedUpdatedAt,
+        );
+      }
+      // A refetch failure must not be reported as a failed submit — the
+      // write already landed, and telling the student otherwise makes them
+      // press Submit again against a stale stamp.
+      try {
+        await load();
+      } catch (e) {
+        setError(String((e as Error)?.message ?? e));
+      }
+    };
+    // On-platform work keeps every draft of a student's own answer (0071).
+    // Team answers keep the plain box: the team row is shared.
+    if (workspaceOn(workMode, enrolment.buckets)) {
+      return shell(
+        <Workspace
+          assignment={selected}
+          enrolment={enrolment}
+          onBack={() => setScreen("detail")}
+          onSubmit={onSubmit}
+          // AI for students (0072): the tutor, unless this assignment has it off.
+          tutor={tutorOn(enrolment.buckets, selected.activity.student_ai)}
+        />,
+      );
+    }
     return shell(
       <MyWork
         assignment={selected}
         enrolment={enrolment}
         mode={workMode}
         onBack={() => setScreen("detail")}
-        onSubmit={async (text, expectedUpdatedAt) => {
-          // expectedUpdatedAt has to be threaded through, not defaulted: it is
-          // the stamp the screen read, and it is what makes a teammate's
-          // concurrent submit detectable rather than silently overwritten.
-          // Passing null instead would send every re-submit down the INSERT
-          // branch, hit the unique index, and read as a permanent conflict.
-          if (workMode === "team") {
-            // Guarded in MyWork too, but never write a submission we cannot
-            // attribute to a team.
-            // The activity's team: the one it was recorded against, once
-            // anything was (0045), so a resubmit lands on the same row.
-            const teamId = selected.teamId ?? enrolment.team?.id ?? null;
-            if (!selected.teamCheckIn || !teamId) return;
-            await submitTeamWork(
-              selected.teamCheckIn.id,
-              teamId,
-              text,
-              expectedUpdatedAt,
-            );
-          } else {
-            if (!selected.indivCheckIn) return;
-            await submitMyWork(
-              selected.indivCheckIn.id,
-              enrolment.student.id,
-              text,
-              expectedUpdatedAt,
-            );
-          }
-          // A refetch failure must not be reported as a failed submit — the
-          // write already landed, and telling the student otherwise makes them
-          // press Submit again against a stale stamp.
-          try {
-            await load();
-          } catch (e) {
-            setError(String((e as Error)?.message ?? e));
-          }
-        }}
+        onSubmit={onSubmit}
       />,
     );
   }
 
-  if (screen === "projects") {
+  if (screen === "projects" && studentScreenActive(enrolment?.buckets, screen)) {
     return shell(
       <StudentProjects
         enrolment={enrolment}
@@ -1263,7 +1400,7 @@ export function StudentApp({
     );
   }
 
-  if (screen === "tr" || screen === "trDetail") {
+  if ((screen === "tr" || screen === "trDetail") && studentScreenActive(enrolment?.buckets, screen)) {
     return shell(
       <TeamResources
         enrolment={enrolment}

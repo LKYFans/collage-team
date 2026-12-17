@@ -83,12 +83,10 @@ vi.mock("@/checkins/data", async (importOriginal) => ({
   setStudentEmail: vi.fn(async () => undefined),
   setStudentName,
   deleteTeam,
-  countOneTeamResults: vi.fn(async () => 0),
-  countOneTeamMarks: vi.fn(async () => 0),
+  teamRecordedWork: vi.fn(async () => []),
 }));
 
 vi.mock("@/checkins/purge", () => ({ removeStudentWithStorage }));
-vi.mock("@/checkins/resources", () => ({ countResourcesForTeams: vi.fn(async () => 0) }));
 
 vi.mock("@/faculty/facultyData", () => ({
   countWorkForStudent: vi.fn(async () => 0),
@@ -143,6 +141,7 @@ function facultyData(over: Partial<FacultyData> = {}): FacultyData {
       author: true,
       grade: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },

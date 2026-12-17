@@ -38,10 +38,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Activity, Student, TeamWithMembers } from "@/checkins/types";
-import { SCOPE_OF } from "@/checkins/types";
+import { scopeOf } from "@/checkins/types";
 import {
   SCALE,
-  SCALE_LABEL,
   SLOTS,
   absentIds,
   getTutorialSheet,
@@ -71,6 +70,10 @@ import { groupByWeek } from "./model";
 import type { FacultyData } from "./FacultyApp";
 import { CheckInPicker } from "./CheckInPicker";
 import { FAvatar, FIcon } from "./icons";
+import { ruleOn } from "@/classRules/active";
+import { checkInScoreNames } from "@/classRules/ap50/checkinSheet";
+import { ScoreNamesEditor } from "./ScoreNamesEditor";
+import { setCheckInScoreNames } from "./facultyData";
 
 /** "Kelly, Ada and 3 more" — enough names to recognise the change. */
 function namesOf(people: Student[], max = 4): string {
@@ -173,7 +176,7 @@ export function CheckInScreen({
   const groups = useMemo(() => {
     const all = groupByWeek(data.activities, data.weeks, data.stats);
     return all
-      .map((g) => ({ ...g, activities: g.activities.filter((a) => SCOPE_OF[a.type] !== "indiv") }))
+      .map((g) => ({ ...g, activities: g.activities.filter((a) => scopeOf(a) !== "indiv") }))
       .filter((g) => g.activities.length > 0);
   }, [data.activities, data.weeks, data.stats]);
 
@@ -323,6 +326,9 @@ export function CheckInScreen({
   };
 
   const canEdit = data.can.runCheckIns;
+  // AP 50's two scores, or the ones this class named (0068).
+  const scoreNames = checkInScoreNames(data.course, data.rules);
+  const ownNames = !ruleOn(data.rules, "ap50.checkin_sheet");
 
   /**
    * The teams on this sheet. Until the sheet has been read, what the app last
@@ -603,6 +609,16 @@ export function CheckInScreen({
 
       {errorBox}
 
+      {ownNames && data.can.isOwner ? (
+        <ScoreNamesEditor
+          names={scoreNames}
+          onSave={async (next) => {
+            await setCheckInScoreNames(data.course.id, next);
+            onChanged?.();
+          }}
+        />
+      ) : null}
+
       {drift && (drift.moved.length > 0 || !drift.sameTeams) ? (
         <TeamsChangedNote
           moved={drift.moved}
@@ -653,10 +669,10 @@ export function CheckInScreen({
                       <span className="fv-eyebrow">Presenter</span>
                     </th>
                     <th>
-                      <span className="fv-eyebrow">{SCALE_LABEL.accuracy} 1–5</span>
+                      <span className="fv-eyebrow">{scoreNames.accuracy} 1–5</span>
                     </th>
                     <th className="fv-ckdisc">
-                      <span className="fv-eyebrow">{SCALE_LABEL.discussion} 1–5</span>
+                      <span className="fv-eyebrow">{scoreNames.discussion} 1–5</span>
                     </th>
                   </tr>
                 </thead>
@@ -756,7 +772,7 @@ export function CheckInScreen({
 
                           <td className="fv-ckcell">
                             <Scale
-                              label={`${SCALE_LABEL.accuracy}, check-in ${n}, ${team.name}`}
+                              label={`${scoreNames.accuracy}, check-in ${n}, ${team.name}`}
                               value={mark?.accuracy ?? null}
                               disabled={!canEdit}
                               onChange={(v) => void writeMark(team.id, n, { accuracy: v })}
@@ -765,7 +781,7 @@ export function CheckInScreen({
                           <td className="fv-ckcell fv-ckdisc">
                             <Scale
                               tone="disc"
-                              label={`${SCALE_LABEL.discussion}, check-in ${n}, ${team.name}`}
+                              label={`${scoreNames.discussion}, check-in ${n}, ${team.name}`}
                               value={mark?.discussion ?? null}
                               disabled={!canEdit}
                               onChange={(v) => void writeMark(team.id, n, { discussion: v })}

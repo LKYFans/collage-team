@@ -6,6 +6,7 @@
 // per-question marks and teaching fellows — plus the writes that have to keep
 // two things in step.
 
+import { ruleOn, type ClassRules } from "@/classRules/active";
 import { requireSupabase } from "@/lib/supabaseClient";
 import {
   countAll,
@@ -38,6 +39,7 @@ import { COMBO_TEMPLATE, type RubricTemplate } from "./comboRubric";
 import { shareInFlight } from "./inFlight";
 import { copyLive } from "@/live/data";
 import { copyTeamEval } from "@/teameval/data";
+import { copyQuiz } from "@/quiz/data";
 
 const db = () => requireSupabase();
 
@@ -536,9 +538,15 @@ export async function seedRubricTemplate(
  */
 const seeding = new Map<string, Promise<boolean>>();
 
-export function seedComboIfBlank(activity: Activity, canSeed: boolean): Promise<boolean> {
+export function seedComboIfBlank(
+  activity: Activity,
+  canSeed: boolean,
+  /** AP 50's "Combo rubric filled in automatically". Undefined is on, as before rules. */
+  rules?: ClassRules,
+): Promise<boolean> {
   if (
     !canSeed ||
+    !ruleOn(rules, "ap50.combo_rubric") ||
     activity.type !== "combo" ||
     isCompletion(activity) ||
     pointsTotal(activity) !== 0
@@ -784,6 +792,8 @@ export async function duplicateActivity(
   // Only when the column answered: a client reading a database without 0019
   // gets undefined, and writing that back would fail against the older schema.
   if (source.completion != null) patch.completion = source.completion;
+  // An Assignment's choice of who hands it in (0068); likewise only when set.
+  if (source.scope != null) patch.scope = source.scope;
   await updateActivity(created.id, patch);
 
   const [questions, rubric, checkIns] = await Promise.all([
@@ -827,10 +837,11 @@ export async function duplicateActivity(
   // Live questions keep theirs in their own tables (0047).
   const liveQuestions = source.type === "live" ? await copyLive(source.id, created.id) : 0;
   const evalItems = source.type === "teameval" ? await copyTeamEval(source.id, created.id) : 0;
+  const quizQuestions = source.type === "quiz" ? await copyQuiz(source.id, created.id) : 0;
 
   return {
     activity: { ...created, ...patch },
-    questions: questionRows.length + liveQuestions + evalItems,
+    questions: questionRows.length + liveQuestions + evalItems + quizQuestions,
     criteria: rubricRows.length,
   };
 }
@@ -1586,15 +1597,36 @@ export async function addTFs(
   if (error) throw dbError(error);
 }
 
+/**
+ * Whether one TF writes rubric criteria and questions (0066). The instructor's
+ * to set; a TF can't write their own row, so a refused write reads back as
+ * nothing changed, and that is reported rather than shown as done.
+ */
+export async function setTFRubric(tfId: string, on: boolean): Promise<void> {
+  const { data, error } = await db().from("course_tfs").update({ can_edit_rubric: on }).eq("id", tfId).select("id");
+  if (error) throw dbError(error);
+  if (!data || data.length === 0) throw new Error("Only the instructor can change who edits rubrics.");
+}
+
 export async function removeTF(id: string): Promise<void> {
   const { error } = await db().from("course_tfs").delete().eq("id", id);
   if (error) throw dbError(error);
 }
 
-/** Course-wide, exactly as the design specifies — never per person. */
+/**
+ * What this class calls the check-in sheet's two scores (0068). Only read when
+ * the class doesn't use AP 50's sheet; the owner's to set, like the rest of the
+ * course row.
+ */
+export async function setCheckInScoreNames(courseId: string, names: [string, string]): Promise<void> {
+  const { error } = await db().from("courses").update({ checkin_scores: names }).eq("id", courseId);
+  if (error) throw dbError(error);
+}
+
+/** Course-wide switches. Rubric editing is the one set per TF: setTFRubric. */
 export async function setTFPermissions(
   courseId: string,
-  perms: { tf_can_grade?: boolean; tf_can_checkin?: boolean; tf_can_release?: boolean },
+  perms: { tf_can_grade?: boolean; tf_can_checkin?: boolean; tf_can_release?: boolean; tf_can_run_live?: boolean },
 ): Promise<void> {
   const { error } = await db().from("courses").update(perms).eq("id", courseId);
   if (error) throw dbError(error);
@@ -1731,10 +1763,11 @@ export type AccountRole = "faculty" | "student";
  */
 /**
  * Whether this account may write the course's rubrics — asked of the database,
- * which is what decides (0037's can_write_rubric, the function the policies
- * run). The app used to guess from the grading switch and show the pencil to
- * every TF who may grade, and the database refused the ones the rule did not
- * name with an error on click.
+ * which is what decides (can_write_rubric, the function the policies run:
+ * since 0066, the owner, or a TF whose row has can_edit_rubric while TFs may
+ * grade). The app used to guess from the grading switch and show the pencil to
+ * every TF who may grade, and the database refused the rest with an error on
+ * click.
  *
  * Null when the function is not there yet — a database that has not run 0037 —
  * so the caller falls back to the guess rather than showing nobody a pencil.

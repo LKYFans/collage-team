@@ -27,7 +27,6 @@ import {
 import {
   HIDDEN_INSTANT,
   SCOPE_LABEL,
-  SCOPE_OF,
   TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
@@ -36,12 +35,14 @@ import {
   type ResultStatus,
   type Student,
   type TeamWithMembers,
+  scopeOf,
 } from "@/checkins/types";
 import {
   cellFor,
   groupByWeek,
   nextPositionIn,
   pointsLabel,
+  STATE_LABEL,
   studentPercents,
   teamPercent,
   toGradeLabel,
@@ -53,7 +54,15 @@ import { FAvatar, FIcon } from "./icons";
 import type { ResultRow } from "@/checkins/data";
 import { allTeamsOf } from "@/checkins/rosters";
 import type { FacultyData } from "./FacultyApp";
-import { AddActivityMenu, type NewKind } from "./live/AddActivityMenu";
+import { AddActivityMenu, NEW_KINDS, type NewKind } from "./live/AddActivityMenu";
+import { ensureQuizCheckIn } from "@/quiz/data";
+import { isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
+import { newActivityKind } from "@/classRules/ap50/activityKinds";
+import { whatGoesWith } from "@/buckets/recordedUnder";
+import { bucketDef, bucketOfType } from "@/buckets/registry";
+
+/** The kind of activity each "+ Activity" choice makes, for its bucket. */
+const KIND_TYPE: Record<NewKind, ActivityType> = { activity: "challenge", live: "live", quiz: "quiz", teameval: "teameval" };
 
 
 const GLYPH: Record<CellState, string> = {
@@ -66,18 +75,6 @@ const GLYPH: Record<CellState, string> = {
   excused: "–",
   discussing: "●",
   na: "·",
-};
-
-const STATE_LABEL: Record<CellState, string> = {
-  graded: "Graded",
-  turned_in: "Turned in · not graded",
-  late: "Late",
-  complete: "Complete",
-  not_complete: "Not complete",
-  not_started: "Not started",
-  excused: "Excused",
-  discussing: "Discussing",
-  na: "Does not apply",
 };
 
 /**
@@ -207,7 +204,7 @@ export function ActivitiesScreen(props: {
     const live = data.course.live_week;
     const target =
       live ?? groups.find((g) => g.week != null && g.activities.length > 0)?.week ?? null;
-    return target == null ? [] : data.activities.filter((a) => a.week === target && SCOPE_OF[a.type] !== "team");
+    return target == null ? [] : data.activities.filter((a) => a.week === target && scopeOf(a) !== "team");
   }, [data.course.live_week, data.activities, groups]);
 
   const unassigned = useMemo(() => {
@@ -310,7 +307,28 @@ export function ActivitiesScreen(props: {
         return true;
       }
 
-      const type: ActivityType = "combo";
+      if (kind === "quiz") {
+        // Its builder asks for the title and questions. Setting the type is
+        // what creates its quiz_settings row; the database keeps what it's out
+        // of in step as questions get answers (0074). Counts for completion
+        // until the instructor says otherwise. Its gradebook column is made
+        // here, so the class's hand-ins show from the first one.
+        const created = await createActivity({
+          courseId: data.course.id,
+          week,
+          title: "Untitled",
+          opensAt: HIDDEN_INSTANT,
+        });
+        await updateActivity(created.id, { type: "quiz", completion: true, question_count: 0, points_total: 0 });
+        await ensureQuizCheckIn(created.id, created.posted);
+        await onChanged();
+        onOpen(created.id, { fresh: true });
+        return true;
+      }
+
+      // A Combo in an AP 50 class; elsewhere an Assignment each student hands
+      // in, which the activity page can widen to teams (0068).
+      const { type, scope } = newActivityKind(data.rules);
       const created = await createActivity({
         courseId: data.course.id,
         week,
@@ -322,15 +340,15 @@ export function ActivitiesScreen(props: {
       // question_count 0 says "nobody has written the questions yet", which is
       // what stops the rubric page seeding some number of them on first open.
       // 0014 relaxed the constraint that used to forbid it.
-      await updateActivity(created.id, { type, question_count: 0, points_total: 0 });
+      await updateActivity(created.id, { type, question_count: 0, points_total: 0, ...(scope ? { scope } : {}) });
 
       // No points and no questions: what this is out of is one number the
       // instructor sets on the activity, and its questions are written on the
       // rubric. Guessing either here is what the old per-type shape did.
-      const withShape = { ...created, type, question_count: 0, points_total: 0 };
-      const scope = SCOPE_OF[type];
-      if (scope !== "team") await ensureCheckIn(withShape, "individual", data.checkIns);
-      if (scope !== "indiv") await ensureCheckIn(withShape, "team", data.checkIns);
+      const withShape = { ...created, type, scope, question_count: 0, points_total: 0 };
+      const who = scopeOf(withShape);
+      if (who !== "team") await ensureCheckIn(withShape, "individual", data.checkIns);
+      if (who !== "indiv") await ensureCheckIn(withShape, "team", data.checkIns);
 
       // Refresh BEFORE navigating, so the activity is in `data` by the time the
       // detail screen looks for it. Without this the screen opened against a
@@ -405,6 +423,7 @@ export function ActivitiesScreen(props: {
                 New week
               </button>
               <AddActivityMenu
+                kinds={NEW_KINDS.filter((k) => typeActive(data.buckets, KIND_TYPE[k]))}
                 disabled={busy || weekNumbers.length === 0}
                 title={weekNumbers.length === 0 ? "Add a week first — every activity belongs to one." : undefined}
                 onPick={(kind) => startNewActivity(undefined, kind)}
@@ -798,7 +817,8 @@ function RowView({
             <WeekHead
               group={g}
               canEdit={data.can.author}
-              canGoLive={data.can.runCheckIns}
+              // The live week is the check-in sheet's: Live discussion grading.
+              canGoLive={data.can.runCheckIns && isActive(data.buckets, "live_discussion")}
               isLive={g.week != null && g.week === data.course.live_week}
               busy={busy}
               onDates={onDates}
@@ -828,7 +848,7 @@ function RowView({
                 }}
               >
                 <span style={{ flex: 1 }}>Nothing in this week yet.</span>
-                {data.can.author && weekNo != null ? (
+                {data.can.author && weekNo != null && typeActive(data.buckets, KIND_TYPE.activity) ? (
                   <button
                     type="button"
                     className="fv-btn outline sm"
@@ -846,6 +866,8 @@ function RowView({
                 const stat = data.stats.get(a.id);
                 const accent = TYPE_ACCENT[a.type];
                 const hidden = isHidden(a);
+                // Its bucket is off: kept and listed, greyed, opened read-only.
+                const off = !typeActive(data.buckets, a.type);
                 const pct = (n: number) =>
                   stat && stat.total > 0 ? `${(n / stat.total) * 100}%` : "0%";
                 return (
@@ -856,7 +878,7 @@ function RowView({
                   <div
                     key={a.id}
                     className="fv-row"
-                    style={{ borderLeftColor: accent, padding: 0 }}
+                    style={{ borderLeftColor: accent, padding: 0, opacity: off ? 0.6 : undefined }}
                   >
                   <button
                     type="button"
@@ -867,12 +889,17 @@ function RowView({
                       {TYPE_LABEL[a.type]}
                     </span>
                     <span className="fv-title">{a.title}</span>
-                    <span className="fv-badge">{SCOPE_LABEL[SCOPE_OF[a.type]]}</span>
+                    <span className="fv-badge">{SCOPE_LABEL[scopeOf(a)]}</span>
                     {/* Without this the list looks the same whether the class
                         can see the work or not. Quiet, but on the row itself. */}
                     {hidden ? (
                       <span className="fv-badge" style={{ color: "var(--fv-amber)" }}>
                         Hidden
+                      </span>
+                    ) : null}
+                    {off ? (
+                      <span className="fv-badge" title="Kept as it was; switched off for this class">
+                        {bucketDef(bucketOfType(a.type)).label} off
                       </span>
                     ) : null}
                     {stat ? (
@@ -888,7 +915,7 @@ function RowView({
                       <FIcon name="chevronRight" size={18} />
                     </span>
                   </button>
-                  {canAuthor ? (
+                  {canAuthor && !off ? (
                     <button
                       type="button"
                       className="fv-iconbtn"
@@ -901,10 +928,12 @@ function RowView({
                       <FIcon name="copy" size={15} />
                     </button>
                   ) : null}
-                  {canAuthor ? (
+                  {/* Read-only while its bucket is off: deleting is a change. */}
+                  {canAuthor && !off ? (
                     <RowDelete
                       activity={a}
                       busy={busy}
+                      buckets={data.buckets}
                       onDelete={() =>
                         void run(async () => {
                           // See ActivityDetail: every bucket's objects must
@@ -963,7 +992,7 @@ function ColumnView({
 
   const cells = (subject: { kind: "student" | "team"; id: string }, who: string) =>
     columns.map((a) => {
-      const cell = cellFor(a, subject, data.checkIns, data.results, live);
+      const cell = cellFor(a, subject, data.checkIns, data.results, live, data.rules);
       const label = `${who} · ${a.title} · ${STATE_LABEL[cell.state]}`;
       return (
         <td key={a.id}>
@@ -1043,7 +1072,7 @@ function ColumnView({
               <th className="fv-sticky-l" style={STICKY_L} />
               {columns.map((a) => {
                 const stat = data.stats.get(a.id);
-                const scope = SCOPE_OF[a.type];
+                const scope = scopeOf(a);
                 const meta =
                   scope === "team"
                     ? "Team"
@@ -1235,10 +1264,13 @@ function StudentRow({
 function RowDelete({
   activity,
   busy,
+  buckets,
   onDelete,
 }: {
   activity: Activity;
   busy: boolean;
+  /** The class's buckets, so the warning can say which are off. */
+  buckets?: ActiveBuckets;
   onDelete: () => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -1255,16 +1287,18 @@ function RowDelete({
         onClick={() => {
           setAsking(true);
           setCost(null);
-          void countWorkForActivity(activity.id)
-            .then(({ submissions, graded }) =>
-              setCost(
-                submissions === 0
-                  ? "Nothing has been handed in for this yet."
-                  : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                    (graded ? `, ${graded} of them graded,` : "") +
-                    " will be deleted with it.",
-              ),
-            )
+          void Promise.all([
+            countWorkForActivity(activity.id).then(({ submissions, graded }) =>
+              submissions === 0
+                ? "Nothing has been handed in for this yet."
+                : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                  (graded ? `, ${graded} of them graded,` : "") +
+                  " will be deleted with it.",
+            ),
+            // Every table, a bucket that is off included (0067).
+            whatGoesWith("activities", [activity.id], buckets),
+          ])
+            .then(([first, rest]) => setCost(rest ? `${first} ${rest}` : first))
             .catch(() => setCost("Could not check what would be deleted."));
         }}
       >

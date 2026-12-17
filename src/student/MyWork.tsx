@@ -8,7 +8,7 @@
 // attachments yet — so those regions carry a "Sample" badge and their controls
 // are disabled with a reason rather than pretending to work.
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   isSubmissionConflict,
   type Assignment,
@@ -171,6 +171,21 @@ const BACK_HIT = { padding: "14px 0", margin: "-14px 0" };
 
 /* -------------------------------------------------------------- component */
 
+/**
+ * On-platform work (0071): what the work space adds round the answer box.
+ * Without it the screen is as it always was.
+ */
+export interface WorkspaceSlot {
+  /** The box's text, each time it changes, to be kept as drafts. */
+  onText: (text: string) => void;
+  /** Text to put in the box (an earlier draft); a new `seq` puts it again. */
+  put: { text: string; seq: number } | null;
+  /** What has been kept, under the box: "Saved · draft 7 · every change is kept". */
+  saved: string;
+  /** Drafts and notes, in place of the sample pages. */
+  panel: ReactNode;
+}
+
 export function MyWork(props: {
   assignment: Assignment;
   enrolment: Enrolment;
@@ -183,8 +198,9 @@ export function MyWork(props: {
    * a write that lost a race fails loudly instead of overwriting a teammate.
    */
   onSubmit: (text: string, expectedUpdatedAt: string | null) => Promise<void>;
+  workspace?: WorkspaceSlot;
 }) {
-  const { assignment, enrolment, mode, onBack, onSubmit } = props;
+  const { assignment, enrolment, mode, onBack, onSubmit, workspace } = props;
   const isTeam = mode === "team";
   const activityId = assignment.activity.id;
   const checkIn = isTeam ? assignment.teamCheckIn : assignment.indivCheckIn;
@@ -296,6 +312,21 @@ export function MyWork(props: {
       return b;
     });
   }, [serverStamp]);
+
+  // The work space keeps each version of the box as a draft.
+  const onText = workspace?.onText;
+  useEffect(() => {
+    onText?.(text);
+  }, [onText, text]);
+
+  // An earlier draft put back. Only what's in the box changes: it is unsaved
+  // work like any typing, kept on this device and as the next draft.
+  const put = workspace?.put ?? null;
+  useEffect(() => {
+    if (!put) return;
+    setBox((b) => ({ ...b, text: put.text }));
+    setDone(false);
+  }, [put]);
 
   const answered = QUESTIONS.filter((q) => q.state === "done").length;
   const dirty = text !== saved;
@@ -637,6 +668,12 @@ export function MyWork(props: {
               )}
             </div>
 
+            {workspace ? (
+              <div className="sv-sub" role="status" style={{ marginTop: 6 }}>
+                {workspace.saved}
+              </div>
+            ) : null}
+
             {conflict && (
               <div
                 role={conflict.resolved === null ? "alert" : undefined}
@@ -803,116 +840,122 @@ export function MyWork(props: {
             )}
           </div>
 
-          {/* --------------------------------------------------- pages */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 8px" }}>
-            <span className="sv-eyebrow" style={{ flex: 1 }}>
-              Pages
-            </span>
-            <span className="sv-badge outline" title={SAMPLE}>
-              Sample
-            </span>
-          </div>
+          {workspace ? (
+            workspace.panel
+          ) : (
+            <>
+              {/* --------------------------------------------------- pages */}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 8px" }}>
+                <span className="sv-eyebrow" style={{ flex: 1 }}>
+                  Pages
+                </span>
+                <span className="sv-badge outline" title={SAMPLE}>
+                  Sample
+                </span>
+              </div>
 
-          <div className="sv-mw-pages">
-            {PAGES.map((p) => (
-              <div
-                key={p.id}
-                style={{
-                  border: `1px solid ${p.draft ? "var(--cream-500)" : "var(--neutral-200)"}`,
-                  background: "var(--cream-100)",
-                  borderRadius: "var(--radius-lg)",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "11px 13px",
-                    borderBottom: "1px solid var(--neutral-200)",
-                  }}
-                >
-                  <span
+              <div className="sv-mw-pages">
+                {PAGES.map((p) => (
+                  <div
+                    key={p.id}
                     style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "var(--text-sm)",
-                      fontWeight: "var(--weight-bold)",
+                      border: `1px solid ${p.draft ? "var(--cream-500)" : "var(--neutral-200)"}`,
+                      background: "var(--cream-100)",
+                      borderRadius: "var(--radius-lg)",
+                      overflow: "hidden",
                     }}
                   >
-                    {p.id}
-                  </span>
-                  <span style={{ flex: 1 }} />
-                  <span
-                    className="sv-ellip"
-                    style={{ fontSize: "var(--text-2xs)", color: "var(--muted-foreground)" }}
-                  >
-                    {p.tag}
-                  </span>
-                </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "11px 13px",
+                        borderBottom: "1px solid var(--neutral-200)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "var(--font-serif)",
+                          fontSize: "var(--text-sm)",
+                          fontWeight: "var(--weight-bold)",
+                        }}
+                      >
+                        {p.id}
+                      </span>
+                      <span style={{ flex: 1 }} />
+                      <span
+                        className="sv-ellip"
+                        style={{ fontSize: "var(--text-2xs)", color: "var(--muted-foreground)" }}
+                      >
+                        {p.tag}
+                      </span>
+                    </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                    minHeight: 132,
-                    padding: 18,
-                    textAlign: "center",
-                    color: "var(--muted-foreground)",
-                    background: p.draft ? "var(--cream-300)" : "var(--neutral-100)",
-                  }}
-                >
-                  <SIcon name={p.icon} size={22} />
-                  <span style={{ fontSize: "var(--text-xs)" }}>{p.caption}</span>
-                </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        minHeight: 132,
+                        padding: 18,
+                        textAlign: "center",
+                        color: "var(--muted-foreground)",
+                        background: p.draft ? "var(--cream-300)" : "var(--neutral-100)",
+                      }}
+                    >
+                      <SIcon name={p.icon} size={22} />
+                      <span style={{ fontSize: "var(--text-xs)" }}>{p.caption}</span>
+                    </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "10px 13px",
-                    borderTop: "1px solid var(--neutral-200)",
-                  }}
-                >
-                  <span className={`sv-badge ${p.draft ? "sky" : "success"}`}>
-                    {p.draft ? "Draft" : "Attached"}
-                  </span>
-                  <span style={{ flex: 1 }} />
-                  <button type="button" className="sv-btn link sm" disabled title={NO_FILES}>
-                    {p.action}
-                  </button>
-                </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "10px 13px",
+                        borderTop: "1px solid var(--neutral-200)",
+                      }}
+                    >
+                      <span className={`sv-badge ${p.draft ? "sky" : "success"}`}>
+                        {p.draft ? "Draft" : "Attached"}
+                      </span>
+                      <span style={{ flex: 1 }} />
+                      <button type="button" className="sv-btn link sm" disabled title={NO_FILES}>
+                        {p.action}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* ----------------------------------------------- prompt bar */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              marginTop: 14,
-              padding: "13px 16px",
-              border: "1px solid var(--neutral-200)",
-              background: "var(--cream-300)",
-              borderRadius: "var(--radius-lg)",
-            }}
-          >
-            <span className="sv-sub" style={{ flex: 1, minWidth: 0 }}>
-              {firstEmpty
-                ? `Q${firstEmpty.id} has no page attached yet.`
-                : "Every question has a page attached."}
-            </span>
-            <button type="button" className="sv-btn outline sm" disabled title={NO_FILES}>
-              <SIcon name="add" size={15} />
-              Add a page
-            </button>
-          </div>
+              {/* ----------------------------------------------- prompt bar */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  marginTop: 14,
+                  padding: "13px 16px",
+                  border: "1px solid var(--neutral-200)",
+                  background: "var(--cream-300)",
+                  borderRadius: "var(--radius-lg)",
+                }}
+              >
+                <span className="sv-sub" style={{ flex: 1, minWidth: 0 }}>
+                  {firstEmpty
+                    ? `Q${firstEmpty.id} has no page attached yet.`
+                    : "Every question has a page attached."}
+                </span>
+                <button type="button" className="sv-btn outline sm" disabled title={NO_FILES}>
+                  <SIcon name="add" size={15} />
+                  Add a page
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>

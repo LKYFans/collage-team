@@ -100,7 +100,7 @@ function facultyData(author: boolean, rubric = author): FacultyData {
     teams: [],
     tfs: [],
     stats: new Map(),
-    can: { isOwner: author, author, grade: true, rubric, release: author, runCheckIns: true, manageRoster: true, manageTFs: true },
+    can: { isOwner: author, author, grade: true, rubric, release: author, runCheckIns: true, runLive: true, manageRoster: true, manageTFs: true },
   } as unknown as FacultyData;
 }
 
@@ -143,7 +143,7 @@ describe("grading a combo nobody has set up", () => {
 
     await mount(facultyData(true));
 
-    expect(seedComboIfBlank).toHaveBeenCalledWith(blankCombo, true);
+    expect(seedComboIfBlank).toHaveBeenCalledWith(blankCombo, true, undefined);
     expect(ensureRubric).toHaveBeenCalledTimes(2);
     expect(onChanged).toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
@@ -218,7 +218,7 @@ describe("grading a combo nobody has set up", () => {
   it("does not refetch when there was nothing to seed", async () => {
     await mount(facultyData(false));
 
-    expect(seedComboIfBlank).toHaveBeenCalledWith(blankCombo, false);
+    expect(seedComboIfBlank).toHaveBeenCalledWith(blankCombo, false, undefined);
     expect(ensureRubric).toHaveBeenCalledTimes(1);
     expect(onChanged).not.toHaveBeenCalled();
   });

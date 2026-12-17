@@ -12,15 +12,17 @@
 // The written box stays on My work. That is a note to the marker; this is the
 // work.
 
+import { oneCombinedPdf } from "@/classRules/ap50/comboOnePdf";
 import { useCallback, useEffect, useState } from "react";
 import type { Assignment, Enrolment } from "@/checkins/studentData";
 import { ensureMyResult, findMyResult, listMyQuestions } from "@/checkins/studentData";
-import { handInClosed, indivDueAt, msUntilClose, pastDeadline } from "@/checkins/handIn";
+import { indivDueAt, msUntilClose } from "@/checkins/handIn";
 import { getSubmissionFile, listSubmissionPages, markSubmitted } from "@/checkins/submissions";
 import type { ActivityQuestion } from "@/checkins/types";
 import { fmtWhen } from "./Assignments";
 import { PdfSubmit } from "./PdfSubmit";
 import { SIcon } from "./icons";
+import { closedInClass, handInsClose, openButLate } from "@/classRules/common/handinsClose";
 
 /**
  * The back control is 12px type with no padding — a 17px tall target, and the
@@ -71,9 +73,13 @@ export function SubmitScreen({
     return () => window.clearTimeout(t);
   }, [dueAt]);
   const dueLine = dueAt ? (fmtWhen(dueAt) ?? dueAt) : null;
-  const closed = handInClosed(activity, assignment.reopened);
-  // Reopened, and it matters: past the deadline, so what arrives now is late.
-  const lateWindow = assignment.reopened && pastDeadline(activity);
+  // A class can keep hand-ins open past the deadline (0068); then nothing
+  // closes and what arrives late is marked Late.
+  const closes = handInsClose(enrolment.rules);
+  const closed = closedInClass(activity, assignment.reopened, closes);
+  // Open past the deadline, so what arrives now is late: reopened, or a class
+  // that never closes.
+  const lateWindow = openButLate(activity, assignment.reopened, closes);
 
   const load = useCallback(async () => {
     if (!checkInId) {
@@ -106,7 +112,7 @@ export function SubmitScreen({
   // answers which of six questions is a chore that buys nothing, and the
   // "no pages yet for…" that comes with it reads as an error on a complete
   // hand-in. Everything below that mentions mapping is off with this.
-  const mapPages = activity.type !== "combo";
+  const mapPages = !oneCombinedPdf(activity, enrolment.rules);
   const handedIn = assignment.myResult?.status === "submitted"
     || assignment.myResult?.status === "needs_review";
 
@@ -247,8 +253,8 @@ export function SubmitScreen({
             className="sv-sub"
             style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
           >
-            Your instructor reopened this for you. It was due {dueLine}, so anything you
-            hand in now is marked late.
+            {closes ? "Your instructor reopened this for you. " : ""}It was due {dueLine}, so
+            anything you hand in now is marked late.
           </div>
         ) : null}
 

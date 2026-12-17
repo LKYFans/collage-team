@@ -6,7 +6,7 @@ import { Icon } from "./icons";
 import {
   addStudents,
   listActivities,
-  ensureSessions,
+  loadOwnedClasses,
   listStudents,
   listCheckIns,
   listTeamSets,
@@ -71,10 +71,9 @@ export function ClassCheckins({
   const course = courses.find((c) => c.id === courseId) ?? null;
   const fail = (e: unknown) => setError(String((e as Error)?.message ?? e));
 
-  // Single-course tool: the AP50A / AP50B sessions are provisioned, never created
-  // by hand, so there is no new/delete-session UI.
+  // The account's own classes; a platform admin creates them (0069).
   const loadCourses = useCallback(async () => {
-    const cs = await ensureSessions();
+    const cs = await loadOwnedClasses();
     setCourses(cs);
     setCourseId((prev) => (prev && cs.some((c) => c.id === prev) ? prev : cs[0]?.id ?? null));
     return cs;

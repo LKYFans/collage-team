@@ -313,8 +313,8 @@ begin
   perform pg_temp.eq((select count(*)::text from project_scores where project_id = pj::uuid), '0',
     'taking every grade with it');
 
-  -- Teams going: their grades go with them, and a graded project's team set
-  -- can still be deleted.
+  -- Teams going: since 0064 a graded team, and the set it's in, can't be
+  -- deleted, so the grades stay. (Before 0064 they went with the team.)
   perform pg_temp.ok(o, format($q$insert into projects (id, course_id, title)
     values (%L, '20000000-0000-4000-8000-0000000000c1', 'Second fair')$q$, p3), '(another project)');
   perform pg_temp.ok(o, format($q$insert into project_categories (id, project_id, name) values (%L, %L, 'Only')$q$,
@@ -324,15 +324,16 @@ begin
     '(two teams graded)');
   perform pg_temp.ok(t, format($q$update project_gradings set grader_name = 'Will', done_at = now()
     where project_id = %L$q$, p3), '(both done)');
-  perform pg_temp.ok(o, format('delete from teams where id = %L', t2), 'the owner deletes a graded team');
-  perform pg_temp.eq((select count(*)::text from project_gradings where team_id = t2::uuid), '0',
-    'its grades went with it');
-  perform pg_temp.ok(o, $q$delete from team_sets where id = '30000000-0000-4000-8000-0000000000d1'$q$,
-    'the owner deletes the set the project was graded on');
-  perform pg_temp.eq((select coalesce(team_set_id::text, 'none') from projects where id = p3::uuid), 'none',
-    'the project follows the class''s teams again');
-  perform pg_temp.eq((select count(*)::text from project_gradings where project_id = p3::uuid), '0',
-    'and the grades on those teams are gone');
+  perform pg_temp.refused(o, format('delete from teams where id = %L', t2),
+    'the owner can''t delete a graded team', 'foreign key');
+  perform pg_temp.eq((select count(*)::text from project_gradings where team_id = t2::uuid), '1',
+    'its grade is still there');
+  perform pg_temp.refused(o, $q$delete from team_sets where id = '30000000-0000-4000-8000-0000000000d1'$q$,
+    'nor the set the project was graded on', 'foreign key');
+  perform pg_temp.eq((select coalesce(team_set_id::text, 'none') from projects where id = p3::uuid),
+    '30000000-0000-4000-8000-0000000000d1', 'the project keeps the set it was graded on');
+  perform pg_temp.eq((select count(*)::text from project_gradings where project_id = p3::uuid), '2',
+    'and both grades');
 
   -- Helpers.
   perform pg_temp.refused(t, 'select guard_project_score()', 'the trigger functions aren''t callable');

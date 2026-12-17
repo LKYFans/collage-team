@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
+import { WaitingForClass } from "./WaitingForClass";
 import {
   currentSetOf,
-  ensureSessions,
+  loadOwnedClasses,
   renameCourse,
   listCourses,
   listActivities,
@@ -49,17 +50,25 @@ import { ActivityDetail } from "./ActivityDetail";
 import { CheckInScreen } from "./CheckInScreen";
 import { GradingScreen } from "./GradingScreen";
 import { ReviewScreen } from "./ReviewScreen";
+import { ProgressScreen } from "./ProgressScreen";
 import { reviewCount } from "./reviewModel";
 import { RubricBuilder } from "./RubricBuilder";
 import { TeamsScreen, type Incoming } from "./TeamsScreen";
 import { TFsScreen } from "./TFsScreen";
 import { LiveDetail } from "./live/LiveDetail";
 import { TeamEvalDetail } from "./teameval/TeamEvalDetail";
+import { QuizDetail } from "./quiz/QuizDetail";
 import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { PROJECT_PARAMS } from "./projects/where";
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
 import { AssistantPanel, SHEET_QUERY } from "./assistant/AssistantPanel";
 import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
+import { BucketOff } from "./BucketOff";
+import { loadActiveBuckets } from "@/buckets/data";
+import { loadClassRules } from "@/classRules/data";
+import type { ClassRules } from "@/classRules/active";
+import { facultyScreenActive, isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
+import { bucketDef, bucketOfFacultyScreen, bucketOfType } from "@/buckets/registry";
 import "./faculty.css";
 
 export type Screen =
@@ -67,6 +76,7 @@ export type Screen =
   | "projects"
   | "checkin"
   | "review"
+  | "progress"
   | "teams"
   | "tfs"
   | "detail"
@@ -97,13 +107,15 @@ export interface Capabilities {
    */
   release: boolean;
   /**
-   * Write criteria and questions. Follows grading (0036): the person marking
-   * is the person who finds the rung worded wrong, and the criteria are the
-   * same judgement the grading switch already trusts, written down once.
+   * Write criteria and questions. The owner, and a TF the instructor has
+   * allowed (each TF's own setting, 0066) while TFs may grade: the person
+   * marking is the person who finds the rung worded wrong.
    */
   rubric: boolean;
   /** Post and unpost check-ins to students, and set which week is live. */
   runCheckIns: boolean;
+  /** Run a live questions session: start team mode, close it (0065). */
+  runLive: boolean;
   /** Add, remove and email students; form teams. */
   manageRoster: boolean;
   /** See and change the TF roster and its permissions. */
@@ -125,6 +137,9 @@ export function capabilitiesFor(
     release: isOwner || (course.tf_can_grade && course.tf_can_release === true),
     rubric: isOwner || (rubric ?? course.tf_can_grade),
     runCheckIns: isOwner || course.tf_can_checkin,
+    // Undefined is a database without 0065, where the check-in switch still
+    // decides who runs a session.
+    runLive: isOwner || (course.tf_can_run_live ?? course.tf_can_checkin),
     manageRoster: isOwner,
     manageTFs: isOwner,
   };
@@ -133,9 +148,9 @@ export function capabilitiesFor(
 /**
  * What a teaching fellow is told they may do here.
  *
- * Named after the two course-wide permissions, so the sentence changes the
- * moment the instructor moves either switch. Saying "read-only" while check-ins
- * are granted is the same lie the switch itself used to tell.
+ * Named after the course-wide switches, so the sentence changes the
+ * moment the instructor moves one. Saying "read-only" while check-ins are
+ * granted is the same lie the switch itself used to tell.
  */
 function tfNote(can: Capabilities): string {
   const rest = can.release
@@ -143,12 +158,15 @@ function tfNote(can: Capabilities): string {
     : "the instructor reviews and releases grades, and edits activities and the roster.";
   const marks = can.release ? "grade and release submissions" : "grade submissions";
   const grade = can.rubric ? `${marks} and edit rubrics` : marks;
-  if (can.grade && can.runCheckIns) {
-    return `You can ${grade}, post check-ins and set the live week; ${rest}`;
-  }
+  const run = [
+    can.runCheckIns ? "post check-ins and set the live week" : null,
+    can.runLive ? "run live questions" : null,
+  ].filter((s): s is string => s !== null);
+  const runs = run.join(", ");
+  if (can.grade && run.length) return `You can ${grade}, ${runs}; ${rest}`;
   if (can.grade) return `You can ${grade}; ${rest}`;
-  if (can.runCheckIns) return `You can post check-ins and set the live week, but not grade; ${rest}`;
-  return "Grading and check-ins are both turned off for TFs on this course, so this view is read-only.";
+  if (run.length) return `You can ${runs}, but not grade; ${rest}`;
+  return "Grading, check-ins and live questions are all turned off for TFs on this course, so this view is read-only.";
 }
 
 /**
@@ -212,6 +230,19 @@ export interface FacultyData {
   /** Keyed by activity id — the one derived object both views read. */
   stats: Map<string, ActivityStat>;
   can: Capabilities;
+  /**
+   * The buckets this class has (0067). A screen needs both: `can` says whether
+   * this person may, `buckets` whether the class has it at all. Undefined is
+   * DEFAULT_ACTIVE, what classes had before switches: hand-built data, or a
+   * database before 0067.
+   */
+  buckets?: ActiveBuckets;
+  /**
+   * The class rules on in this class (0068): how its buckets work here.
+   * Undefined is every rule on, as before rules: hand-built data, or a
+   * database before 0068.
+   */
+  rules?: ClassRules;
 }
 
 const FULL_SCREEN: Screen[] = ["detail", "rubric", "grade"];
@@ -228,6 +259,7 @@ const SCREENS: string[] = [
   "projects",
   "checkin",
   "review",
+  "progress",
   "teams",
   "tfs",
   "detail",
@@ -302,14 +334,13 @@ export function FacultyApp({
   account,
   onSignOut,
   /**
-   * "owner" provisions the AP 50 sessions and runs them. "tf" attaches to
-   * courses somebody else owns — crucially it must NOT call ensureSessions,
-   * which would read the instructor's courses through the TF read policy,
-   * conclude nothing is missing, and hand a teaching fellow the full authoring
-   * UI on a course they cannot write to.
+   * "owner" runs the classes this account owns (and claims any an admin made
+   * for it). "tf" attaches to courses somebody else owns, and loads its own
+   * only by reading what it already owns.
    */
   uid,
   mode = "owner",
+  onStudentView,
 }: {
   account?: string;
   /**
@@ -319,6 +350,11 @@ export function FacultyApp({
   uid?: string;
   onSignOut?: () => Promise<void>;
   mode?: "owner" | "tf";
+  /**
+   * Present when this account is also on a class's roster as a student: a link
+   * to the student app, for the classes where they are one.
+   */
+  onStudentView?: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>("activities");
   // Remembered, because it is a preference about how somebody wants to work and
@@ -488,6 +524,8 @@ export function FacultyApp({
   }, [screen, selId, courseId]);
   const [data, setData] = useState<FacultyData | null>(null);
   const [ready, setReady] = useState(false);
+  /** "Check again" on the waiting screen, while it looks. */
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [namingCourse, setNamingCourse] = useState(false);
   const [courseDraft, setCourseDraft] = useState("");
@@ -524,15 +562,14 @@ export function FacultyApp({
    * Every course this account can work on — the ones it owns AND the ones it
    * helps teach.
    *
-   * These used to be alternatives: `mode === "tf" ? myTFCourses() : ensureSessions()`.
+   * These used to be alternatives: `mode === "tf" ? myTFCourses() : <owned>`.
    * That was fine while an account was one or the other, and a lockout the
    * moment somebody was both — an instructor who also TFs for a colleague was
    * routed to the TF app by app/ck (the TF test runs first), and the TF app
    * loaded only TF courses, so HER OWN COURSE became invisible with no way back
    * from inside the app.
    *
-   * ensureSessions still only runs for an account that owns nothing, so a pure
-   * TF is never handed a course of their own to bootstrap.
+   * Nothing is created here for anyone: an admin sets classes up (0069).
    */
   const loadCourses = useCallback(async () => {
     const [owned, helping] = await Promise.all([
@@ -541,7 +578,7 @@ export function FacultyApp({
       // and the faculty app would try to run it.
       mode === "tf"
         ? listCourses().then((cs) => cs.filter((c) => c.owner_id === uid))
-        : ensureSessions(),
+        : loadOwnedClasses(),
       myTFCourses().catch(() => [] as Course[]),
     ]);
     // Owned first, and owned wins on a tie: being a TF on a course you own is a
@@ -580,7 +617,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, buckets, rules] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -608,6 +645,11 @@ export function FacultyApp({
         // lookup — a database before 0042 — is a dropdown that says the role
         // instead of the name, never a load that fails.
         getInstructorName(known.owner_id).catch(() => null),
+        // Which buckets the class has. Never fails the load: anything wrong
+        // reading them shows everything, as before there were switches.
+        loadActiveBuckets(courseId),
+        // And its class rules, the same way.
+        loadClassRules(courseId),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -663,6 +705,8 @@ export function FacultyApp({
         instructor,
         stats,
         can: capabilitiesFor(course, isOwner, rubric),
+        buckets,
+        rules,
       });
     } finally {
       busy.current = false;
@@ -773,6 +817,15 @@ export function FacultyApp({
   // null for exactly this case, which is a blank panel and no explanation.
   useEffect(() => {
     if (!data) return;
+    // A screen whose bucket this class doesn't have: a pasted link, or an
+    // admin switching it off while somebody is on it.
+    const bucket = bucketOfFacultyScreen(screen);
+    if (bucket && !facultyScreenActive(data.buckets, screen)) {
+      replaceNext.current = true;
+      setError(`${bucketDef(bucket).label} isn't part of this class, so that link has nothing to open.`);
+      setScreen("activities");
+      return;
+    }
     const shut =
       (screen === "checkin" && !data.can.runCheckIns) ||
       (screen === "tfs" && !data.can.manageTFs) ||
@@ -881,9 +934,22 @@ export function FacultyApp({
         </div>
       );
     }
+    // An activity whose bucket the class no longer has, on any of its screens:
+    // kept and shown, not changed. Its work and grades are all still there,
+    // and come back as they were when the bucket is switched on again.
+    if (FULL_SCREEN.includes(screen) && selected && !typeActive(data.buckets, selected.type)) {
+      return (
+        <BucketOff
+          activity={selected}
+          bucket={bucketDef(bucketOfType(selected.type))}
+          stat={data.stats.get(selected.id)}
+          onBack={() => setScreen("activities")}
+        />
+      );
+    }
     switch (screen) {
       case "checkin":
-        return data.can.runCheckIns ? (
+        return data.can.runCheckIns && facultyScreenActive(data.buckets, "checkin") ? (
           <CheckInScreen
             data={data}
             selId={selId}
@@ -907,8 +973,14 @@ export function FacultyApp({
             onError={fail}
           />
         ) : null;
+      case "progress":
+        return facultyScreenActive(data.buckets, "progress") ? (
+          <ProgressScreen data={data} onOpenActivity={(id) => openActivity(id)} />
+        ) : null;
       case "projects":
-        return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
+        return facultyScreenActive(data.buckets, "projects") ? (
+          <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />
+        ) : null;
       case "teams":
         return (
           <TeamsScreen
@@ -954,6 +1026,23 @@ export function FacultyApp({
         if (selected?.type === "teameval") {
           return (
             <TeamEvalDetail
+              key={selected.id}
+              data={data}
+              activity={selected}
+              fresh={fresh === selected.id}
+              onBack={() => {
+                setFresh(null);
+                setScreen("activities");
+              }}
+              onChanged={() => refresh().catch(fail)}
+              onError={fail}
+            />
+          );
+        }
+        // A quiz: its own builder and its class's answers.
+        if (selected?.type === "quiz") {
+          return (
+            <QuizDetail
               key={selected.id}
               data={data}
               activity={selected}
@@ -1021,6 +1110,7 @@ export function FacultyApp({
         return selected ? (
           <RubricBuilder
             activity={selected}
+            rules={data.rules}
             canEdit={data.can.rubric}
             canAuthor={data.can.author}
             wizard={fresh === selected.id}
@@ -1070,7 +1160,8 @@ export function FacultyApp({
 
   const full = FULL_SCREEN.includes(screen);
   /** Owner only, because every change it can draft is a roster write — see verify.ts. */
-  const canAssist = Boolean(data?.can.manageRoster);
+  // The instructor's, and only where the class has the helper.
+  const canAssist = Boolean(data?.can.manageRoster) && isActive(data?.buckets, "instructor_ai");
   const closeAssistant = () => {
     setAssistantOpen(false);
     // After the launcher is back in the tree, which is the next frame.
@@ -1090,6 +1181,25 @@ export function FacultyApp({
   // detail, rubric or grading produced nothing at all on screen — which is
   // what made the rubric and check-in failures look like hangs.
   const banner = <FacultyError error={error} onClear={() => setError(null)} />;
+
+  // Signed in to teach, with no class: an admin hasn't made one for this
+  // account yet. After every hook above, because this changes between renders.
+  if (isSupabaseConfigured && ready && !error && courses.length === 0) {
+    return (
+      <WaitingForClass
+        account={account}
+        checking={checking}
+        onCheck={() => {
+          setChecking(true);
+          loadCourses()
+            .catch(fail)
+            .finally(() => setChecking(false));
+        }}
+        onStudentView={onStudentView}
+        onSignOut={onSignOut}
+      />
+    );
+  }
 
   return (
     <FormBridgeContext.Provider value={formBridge}>
@@ -1141,7 +1251,7 @@ export function FacultyApp({
                   setSelId(null);
                 }}
               >
-                <span className="fv-coursetitle">{data?.course.name ?? "Applied Physics 50"}</span>
+                <span className="fv-coursetitle">{data?.course.name ?? "Your class"}</span>
                 <span className="fv-meta">
                   <span>{data ? `${data.roster.length} students` : "—"}</span>
                   {data?.course.term ? <span>· {data.course.term}</span> : null}
@@ -1218,6 +1328,8 @@ export function FacultyApp({
                   // The instructor's in-tray: what the TFs have marked, waiting
                   // to go out. Sits after the marking and before the roster.
                   { id: "review" as const, label: "Review", icon: "assignment" },
+                  // How each student is doing, across everything above it.
+                  { id: "progress" as const, label: "Progress", icon: "insights" },
                   { id: "teams" as const, label: "Teams", icon: "groups" },
                   { id: "tfs" as const, label: "TFs", icon: "school" },
                 ] as const
@@ -1228,6 +1340,13 @@ export function FacultyApp({
                 // reads as "nothing has been marked yet" rather than "this is
                 // not yours to see". Showing a control that always fails is the
                 // thing worth avoiding.
+                // Screens of a bucket the class doesn't have.
+                .filter((t) => facultyScreenActive(data?.buckets, t.id))
+                // Without Teams the roster and the class code are still there:
+                // the basics. The tab is then just the students.
+                .map((t) =>
+                  t.id === "teams" && !isActive(data?.buckets, "teams") ? { ...t, label: "Students" } : t,
+                )
                 .filter((t) => t.id !== "tfs" || (data?.can.manageTFs ?? true))
                 .filter((t) => t.id !== "checkin" || (data?.can.runCheckIns ?? true))
                 .filter((t) => t.id !== "review" || (data ? showReview(data) : true))
@@ -1282,6 +1401,11 @@ export function FacultyApp({
             </div>
 
             <div className="fv-sidefoot">
+              {onStudentView ? (
+                <button type="button" className="fv-pwlink fv-otherapp" onClick={onStudentView}>
+                  {railed ? "Student" : "Open my student view"}
+                </button>
+              ) : null}
               <div className="fv-acct">
                 <span className="fv-email" title={account}>
                   {account ?? "Signed in"}

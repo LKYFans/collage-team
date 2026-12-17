@@ -6,6 +6,10 @@
 // Everything on the right is keyed off SCOPE, so a team activity lists teams and
 // counts out of the number of teams — type only picks the label and the accent.
 
+import { ruleOn } from "@/classRules/active";
+import { answeredElsewhere } from "@/classRules/ap50/amplifyElsewhere";
+import { kindsForClass } from "@/classRules/ap50/activityKinds";
+import { handInsClose } from "@/classRules/common/handinsClose";
 import type { ResultRow } from "@/checkins/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
@@ -16,9 +20,10 @@ import { briefFiles } from "@/checkins/briefLinks";
 import { pastDeadline } from "@/checkins/handIn";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isCompletionMet, isOpenToStudents } from "@/checkins/studentData";
+import { whatGoesWith } from "@/buckets/recordedUnder";
+import { isActive } from "@/buckets/active";
 import {
   HIDDEN_INSTANT,
-  INDIV_ELSEWHERE,
   isCompletion,
   SCOPE_LABEL,
   SCOPE_OF,
@@ -27,6 +32,8 @@ import {
   type Activity,
   type ActivityType,
   type FileRef,
+  type Scope,
+  scopeOf,
 } from "@/checkins/types";
 import {
   addActivityFile,
@@ -52,6 +59,8 @@ import { teamsOf } from "@/checkins/rosters";
 import { linkToActivity } from "./FacultyApp";
 import type { FacultyData, GradeFocus } from "./FacultyApp";
 import { ActivityTeamPanel } from "./ActivityTeamPanel";
+import { WorkHistoryCard } from "./WorkHistory";
+import { workHistoryOn } from "@/work/model";
 import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
 /**
@@ -75,7 +84,7 @@ function indivDueOf(a: Activity): string | null {
  * there — and only there — its own team date leads.
  */
 function dueOf(a: Activity): string | null {
-  return SCOPE_OF[a.type] === "team" ? (a.team_due_at ?? indivDueOf(a)) : indivDueOf(a);
+  return scopeOf(a) === "team" ? (a.team_due_at ?? indivDueOf(a)) : indivDueOf(a);
 }
 
 /** One person or team in the right-hand lists. */
@@ -709,7 +718,7 @@ export function ActivityDetail(props: {
   } = props;
 
   const accent = TYPE_ACCENT[activity.type];
-  const scope = SCOPE_OF[activity.type];
+  const scope = scopeOf(activity);
 
   // Owned here rather than inside the attachment list, because the description
   // links at these same files: the phrase in the brief and the row underneath
@@ -894,9 +903,13 @@ export function ActivityDetail(props: {
   // Only where a hand-in can close at all. A team half is handed in at the
   // check-in and never closes, an Amplify half is answered on Amplify, and an
   // activity with no due date never closes — a Reopen button on any of them
-  // would open nothing.
+  // would open nothing. Nor does anything close in a class that keeps
+  // hand-ins open past the deadline (0068).
   const handsInHere =
-    scope !== "team" && INDIV_ELSEWHERE[activity.type] === null && indivDueOf(activity) !== null;
+    handInsClose(data.rules) &&
+    scope !== "team" &&
+    answeredElsewhere(activity.type, data.rules) === null &&
+    indivDueOf(activity) !== null;
   const [reopened, setReopened] = useState<Set<string>>(() => new Set());
   const [reopenBusy, setReopenBusy] = useState<string | null>(null);
   const [reopenError, setReopenError] = useState<string | null>(null);
@@ -1049,6 +1062,10 @@ export function ActivityDetail(props: {
   const [due, setDue] = useState(() => toLocalInput(dueAt));
   const [points, setPoints] = useState(String(pointsTotal(activity)));
   const [kind, setKind] = useState<ActivityType>(activity.type);
+  // Who hands it in, for an Assignment (0068); every other kind's is fixed.
+  const [scopeChoice, setScopeChoice] = useState<Scope>(() => scopeOf(activity));
+  const editScope: Scope = kind === "assignment" ? scopeChoice : SCOPE_OF[kind];
+  const scopeChanged = editScope !== scopeOf(activity);
   // Which week it is filed under. Asked here rather than beside the button that
   // creates it: at that point the activity does not exist yet and the choice
   // has nothing to attach to, and it is the one field you cannot revise
@@ -1082,6 +1099,7 @@ export function ActivityDetail(props: {
 
   const openEditor = (opts?: { blankTitle?: boolean }) => {
     setKind(activity.type);
+    setScopeChoice(scopeOf(activity));
     // Seed from the activity every time rather than once, so a refresh that
     // happened while the editor was closed is not overwritten by stale fields.
     //
@@ -1155,6 +1173,13 @@ export function ActivityDetail(props: {
       if (kind !== activity.type) {
         patch.type = kind;
       }
+      // An Assignment carries its scope; any other kind's comes from the kind,
+      // so a stored one is cleared. Only written when it changes, so a
+      // database before 0068 (no column) is never sent it.
+      const nextScope: Scope | null = kind === "assignment" ? scopeChoice : null;
+      if (nextScope !== (activity.scope ?? null)) {
+        patch.scope = nextScope;
+      }
       if (week !== activity.week) {
         patch.week = week;
         // position orders activities WITHIN a week, so a row arriving from
@@ -1175,22 +1200,22 @@ export function ActivityDetail(props: {
         await setActivityPoints(activity.id, nextPoints);
       }
 
-      // Type picks scope, and scope decides which check-ins have to exist. A
-      // widened scope needs its new half created; a narrowed one keeps the old
-      // check-in rather than dropping it, because deleting it would cascade
-      // away every submission and mark already recorded against it.
+      // Scope (from the type, or an Assignment's own) decides which check-ins
+      // have to exist. A widened scope needs its new half created; a narrowed
+      // one keeps the old check-in rather than dropping it, because deleting it
+      // would cascade away every submission and mark already recorded against it.
+      const withKind = { ...activity, ...patch, type: kind } as Activity;
+      if (kind !== activity.type || scopeChanged) {
+        if (editScope !== "team") await ensureCheckIn(withKind, "individual", data.checkIns);
+        if (editScope !== "indiv") await ensureCheckIn(withKind, "team", data.checkIns);
+      }
       if (kind !== activity.type) {
-        const scope = SCOPE_OF[kind];
-        const withKind = { ...activity, ...patch, type: kind } as Activity;
-        if (scope !== "team") await ensureCheckIn(withKind, "individual", data.checkIns);
-        if (scope !== "indiv") await ensureCheckIn(withKind, "team", data.checkIns);
-
         // Picking Combo hands over the course's combo rubric, already written:
         // two challenge problems marked for effort and mark-up, and the two
         // tutorial screens. It writes nothing unless the rubric is completely
         // empty, so switching an activity that has been set up keeps what is
         // there, and everything it does write is editable on the Rubric page.
-        if (kind === "combo") {
+        if (kind === "combo" && ruleOn(data.rules, "ap50.combo_rubric")) {
           await seedRubricTemplate({ ...withKind, points_total: nextPoints }, COMBO_TEMPLATE);
         }
       }
@@ -1555,17 +1580,36 @@ export function ActivityDetail(props: {
                     {/* Live questions is made from "+ Activity → Live questions" and has its
                         own page; turning a rubric-graded activity into one here
                         would leave it with no questions and no way to write them. */}
-                    {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => t !== "live" && t !== "teameval").map((t) => (
+                    {kindsForClass(data.rules, activity.type).map((t) => (
                       <option key={t} value={t}>
-                        {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
+                        {t === "assignment" ? TYPE_LABEL[t] : `${TYPE_LABEL[t]} · ${SCOPE_LABEL[SCOPE_OF[t]]}`}
                       </option>
                     ))}
                   </select>
                 </div>
 
+                {kind === "assignment" ? (
+                  <div className="fv-field" style={{ minWidth: 170 }}>
+                    {/* An Assignment's scope is the instructor's choice (0068). */}
+                    <label className="fv-eyebrow" htmlFor="fv-ed-scope">
+                      Handed in by
+                    </label>
+                    <select
+                      id="fv-ed-scope"
+                      className="fv-in quiet"
+                      value={scopeChoice}
+                      onChange={(e) => setScopeChoice(e.target.value as Scope)}
+                    >
+                      <option value="indiv">Each student</option>
+                      <option value="team">Each team</option>
+                      <option value="both">Each student, then their team</option>
+                    </select>
+                  </div>
+                ) : null}
+
                 <div className="fv-field" style={{ minWidth: 210 }}>
                   <label className="fv-eyebrow" htmlFor="fv-ed-due">
-                    {SCOPE_OF[kind] === "team" ? "Due" : "Individual work due"}
+                    {editScope === "team" ? "Due" : "Individual work due"}
                   </label>
                   <input
                     id="fv-ed-due"
@@ -1602,20 +1646,20 @@ export function ActivityDetail(props: {
                   labelled "Due". One column holds one date, and which half of
                   the work it governs was the question — a team that discusses
                   on Thursday is not late for a Tuesday hand-in. */}
-              {SCOPE_OF[kind] === "team" ? null : (
+              {editScope === "team" ? null : (
                 <div
                   className="fv-sub"
                   style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
                 >
                   This is the deadline for the individual hand-in, and the only one anything is
                   marked late against.
-                  {SCOPE_OF[kind] === "both"
+                  {editScope === "both"
                     ? " The team half is marked at the check-in, on its own schedule."
                     : ""}
                 </div>
               )}
 
-              {kind !== activity.type ? (
+              {kind !== activity.type || scopeChanged ? (
                 <div
                   style={{
                     marginTop: 8,
@@ -1624,8 +1668,8 @@ export function ActivityDetail(props: {
                     lineHeight: 1.5,
                   }}
                 >
-                  Changing to {TYPE_LABEL[kind]} makes this{" "}
-                  {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}. Work already submitted stays where
+                  {kind !== activity.type ? `Changing to ${TYPE_LABEL[kind]} makes this ` : "This becomes "}
+                  {SCOPE_LABEL[editScope].toLowerCase()}. Work already submitted stays where
                   it is.
                 </div>
               ) : null}
@@ -1691,16 +1735,18 @@ export function ActivityDetail(props: {
                   onClick={() => {
                     setConfirmDelete(true);
                     setDeleteCost(null);
-                    void countWorkForActivity(activity.id)
-                      .then(({ submissions, graded }) =>
-                        setDeleteCost(
-                          submissions === 0
-                            ? "Nothing has been handed in for this yet."
-                            : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                              (graded ? `, ${graded} of them graded,` : "") +
-                              " will be deleted with it.",
-                        ),
-                      )
+                    void Promise.all([
+                      countWorkForActivity(activity.id).then(({ submissions, graded }) =>
+                        submissions === 0
+                          ? "Nothing has been handed in for this yet."
+                          : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                            (graded ? `, ${graded} of them graded,` : "") +
+                            " will be deleted with it.",
+                      ),
+                      // Every table, a bucket that is off included (0067).
+                      whatGoesWith("activities", [activity.id], data.buckets),
+                    ])
+                      .then(([first, rest]) => setDeleteCost(rest ? `${first} ${rest}` : first))
                       .catch(() => setDeleteCost("Could not check what would be deleted."));
                   }}
                 >
@@ -1708,6 +1754,28 @@ export function ActivityDetail(props: {
                 </button>
               </div>
             </div>
+          ) : null}
+
+          {/* On-platform work (0071): how each student got to their answer.
+              A student's own answer only; the team half keeps the plain box. */}
+          {!editing && workHistoryOn(activity.type, onTeamHalf, data.buckets) ? (
+            <WorkHistoryCard
+              activityId={activity.id}
+              roster={data.roster}
+              // AI for students (0072): the tutor's switch for this assignment.
+              tutor={
+                isActive(data.buckets, "ai_for_students")
+                  ? {
+                      on: activity.student_ai !== false,
+                      canChange: data.can.author,
+                      onChange: async (next) => {
+                        await updateActivity(activity.id, { student_ai: next });
+                        await onChanged();
+                      },
+                    }
+                  : null
+              }
+            />
           ) : null}
         </div>
 

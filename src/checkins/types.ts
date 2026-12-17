@@ -19,6 +19,21 @@ export interface Course {
    */
   tf_can_release?: boolean;
   /**
+   * Whether TFs run live questions sessions: start team mode, close, add a
+   * late student, release the answers (0065). Its own switch, so a class can
+   * hand TFs live questions without check-ins, or the other way round.
+   * Optional because a database without 0065 has no column, and there the
+   * check-in switch still decides.
+   */
+  tf_can_run_live?: boolean;
+  /**
+   * What this class calls the check-in sheet's two scores (0068), when it
+   * doesn't use AP 50's sheet. Null until the instructor names them; read
+   * through checkInScoreNames(). Optional because a database before 0068 has
+   * no column.
+   */
+  checkin_scores?: string[] | null;
+  /**
    * When this course's uploaded media was cleared, if it ever was (0027).
    * Optional because a database without 0027 has no column at all, and
    * undefined reads as "not cleared", which is the truth there.
@@ -57,10 +72,26 @@ export interface Profile {
  * each teammate on the instructor's categories. Its one individual half is
  * scored by score_team_eval — points for submitting, less a late penalty.
  */
-export type ActivityType = "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval";
+/**
+ * "quiz" is a formative check (0074): questions like a Google Form that mark
+ * themselves when a student hands it in. score_quiz puts it in the gradebook,
+ * complete or the best score, as its completion switch says.
+ */
+/**
+ * "assignment" is the standard kind (0068): a class without the AP 50 rule
+ * "AP 50 activity kinds" makes these, and the instructor picks who hands one in
+ * (activity.scope). The four AP 50 kinds have that fixed by their type.
+ */
+export type ActivityType = "assignment" | "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval" | "quiz";
 export type Scope = "indiv" | "team" | "both";
 
+/**
+ * Who hands each type in when the activity doesn't say. Read through scopeOf(),
+ * which lets an activity's own scope (0068) win: an Assignment's scope is the
+ * instructor's choice, so the map only gives it a default.
+ */
 export const SCOPE_OF: Record<ActivityType, Scope> = {
+  assignment: "indiv",
   challenge: "both",
   combo: "indiv",
   skills: "indiv",
@@ -72,7 +103,17 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
   amplify: "both",
   live: "both",
   teameval: "indiv",
+  quiz: "indiv",
 };
+
+/**
+ * Who hands this activity in: its own scope when it has one (0068), else its
+ * type's. Use this rather than SCOPE_OF[activity.type], which is wrong for an
+ * Assignment set to team or both.
+ */
+export function scopeOf(a: { type: ActivityType; scope?: Scope | null }): Scope {
+  return a.scope ?? SCOPE_OF[a.type];
+}
 
 /**
  * Types whose INDIVIDUAL half is answered somewhere other than this app, and
@@ -93,6 +134,7 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
  * the upload button.
  */
 export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
+  assignment: null,
   challenge: null,
   combo: null,
   skills: null,
@@ -100,15 +142,18 @@ export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
   // Answered in the app, on its own screen — not a hand-in, and not elsewhere.
   live: null,
   teameval: null,
+  quiz: null,
 };
 
 export const TYPE_LABEL: Record<ActivityType, string> = {
+  assignment: "Assignment",
   challenge: "Challenge",
   combo: "Combo",
   skills: "Skills",
   amplify: "Amplify",
   live: "Live questions",
   teameval: "Team evaluation",
+  quiz: "Quiz",
 };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
@@ -170,6 +215,12 @@ export interface Activity {
   dates_label: string | null;
   type: ActivityType;
   /**
+   * Who hands it in, when the activity chooses rather than its type (0068):
+   * set on an Assignment, null on the AP 50 kinds. Read through scopeOf().
+   * Optional because a database before 0068 has no column.
+   */
+  scope?: Scope | null;
+  /**
    * What this activity is out of. One number, chosen by faculty; every
    * criterion deducts from it.
    */
@@ -198,6 +249,12 @@ export interface Activity {
   stage: number; // 0 setup,1 individual,2 discuss,3 resubmit,4 closed
   resubmit_mode: "team" | "individual" | "choice";
   source_text: string | null;
+  /**
+   * Whether students may ask the AI tutor on this assignment (0072), where the
+   * class has AI for students. On unless the instructor turns it off.
+   * Optional because a database before 0072 has no column.
+   */
+  student_ai?: boolean;
   files: FileRef[];
   opens_at: string | null;
   individual_due_at: string | null;
@@ -223,6 +280,8 @@ export interface Team {
   name: string;
   position: number;
   created_at: string;
+  /** Set when the team was taken out of use with work recorded on it (0064). */
+  archived_at?: string | null;
 }
 
 /** A team with its resolved member students (composed client-side). */
@@ -393,6 +452,12 @@ export interface CourseTF {
   avatar_tint: string | null;
   /** Set once the TF signs up with the address they were added under. */
   user_id: string | null;
+  /**
+   * Whether this TF writes rubric criteria and questions, while the course
+   * lets TFs grade (0066). Set by the instructor for each TF. Optional because
+   * a database without 0066 has no column.
+   */
+  can_edit_rubric?: boolean;
   position: number;
   created_at: string;
 }
@@ -406,21 +471,27 @@ export interface CourseTF {
  * an instructor deliberately set to points goes on saying "Completion".
  */
 export const IS_COMPLETION: Record<ActivityType, boolean> = {
+  assignment: false,
   challenge: true,
   combo: false,
   amplify: true,
   skills: false,
   live: false,
   teameval: false,
+  // A new quiz is made counted for completion (the app sets the column); this
+  // is only what one means on a database without 0019.
+  quiz: true,
 };
 
 export const TYPE_ACCENT: Record<ActivityType, string> = {
+  assignment: "var(--fv-navy-700)",
   challenge: "var(--fv-orange)",
   combo: "var(--fv-navy-700)",
   amplify: "var(--fv-lavender)",
   skills: "var(--fv-sky)",
   live: "#7c3aed",
   teameval: "#0f766e",
+  quiz: "#be185d",
 };
 
 /**

@@ -8,9 +8,14 @@
 // the schedule is legible in the code a student's screen is actually built from.
 
 import { requireSupabase } from "@/lib/supabaseClient";
+import { typeActive, type ActiveBuckets } from "@/buckets/active";
+import { loadActiveBuckets } from "@/buckets/data";
+import { loadClassRules } from "@/classRules/data";
+import type { ClassRules } from "@/classRules/active";
 import { currentSetOf, dbError } from "./data";
 import { listMyRosters } from "./rosters";
-import { INDIV_ELSEWHERE, SCOPE_OF } from "./types";
+import { scopeOf } from "./types";
+import { answeredElsewhere } from "@/classRules/ap50/amplifyElsewhere";
 import type {
   Activity,
   ActivityQuestion,
@@ -29,6 +34,7 @@ import { listLiveProgress } from "@/live/data";
 import { liveStatus, type LiveProgress } from "@/live/status";
 import { listTeamEvalProgress, type TeamEvalProgress } from "@/teameval/data";
 import { teamEvalStatus } from "@/teameval/status";
+import { handInsClose } from "@/classRules/common/handinsClose";
 
 const db = () => requireSupabase();
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -76,14 +82,31 @@ export interface Enrolment {
   course: Course;
   team: Team | null;
   teammates: Student[];
+  /**
+   * The buckets this class has (0067): which tabs and activities the student
+   * sees. Undefined is DEFAULT_ACTIVE, what classes had before switches:
+   * hand-built data, or a database before 0067.
+   */
+  buckets?: ActiveBuckets;
+  /**
+   * The class rules on in this class (0068). Undefined is every rule on, as
+   * before rules: hand-built data, or a database before 0068.
+   */
+  rules?: ClassRules;
+  /**
+   * Every class this account is a student in, this one included, in the order
+   * they joined. The student app offers a switch when there is more than one.
+   */
+  classes?: Course[];
 }
 
 /**
- * Who this student is, in which session, on which team. Returns null when the
+ * Who this student is, in which class, on which team. `preferred` is the class
+ * to open when they are in more than one. Returns null when the
  * account has no roster row yet — the instructor has not imported them, or
  * imported them under a different address.
  */
-export async function getEnrolment(): Promise<Enrolment | null> {
+export async function getEnrolment(preferred?: string | null): Promise<Enrolment | null> {
 // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
   // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
   // four of them sat in series on the cold path, each returning a user the app
@@ -96,19 +119,24 @@ export async function getEnrolment(): Promise<Enrolment | null> {
   const uid = auth.session?.user.id;
   if (!uid) return null;
 
-  // Ordered, because one account can sit on more than one roster (a student in
-  // both AP50A and AP50B). Which session they land in is arbitrary either way,
-  // but it must not change between reloads.
-  const me = (unwrap(
-    await db().from("students").select("*")
-      .eq("user_id", uid).order("created_at").limit(1),
-  ) as Student[] ?? [])[0];
-  if (!me) return null;
+  // Every roster row, oldest first: one account can be in more than one class.
+  // They land in the one asked for (the class they last picked), else the
+  // first they joined, so it doesn't change between reloads.
+  const rows = unwrap(
+    await db().from("students").select("*").eq("user_id", uid).order("created_at"),
+  ) as Student[] ?? [];
+  if (!rows.length) return null;
+  const me = rows.find((r) => r.course_id === preferred) ?? rows[0];
 
-  const course = (unwrap(
-    await db().from("courses").select("*").eq("id", me.course_id).limit(1),
-  ) as Course[] ?? [])[0];
+  const classIds = [...new Set(rows.map((r) => r.course_id))];
+  const found = unwrap(
+    await db().from("courses").select("*").in("id", classIds),
+  ) as Course[] ?? [];
+  const course = found.find((c) => c.id === me.course_id);
   if (!course) return null;
+  const classes = classIds
+    .map((id) => found.find((c) => c.id === id))
+    .filter((c): c is Course => Boolean(c));
 
   // Team membership: RLS only returns rows for teams this student is in.
   const links = unwrap(
@@ -146,7 +174,10 @@ export async function getEnrolment(): Promise<Enrolment | null> {
     }
   }
 
-  return { student: me, course, team, teammates };
+  // Never fails the load: anything wrong reading them shows everything.
+  const [buckets, rules] = await Promise.all([loadActiveBuckets(course.id), loadClassRules(course.id)]);
+
+  return { student: me, course, team, teammates, buckets, rules, classes };
 }
 
 // ------------------------------------------------------------ assignments
@@ -203,6 +234,36 @@ export interface Assignment {
   live?: LiveProgress;
   /** Team evaluations only: whether they've submitted, and if results are out (0058). */
   teamEval?: TeamEvalProgress;
+  /**
+   * Its bucket is off in this class (0067), and it is on the list only because
+   * it was graded: shown read-only, so the student's grades don't move.
+   */
+  bucketOff?: boolean;
+  /**
+   * Where its individual half is answered when not here ("Amplify"), worked
+   * out with the class's rules (0068). Undefined on hand-built data, which
+   * reads it straight from INDIV_ELSEWHERE as before rules.
+   */
+  elsewhere?: string | null;
+  /**
+   * Whether this class closes hand-ins at the deadline (0068). Undefined on
+   * hand-built data, which closes them as before rules.
+   */
+  closes?: boolean;
+}
+
+/**
+ * What a student sees of a class's activities once its buckets are known.
+ * An activity whose bucket is off goes, unless it was already graded: that one
+ * stays, read-only, so switching a bucket off never takes a grade away.
+ */
+export function forClassBuckets(list: Assignment[], buckets: ActiveBuckets | null | undefined): Assignment[] {
+  const out: Assignment[] = [];
+  for (const a of list) {
+    if (typeActive(buckets, a.activity.type)) out.push(a);
+    else if (a.status === "Graded") out.push({ ...a, bucketOff: true });
+  }
+  return out;
 }
 
 export function statusOf(r: CheckInResult | null, stage: number): AssignmentStatus {
@@ -394,12 +455,14 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
     // agreeing with SCOPE_OF the moment Amplify gained an individual half. A
     // team-only activity leads with the team's result; anything with an
     // individual half leads with the student's own.
-    const teamOnly = SCOPE_OF[activity.type] === "team";
+    const teamOnly = scopeOf(activity) === "team";
     const lead = teamOnly ? teamResult : myResult;
     const leadCheckIn = teamOnly ? teamCheckIn : indivCheckIn;
     // ...unless that individual half is answered on another platform, in which
     // case an empty row is the normal state of it and not a missed deadline.
-    const elsewhere = !teamOnly && INDIV_ELSEWHERE[activity.type] !== null;
+    const closes = handInsClose(enrolment.rules);
+    const elsewhereAt = teamOnly ? null : answeredElsewhere(activity.type, enrolment.rules);
+    const elsewhere = elsewhereAt !== null;
 
     const progress = activity.type === "live" ? liveOf(activity.id) : undefined;
     const evalProgress = activity.type === "teameval" ? evals.get(activity.id) : undefined;
@@ -429,6 +492,8 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
       ...(teamAbsent ? { teamAbsent } : {}),
       submitted: lead?.updated_at ?? null,
       reopened: reopened.has(activity.id),
+      elsewhere: elsewhereAt,
+      closes,
     };
   });
 }

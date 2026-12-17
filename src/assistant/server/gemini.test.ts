@@ -39,13 +39,13 @@ describe("geminiRequest", () => {
     const r = geminiRequest(call);
     expect(r.systemInstruction).toEqual({ parts: [{ text: "You are the assistant." }] });
     expect(r.contents.map((c) => c.role)).toEqual(["user", "model", "user"]);
-    expect(r.tools[0].functionDeclarations.map((f) => f.name)).toEqual(["seat_students", "prepare_import"]);
+    expect(r.tools?.[0].functionDeclarations.map((f) => f.name)).toEqual(["seat_students", "prepare_import"]);
   });
 
   it("sends words-only turns as one text part, and leaves the model free to answer in words", () => {
     const r = geminiRequest(call);
     expect(r.contents[0].parts).toEqual([{ text: "Move Ada" }]);
-    expect(r.toolConfig.functionCallingConfig.mode).toBe("AUTO");
+    expect(r.toolConfig?.functionCallingConfig.mode).toBe("AUTO");
   });
 
   it("sends a file as inline data before the words that ask about it", () => {
@@ -59,7 +59,18 @@ describe("geminiRequest", () => {
   });
 
   it("makes the model call a tool when one is required", () => {
-    expect(geminiRequest({ ...call, requireTool: true }).toolConfig.functionCallingConfig.mode).toBe("ANY");
+    expect(geminiRequest({ ...call, requireTool: true }).toolConfig?.functionCallingConfig.mode).toBe("ANY");
+  });
+
+  it("gives the longest draft room unless asked for less", () => {
+    expect(geminiRequest(call).generationConfig.maxOutputTokens).toBe(32_768);
+    expect(geminiRequest({ ...call, maxOutputTokens: 900 }).generationConfig.maxOutputTokens).toBe(900);
+  });
+
+  it("asks for words alone when there are no tools (the student tutor)", () => {
+    const r = geminiRequest({ ...call, tools: [], requireTool: true });
+    expect("tools" in r).toBe(false);
+    expect("toolConfig" in r).toBe(false);
   });
 });
 

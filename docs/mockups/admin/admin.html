@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collage-Team admin: mockups</title>
+<style>
+@font-face { font-family: "Copernicus Trial"; font-weight: 700; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Bold-BF6616045097aac.ttf"); }
+@font-face { font-family: "Copernicus Trial"; font-weight: 500; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Medium-BF66160450d988d.ttf"); }
+
+/* The faculty app's tokens (src/faculty/faculty.css), so the admin reads as the same product. */
+:root {
+  --cream-100: rgb(255, 252, 242);
+  --cream-200: rgb(255, 250, 236);
+  --cream-300: rgb(252, 248, 236);
+  --cream-400: rgb(239, 223, 173);
+  --navy: rgb(0, 35, 65);
+  --navy-700: rgb(31, 102, 163);
+  --muted: rgb(93, 114, 136);
+  --n-100: rgb(245, 245, 245);
+  --n-200: rgb(229, 229, 229);
+  --n-300: rgb(212, 212, 212);
+  --orange: #ff6713;
+  --emerald: #047857; --emerald-bg: #e3f4ec;
+  --amber: #a14a07;   --amber-bg: #fff1dd;
+  --lav: #6d28d9;     --lav-bg: #f1e7fe;
+  --danger: #b91c1c;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Copernicus Trial", "Iowan Old Style", Georgia, serif;
+  --r-md: 8px; --r-lg: 10px; --r-xl: 14px;
+  --shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #d9d4c4; font-family: var(--sans); font-size: 14px; line-height: 1.45; color: var(--navy); -webkit-font-smoothing: antialiased; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 15px; height: 15px; }
+
+.screen { width: 1440px; margin: 0 auto 40px; background: var(--cream-300); display: flex; position: relative; min-height: 900px; }
+.mocktag { position: absolute; right: 18px; bottom: 10px; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+
+/* sidebar */
+.side { width: 238px; flex: 0 0 238px; padding: 22px 14px 14px; display: flex; flex-direction: column; }
+.brand { font-family: var(--serif); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.18; }
+.brandmeta { margin-top: 6px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.adminpill { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cream-100); background: var(--navy); padding: 2px 7px; border-radius: 999px; }
+.nav { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; }
+.navbtn { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 11px; border-radius: var(--r-md); border: 1px solid transparent; background: none; font: inherit; color: var(--navy); text-align: left; }
+.navbtn.on { background: var(--cream-400); font-weight: 600; border-color: var(--n-200); }
+.navcount { margin-left: auto; font-size: 11px; color: var(--muted); }
+.sidefoot { margin-top: auto; border-top: 1px solid var(--n-200); padding-top: 12px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+
+/* main */
+.main { flex: 1; min-width: 0; display: flex; padding: 12px 12px 12px 0; }
+.panel { flex: 1; min-width: 0; border: 1px solid var(--n-200); background: var(--cream-200); border-radius: var(--r-xl); box-shadow: var(--shadow); padding: 26px 30px 28px; }
+.crumbs { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+h1 { font-family: var(--serif); font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
+h2 { font-family: var(--serif); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+h3 { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.sub { font-size: 13px; color: var(--muted); margin-top: 4px; max-width: 760px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid transparent; background: transparent; font: inherit; font-weight: 600; color: var(--navy); white-space: nowrap; }
+.btn.primary { background: var(--navy); color: var(--cream-100); }
+.btn.outline { border-color: var(--n-200); background: var(--cream-100); }
+.btn.danger { background: var(--danger); color: #fff; }
+.btn.sm { height: 30px; padding: 0 11px; font-size: 12px; }
+
+.card { border: 1px solid var(--n-200); background: var(--cream-100); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.b-exists { color: var(--emerald); background: var(--emerald-bg); }
+.b-partial { color: var(--amber); background: var(--amber-bg); }
+.b-build { color: var(--lav); background: var(--lav-bg); }
+.b-plain { color: var(--muted); background: var(--n-100); }
+.chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--n-200); background: var(--cream-300); font-size: 12px; white-space: nowrap; }
+.chip.more { color: var(--muted); }
+
+.switch { flex: none; width: 38px; height: 22px; border-radius: 999px; border: 0; background: var(--n-300); position: relative; padding: 0; }
+.switch.on { background: var(--navy-700); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: #fff; }
+.switch.on::after { transform: translateX(16px); }
+.switch:disabled { opacity: .45; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; font-weight: 600; }
+.input { height: 36px; border: 1px solid var(--n-300); border-radius: var(--r-md); background: #fff; padding: 0 11px; font: inherit; color: var(--navy); display: flex; align-items: center; }
+.hint { font-size: 12px; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--n-200); }
+td { padding: 14px; border-bottom: 1px solid var(--n-200); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+.cname { font-weight: 600; }
+.cmeta { font-size: 12px; color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--n-200); margin: 20px 0 22px; }
+.tab { height: 38px; padding: 0 14px; border: 0; background: none; font: inherit; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: flex; align-items: center; gap: 6px; }
+.tab.on { color: var(--navy); font-weight: 600; border-bottom-color: var(--navy); }
+
+.group { margin-top: 22px; }
+.group:first-child { margin-top: 0; }
+.grouphead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.rows { overflow: hidden; }
+.brow { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--n-200); }
+.brow:last-child { border-bottom: 0; }
+.bicon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--cream-300); border: 1px solid var(--n-200); flex: none; }
+.btext { flex: 1; min-width: 0; }
+.bname { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.bdesc { font-size: 13px; color: var(--muted); }
+.bdata { font-size: 12px; color: var(--muted); text-align: right; min-width: 210px; }
+.bdata strong { color: var(--navy); font-weight: 600; }
+.brow.off .bname, .brow.off .bicon { opacity: .6; }
+.brow.soon .bicon { opacity: .6; }
+.needs { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+.pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pcard { padding: 12px 14px; display: flex; gap: 11px; align-items: flex-start; }
+.pcard.sel { border-color: var(--navy); background: #fffdf6; box-shadow: 0 0 0 1px var(--navy); }
+.pcard.dis { opacity: .62; }
+.box { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--n-300); background: #fff; flex: none; margin-top: 2px; display: flex; align-items: center; justify-content: center; }
+.pcard.sel .box { background: var(--navy); border-color: var(--navy); color: #fff; }
+.pname { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pdesc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ccard { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ctop { display: flex; align-items: center; gap: 10px; }
+.ctitle { font-family: var(--serif); font-size: 17px; font-weight: 700; letter-spacing: -0.01em; flex: 1; }
+.cfor { font-size: 13px; }
+.clist { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--muted); }
+.clist li { margin: 1px 0; }
+.cfoot { margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--n-200); padding-top: 9px; }
+
+.rule { display: flex; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--n-200); align-items: flex-start; }
+.rule:last-child { border-bottom: 0; }
+.rtext { flex: 1; }
+.rname { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rdesc { font-size: 13px; margin-top: 2px; }
+.roff { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+.callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-lg); background: var(--cream-100); border: 1px solid var(--n-200); font-size: 13px; }
+
+.scrim { position: absolute; inset: 0; background: rgba(0, 35, 65, .28); display: flex; align-items: center; justify-content: center; }
+.dialog { width: 520px; background: var(--cream-100); border-radius: 14px; border: 1px solid var(--n-200); box-shadow: 0 20px 50px rgba(0, 0, 0, .25); padding: 24px 26px 20px; }
+.kept { margin: 14px 0; padding: 12px 14px; border-radius: var(--r-lg); background: var(--emerald-bg); color: #064e3b; font-size: 13px; }
+.kept ul { margin: 6px 0 0; padding-left: 18px; }
+.dfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+.sumbar { margin-top: 26px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-school" viewBox="0 0 24 24"><path d="M12 4L2.5 9 12 14l9.5-5z"/><path d="M6.5 11.3V16c0 1.4 2.5 2.6 5.5 2.6s5.5-1.2 5.5-2.6v-4.7"/><path d="M21.5 9v5"/></symbol>
+  <symbol id="i-groups" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.4 19c0-2.9 2.6-4.8 5.6-4.8s5.6 1.9 5.6 4.8"/><path d="M16.2 5.7a3 3 0 0 1 0 5.7"/><path d="M18.9 19c0-2-.9-3.5-2.4-4.5"/></symbol>
+  <symbol id="i-assignment" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L5 20v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L19 8"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M15 6l3 3"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-checklist" viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10"/><path d="M3.5 6.5l1.5 1.5L7.5 5.2M3.5 12l1.5 1.5 2.5-2.8"/><circle cx="5.3" cy="17.5" r="1.3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10M10 12.5h4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.8h3.8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+</svg>
+
+<!-- ============================================================ 1. Classes -->
+<section class="screen" id="classes">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn on"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="head">
+      <div>
+        <h1>Classes</h1>
+        <div class="sub">Every class on the platform. Create one for an instructor, choose its buckets, and they sign in to a class that's ready.</div>
+      </div>
+      <button class="btn primary"><svg class="i sm"><use href="#i-add"/></svg>New class</button>
+    </div>
+
+    <div style="display:flex; gap:10px; margin:22px 0 14px">
+      <div class="input" style="flex:1; max-width:420px; gap:8px; color:var(--muted)"><svg class="i sm"><use href="#i-search"/></svg>Search classes or instructors</div>
+      <div class="input" style="gap:8px">Term: All terms</div>
+    </div>
+
+    <div class="card" style="overflow:hidden">
+      <table>
+        <thead><tr><th style="width:26%">Class</th><th>Instructor</th><th>Students</th><th style="width:30%">Buckets on</th><th>Class rules</th><th></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><div class="cname">Applied Physics 50 · Section A</div><div class="cmeta">Fall 2026 · code AP50A</div></td>
+            <td>Kelly Miller<div class="cmeta">Ready</div></td>
+            <td>64</td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="chip">Assignments</span><span class="chip">Teams</span><span class="chip more">+6</span></div></td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="badge b-plain">AP 50 · 7</span><span class="badge b-plain">Common · 1</span></div></td>
+            <td><svg class="i" style="color:var(--muted)"><use href="#i-chev"/></svg></td>
+          </tr>
+          <tr>
+            <td><div class="cname">Applied Physics 50 · Section B</div><div class="cmeta">Fall 2026 · code AP50B</div></td>
+            <td>Kelly Miller<div class="cmeta">Ready</div></td>
+            <td>58</td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="chip">Assignments</span><span class="chip">Teams</span><span class="chip more">+6</span></div></td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="badge b-plain">AP 50 · 7</span><span class="badge b-plain">Common · 1</span></div></td>
+            <td><svg class="i" style="color:var(--muted)"><use href="#i-chev"/></svg></td>
+          </tr>
+          <tr>
+            <td><div class="cname">Mark's class</div><div class="cmeta">Spring 2027</div></td>
+            <td>Mark<div class="cmeta" style="color:var(--amber)">Invite sent · hasn't signed in</div></td>
+            <td>0</td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="chip">Assignments</span><span class="chip">Live questions</span><span class="chip more">+2</span></div></td>
+            <td><span class="cmeta">None</span></td>
+            <td><svg class="i" style="color:var(--muted)"><use href="#i-chev"/></svg></td>
+          </tr>
+          <tr>
+            <td><div class="cname">Youngjin's class</div><div class="cmeta">Spring 2027</div></td>
+            <td>Youngjin<div class="cmeta">Ready</div></td>
+            <td>0</td>
+            <td><div style="display:flex; gap:5px; flex-wrap:wrap"><span class="chip">Assignments</span><span class="chip">Student progress</span><span class="chip more">+2</span></div></td>
+            <td><span class="cmeta">None</span></td>
+            <td><svg class="i" style="color:var(--muted)"><use href="#i-chev"/></svg></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div></main>
+  <div class="mocktag">Mockup · sample data</div>
+</section>
+
+<!-- ============================================================ 2. New class -->
+<section class="screen" id="new-class">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn on"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="crumbs">Classes <svg class="i sm"><use href="#i-chev"/></svg> New class</div>
+    <h1>New class</h1>
+    <div class="sub">Fill in four things and pick the buckets. Nothing here is permanent: buckets can be switched on or off later without losing anything.</div>
+
+    <div class="card" style="padding:18px; margin-top:20px; display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:14px">
+      <div class="field"><label>Class name</label><div class="input">Mark's class</div></div>
+      <div class="field"><label>Term</label><div class="input">Spring 2027</div></div>
+      <div class="field"><label>Instructor's email</label><div class="input">mark@college.edu</div><div class="hint">They get the class when they first sign in.</div></div>
+      <div class="field"><label>Course code <span style="font-weight:400; color:var(--muted)">(optional)</span></label><div class="input" style="color:var(--muted)">For your own reference</div></div>
+    </div>
+
+    <div style="display:flex; align-items:baseline; justify-content:space-between; margin:26px 0 12px">
+      <h2>Buckets</h2>
+      <span class="hint">Picking a bucket also picks what it needs.</span>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>Coursework</h3></div>
+      <div class="pick">
+        <div class="card pcard sel"><div class="box"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="pname">Assignments <span class="badge b-exists">Built</span></div><div class="pdesc">Post work, students hand it in, grade it with a rubric.</div></div></div>
+        <div class="card pcard dis"><div class="box"></div><div><div class="pname">On-platform work <span class="badge b-build">Not built yet</span></div><div class="pdesc">Students work here; drafts, notes and sticky notes show their thinking.</div></div></div>
+        <div class="card pcard dis"><div class="box"></div><div><div class="pname">AI for students <span class="badge b-build">Not built yet</span></div><div class="pdesc">An AI helper inside on-platform work. Every use is recorded.</div></div></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>In class</h3></div>
+      <div class="pick">
+        <div class="card pcard sel"><div class="box"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="pname">Live questions <span class="badge b-exists">Built</span></div><div class="pdesc">Students answer in class, alone then as a team; practise afterwards.</div></div></div>
+        <div class="card pcard"><div class="box"></div><div><div class="pname">Live discussion grading <span class="badge b-exists">Built</span></div><div class="pdesc">Staff mark each team's discussion during class. <span class="needs">Needs Teams</span></div></div></div>
+        <div class="card pcard sel"><div class="box"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="pname">Project grading <span class="badge b-exists">Built</span></div><div class="pdesc">Several graders score each team's project live. <span class="needs">Needs Teams</span></div></div></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>Teams</h3></div>
+      <div class="pick">
+        <div class="card pcard sel"><div class="box"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="pname">Teams <span class="badge b-exists">Built</span></div><div class="pdesc">Form teams and keep them across the term. <span class="needs" style="color:var(--navy-700)">Added for Project grading</span></div></div></div>
+        <div class="card pcard"><div class="box"></div><div><div class="pname">Peer evaluation <span class="badge b-exists">Built</span></div><div class="pdesc">Students rate their teammates. <span class="needs">Needs Teams</span></div></div></div>
+        <div class="card pcard"><div class="box"></div><div><div class="pname">Team files <span class="badge b-exists">Built</span></div><div class="pdesc">A shared drive for each team. <span class="needs">Needs Teams</span></div></div></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>Insight and help</h3></div>
+      <div class="pick">
+        <div class="card pcard"><div class="box"></div><div><div class="pname">Student progress <span class="badge b-partial">Partly built</span></div><div class="pdesc">One page per student showing how they're doing.</div></div></div>
+        <div class="card pcard dis"><div class="box"></div><div><div class="pname">Formative checks <span class="badge b-build">To define</span></div><div class="pdesc">Low-stakes checks with feedback. Waiting on a definition.</div></div></div>
+        <div class="card pcard"><div class="box"></div><div><div class="pname">Instructor AI helper <span class="badge b-exists">Built</span></div><div class="pdesc">Drafts questions from a PDF, forms teams, fills forms.</div></div></div>
+      </div>
+    </div>
+
+    <div class="card sumbar">
+      <div><strong>4 buckets</strong> <span class="hint">· Teams was added because Project grading needs it · Class rules can be added after the class is created</span></div>
+      <div style="display:flex; gap:8px"><button class="btn outline">Cancel</button><button class="btn primary">Create class</button></div>
+    </div>
+  </div></main>
+  <div class="mocktag">Mockup · sample data</div>
+</section>
+
+<!-- ============================================================ 3. Class: buckets -->
+<section class="screen" id="class-buckets">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn on"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="crumbs">Classes <svg class="i sm"><use href="#i-chev"/></svg> Applied Physics 50 · Section A</div>
+    <div class="head">
+      <div>
+        <h1>Applied Physics 50 · Section A</h1>
+        <div class="sub">Kelly Miller · Fall 2026 · 64 students · 4 TFs · student join code <strong style="color:var(--navy)">7KQ-4MP</strong></div>
+      </div>
+      <button class="btn outline">Open as instructor</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on"><svg class="i sm"><use href="#i-apps"/></svg>Buckets</button>
+      <button class="tab"><svg class="i sm"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="tab"><svg class="i sm"><use href="#i-person"/></svg>People</button>
+      <button class="tab"><svg class="i sm"><use href="#i-history"/></svg>Change log</button>
+    </div>
+
+    <div class="callout" style="margin-bottom:20px"><svg class="i" style="color:var(--navy-700)"><use href="#i-archive"/></svg><div><strong>Switching a bucket off hides it. It never deletes anything.</strong> Its activities, grades and files stay where they are, and switching it back on brings everything back as it was.</div></div>
+
+    <div class="group">
+      <div class="grouphead"><h3>On in this class</h3><span class="hint">8 of 12</span></div>
+      <div class="card rows">
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-assignment"/></svg></div><div class="btext"><div class="bname">Assignments</div><div class="bdesc">Post work, students hand it in, grade it with a rubric, TFs mark and you release.</div></div><div class="bdata"><strong>38</strong> activities · <strong>2,140</strong> hand-ins</div><button class="switch on" role="switch" aria-checked="true" aria-label="Assignments"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-groups"/></svg></div><div class="btext"><div class="bname">Teams</div><div class="bdesc">Form teams and keep them across the term. Four other buckets need it.</div></div><div class="bdata"><strong>11</strong> teams · <strong>2</strong> team sets</div><button class="switch on" role="switch" aria-checked="true" aria-label="Teams"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-chat"/></svg></div><div class="btext"><div class="bname">Live discussion grading <span class="needs">Needs Teams, Assignments</span></div><div class="bdesc">Staff mark each team's discussion during class on a shared sheet.</div></div><div class="bdata"><strong>412</strong> marks</div><button class="switch on" role="switch" aria-checked="true" aria-label="Live discussion grading"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-bolt"/></svg></div><div class="btext"><div class="bname">Live questions</div><div class="bdesc">Students answer in class, alone then as a team; practise afterwards.</div></div><div class="bdata"><strong>9</strong> sessions · <strong>3,310</strong> answers</div><button class="switch on" role="switch" aria-checked="true" aria-label="Live questions"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-trophy"/></svg></div><div class="btext"><div class="bname">Project grading <span class="needs">Needs Teams</span></div><div class="bdesc">Several graders score each team's project live; leaderboard and results.</div></div><div class="bdata"><strong>4</strong> projects · <strong>61</strong> grades</div><button class="switch on" role="switch" aria-checked="true" aria-label="Project grading"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-star"/></svg></div><div class="btext"><div class="bname">Peer evaluation <span class="needs">Needs Teams</span></div><div class="bdesc">Students rate their teammates; you see results and comments.</div></div><div class="bdata"><strong>2</strong> evaluations</div><button class="switch on" role="switch" aria-checked="true" aria-label="Peer evaluation"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-chart"/></svg></div><div class="btext"><div class="bname">Student progress <span class="badge b-partial">Partly built</span></div><div class="bdesc">One page per student showing how they're doing.</div></div><div class="bdata">Reads from the buckets above</div><button class="switch on" role="switch" aria-checked="true" aria-label="Student progress"></button></div>
+        <div class="brow"><div class="bicon"><svg class="i"><use href="#i-spark"/></svg></div><div class="btext"><div class="bname">Instructor AI helper</div><div class="bdesc">Drafts live questions from a PDF, forms teams, fills peer-evaluation forms.</div></div><div class="bdata"><strong>23</strong> uses this term</div><button class="switch on" role="switch" aria-checked="true" aria-label="Instructor AI helper"></button></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>Off</h3></div>
+      <div class="card rows">
+        <div class="brow off"><div class="bicon"><svg class="i"><use href="#i-folder"/></svg></div><div class="btext"><div class="bname">Team files <span class="needs">Needs Teams</span></div><div class="bdesc">A shared drive for each team.</div></div><div class="bdata">Off since 3 Feb · <strong>212</strong> files kept</div><button class="switch" role="switch" aria-checked="false" aria-label="Team files"></button></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="grouphead"><h3>Not built yet</h3></div>
+      <div class="card rows">
+        <div class="brow soon"><div class="bicon"><svg class="i"><use href="#i-edit"/></svg></div><div class="btext"><div class="bname">On-platform work <span class="badge b-build">To build</span></div><div class="bdesc">Students work here; drafts, notes and sticky notes show their thinking.</div></div><div class="bdata">Asked for by Mark, Youngjin</div><button class="switch" disabled aria-label="On-platform work"></button></div>
+        <div class="brow soon"><div class="bicon"><svg class="i"><use href="#i-spark"/></svg></div><div class="btext"><div class="bname">AI for students <span class="badge b-build">To build</span> <span class="needs">Needs On-platform work</span></div><div class="bdesc">An AI helper inside on-platform work. Every use is recorded for progress.</div></div><div class="bdata">Asked for by Youngjin</div><button class="switch" disabled aria-label="AI for students"></button></div>
+        <div class="brow soon"><div class="bicon"><svg class="i"><use href="#i-checklist"/></svg></div><div class="btext"><div class="bname">Formative checks <span class="badge b-build">To define</span></div><div class="bdesc">Low-stakes checks with feedback. Waiting on a definition.</div></div><div class="bdata">Asked for by Mark</div><button class="switch" disabled aria-label="Formative checks"></button></div>
+      </div>
+    </div>
+  </div></main>
+  <div class="mocktag">Mockup · sample data</div>
+</section>
+
+<!-- ============================================================ 4. Turning a bucket off -->
+<section class="screen" id="turn-off" style="min-height:760px">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn on"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="crumbs">Classes <svg class="i sm"><use href="#i-chev"/></svg> Applied Physics 50 · Section A</div>
+    <h1>Applied Physics 50 · Section A</h1>
+    <div class="tabs"><button class="tab on">Buckets</button><button class="tab">Class rules</button><button class="tab">People</button><button class="tab">Change log</button></div>
+    <div class="card rows">
+      <div class="brow"><div class="bicon"><svg class="i"><use href="#i-groups"/></svg></div><div class="btext"><div class="bname">Teams</div><div class="bdesc">Form teams and keep them across the term.</div></div><div class="bdata"><strong>11</strong> teams</div><button class="switch on" aria-label="Teams"></button></div>
+      <div class="brow"><div class="bicon"><svg class="i"><use href="#i-trophy"/></svg></div><div class="btext"><div class="bname">Project grading</div><div class="bdesc">Several graders score each team's project live.</div></div><div class="bdata"><strong>4</strong> projects · <strong>61</strong> grades</div><button class="switch on" aria-label="Project grading"></button></div>
+    </div>
+  </div></main>
+  <div class="scrim">
+    <div class="dialog" role="dialog" aria-labelledby="dlg-t">
+      <h2 id="dlg-t">Turn off Project grading for this class?</h2>
+      <p style="margin:10px 0 0">Kelly, the TFs and students stop seeing Projects. No one can start or grade a project until it's back on.</p>
+      <div class="kept"><strong>Nothing is deleted. Kept as they are:</strong>
+        <ul><li>4 projects and their grading sheets</li><li>61 grades from 9 graders</li><li>Results already released to students</li></ul>
+      </div>
+      <p class="hint" style="margin:0">Released results stay in each student's grades and in the export. Turn it back on any time and everything is where it was.</p>
+      <div class="dfoot"><button class="btn outline">Cancel</button><button class="btn primary">Turn off</button></div>
+    </div>
+  </div>
+  <div class="mocktag" style="color:#fff">Mockup · sample data</div>
+</section>
+
+<!-- ============================================================ 5. Class rules -->
+<section class="screen" id="class-rules">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn on"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="crumbs">Classes <svg class="i sm"><use href="#i-chev"/></svg> Applied Physics 50 · Section A</div>
+    <h1>Applied Physics 50 · Section A</h1>
+    <div class="sub">Kelly Miller · Fall 2026 · 64 students</div>
+    <div class="tabs">
+      <button class="tab"><svg class="i sm"><use href="#i-apps"/></svg>Buckets</button>
+      <button class="tab on"><svg class="i sm"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="tab"><svg class="i sm"><use href="#i-person"/></svg>People</button>
+      <button class="tab"><svg class="i sm"><use href="#i-history"/></svg>Change log</button>
+    </div>
+
+    <div class="callout" style="margin-bottom:20px"><svg class="i" style="color:var(--navy-700)"><use href="#i-info"/></svg><div>Class rules change how a bucket works <strong>for this class only</strong>. Every class starts with none. Without them, buckets work the standard way described under each rule.</div></div>
+
+    <div class="grouphead"><h2>AP 50 rules</h2><span class="hint">AP 50's own way of working · 7 of 7 on</span></div>
+    <div class="card rows">
+      <div class="rule"><div class="rtext"><div class="rname">AP 50 activity kinds <span class="chip">Assignments</span></div><div class="rdesc">"Add activity" offers Challenge, Combo, Skills and Amplify, each with a fixed shape. A new activity starts as a Combo.</div><div class="roff">Standard: one "Assignment" kind; you choose individual, team or both.</div></div><button class="switch on" aria-label="AP 50 activity kinds"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">Amplify is answered on Amplify <span class="chip">Assignments</span> <span class="needs">Needs AP 50 activity kinds</span></div><div class="rdesc">Students see "Answered elsewhere" for an Amplify's individual part; graders are pointed to the Amplify report.</div><div class="roff">Standard: students hand everything in here.</div></div><button class="switch on" aria-label="Amplify is answered on Amplify"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">Combo rubric filled in automatically <span class="chip">Assignments</span></div><div class="rdesc">A blank Combo gets AP 50's Gradescope rubric: six questions worth 20. It never overwrites a rubric you've started.</div><div class="roff">Standard: a new activity starts with an empty rubric.</div></div><button class="switch on" aria-label="Combo rubric filled in automatically"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">A Combo is one PDF <span class="chip">Assignments</span></div><div class="rdesc">Students hand in one PDF without matching pages to questions; graders read the whole file.</div><div class="roff">Standard: students match pages to questions.</div></div><button class="switch on" aria-label="A Combo is one PDF"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">A week is worth 30 <span class="chip">Assignments</span></div><div class="rdesc">The Combo takes in its week's completion activities. Grading shows the week's total out of 30 and its parts.</div><div class="roff">Standard: each activity is graded out of its own points.</div></div><button class="switch on" aria-label="A week is worth 30"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">Earlier weeks turn Late <span class="chip">Gradebook</span></div><div class="rdesc">Work missing from any week before this one shows Late in the gradebook, whatever its due date.</div><div class="roff">Standard: Late comes from the due date.</div></div><button class="switch on" aria-label="Earlier weeks turn Late"></button></div>
+      <div class="rule"><div class="rtext"><div class="rname">AP 50's check-in sheet <span class="chip">Live discussion grading</span></div><div class="rdesc">Two check-ins per team each session. Each presenter is scored 1–5 on "Preparation and understanding" and "Engagement and reflection".</div><div class="roff">Standard: the class names its own scores.</div></div><button class="switch on" aria-label="AP 50's check-in sheet"></button></div>
+    </div>
+
+    <div class="grouphead" style="margin-top:26px"><h2>Common rules</h2><span class="hint">Any class can switch these on · 1 of 1 on</span></div>
+    <div class="card rows">
+      <div class="rule"><div class="rtext"><div class="rname">Hand-ins close at the deadline <span class="chip">Assignments</span></div><div class="rdesc">After the due time, students can't hand in or change their own work unless staff reopen it for them. Team work stays open.</div><div class="roff">Standard: hand in any time; late work is marked Late.</div></div><button class="switch on" aria-label="Hand-ins close at the deadline"></button></div>
+    </div>
+
+    <div class="callout" style="margin-top:14px"><svg class="i" style="color:var(--muted)"><use href="#i-person"/></svg><div class="hint" style="color:var(--navy)">Who may edit rubrics is no longer a rule. The instructor sets it for each TF, with <strong>"Edits rubrics"</strong> beside their name on the TFs page.</div></div>
+
+    <div class="card" style="margin-top:22px; padding:16px 18px">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px">
+        <div><h2 style="font-size:16px">Need a rule that isn't here?</h2><div class="hint" style="margin-top:2px">Describe it. A developer builds it once, then any class can switch it on here.</div></div>
+        <button class="btn outline sm">Browse all class rules</button>
+      </div>
+      <div class="input" style="height:64px; align-items:flex-start; padding-top:9px; margin-top:12px; color:var(--muted)">For example: "Team quizzes count double in the last four weeks."</div>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px"><button class="btn primary sm">Send request</button></div>
+    </div>
+  </div></main>
+  <div class="mocktag">Mockup · sample data</div>
+</section>
+
+<!-- ============================================================ 6. Buckets catalogue -->
+<section class="screen" id="buckets">
+  <aside class="side">
+    <div class="brand">Collage-Team</div>
+    <div class="brandmeta"><span class="adminpill">Admin</span> Whole platform</div>
+    <nav class="nav">
+      <button class="navbtn"><svg class="i"><use href="#i-school"/></svg>Classes<span class="navcount">4</span></button>
+      <button class="navbtn on"><svg class="i"><use href="#i-apps"/></svg>Buckets<span class="navcount">12</span></button>
+      <button class="navbtn"><svg class="i"><use href="#i-tune"/></svg>Class rules</button>
+      <button class="navbtn"><svg class="i"><use href="#i-person"/></svg>People</button>
+      <button class="navbtn"><svg class="i"><use href="#i-gear"/></svg>Platform</button>
+    </nav>
+    <div class="sidefoot"><span>Signed in as admin</span><button class="btn sm outline">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="panel">
+    <div class="head">
+      <div>
+        <h1>Buckets</h1>
+        <div class="sub">Everything a class can have. Every class also gets the basics: its roster and join code, TFs, weeks, the gradebook and grade export.</div>
+      </div>
+      <div style="display:flex; gap:6px"><span class="badge b-exists">8 built</span><span class="badge b-partial">1 partly built</span><span class="badge b-build">3 to build</span></div>
+    </div>
+
+    <div class="catalog" style="margin-top:22px">
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-assignment"/></svg></div><div class="ctitle">Assignments</div><span class="badge b-exists">Built</span></div><div class="cfor">Post work, students hand it in, grade it with a rubric.</div><ul class="clist"><li>Typed answers, PDFs mapped to questions, team audio</li><li>Rubrics, TF marking, review before release</li></ul><div class="cfoot">Kelly · in 2 classes</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-groups"/></svg></div><div class="ctitle">Teams</div><span class="badge b-exists">Built</span></div><div class="cfor">Form teams and keep them across the term.</div><ul class="clist"><li>By size, from a spreadsheet, or by the AI helper</li><li>To build: re-forming keeps the old teams</li></ul><div class="cfoot">Kelly · in 3 classes</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-chat"/></svg></div><div class="ctitle">Live discussion grading</div><span class="badge b-exists">Built</span></div><div class="cfor">Staff mark each team's discussion during class.</div><ul class="clist"><li>Shared sheet that updates live across TFs</li><li>To build: let each class name its scores</li></ul><div class="cfoot">Kelly · needs Teams, Assignments</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-bolt"/></svg></div><div class="ctitle">Live questions</div><span class="badge b-exists">Built</span></div><div class="cfor">Students answer in class, alone then as a team.</div><ul class="clist"><li>AI drafts questions from a PDF; practise afterwards</li><li>Team mode needs Teams</li></ul><div class="cfoot">Kelly · in 3 classes</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-trophy"/></svg></div><div class="ctitle">Project grading</div><span class="badge b-exists">Built</span></div><div class="cfor">Several graders score each team's project live.</div><ul class="clist"><li>Guest judges, leaderboard, released results</li><li>To decide: projects by one student</li></ul><div class="cfoot">Kelly, Mark, Youngjin · needs Teams</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-star"/></svg></div><div class="ctitle">Peer evaluation</div><span class="badge b-exists">Built</span></div><div class="cfor">Students rate their teammates.</div><ul class="clist"><li>Categories, comments, anonymity, late points</li></ul><div class="cfoot">No one asked; already built · needs Teams</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-folder"/></svg></div><div class="ctitle">Team files</div><span class="badge b-exists">Built</span></div><div class="cfor">A shared drive for each team.</div><ul class="clist"><li>Folders, file previews, team recordings</li><li>To build: instructors can browse it</li></ul><div class="cfoot">No one asked; already built · needs Teams</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-spark"/></svg></div><div class="ctitle">Instructor AI helper</div><span class="badge b-exists">Built</span></div><div class="cfor">Drafts, sorts and fills in for the instructor.</div><ul class="clist"><li>Questions from a PDF, team forming, seating</li><li>To build: switched per class, not per server</li></ul><div class="cfoot">No one asked; already built</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-chart"/></svg></div><div class="ctitle">Student progress</div><span class="badge b-partial">Partly built</span></div><div class="cfor">One page per student showing how they're doing.</div><ul class="clist"><li>Built: gradebook, per-activity numbers, exports</li><li>To build: the per-student page, change over time</li></ul><div class="cfoot">Kelly, Youngjin</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-edit"/></svg></div><div class="ctitle">On-platform work</div><span class="badge b-build">To build</span></div><div class="cfor">Students work here, and their thinking is kept.</div><ul class="clist"><li>Every draft saved; notes and sticky notes</li><li>Instructors replay how the work developed</li></ul><div class="cfoot">Mark, Youngjin</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-spark"/></svg></div><div class="ctitle">AI for students</div><span class="badge b-build">To build</span></div><div class="cfor">An AI helper inside on-platform work.</div><ul class="clist"><li>On or off per class and per assignment</li><li>Every use recorded; shown in Student progress</li></ul><div class="cfoot">Youngjin · needs On-platform work</div></div>
+      <div class="card ccard"><div class="ctop"><div class="bicon"><svg class="i"><use href="#i-checklist"/></svg></div><div class="ctitle">Formative checks</div><span class="badge b-build">To define</span></div><div class="cfor">Low-stakes checks with feedback, not grades.</div><ul class="clist"><li>Needs Mark's definition before building</li><li>Might be an option on other buckets instead</li></ul><div class="cfoot">Mark</div></div>
+    </div>
+  </div></main>
+  <div class="mocktag">Mockup · sample data</div>
+</section>
+
+</body>
+</html>

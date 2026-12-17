@@ -222,6 +222,7 @@ function facultyData(grade = true, author = true): FacultyData {
       release: true,
       rubric: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },

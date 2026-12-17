@@ -385,6 +385,150 @@ select '0063 project results released to students',
                             and qual ilike '%released_at%')
             then 'applied'
             else 'NOT APPLIED — run 0063_project_release.sql' end
+union all
+select '0064 team data safety',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'teams'
+                            and column_name = 'archived_at')
+             and to_regprocedure('public.team_recorded_work(uuid[])') is not null
+             and exists (select 1 from pg_trigger
+                          where tgrelid = 'public.courses'::regclass
+                            and tgname = 'courses_clear_team_work')
+             -- Nothing but membership still goes with a team.
+             and not exists (select 1 from pg_constraint
+                              where contype = 'f' and confrelid = 'public.teams'::regclass
+                                and confdeltype = 'c' and conrelid <> 'public.team_members'::regclass)
+            then 'applied'
+            else 'NOT APPLIED — run 0064_team_data_safety.sql' end
+union all
+select '0065 live questions TF permission',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'courses'
+                            and column_name = 'tf_can_run_live')
+             and to_regprocedure('public.can_run_live_course(uuid)') is not null
+             -- Every session function asks the new permission, none the old.
+             and not exists (select 1 from pg_proc
+                              where pronamespace = 'public'::regnamespace
+                                and proname in ('start_live_team', 'close_live',
+                                                'add_live_member', 'release_live_individual')
+                                and (prosrc like '%can_run_checkins_course%'
+                                     or prosrc not like '%can_run_live_course%'))
+            then 'applied'
+            else 'NOT APPLIED — run 0065_live_tf_permission.sql' end
+union all
+select '0066 rubric editing per TF',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'course_tfs'
+                            and column_name = 'can_edit_rubric')
+             -- The check reads the setting, and no longer an address.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.can_write_rubric(uuid)')
+                            and prosrc like '%can_edit_rubric%'
+                            and prosrc not ilike '%email%')
+            then 'applied'
+            else 'NOT APPLIED — run 0066_tf_rubric_permission.sql' end
+union all
+select '0067 bucket switches',
+       case when to_regclass('public.course_buckets') is not null
+             and to_regclass('public.class_changes') is not null
+             and to_regclass('public.platform_admins') is not null
+             and to_regprocedure('public.bucket_on(uuid, text)') is not null
+             and to_regprocedure('public.set_course_bucket(uuid, text, boolean)') is not null
+             -- Every class has a row for every bucket it had before.
+             and not exists (select 1 from courses c
+                              where (select count(*) from course_buckets cb
+                                      where cb.course_id = c.id) < 8)
+            then 'applied'
+            else 'NOT APPLIED — run 0067_bucket_switches.sql' end
+union all
+select '0068 class rules',
+       case when to_regclass('public.course_rules') is not null
+             and to_regprocedure('public.course_rule_on(uuid, text)') is not null
+             and to_regprocedure('public.set_course_rule(uuid, text, boolean)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'activities'
+                            and column_name = 'scope')
+             -- The deadline asks the class's rule.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.hand_in_open(uuid, uuid)')
+                            and prosrc like '%common.handins_close%')
+             -- Every class that existed has AP 50's rules.
+             and not exists (select 1 from courses c
+                              where (select count(*) from course_rules r
+                                      where r.course_id = c.id) < 8
+                                and c.created_at < (select min(updated_at) from course_rules))
+            then 'applied'
+            else 'NOT APPLIED — run 0068_class_rules.sql' end
+union all
+select '0069 admin page',
+       case when to_regprocedure('public.admin_create_course(text, text, text, text, text[], text[])') is not null
+             and to_regprocedure('public.claim_my_classes()') is not null
+             and to_regprocedure('public.admin_classes()') is not null
+             and to_regprocedure('public.my_ai_access()') is not null
+             and to_regclass('public.ai_allowed') is not null
+             and exists (select 1 from platform_settings)
+             -- The course guard lets an instructor claim a class made for them.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.guard_course_live_week()')
+                            and prosrc like '%pending_owner_email%')
+            then 'applied'
+            else 'NOT APPLIED — run 0069_admin_classes.sql' end
+union all
+select '0070 bucket enforcement',
+       case when to_regprocedure('public.bucket_writes_open(uuid, uuid, text)') is not null
+             and to_regprocedure('public.activity_bucket(uuid)') is not null
+             and exists (select 1 from buckets where id = 'live_questions' and 'live' = any (activity_types))
+             -- Every bucket table and check_in_results: 38 tables, once each
+             -- (more once later migrations guard their own).
+             and (select count(*) from pg_trigger where tgname = 'trg_bucket_writes') >= 38
+             and (select count(*) from pg_policies
+                   where schemaname = 'storage' and tablename = 'objects'
+                     and permissive = 'RESTRICTIVE' and policyname like 'bucket off:%') = 2
+            then 'applied'
+            else 'NOT APPLIED — run 0070_bucket_enforcement.sql' end
+union all
+select '0071 on-platform work',
+       case when exists (select 1 from buckets where id = 'on_platform_work')
+             and to_regclass('public.work_drafts') is not null
+             and to_regclass('public.work_notes') is not null
+             and to_regprocedure('public.save_work_draft(uuid, text)') is not null
+             and to_regprocedure('public.add_work_note(uuid, text, text)') is not null
+             and (select count(*) from pg_trigger t
+                   where t.tgname = 'trg_bucket_writes'
+                     and t.tgrelid in (to_regclass('public.work_drafts'), to_regclass('public.work_notes'))) = 2
+            then 'applied'
+            else 'NOT APPLIED — run 0071_on_platform_work.sql' end
+union all
+select '0072 ai for students',
+       case when exists (select 1 from buckets where id = 'ai_for_students')
+             and to_regclass('public.student_ai_messages') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'activities'
+                            and column_name = 'student_ai')
+             and to_regprocedure('public.ask_student_ai(uuid, text)') is not null
+             and to_regprocedure('public.answer_student_ai(uuid, text)') is not null
+             and to_regprocedure('public.student_ai_summary(uuid)') is not null
+             and (select count(*) from pg_trigger t
+                   where t.tgname = 'trg_bucket_writes'
+                     and t.tgrelid = to_regclass('public.student_ai_messages')) = 1
+            then 'applied'
+            else 'NOT APPLIED — run 0072_ai_for_students.sql' end
+union all
+select '0073 student progress',
+       case when exists (select 1 from buckets where id = 'student_progress')
+             and to_regprocedure('public.class_work_counts(uuid)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0073_student_progress.sql' end
+union all
+-- recompute_result_score is 0058's too: running 0058 again after this file
+-- would put quiz scores back under rubric recomputing.
+select '0074 formative checks',
+       case when exists (select 1 from buckets where id = 'formative_checks' and 'quiz' = any (activity_types))
+             and to_regprocedure('public.submit_quiz(uuid,jsonb,jsonb)') is not null
+             and to_regprocedure('public.score_quiz(uuid)') is not null
+             and (select prosrc from pg_proc where oid = to_regprocedure('public.recompute_result_score(uuid)')) like '%''quiz''%'
+            then 'applied'
+            else 'NOT APPLIED — run 0074_formative_checks.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

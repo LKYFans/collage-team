@@ -20,10 +20,8 @@ vi.mock("@/checkins/data", () => ({
   deleteTeam,
   setStudentEmail,
   setStudentName,
-  countOneTeamResults: vi.fn(async () => 0),
-  countOneTeamMarks: vi.fn(async () => 0),
+  teamRecordedWork: vi.fn(async () => []),
 }));
-vi.mock("@/checkins/resources", () => ({ countResourcesForTeams: vi.fn(async () => 0) }));
 const removeStudentWithStorage = vi.fn(async () => undefined);
 vi.mock("@/checkins/purge", () => ({ removeStudentWithStorage }));
 const countWorkForStudent = vi.fn(async () => 0);

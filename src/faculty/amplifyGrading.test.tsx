@@ -85,6 +85,7 @@ function facultyData(type: ActivityType, results: unknown[] = []): FacultyData {
       grade: true,
       release: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },

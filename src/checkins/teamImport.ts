@@ -42,18 +42,14 @@
 // not a number: parseRoster has already reported those, and this leaves them
 // where they are.
 //
-// NOTHING IS DELETED. Re-forming teams DROPS the team rows: check_in_results
-// and team_resources cascade from teams and storage does not cascade at all,
-// which is why deleteTeamResourceObjects and deleteTeamStorage exist and why
-// TeamsPillar counts scores and photos before it dares. This import never needs
-// any of that. Every file can be expressed as members MOVING between the teams
-// that already exist, plus a new team for a number that has none — and moving
-// members writes to team_members alone, so every whiteboard photo, every team
-// recording and every recorded team score survives it. There is no destructive
-// confirmation here because there is nothing to confirm. An existing team the
-// file empties is left standing for the same reason: emptying it costs nothing,
-// deleting it costs everything filed against it, and that delete already has a
-// guard on the Form teams screen.
+// NOTHING IS DELETED. Every file can be expressed as members MOVING between
+// the teams that already exist, plus a new team for a number that has none,
+// and moving members writes to team_members alone, so every whiteboard photo,
+// every team recording and every recorded team score stays with its team.
+// There is no destructive confirmation here because there is nothing to
+// confirm. An existing team the file empties is left standing: since 0064 a
+// team with work on it can't be deleted anyway, only archived on the Form
+// teams screen.
 
 import {
   createTeam,

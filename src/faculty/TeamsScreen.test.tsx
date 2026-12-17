@@ -119,6 +119,7 @@ function facultyData(over: Partial<FacultyData> = {}): FacultyData {
       author: true,
       grade: true, rubric: true, release: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },
@@ -297,5 +298,25 @@ describe("a list handed over by the assistant", () => {
     );
     expect(host.textContent).not.toContain("From the assistant's reading of your list");
     expect(taken).not.toHaveBeenCalled();
+  });
+});
+
+describe("without the Teams bucket (0067)", () => {
+  it("is the class's students: the roster and the code stay, forming teams goes", async () => {
+    const { activeFrom } = await import("@/buckets/active");
+    const { BUCKETS } = await import("@/buckets/registry");
+    const buckets = activeFrom(BUCKETS.map((b) => ({ bucket_id: b.id, enabled: b.id !== "teams" })));
+    await mount(facultyData({ buckets }));
+    expect(host.querySelector("h1")?.textContent).toBe("Students");
+    expect(host.textContent).not.toContain("teams are assigned by faculty");
+    const buttons = [...host.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(buttons.some((b) => b?.startsWith("Class code"))).toBe(true);
+    expect(buttons).not.toContain("Form teams");
+  });
+
+  it("is Roster & teams, with Form teams, when Teams is on", async () => {
+    await mount();
+    expect(host.querySelector("h1")?.textContent).toBe("Roster & teams");
+    expect([...host.querySelectorAll("button")].map((b) => b.textContent?.trim())).toContain("Form teams");
   });
 });

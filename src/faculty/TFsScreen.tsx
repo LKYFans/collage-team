@@ -19,7 +19,7 @@ import { isSupportedRosterFile, parseRoster } from "@/checkins/rosterImport";
 import { removeStudentWithStorage } from "@/checkins/purge";
 import type { CourseTF } from "@/checkins/types";
 import { listDeclinedTFInvitations } from "@/checkins/invites";
-import { addTF, addTFs, countWorkForStudent, removeTF, setTFPermissions } from "./facultyData";
+import { addTF, addTFs, countWorkForStudent, removeTF, setTFPermissions, setTFRubric } from "./facultyData";
 import { InviteCodeCard } from "./InviteCodeCard";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
@@ -76,14 +76,27 @@ export function TFsScreen(props: {
   const [gradeOv, setGradeOv] = useState<boolean | null>(null);
   const [checkinOv, setCheckinOv] = useState<boolean | null>(null);
   const [releaseOv, setReleaseOv] = useState<boolean | null>(null);
+  const [liveOv, setLiveOv] = useState<boolean | null>(null);
+  /** Rubric editing per TF, held the same way until the reload shows it. */
+  const [rubricOv, setRubricOv] = useState<Record<string, boolean>>({});
   useEffect(() => setGradeOv(null), [course.tf_can_grade]);
   useEffect(() => setCheckinOv(null), [course.tf_can_checkin]);
   useEffect(() => setReleaseOv(null), [course.tf_can_release]);
+  useEffect(() => setLiveOv(null), [course.tf_can_run_live]);
+  useEffect(() => setRubricOv({}), [tfs]);
 
   const grading = gradeOv ?? course.tf_can_grade;
   const checkin = checkinOv ?? course.tf_can_checkin;
   // Undefined is a database without 0055, where TFs can only send for review.
   const releasing = releaseOv ?? course.tf_can_release === true;
+  // Undefined is a database without 0065: there the check-in switch decides,
+  // and a switch of its own would write a column that isn't there.
+  const hasLiveSwitch = course.tf_can_run_live !== undefined;
+  const live = liveOv ?? course.tf_can_run_live === true;
+  // Undefined on every row is a database without 0066, where an address in
+  // the database decides and there is nothing here to set.
+  const hasRubricSetting = tfs.some((t) => t.can_edit_rubric !== undefined);
+  const rubricOf = (tf: CourseTF) => rubricOv[tf.id] ?? tf.can_edit_rubric === true;
 
   const nextPosition = useMemo(
     () => tfs.reduce((n, t) => Math.max(n, t.position), -1) + 1,
@@ -278,8 +291,16 @@ export function TFsScreen(props: {
     }
   }
 
-  async function setPerm(key: "tf_can_grade" | "tf_can_checkin" | "tf_can_release", next: boolean) {
-    const hold = { tf_can_grade: setGradeOv, tf_can_checkin: setCheckinOv, tf_can_release: setReleaseOv }[key];
+  async function setPerm(
+    key: "tf_can_grade" | "tf_can_checkin" | "tf_can_release" | "tf_can_run_live",
+    next: boolean,
+  ) {
+    const hold = {
+      tf_can_grade: setGradeOv,
+      tf_can_checkin: setCheckinOv,
+      tf_can_release: setReleaseOv,
+      tf_can_run_live: setLiveOv,
+    }[key];
     hold(next);
     setError(null);
     try {
@@ -288,6 +309,23 @@ export function TFsScreen(props: {
     } catch (e) {
       // Put the switch back where it was; the write never landed.
       hold(null);
+      fail(e);
+    }
+  }
+
+  async function setRubric(tf: CourseTF, next: boolean) {
+    setRubricOv((o) => ({ ...o, [tf.id]: next }));
+    setError(null);
+    try {
+      await setTFRubric(tf.id, next);
+      onChanged();
+    } catch (e) {
+      // Put it back; the write never landed.
+      setRubricOv((o) => {
+        const rest = { ...o };
+        delete rest[tf.id];
+        return rest;
+      });
       fail(e);
     }
   }
@@ -404,6 +442,35 @@ export function TFsScreen(props: {
                       {tf.email ?? "No address — they cannot sign in"}
                     </span>
                   </span>
+
+                  {tf.can_edit_rubric === undefined ? null : (
+                    <button
+                      type="button"
+                      className="fv-btn ghost sm"
+                      style={{
+                        height: 22,
+                        padding: "0 8px",
+                        flex: "none",
+                        fontSize: "var(--fv-2xs)",
+                        fontWeight: rubricOf(tf) ? 600 : 400,
+                        color: rubricOf(tf) ? "var(--fv-emerald)" : "var(--fv-neutral-400)",
+                        background: rubricOf(tf) ? "rgba(5, 150, 105, 0.1)" : undefined,
+                      }}
+                      aria-pressed={rubricOf(tf)}
+                      aria-label={`${tf.name} edits rubrics`}
+                      disabled={busy}
+                      title={
+                        !rubricOf(tf)
+                          ? `${tf.name} can't change rubric criteria or questions. Click to let them.`
+                          : grading
+                            ? `${tf.name} can write rubric criteria and questions. Click to stop them.`
+                            : `${tf.name} can write rubric criteria and questions once TFs can grade (the Grading switch).`
+                      }
+                      onClick={() => void setRubric(tf, !rubricOf(tf))}
+                    >
+                      Edits rubrics
+                    </button>
+                  )}
 
                   {/* Adding them does not let them in; accepting does. Without
                       saying so, an instructor has no way to tell why a TF sees
@@ -550,7 +617,9 @@ export function TFsScreen(props: {
 
             {permRow(
               "Grading",
-              "Can score submissions and edit rubric criteria and questions.",
+              hasRubricSetting
+                ? "Can score submissions. Who may also edit rubrics is set for each TF, beside their name."
+                : "Can score submissions.",
               grading,
               () => void setPerm("tf_can_grade", !grading),
               true,
@@ -571,6 +640,15 @@ export function TFsScreen(props: {
               () => void setPerm("tf_can_checkin", !checkin),
               false,
             )}
+            {hasLiveSwitch
+              ? permRow(
+                  "Live questions",
+                  "Can start team mode and close a live questions session. Making it visible stays with you; scoring is the Grading switch.",
+                  live,
+                  () => void setPerm("tf_can_run_live", !live),
+                  false,
+                )
+              : null}
           </div>
         </div>
       </div>

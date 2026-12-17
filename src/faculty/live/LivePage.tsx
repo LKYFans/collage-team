@@ -407,7 +407,7 @@ function TeamHalf({ data, activity, m, reload, onError }: Props) {
   const N = m.questions.length;
   const finishedOwn = m.students.filter((s) => N > 0 && m.answered(s.id) === N).length;
   const teamsDone = m.teams.filter((t) => N > 0 && m.done(t.id) === N).length;
-  const canRun = data.can.runCheckIns;
+  const canRun = data.can.runLive;
   const visible = isOpenToStudents(activity);
 
   const score = async () => {

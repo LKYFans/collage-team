@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  archiveTeam,
   autoFormTeams,
-  countOneTeamResults,
-  countTeamResults,
   createTeam,
   createTeamSet,
   currentSetOf,
   deleteTeam,
   deleteTeamSet,
+  deleteTeamsOfSet,
   freshSetName,
   listTeamSets,
   listTeams,
@@ -19,9 +19,11 @@ import {
   setCurrentTeamSet,
   setTeamSetLocked,
   setTeamSetSize,
+  StillInUseError,
+  teamIdsOfSet,
+  teamRecordedWork,
 } from "./data";
-import { deleteTeamResourceObjects, deleteTeamStorage } from "./purge";
-import { countResourcesForTeams } from "./resources";
+import { hasWork, workPhrase, type TeamWork } from "./teamWork";
 import type { Activity, Student, TeamSet, TeamWithMembers } from "./types";
 import { Avatar, EmptyState, ErrorBanner, weekLabel, type PillarProps } from "./ui";
 
@@ -37,27 +39,6 @@ function clampSize(n: number): number {
   return Math.max(2, Math.min(8, Math.round(n)));
 }
 
-/**
- * What a team delete takes, named.
- *
- * Photos are counted apart from scores because neither implies the other: a
- * photo needs no result row to exist, so the set with a term of whiteboards on
- * it and nothing yet recorded reads as costless unless this says otherwise.
- */
-function costPhrase(scores: number, photos: number): string {
-  const parts: string[] = [];
-  if (scores > 0) parts.push(`${scores} recorded team score${scores === 1 ? "" : "s"}`);
-  if (photos > 0) parts.push(`${photos} whiteboard photo${photos === 1 ? "" : "s"}`);
-  return parts.join(" and ");
-}
-
-/** The same counts with the nouns clipped, for a button sharing a card header. */
-function shortCostPhrase(scores: number, photos: number): string {
-  const parts: string[] = [];
-  if (scores > 0) parts.push(`${scores} score${scores === 1 ? "" : "s"}`);
-  if (photos > 0) parts.push(`${photos} photo${photos === 1 ? "" : "s"}`);
-  return parts.join(" and ");
-}
 
 /** Label for a team set: its own name, else the activity it belongs to. */
 function labelForSet(s: TeamSet, activities: Activity[]): string {
@@ -108,14 +89,16 @@ export function TeamsPillar(
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteSet, setConfirmDeleteSet] = useState(false);
-  /** What deleting the whole set would cost, once we have been and asked. */
-  const [setCost, setSetCost] = useState<string | null>(null);
+  /** Whether the set can be deleted, and why, once we have been and asked. */
+  const [setCost, setSetCost] = useState<{ text: string; canDelete: boolean } | null>(null);
   const [armedTeam, setArmedTeam] = useState<string | null>(null);
-  const [teamCost, setTeamCost] = useState<{ label: string; title: string } | null>(null);
-  /** A pending re-form that would destroy recorded team scores, or photos. */
-  const [confirmReform, setConfirmReform] = useState<
-    { n: number; scores: number; photos: number; counted: boolean } | null
-  >(null);
+  /** What the armed ✕ will do: delete a bare team, or archive one with work. */
+  const [teamCost, setTeamCost] = useState<{ label: string; title: string; archive: boolean } | null>(null);
+  /**
+   * A pending re-form of a set that has work recorded on it (or that we
+   * couldn't check: work null). It goes into a new set, so nothing is lost.
+   */
+  const [confirmReform, setConfirmReform] = useState<{ n: number; work: TeamWork[] | null } | null>(null);
 
   /** Last name we know the DB holds for each team, so blur only writes real edits. */
   const savedNames = useRef<Record<string, string>>({});
@@ -370,57 +353,70 @@ export function TeamsPillar(
     });
   };
 
-  /** Re-forming deletes the teams, cascading away any scores recorded against
-   *  them and every photo they hold — so ask first when there is something to
-   *  lose. */
+  /**
+   * Re-forming never deletes anything recorded. A set with nothing recorded
+   * against its teams is re-formed in place, as it always was. A set with
+   * work on it (or one we couldn't check) keeps its teams, and the new teams
+   * go into a new set, which the class moves onto if it was using the old
+   * one. Ask first then, and say what the old set keeps.
+   */
   const reformOrConfirm = async (n: number) => {
     if (!activeSet) return;
-    // Photos as well as scores. Gating on scores alone waved through the exact
-    // case that hurts: nudging the size box from 4 to 5 on a set nobody has
-    // graded yet, which still holds every whiteboard the teams ever filed.
-    // A count that FAILED must not read as a count of zero. Both of these gate
-    // an irreversible delete, so the safe direction is to ask anyway and say we
-    // could not tell — treating a network blip as "nothing to lose" is how the
-    // dialog goes missing on exactly the set that needed it.
-    let counted = true;
-    const scores = await countTeamResults(activeSet.id).catch(() => {
-      counted = false;
-      return 0;
-    });
-    const photos = await countResourcesForTeams(teams.map((t) => t.id)).catch(() => {
-      counted = false;
-      return 0;
-    });
-    if (!counted || scores > 0 || photos > 0) {
-      setConfirmReform({ n, scores, photos, counted });
+    let work: TeamWork[] | null;
+    try {
+      work = await teamRecordedWork(teams.map((t) => t.id));
+    } catch {
+      work = null;
+    }
+    if (work === null || hasWork(work)) {
+      setConfirmReform({ n, work });
       return;
     }
-    await doReform(n);
+    await doReform(n, false);
   };
 
-  const doReform = async (n: number) => {
+  const doReform = async (n: number, intoNewSet: boolean) => {
     if (!activeSet) return;
-    const setIdNow = activeSet.id;
-    // Re-forming DROPS every team in the set and builds new ones, so it is a
-    // delete like the other two — and the least obviously so, because it reads
-    // as nudging a number. Without this, changing the team size from 4 to 5
-    // destroyed the whole set's whiteboard photos: the rows cascade, the
-    // objects do not, and 0018 authorises removal by joining back through the
-    // team that no longer exists. The team's audio goes the same way, through
-    // its own subject_type='team' result row.
-    const doomedTeams = teams.map((t) => t.id);
+    const old = activeSet;
+    const wasInUse = activeInUse;
     setConfirmReform(null);
     setSel(new Set());
     await run(async () => {
-      await deleteTeamResourceObjects(doomedTeams);
-      await deleteTeamStorage(doomedTeams);
-      if (n !== activeSetSize) {
-        setSets((prev) => prev.map((s) => (s.id === setIdNow ? { ...s, team_size: n } : s)));
-        await setTeamSetSize(setIdNow, n);
+      let newSet = intoNewSet;
+      if (!newSet) {
+        try {
+          await deleteTeamsOfSet(old.id);
+        } catch (e) {
+          // Something was recorded since we counted: keep it, go to a new set.
+          if (!(e instanceof StillInUseError)) throw e;
+          newSet = true;
+        }
       }
-      await autoFormTeams(setIdNow, roster, n);
-      await reload(setIdNow);
+      if (!newSet) {
+        if (n !== activeSetSize) {
+          setSets((prev) => prev.map((s) => (s.id === old.id ? { ...s, team_size: n } : s)));
+          await setTeamSetSize(old.id, n);
+        }
+        await autoFormTeams(old.id, roster, n);
+        await reload(old.id);
+        setSets(await listTeamSets(courseId));
+        return;
+      }
+      const made = await createTeamSet({
+        courseId,
+        activityId: old.activity_id,
+        name: freshSetName(sets, old.name?.trim() || "Teams"),
+        teamSize: n,
+      });
+      await autoFormTeams(made.id, roster, n);
+      if (wasInUse) {
+        await setCurrentTeamSet(courseId, made.id);
+        setSwitchedTo(made.id);
+      }
       setSets(await listTeamSets(courseId));
+      setActiveSetId(made.id);
+      await reload(made.id);
+      if (wasInUse) await refresh();
     });
   };
 
@@ -461,18 +457,27 @@ export function TeamsPillar(
     });
   };
 
-  const onDeleteTeam = async (teamId: string) => {
+  /**
+   * Deletes a team with nothing recorded against it. One with work is
+   * archived: it leaves the list and its students become unassigned, and
+   * everything recorded stays. If work turns up between the count and the
+   * click, the database refuses the delete and the team is archived instead.
+   */
+  const onDeleteTeam = async (teamId: string, archive: boolean) => {
     if (!activeSetId) return;
     const setIdNow = activeSetId;
     setTeams((prev) => prev.filter((t) => t.id !== teamId));
     await run(async () => {
-      // The team's files first — photos, and the audio hanging off its own team
-      // result. Both cascade from teams as ROWS, and neither cascade reaches
-      // storage, so the objects would be left behind; 0018 and 0013 only let
-      // anyone remove them WHILE the rows are still there to authorise against.
-      await deleteTeamResourceObjects([teamId]);
-      await deleteTeamStorage([teamId]);
-      await deleteTeam(teamId);
+      if (archive) {
+        await archiveTeam(teamId);
+      } else {
+        try {
+          await deleteTeam(teamId);
+        } catch (e) {
+          if (!(e instanceof StillInUseError)) throw e;
+          await archiveTeam(teamId);
+        }
+      }
       await reload(setIdNow);
     });
   };
@@ -504,31 +509,36 @@ export function TeamsPillar(
     setConfirmDeleteSet(true);
     setSetCost(null);
     if (!activeSet) return;
-    void Promise.all([
-      countTeamResults(activeSet.id),
-      countResourcesForTeams(teams.map((t) => t.id)),
-    ])
-      .then(([scores, photos]) => {
-        const cost = costPhrase(scores, photos);
-        setSetCost(cost ? `${cost} go with them.` : "Nothing is recorded against them.");
-      })
-      .catch(() =>
+    // A set whose teams have anything recorded can't be deleted (0064): the
+    // database refuses, and this says so before anyone tries. Archived teams
+    // count too: they're off the list but still in the set.
+    void teamIdsOfSet(activeSet.id)
+      .then(teamRecordedWork)
+      .then((work) =>
         setSetCost(
-          "Any team scores and whiteboard photos go with them — we couldn't reach the " +
-            "database to count how many.",
+          hasWork(work)
+            ? {
+                text:
+                  `Its teams have ${workPhrase(work)} recorded, so this set stays. ` +
+                  "Nothing on it is lost by leaving it here.",
+                canDelete: false,
+              }
+            : { text: "Nothing is recorded against them.", canDelete: true },
         ),
+      )
+      .catch(() =>
+        setSetCost({
+          text: "We couldn't check what is recorded against its teams, so it can't be deleted right now.",
+          canDelete: false,
+        }),
       );
   };
 
-  /** Deleting a set takes its teams — their scores, their photos, their audio. */
+  /** Deleting a set with nothing recorded on it: its teams and memberships. */
   const onDeleteSet = async () => {
     if (!activeSetId) return;
     const doomed = activeSetId;
-    const doomedTeams = teams.map((t) => t.id);
     await run(async () => {
-      // Same reason as onDeleteTeam, for every team in the set.
-      await deleteTeamResourceObjects(doomedTeams);
-      await deleteTeamStorage(doomedTeams);
       await deleteTeamSet(doomed);
       const remaining = sets.filter((s) => s.id !== doomed);
       setSets(remaining);
@@ -868,17 +878,16 @@ export function TeamsPillar(
       {confirmReform ? (
         <div className="t-confirmbar">
           <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
-            {confirmReform.counted
-              ? `Re-forming teams deletes the current ones — ${costPhrase(
-                  confirmReform.scores,
-                  confirmReform.photos,
-                )} would go with them, from every week, for good.`
-              : "Re-forming teams deletes the current ones, and every score and photo they " +
-                "hold, from every week, for good. We could not reach the database to say how " +
-                "much that is — so check before you go ahead."}
+            {confirmReform.work
+              ? `These teams have ${workPhrase(confirmReform.work)} recorded. `
+              : "We couldn't check what is recorded against these teams. "}
+            New teams go in a new set
+            {activeInUse ? ", and the class moves onto it" : ""}. The current teams stay in “
+            {activeSet?.name?.trim() || "this set"}” with everything recorded on them, for the weeks
+            they were used.
           </span>
-          <button className="t-btn amber" onClick={() => void doReform(confirmReform.n)} disabled={busy}>
-            Re-form anyway
+          <button className="t-btn amber" onClick={() => void doReform(confirmReform.n, true)} disabled={busy}>
+            Form new teams
           </button>
           <button
             className="t-btn ghost"
@@ -896,12 +905,15 @@ export function TeamsPillar(
         <div className="t-confirmbar">
           <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
             Delete this set and its {teams.length} team{teams.length === 1 ? "" : "s"}.{" "}
-            {setCost ?? "Checking what would go with them…"} Students stay on the roster.
+            {setCost?.text ?? "Checking what is recorded on them…"} Students stay on the roster.
           </span>
-          {/* Disabled until the count lands: the whole point of this bar is the
-              number in it, and a click that beats it is the unwarned delete all
-              over again. */}
-          <button className="t-btn amber" onClick={onDeleteSet} disabled={busy || setCost === null}>
+          {/* Disabled until the count lands, and for good when the set has work
+              on it: the database would refuse anyway. */}
+          <button
+            className="t-btn amber"
+            onClick={onDeleteSet}
+            disabled={busy || setCost === null || !setCost.canDelete}
+          >
             {busy ? "Deleting…" : "Delete set"}
           </button>
           <button
@@ -1035,10 +1047,9 @@ export function TeamsPillar(
                   <span className={"t-chip" + (under ? " amber" : "")}>
                     {t.members.length} / {activeSetSize}
                   </span>
-                  {/* Deleting a team cascades away every tRAT that team wrote,
-                      every mark on it and every photo it filed, across all
-                      weeks. It used to be one unguarded click. Arm first, and
-                      say what goes — short on the button, in full on hover. */}
+                  {/* Arm first, and say what happens: a team with nothing
+                      recorded is deleted; one with work is archived, keeping
+                      it all — short on the button, in full on hover. */}
                   {armedTeam === t.id ? (
                     <button
                       className="t-btn sm danger"
@@ -1048,9 +1059,10 @@ export function TeamsPillar(
                         setTeamCost(null);
                       }}
                       onClick={() => {
+                        const archive = teamCost?.archive ?? true;
                         setArmedTeam(null);
                         setTeamCost(null);
-                        void onDeleteTeam(t.id);
+                        void onDeleteTeam(t.id, archive);
                       }}
                     >
                       {teamCost?.label ?? "Delete team?"}
@@ -1062,26 +1074,32 @@ export function TeamsPillar(
                       onClick={() => {
                         setArmedTeam(t.id);
                         setTeamCost(null);
-                        void Promise.all([
-                          countOneTeamResults(t.id),
-                          countResourcesForTeams([t.id]),
-                        ])
-                          .then(([scores, photos]) => {
-                            const short = shortCostPhrase(scores, photos);
-                            setTeamCost({
-                              label: short ? `Delete team and ${short}?` : "Delete team?",
-                              title: short
-                                ? `Deleting this team also deletes ${costPhrase(scores, photos)}, ` +
-                                  "from every week. There is no undo."
-                                : "Nothing is recorded against this team.",
-                            });
-                          })
+                        void teamRecordedWork([t.id])
+                          .then((work) =>
+                            setTeamCost(
+                              hasWork(work)
+                                ? {
+                                    label: "Archive team?",
+                                    title:
+                                      `This team has ${workPhrase(work)} recorded, so it is archived ` +
+                                      "rather than deleted: it leaves this list, its students become " +
+                                      "unassigned, and everything recorded on it stays.",
+                                    archive: true,
+                                  }
+                                : {
+                                    label: "Delete team?",
+                                    title: "Nothing is recorded against this team.",
+                                    archive: false,
+                                  },
+                            ),
+                          )
                           .catch(() =>
                             setTeamCost({
-                              label: "Delete team? (could not check what goes with it)",
+                              label: "Archive team?",
                               title:
-                                "We couldn't reach the database to count them — any scores, " +
-                                "photos and recordings on this team go too.",
+                                "We couldn't check what is recorded on this team, so it is archived " +
+                                "rather than deleted: nothing on it is lost.",
+                              archive: true,
                             }),
                           );
                       }}

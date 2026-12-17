@@ -12,10 +12,19 @@ import type { AssistantReply, AssistantRequest, AssistantResponse } from "../typ
 import { BRIEF_MS, linkedDoc, PATIENT_MS, type DocFetch, type FetchDoc } from "./googleDoc";
 import { ModelError, type Model, type ModelResult } from "./model";
 import type { RateLimiter } from "./rateLimit";
+import { AI_CLASS_OFF, AI_OFF, aiVerdict, type AiAccess } from "./allowList";
 
 /** Who is asking, and whether this course's teams are theirs to change. */
 export type Verified =
-  | { ok: true; userId: string; email: string | null }
+  | {
+      ok: true;
+      userId: string;
+      email: string | null;
+      /** The admin page's answer for this account (0069); null when unknown. */
+      access?: AiAccess | null;
+      /** Whether the class has the Instructor AI helper bucket on (0067); null when unknown. */
+      classOn?: boolean | null;
+    }
   | { ok: false; status: 401 | 403; error: string };
 
 export interface HandlerDeps {
@@ -152,7 +161,10 @@ export async function handleAssistant(
     return refuse(502, "Your sign-in could not be checked just now. Try again.");
   }
   if (!who.ok) return refuse(who.status, who.error);
-  if (!deps.allowed(who.email)) {
+  const verdict = aiVerdict(deps.allowed, who);
+  if (verdict === "off") return refuse(403, AI_OFF);
+  if (verdict === "class_off") return refuse(403, AI_CLASS_OFF);
+  if (verdict !== "yes") {
     return refuse(403, "The assistant is not switched on for your account. Ask whoever runs this site to add you.");
   }
 

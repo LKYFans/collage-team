@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collage-Team instructor view: mockups</title>
+<!-- The faculty app's own stylesheets, so these screens are drawn with the real classes. -->
+<link rel="stylesheet" href="../../../src/faculty/faculty.css">
+<link rel="stylesheet" href="../../../src/live/live.css">
+<style>
+@font-face { font-family: "Copernicus Trial"; font-weight: 700; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Bold-BF6616045097aac.ttf"); }
+@font-face { font-family: "Copernicus Trial"; font-weight: 500; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Medium-BF66160450d988d.ttf"); }
+
+body { margin: 0; background: #d9d4c4; font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: rgb(0, 35, 65); }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 15px; height: 15px; }
+svg.i.xs { width: 13px; height: 13px; }
+
+/* One figure per screen: a caption saying what changes, then the screen. */
+.shot { width: 1440px; margin: 0 auto 40px; background: #d9d4c4; padding-top: 0; }
+.cap { background: rgb(0, 35, 65); color: rgb(255, 252, 242); padding: 16px 22px; display: flex; gap: 28px; align-items: flex-start; }
+.cap h2 { font-family: "Copernicus Trial", Georgia, serif; font-size: 19px; margin: 0; letter-spacing: -0.01em; flex: 0 0 330px; line-height: 1.25; }
+.cap h2 small { display: block; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 500; opacity: .7; margin-top: 4px; letter-spacing: 0; }
+.cap ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; columns: 2; column-gap: 32px; }
+.cap li { break-inside: avoid; margin-bottom: 3px; }
+.cap b { color: #ffd9a8; font-weight: 600; }
+
+/* The app shell is 100vh with nothing scrolling outside it; a mockup needs a fixed size instead. */
+.fv.screen { height: auto; min-height: 860px; overflow: visible; position: relative; }
+.fv.screen.short { min-height: 620px; }
+.fv .fv-sidebar { min-height: inherit; }
+.mocktag { position: absolute; right: 18px; bottom: 8px; font-size: 11px; color: rgb(93, 114, 136); }
+
+/* Mockup-only pieces, in the app's tokens. */
+.brandline { font-size: 11px; color: var(--fv-muted); margin-bottom: 14px; letter-spacing: .02em; }
+.switchbtn { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; text-align: left; color: inherit; font: inherit; border-radius: var(--fv-r-md); }
+.switchbtn .fv-coursetitle { flex: 1; }
+.switchbtn.open { background: var(--fv-cream-200); box-shadow: 0 0 0 1px var(--fv-neutral-200); }
+.menu { position: absolute; z-index: 5; width: 300px; padding: 6px; border: 1px solid var(--fv-neutral-200); border-radius: var(--fv-r-lg); background: var(--fv-cream-100); box-shadow: 0 12px 28px -10px rgba(0, 35, 65, .3); }
+.menu .lbl { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--fv-muted); padding: 8px 10px 4px; font-weight: 600; }
+.menu .item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--fv-r-md); }
+.menu .item.on { background: var(--fv-cream-400); }
+.menu .item .nm { flex: 1; font-weight: 600; font-size: 13px; }
+.menu .item .sub { display: block; font-weight: 400; font-size: 11px; color: var(--fv-muted); }
+.menu .role { font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--fv-muted); border: 1px solid var(--fv-neutral-200); border-radius: 999px; padding: 1px 7px; background: var(--fv-cream-300); }
+.menu .foot { border-top: 1px solid var(--fv-neutral-200); margin-top: 6px; padding: 9px 10px 4px; font-size: 11px; color: var(--fv-muted); }
+
+.steps { margin-bottom: 22px; padding: 18px 20px 8px; }
+.steps-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.steps-h h2 { font-family: var(--fv-serif); font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+.step { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--fv-neutral-200); }
+.step:first-of-type { border-top: 0; }
+.num { width: 26px; height: 26px; border-radius: 999px; border: 1.5px solid var(--fv-neutral-300); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none; color: var(--fv-muted); background: #fff; }
+.num.done { background: var(--fv-emerald); border-color: var(--fv-emerald); color: #fff; }
+.step .st { flex: 1; min-width: 0; }
+.step .st b { display: block; font-size: 14px; }
+.step .st span { font-size: 12px; color: var(--fv-muted); }
+.code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: .12em; padding: 4px 12px; border-radius: var(--fv-r-md); border: 1px dashed var(--fv-neutral-300); background: var(--fv-cream-300); }
+.chipline { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.bchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--fv-cream-300); border: 1px solid var(--fv-neutral-200); color: var(--fv-navy); }
+.bchip.off { color: var(--fv-muted); background: transparent; border-style: dashed; font-weight: 500; }
+.rulebadge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 600; color: #6d28d9; background: #f1e7fe; letter-spacing: .02em; }
+
+.scrim { position: absolute; inset: 0; background: rgba(0, 35, 65, .28); display: flex; align-items: center; justify-content: center; z-index: 6; }
+.dialog { width: 560px; background: var(--fv-cream-100); border-radius: 14px; border: 1px solid var(--fv-neutral-200); box-shadow: 0 20px 50px rgba(0, 0, 0, .25); padding: 24px 26px 20px; }
+.dialog h2 { font-family: var(--fv-serif); font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+.dialog p { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; }
+.kept { margin: 14px 0 0; padding: 12px 14px; border-radius: var(--fv-r-lg); background: #e3f4ec; color: #064e3b; font-size: 13px; }
+.kept ul { margin: 6px 0 0; padding-left: 18px; }
+.dfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.was { margin-top: 12px; padding: 10px 12px; border-radius: var(--fv-r-md); border: 1px dashed #e5b8b8; background: #fff5f5; font-size: 12px; color: #7f1d1d; }
+.was b { font-weight: 700; }
+
+.sets { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+.setpill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--fv-neutral-200); background: var(--fv-cream-100); font-size: 12px; }
+.setpill.on { background: var(--fv-navy); color: var(--fv-cream-100); border-color: var(--fv-navy); font-weight: 600; }
+.teams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.team { padding: 12px 14px; }
+.team b { font-family: var(--fv-serif); font-size: 15px; }
+.team ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: var(--fv-muted); line-height: 1.6; }
+
+.sect { margin-top: 26px; }
+.sect:first-child { margin-top: 0; }
+.sect-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.sect-h h2 { font-family: var(--fv-serif); font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+.krow { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-bottom: 1px solid var(--fv-neutral-200); }
+.krow:last-child { border-bottom: 0; }
+.kico { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--fv-cream-300); border: 1px solid var(--fv-neutral-200); flex: none; }
+.ktext { flex: 1; min-width: 0; }
+.ktext b { display: block; font-size: 14px; }
+.ktext span { font-size: 12.5px; color: var(--fv-muted); }
+.kside { font-size: 12px; color: var(--fv-muted); text-align: right; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--fv-r-lg); background: var(--fv-cream-100); border: 1px solid var(--fv-neutral-200); font-size: 13px; }
+.segfit { display: inline-flex; }
+.segfit > button { flex: none; padding: 6px 14px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-assignment" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13.5l2.2-7.2A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3l2.2 7.2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/></symbol>
+  <symbol id="i-groups" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.4 19c0-2.9 2.6-4.8 5.6-4.8s5.6 1.9 5.6 4.8"/><path d="M16.2 5.7a3 3 0 0 1 0 5.7"/><path d="M18.9 19c0-2-.9-3.5-2.4-4.5"/></symbol>
+  <symbol id="i-school" viewBox="0 0 24 24"><path d="M12 4L2.5 9 12 14l9.5-5z"/><path d="M6.5 11.3V16c0 1.4 2.5 2.6 5.5 2.6s5.5-1.2 5.5-2.6v-4.7"/><path d="M21.5 9v5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L5 20v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L19 8"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4 8 5 8 8.5s-8 4.5-8 8.5M16 3.5c0 4-8 5-8 8.5s8 4.5 8 8.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<!-- ===================================================================== 1. No class yet -->
+<figure class="shot" id="no-class" style="margin-top:0">
+  <div class="cap">
+    <h2>1. Signed in before the class exists<small>An instructor whose admin hasn't created their class yet</small></h2>
+    <ul>
+      <li><b>Today</b> every new instructor gets two "Applied Physics 50" sections made for them on first sign-in.</li>
+      <li><b>New:</b> nothing is made for them. They're told the class is on its way, and it appears on its own once the admin creates it for their email.</li>
+      <li>The page names the email they signed in with, which is the most common reason the class doesn't show up.</li>
+    </ul>
+  </div>
+  <section class="fv screen short">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <div class="fv-coursetitle" style="color:var(--fv-muted)">No class yet</div>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">mark@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel" style="align-items:center; justify-content:center">
+      <div style="max-width:460px; text-align:center">
+        <div style="width:52px; height:52px; border-radius:14px; margin:0 auto 16px; display:flex; align-items:center; justify-content:center; background:var(--fv-cream-300); border:1px solid var(--fv-neutral-200)"><svg class="i" style="width:26px; height:26px"><use href="#i-hourglass"/></svg></div>
+        <h1 class="fv-h1">Your class is being set up</h1>
+        <p style="font-size:14px; color:var(--fv-muted); line-height:1.55; margin:10px 0 0">Your admin creates the class and chooses what it includes. It appears here as soon as it's ready. There's nothing for you to do until then.</p>
+        <div class="callout" style="margin-top:20px; text-align:left"><svg class="i sm" style="color:var(--fv-navy-700); margin-top:1px"><use href="#i-info"/></svg><div>You're signed in as <b>mark@college.edu</b>. If your admin used a different address, sign out and sign in with that one.</div></div>
+      </div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 2. First sign-in, class ready -->
+<figure class="shot" id="first-run">
+  <div class="cap">
+    <h2>2. First sign-in: the class is ready<small>Mark's class: Assignments, Live questions, Project grading, Teams</small></h2>
+    <ul>
+      <li><b>The sidebar shows only what's on.</b> No Check-in tab, because Live discussion grading is off. Review appears once TFs have marked something.</li>
+      <li><b>Setup is four steps, and only one is needed:</b> share the class code. Teams appears only because Teams is on.</li>
+      <li>Week 1 already exists, so "+ Activity" works straight away.</li>
+      <li>The checklist goes away once students have joined and the first activity is up, or when dismissed.</li>
+      <li><b>New "Class" page</b> at the bottom of the menu: what this class includes, and its settings (screen 7).</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <button class="fv-coursehome"><span class="fv-coursetitle">Mark's class</span><span class="fv-meta"><span>0 students</span><span>· Spring 2027</span></span></button>
+        <nav class="fv-nav">
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">mark@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-head">
+        <div><h1 class="fv-h1">Activities</h1><div class="fv-sub">Every activity in the class, newest week first.</div></div>
+        <div style="flex:1"></div>
+        <div class="fv-headbtns"><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>New week</button><button class="fv-btn primary sm"><svg class="i sm"><use href="#i-add"/></svg>Activity</button></div>
+      </div>
+      <div class="fv-scroll">
+        <div class="fv-card steps">
+          <div class="steps-h"><h2>Get your class going</h2><span class="fv-sub">Your admin set this class up with Assignments, Live questions, Project grading and Teams.</span><span style="flex:1"></span><button class="fv-btn ghost sm" style="color:var(--fv-muted)">Dismiss</button></div>
+          <div class="step"><span class="num">1</span><div class="st"><b>Share the class code with your students</b><span>They sign in and enter it. Nobody has joined yet.</span></div><span class="code">HX4K-92PM</span><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div>
+          <div class="step"><span class="num">2</span><div class="st"><b>Add TFs</b> <span>Optional. Invite them by email and choose what each can do.</span></div><button class="fv-btn outline sm">Add TFs</button></div>
+          <div class="step"><span class="num">3</span><div class="st"><b>Form teams</b><span>Once students have joined. By size, from a spreadsheet, or ask the helper.</span></div><button class="fv-btn outline sm" disabled>Form teams</button></div>
+          <div class="step"><span class="num">4</span><div class="st"><b>Add your first activity</b><span>An assignment to hand in, or a set of live questions for class.</span></div><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>Activity</button></div>
+        </div>
+        <div class="fv-weeks">
+          <section>
+            <div class="fv-weekhead"><span class="fv-weekname">Week 1</span><button class="fv-btn ghost sm" style="height:22px; padding:0 6px; font-size:10px; font-weight:400; color:var(--fv-neutral-400)">Add dates</button><span class="fv-rule"></span></div>
+            <div style="display:flex; align-items:center; gap:10px; padding:12px 16px; border:1px dashed var(--fv-neutral-200); border-radius:var(--fv-r-lg); font-size:12px; color:var(--fv-muted)"><span style="flex:1">Nothing in this week yet.</span><button class="fv-btn outline sm" style="height:24px; padding:0 10px"><svg class="i xs"><use href="#i-add"/></svg>Add the first activity</button></div>
+          </section>
+        </div>
+      </div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 3. Class switcher -->
+<figure class="shot" id="switcher">
+  <div class="cap">
+    <h2>3. Moving between classes<small>Kelly: two AP 50 sections she teaches, and one class where she's a TF</small></h2>
+    <ul>
+      <li><b>Today</b> the switcher is a row of buttons showing course codes, and a person who is a student anywhere gets only the student app.</li>
+      <li><b>New:</b> one list of every class, with the person's role in each. Picking a class opens the right app for that role.</li>
+      <li>Each class keeps its own buckets and rules. AP 50 shows its activity kinds (Combo, Amplify) and Check-in. Kelly sees AP 50 exactly as she does today.</li>
+      <li>"Classes are set up by your admin": instructors don't create classes in the first version (Decision 3).</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar" style="position:relative">
+      <div class="fv-sidetop" style="overflow:visible">
+        <div class="brandline">Collage-Team</div>
+        <button class="switchbtn open"><span class="fv-coursetitle">Applied Physics 50 · Section A</span><svg class="i sm" style="color:var(--fv-muted)"><use href="#i-down"/></svg></button>
+        <div class="fv-meta"><span>64 students</span><span>· Fall 2026</span></div>
+        <div class="menu" style="top:100px; left:6px; width:226px">
+          <div class="lbl">You teach</div>
+          <div class="item on"><span class="nm">Applied Physics 50 · Section A<span class="sub">Fall 2026 · 64 students</span></span><svg class="i sm"><use href="#i-check"/></svg></div>
+          <div class="item"><span class="nm">Applied Physics 50 · Section B<span class="sub">Fall 2026 · 58 students</span></span></div>
+          <div class="lbl">You help teach</div>
+          <div class="item"><span class="nm">Physics 15b<span class="sub">Fall 2026 · Professor Chen</span></span><span class="role">TF</span></div>
+          <div class="foot">Classes are set up by your admin. Missing one? Ask them, or check you're signed in with the right email.</div>
+        </div>
+        <nav class="fv-nav" style="opacity:.35">
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span><span class="fv-navcount">12 to grade</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-check"/></svg><span class="fv-navlbl">Check-in</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-inbox"/></svg><span class="fv-navlbl">Review</span><span class="fv-navcount">3 waiting</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">kelly@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-head">
+        <div><h1 class="fv-h1">Activities</h1><div class="fv-sub">Every activity in the class, newest week first.</div></div>
+        <div style="flex:1"></div>
+        <div class="fv-headbtns"><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>New week</button><button class="fv-btn primary sm"><svg class="i sm"><use href="#i-add"/></svg>Activity</button></div>
+      </div>
+      <div class="fv-scroll">
+        <div class="fv-weeks">
+          <section>
+            <div class="fv-weekhead"><span class="fv-dot" style="background:var(--fv-emerald)"></span><span class="fv-weekname">Week 7</span><span class="fv-sub">Oct 13–17</span><span class="fv-rule"></span><span class="fv-badge" style="color:var(--fv-emerald)">Live</span><span class="fv-weeksum">9 to grade</span></div>
+            <div class="fv-rows">
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Combo</span><span class="fv-title">Rotational dynamics</span><span class="fv-badge">Individual</span><span class="fv-prog"><span class="fv-track"><i style="width:62%; background:var(--fv-emerald)"></i><i style="width:14%; background:var(--fv-navy-700)"></i></span><span class="fv-progcap">40 graded · 9 to grade</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+              <div class="fv-row" style="border-left-color:var(--fv-lavender); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-lavender)">Amplify</span><span class="fv-title">Torque and the see-saw</span><span class="fv-badge">Individual + team</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">11 of 11 teams marked</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+              <div class="fv-row" style="border-left-color:#7c3aed; padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:#7c3aed">Live</span><span class="fv-title">Angular momentum check</span><span class="fv-badge">Individual + team</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">Ran Tuesday · 61 answered</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </section>
+          <section>
+            <div class="fv-weekhead"><span class="fv-weekname">Week 6</span><span class="fv-sub">Oct 6–10</span><span class="fv-rule"></span><span class="fv-weeksum">3 to grade</span></div>
+            <div class="fv-rows">
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Combo</span><span class="fv-title">Energy in rotating systems</span><span class="fv-badge">Individual</span><span class="fv-prog"><span class="fv-track"><i style="width:95%; background:var(--fv-emerald)"></i><i style="width:5%; background:var(--fv-navy-700)"></i></span><span class="fv-progcap">61 graded · 3 to grade</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+              <div class="fv-row" style="border-left-color:var(--fv-orange); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-orange)">Challenge</span><span class="fv-title">Design a flywheel</span><span class="fv-badge">Individual + team</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">Released</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 4. Add activity menu -->
+<figure class="shot" id="add-activity">
+  <div class="cap">
+    <h2>4. "+ Activity" offers what the class has<small>Mark's class, a few weeks in</small></h2>
+    <ul>
+      <li><b>Today</b> the menu always offers Activity, Live questions and Team evaluation.</li>
+      <li><b>New:</b> each choice belongs to a bucket. Mark has no Peer evaluation, so Team evaluation isn't offered.</li>
+      <li>Rows read <b>Assignment</b>, not Combo or Challenge. AP 50's kinds appear only where the AP 50 rule is on.</li>
+      <li>If the admin later turns a bucket off, its choice leaves this menu and its activities leave the list. Nothing is deleted: turning it back on brings them all back.</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <button class="fv-coursehome"><span class="fv-coursetitle">Mark's class</span><span class="fv-meta"><span>32 students</span><span>· Spring 2027</span></span></button>
+        <nav class="fv-nav">
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span><span class="fv-navcount">5 to grade</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">mark@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-head">
+        <div><h1 class="fv-h1">Activities</h1><div class="fv-sub">Every activity in the class, newest week first.</div></div>
+        <div style="flex:1"></div>
+        <div class="fv-headbtns" style="position:relative"><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>New week</button><button class="fv-btn primary sm"><svg class="i sm"><use href="#i-add"/></svg>Activity</button>
+          <div class="lq-fac lq-newmenu" role="menu" style="display:block">
+            <button class="lq-newitem"><span class="lq-newicon"><svg class="i"><use href="#i-assignment"/></svg></span><span><b>Assignment</b><span class="fv-sub">Work they hand in: individual, team or both</span></span></button>
+            <button class="lq-newitem"><span class="lq-newicon team" style="background:#ede9fe; color:#6d28d9"><svg class="i"><use href="#i-bolt"/></svg></span><span><b>Live questions</b><span class="fv-sub">On their own before class, then as teams in class</span></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="fv-scroll">
+        <div class="fv-weeks">
+          <section>
+            <div class="fv-weekhead"><span class="fv-weekname">Week 3</span><span class="fv-sub">Feb 9–13</span><span class="fv-rule"></span><span class="fv-weeksum">5 to grade</span></div>
+            <div class="fv-rows">
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Assignment</span><span class="fv-title">Problem set 3</span><span class="fv-badge">Individual</span><span class="fv-prog"><span class="fv-track"><i style="width:70%; background:var(--fv-emerald)"></i><i style="width:16%; background:var(--fv-navy-700)"></i></span><span class="fv-progcap">22 graded · 5 to grade</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+              <div class="fv-row" style="border-left-color:#7c3aed; padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:#7c3aed">Live</span><span class="fv-title">Thursday warm-up</span><span class="fv-badge">Individual + team</span><span class="fv-prog"><span class="fv-track"><i style="width:0%"></i></span><span class="fv-progcap">Not run yet</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </section>
+          <section>
+            <div class="fv-weekhead"><span class="fv-weekname">Week 2</span><span class="fv-sub">Feb 2–6</span><span class="fv-rule"></span></div>
+            <div class="fv-rows">
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Assignment</span><span class="fv-title">Lab write-up: pendulum</span><span class="fv-badge">Team</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">Released</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Assignment</span><span class="fv-title">Problem set 2</span><span class="fv-badge">Individual</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">Released</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </section>
+          <section>
+            <div class="fv-weekhead"><span class="fv-weekname">Week 1</span><span class="fv-sub">Jan 26–30</span><span class="fv-rule"></span></div>
+            <div class="fv-rows">
+              <div class="fv-row" style="border-left-color:var(--fv-navy-700); padding:0"><span class="fv-rowmain"><span class="fv-type" style="color:var(--fv-navy-700)">Assignment</span><span class="fv-title">Problem set 1</span><span class="fv-badge">Individual</span><span class="fv-prog"><span class="fv-track"><i style="width:100%; background:var(--fv-emerald)"></i></span><span class="fv-progcap">Released</span></span><svg class="i" style="color:var(--fv-neutral-400)"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 5. New assignment -->
+<figure class="shot" id="new-assignment">
+  <div class="cap">
+    <h2>5. A new assignment, the standard way<small>Mark's class: no class rules on</small></h2>
+    <ul>
+      <li><b>Today</b> "Type" lists AP 50's kinds, and each kind fixes who hands in. A Combo is always individual; a Challenge is always individual plus team.</li>
+      <li><b>New:</b> one kind, "Assignment". The instructor picks <b>who hands in</b> (individual, team or both) and <b>how it's graded</b> (points or completion).</li>
+      <li>The rubric starts empty. Students match PDF pages to questions. Late work is allowed and marked Late, because "Hand-ins close at the deadline" is off here.</li>
+      <li>In an AP 50 class the same screen shows its kinds and its Combo rubric, each tagged as an AP 50 rule.</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <button class="fv-coursehome"><span class="fv-coursetitle">Mark's class</span><span class="fv-meta"><span>32 students</span><span>· Spring 2027</span></span></button>
+        <nav class="fv-nav">
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span><span class="fv-navcount">5 to grade</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">mark@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-sub" style="display:flex; gap:6px; align-items:center">Activities <svg class="i xs"><use href="#i-chev"/></svg> Week 4</div>
+      <div style="font-family:var(--fv-serif); font-size:30px; font-weight:700; letter-spacing:-0.02em; margin-top:6px">Problem set 4</div>
+      <div class="fv-sub" style="margin-top:4px">New assignment</div>
+
+      <div class="fv-fields">
+        <div class="fv-field" style="min-width:120px"><label class="fv-eyebrow">Week</label><div class="fv-in" style="height:34px; display:flex; align-items:center; font-size:13px">Week 4 <svg class="i xs" style="margin-left:auto; color:var(--fv-muted)"><use href="#i-down"/></svg></div></div>
+        <div class="fv-field"><label class="fv-eyebrow">Who hands in</label><div class="fv-seg segfit"><button class="on">Each student</button><button>Each team</button><button>Both</button></div></div>
+        <div class="fv-field"><label class="fv-eyebrow">Graded by</label><div class="fv-seg segfit"><button class="on">Points</button><button>Completion</button></div></div>
+        <div class="fv-field" style="min-width:200px"><label class="fv-eyebrow">Due</label><div class="fv-in" style="height:34px; display:flex; align-items:center; font-size:13px">Fri, Feb 20 · 11:59 pm</div></div>
+        <div class="fv-field" style="width:90px"><label class="fv-eyebrow">Out of</label><div class="fv-in fv-num" style="height:34px; display:flex; align-items:center; font-size:13px">20</div></div>
+        <span class="fv-sub" style="padding-bottom:9px">pts</span>
+      </div>
+
+      <div class="grid2" style="margin-top:22px">
+        <div class="fv-card" style="padding:16px 18px">
+          <div class="fv-eyebrow" style="font-weight:600">Brief</div>
+          <div style="margin-top:10px; font-size:13.5px; line-height:1.55; color:var(--fv-muted)">Write what students should do. Paste a PDF, link a reading, or ask the helper to draft it.</div>
+          <div style="height:120px; margin-top:12px; border:1px dashed var(--fv-neutral-300); border-radius:var(--fv-r-md); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--fv-muted)">Drop the problem set PDF here</div>
+        </div>
+        <div class="fv-card" style="padding:16px 18px">
+          <div style="display:flex; align-items:center"><div class="fv-eyebrow" style="font-weight:600; flex:1">Questions and rubric</div><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>Question</button></div>
+          <div style="margin-top:10px; font-size:13.5px; line-height:1.55; color:var(--fv-muted)">No questions yet. Add one for each part you'll grade, with the points it's worth and what earns them.</div>
+          <div style="margin-top:14px; display:flex; flex-direction:column; gap:8px; font-size:12.5px">
+            <div style="display:flex; gap:8px; align-items:center"><svg class="i sm" style="color:var(--fv-emerald)"><use href="#i-check"/></svg>Students match their PDF pages to these questions</div>
+            <div style="display:flex; gap:8px; align-items:center"><svg class="i sm" style="color:var(--fv-emerald)"><use href="#i-check"/></svg>Late hand-ins allowed, marked Late</div>
+            <div style="display:flex; gap:8px; align-items:center"><svg class="i sm" style="color:var(--fv-emerald)"><use href="#i-check"/></svg>TFs mark and release as set on the TFs page</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top:18px; background:var(--fv-cream-300)"><span class="rulebadge" style="flex:none; margin-top:1px">AP 50 rule</span><div style="font-size:12.5px">For comparison: in Kelly's AP 50 sections this screen shows <b>Type: Challenge, Combo, Skills or Amplify</b> instead of "Who hands in", and a new Combo comes with the six-question Gradescope rubric. That's the AP 50 rules at work; nothing in Mark's class changes.</div></div>
+
+      <div class="fv-editbar"><span style="flex:1"></span><button class="fv-btn outline sm">Cancel</button><button class="fv-btn primary sm">Save</button></div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 6. Re-forming teams -->
+<figure class="shot" id="reform">
+  <div class="cap">
+    <h2>6. Forming new teams keeps the old ones<small>Kelly, Week 7: re-forming for the second half of term</small></h2>
+    <ul>
+      <li><b>Today</b> the warning reads "Re-forming teams deletes the current ones". Their check-in marks, project grades, live votes and team files go with them, and the warning counts only some of it.</li>
+      <li><b>New:</b> re-forming starts a new team set from this week. The old set stays with everything it holds, and grades stay with the students who earned them.</li>
+      <li>Earlier weeks keep showing the teams that were in the room then. The set picker above the teams switches between them.</li>
+      <li>Deleting a team set is still possible, but only for a set that holds nothing.</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <button class="switchbtn"><span class="fv-coursetitle">Applied Physics 50 · Section A</span><svg class="i sm" style="color:var(--fv-muted)"><use href="#i-down"/></svg></button>
+        <div class="fv-meta"><span>64 students</span><span>· Fall 2026</span></div>
+        <nav class="fv-nav">
+          <button class="fv-navbtn"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span><span class="fv-navcount">12 to grade</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-check"/></svg><span class="fv-navlbl">Check-in</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-inbox"/></svg><span class="fv-navlbl">Review</span><span class="fv-navcount">3 waiting</span></button>
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">kelly@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-head"><h1 class="fv-h1">Roster &amp; teams</h1><span class="fv-sub">AP50A · 64 students</span></div>
+      <div class="fv-toolrow"><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-copy"/></svg>Class code</button><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-add"/></svg>Add students</button><span style="flex:1"></span><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-groups"/></svg>Form new teams</button></div>
+      <div class="sets"><span class="fv-eyebrow" style="font-weight:600">Team set</span><span class="setpill on">Weeks 1–6 · 11 teams</span></div>
+      <div class="teams">
+        <div class="fv-card team"><b>Team 1</b><ul><li>Ana Ruiz</li><li>Ben Okafor</li><li>Chloe Park</li><li>Dev Shah</li><li>Eli Brooks</li><li>Fay Lin</li></ul></div>
+        <div class="fv-card team"><b>Team 2</b><ul><li>Gus Moreno</li><li>Hana Ito</li><li>Ivy Chen</li><li>Jon Weiss</li><li>Kai Adams</li><li>Lea Novak</li></ul></div>
+        <div class="fv-card team"><b>Team 3</b><ul><li>Max Dubois</li><li>Nia Grant</li><li>Omar Haddad</li><li>Pia Larsen</li><li>Quinn Hale</li><li>Rae Santos</li></ul></div>
+        <div class="fv-card team"><b>Team 4</b><ul><li>Sam Patel</li><li>Tia Moore</li><li>Uma Rao</li><li>Vic Ortega</li><li>Wes Kim</li><li>Xia Wu</li></ul></div>
+      </div>
+    </div></main>
+    <div class="scrim">
+      <div class="dialog" role="dialog">
+        <h2>Form new teams from Week 7?</h2>
+        <p>Students get new teams from Week 7 on. The teams they had in Weeks 1–6 aren't deleted.</p>
+        <div class="kept"><strong>Kept with the Weeks 1–6 teams:</strong>
+          <ul><li>412 check-in marks and 6 weeks of team answers to live questions</li><li>61 project grades and the leaderboard</li><li>212 team files and recordings</li></ul>
+          <div style="margin-top:6px">Every grade stays with the student who earned it, in the gradebook and the export.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; margin-top:14px; font-size:13px"><span class="fv-eyebrow" style="font-weight:600">New teams of</span><div class="fv-seg segfit"><button>4</button><button>5</button><button class="on">6</button></div><span class="fv-sub">11 teams, 2 with five</span></div>
+        <div class="dfoot"><button class="fv-btn outline">Cancel</button><button class="fv-btn primary">Form new teams</button></div>
+      </div>
+    </div>
+    <div class="mocktag" style="color:#fff">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 7. Class page -->
+<figure class="shot" id="class-page">
+  <div class="cap">
+    <h2>7. The Class page<small>New: what this class includes, and the few settings the instructor owns</small></h2>
+    <ul>
+      <li><b>What's included is shown, not switched.</b> The admin turns buckets on and off (Decision 2). The instructor sees the list and can ask for a change in one click.</li>
+      <li>Class rules show here too, in plain words. Mark has none, so everything works the standard way.</li>
+      <li>What the instructor does own: the name, what a week is called ("Week", "Unit", "Session") and the class code. TF permissions stay on the TFs page.</li>
+      <li>Nothing here ever deletes work. Turning a bucket off is the admin's job, and it hides things without deleting them.</li>
+    </ul>
+  </div>
+  <section class="fv screen">
+    <aside class="fv-sidebar">
+      <div class="fv-sidetop">
+        <div class="brandline">Collage-Team</div>
+        <button class="fv-coursehome"><span class="fv-coursetitle">Mark's class</span><span class="fv-meta"><span>32 students</span><span>· Spring 2027</span></span></button>
+        <nav class="fv-nav">
+          <button class="fv-navbtn"><svg class="i"><use href="#i-assignment"/></svg><span class="fv-navlbl">Activities</span><span class="fv-navcount">5 to grade</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="fv-navlbl">Projects</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-groups"/></svg><span class="fv-navlbl">Teams</span></button>
+          <button class="fv-navbtn"><svg class="i"><use href="#i-school"/></svg><span class="fv-navlbl">TFs</span></button>
+          <div style="height:1px; background:var(--fv-neutral-200); margin:8px 4px"></div>
+          <button class="fv-navbtn on"><svg class="i"><use href="#i-gear"/></svg><span class="fv-navlbl">Class</span></button>
+        </nav>
+      </div>
+      <div class="fv-sidefoot"><div class="fv-acct"><span class="fv-email">mark@college.edu</span><button class="fv-pwlink">Change password</button></div><button class="fv-btn outline sm fv-signout">Sign out</button></div>
+    </aside>
+    <main class="fv-main"><div class="fv-panel">
+      <div class="fv-head"><h1 class="fv-h1">Class</h1><span class="fv-sub">Set up by your admin on Jan 12</span></div>
+      <div class="fv-scroll">
+        <div class="sect">
+          <div class="fv-card" style="padding:16px 18px; display:grid; grid-template-columns: 1.4fr 1fr 1.2fr 1fr; gap:18px; align-items:end">
+            <div class="fv-field"><label class="fv-eyebrow">Class name</label><div class="fv-in" style="height:34px; display:flex; align-items:center; font-size:13px">Mark's class</div></div>
+            <div class="fv-field"><label class="fv-eyebrow">Term</label><div class="fv-in" style="height:34px; display:flex; align-items:center; font-size:13px; color:var(--fv-muted)">Spring 2027</div></div>
+            <div class="fv-field"><label class="fv-eyebrow">Call each week a</label><div class="fv-seg segfit"><button class="on">Week</button><button>Unit</button><button>Session</button></div></div>
+            <div class="fv-field"><label class="fv-eyebrow">Class code</label><div style="display:flex; gap:8px; align-items:center"><span class="code" style="font-size:16px; padding:3px 10px">HX4K-92PM</span><button class="fv-btn outline sm"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div></div>
+          </div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h"><h2>What this class includes</h2><span class="fv-sub">4 of 9 available</span><span style="flex:1"></span><button class="fv-btn outline sm">Ask your admin for a change</button></div>
+          <div class="fv-card" style="overflow:hidden">
+            <div class="krow"><div class="kico"><svg class="i"><use href="#i-assignment"/></svg></div><div class="ktext"><b>Assignments</b><span>Post work, students hand it in, you grade it with a rubric.</span></div><div class="kside">Activities</div></div>
+            <div class="krow"><div class="kico"><svg class="i"><use href="#i-bolt"/></svg></div><div class="ktext"><b>Live questions</b><span>Students answer in class, alone then as a team; practise afterwards.</span></div><div class="kside">Activities → + Activity</div></div>
+            <div class="krow"><div class="kico"><svg class="i"><use href="#i-trophy"/></svg></div><div class="ktext"><b>Project grading</b><span>Several graders score each team's project live.</span></div><div class="kside">Projects</div></div>
+            <div class="krow"><div class="kico"><svg class="i"><use href="#i-groups"/></svg></div><div class="ktext"><b>Teams</b><span>Form teams and keep them across the term. Project grading needs it.</span></div><div class="kside">Teams</div></div>
+          </div>
+          <div style="margin-top:12px"><span class="fv-eyebrow" style="font-weight:600">Also available</span>
+            <div class="chipline"><span class="bchip off"><svg class="i xs"><use href="#i-chat"/></svg>Live discussion grading</span><span class="bchip off"><svg class="i xs"><use href="#i-star"/></svg>Peer evaluation</span><span class="bchip off"><svg class="i xs"><use href="#i-folder"/></svg>Team files</span><span class="bchip off"><svg class="i xs"><use href="#i-chart"/></svg>Student progress</span><span class="bchip off"><svg class="i xs"><use href="#i-spark"/></svg>Instructor AI helper</span></div>
+          </div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h"><h2>Class rules</h2><span class="fv-sub">None</span></div>
+          <div class="callout"><svg class="i sm" style="color:var(--fv-navy-700); margin-top:1px"><use href="#i-info"/></svg><div>Everything works the standard way. A class rule changes how something works for one class, for example AP 50's "a week is worth 30". If your class needs one, ask your admin.</div></div>
+        </div>
+      </div>
+    </div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+</body>
+</html>

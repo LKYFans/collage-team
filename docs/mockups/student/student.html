@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collage-Team student view: mockups</title>
+<!-- The student app's own stylesheet, so these screens are drawn with the real classes. -->
+<link rel="stylesheet" href="../../../src/student/student.css">
+<style>
+@font-face { font-family: "Copernicus Trial"; font-weight: 700; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Bold-BF6616045097aac.ttf"); }
+@font-face { font-family: "Copernicus Trial"; font-weight: 500; src: url("../../../src/styles/ds/fonts/CopernicusTrial-Medium-BF66160450d988d.ttf"); }
+
+body { margin: 0; background: #d9d4c4; font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: rgb(0, 35, 65); }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 15px; height: 15px; }
+svg.i.xs { width: 13px; height: 13px; }
+
+.shot { width: 1440px; margin: 0 auto 40px; }
+.cap { background: rgb(0, 35, 65); color: rgb(255, 252, 242); padding: 16px 22px; display: flex; gap: 28px; align-items: flex-start; }
+.cap h2 { font-family: "Copernicus Trial", Georgia, serif; font-size: 19px; margin: 0; letter-spacing: -0.01em; flex: 0 0 330px; line-height: 1.25; }
+.cap h2 small { display: block; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 500; opacity: .7; margin-top: 4px; letter-spacing: 0; }
+.cap ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; columns: 2; column-gap: 32px; }
+.cap li { break-inside: avoid; margin-bottom: 3px; }
+.cap b { color: #ffd9a8; font-weight: 600; }
+.cap .concept { display: inline-block; margin-top: 8px; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgb(0, 35, 65); background: #ffd9a8; border-radius: 999px; padding: 2px 9px; }
+
+.sv.screen { height: auto; min-height: 860px; overflow: visible; position: relative; }
+.sv .sv-panel { overflow: visible; }
+.mocktag { position: absolute; right: 18px; bottom: 8px; font-size: 11px; color: rgb(93, 114, 136); }
+
+.brandline { font-size: 11px; color: var(--muted-foreground); margin-bottom: 14px; letter-spacing: .02em; }
+.switchbtn { display: flex; align-items: flex-start; gap: 8px; width: 100%; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; text-align: left; color: inherit; font: inherit; border-radius: var(--radius-md); }
+.switchbtn .sv-title { flex: 1; }
+.switchbtn svg { margin-top: 5px; }
+.switchbtn.open { background: var(--cream-200); box-shadow: 0 0 0 1px var(--neutral-200); }
+.menu { position: absolute; z-index: 5; padding: 6px; border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); background: var(--cream-100); box-shadow: 0 12px 28px -10px rgba(0, 35, 65, .3); }
+.menu .lbl { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); padding: 8px 10px 4px; font-weight: 600; }
+.menu .item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md); }
+.menu .item.on { background: var(--cream-400); }
+.menu .item .nm { flex: 1; font-weight: 600; font-size: 13px; }
+.menu .item .sub { display: block; font-weight: 400; font-size: 11px; color: var(--muted-foreground); }
+.menu .dot { width: 8px; height: 8px; border-radius: 999px; background: #b45309; flex: none; }
+.menu .join { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--neutral-200); margin-top: 6px; padding: 10px 10px 6px; font-size: 12.5px; font-weight: 600; }
+
+.livebar { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--radius-lg); background: #f3edff; border: 1px solid #ddd0fb; margin-bottom: 4px; }
+.livebar .ico { width: 34px; height: 34px; border-radius: 9px; background: #7c3aed; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+.livebar b { display: block; font-size: 13.5px; }
+.livebar span { font-size: 12px; color: var(--muted-foreground); }
+.pulse { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #7c3aed; margin-right: 6px; box-shadow: 0 0 0 3px rgba(124, 58, 237, .2); }
+
+.weekhd { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.weekhd .wn { font-family: var(--font-serif); font-size: var(--text-base); font-weight: 700; letter-spacing: var(--tracking-tight); }
+
+.callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--cream-100); border: 1px solid var(--neutral-200); font-size: 13px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.compare .side { padding: 12px 14px; border-radius: var(--radius-lg); font-size: 12.5px; line-height: 1.5; }
+.compare .open { background: #e7f6ef; border: 1px solid #bfe6d3; color: #064e3b; }
+.compare .shut { background: var(--cream-300); border: 1px dashed var(--neutral-300); color: var(--muted-foreground); }
+.compare b { display: block; font-size: 12px; margin-bottom: 3px; color: var(--navy); }
+.rulebadge { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 600; color: #6d28d9; background: #f1e7fe; letter-spacing: .02em; margin-left: 6px; }
+
+/* Concept: on-platform work */
+.ws { display: grid; grid-template-columns: 1fr 330px; gap: 16px; margin-top: 14px; }
+.wsbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--neutral-200); font-size: 12px; color: var(--muted-foreground); }
+.wsbar .saved { display: inline-flex; align-items: center; gap: 5px; color: var(--emerald-600); font-weight: 600; }
+.doc { padding: 16px 20px; font-size: 14px; line-height: 1.65; }
+.doc h3 { font-family: var(--font-serif); font-size: 16px; margin: 0 0 6px; }
+.doc .eq { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--cream-300); border-radius: 6px; padding: 2px 6px; }
+.board { position: relative; height: 210px; margin: 0 20px 18px; border: 1px dashed var(--neutral-300); border-radius: var(--radius-lg); background: repeating-linear-gradient(0deg, transparent 0 23px, rgba(0,35,65,.04) 23px 24px); }
+.board .bl { position: absolute; left: 12px; top: 8px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 600; }
+.sticky { position: absolute; width: 150px; padding: 10px 11px; font-size: 12px; line-height: 1.4; border-radius: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.sticky small { display: block; margin-top: 6px; font-size: 10px; opacity: .65; }
+.timeline { display: flex; align-items: center; gap: 6px; padding: 10px 20px 14px; border-top: 1px solid var(--neutral-200); font-size: 11px; color: var(--muted-foreground); }
+.timeline .tick { width: 9px; height: 9px; border-radius: 999px; background: var(--neutral-300); }
+.timeline .tick.ai { background: #7c3aed; }
+.timeline .tick.now { background: var(--navy); box-shadow: 0 0 0 3px rgba(0,35,65,.15); }
+.timeline .line { flex: 1; height: 2px; background: var(--neutral-200); }
+.ai { display: flex; flex-direction: column; }
+.ai .head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--neutral-200); }
+.ai .head b { flex: 1; font-size: 13.5px; }
+.ai .note { margin: 10px 12px 0; padding: 8px 10px; border-radius: var(--radius-md); background: #f3edff; color: #4c1d95; font-size: 11.5px; line-height: 1.45; }
+.msg { margin: 10px 12px 0; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; }
+.msg.me { background: var(--cream-400); margin-left: 40px; }
+.msg.bot { background: var(--cream-300); border: 1px solid var(--neutral-200); margin-right: 20px; }
+.ai .input { margin: auto 12px 12px; margin-top: 14px; height: 38px; border: 1px solid var(--neutral-200); border-radius: var(--radius-md); background: #fff; display: flex; align-items: center; padding: 0 11px; font-size: 12.5px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-assignment" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7"/></symbol>
+  <symbol id="i-groups" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.4 19c0-2.9 2.6-4.8 5.6-4.8s5.6 1.9 5.6 4.8"/><path d="M16.2 5.7a3 3 0 0 1 0 5.7"/><path d="M18.9 19c0-2-.9-3.5-2.4-4.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<!-- ===================================================================== 1. Class switcher -->
+<figure class="shot" id="switcher" style="margin-top:0">
+  <div class="cap">
+    <h2>1. A student in two classes<small>Ana is in AP 50 · Section A and in Mark's class</small></h2>
+    <ul>
+      <li><b>Today</b> a student sees only the oldest class they joined. "Join another class" adds them to a second roster, but they can never open it.</li>
+      <li><b>New:</b> the class name is a switcher listing every class they're in. A dot marks a class with something due.</li>
+      <li>"Join another class" moves into the switcher, next to the classes it adds to.</li>
+      <li>Each class shows its own menu: AP 50 has Team files, Mark's class doesn't.</li>
+    </ul>
+  </div>
+  <section class="sv screen">
+    <aside class="sv-sidebar" style="position:relative">
+      <div class="brandline">Collage-Team</div>
+      <button class="switchbtn open"><span class="sv-title">Applied Physics 50 · Section A</span><svg class="i sm" style="color:var(--muted-foreground)"><use href="#i-down"/></svg></button>
+      <div class="sv-meta"><span>AP50A</span><span>· Fall 2026</span></div>
+      <div class="menu" style="top:100px; left:6px; width:226px">
+        <div class="lbl">Your classes</div>
+        <div class="item on"><span class="nm">Applied Physics 50 · Section A<span class="sub">Fall 2026 · Team 3</span></span><svg class="i sm"><use href="#i-check"/></svg></div>
+        <div class="item"><span class="nm">Mark's class<span class="sub">Spring 2027 · 2 due</span></span><span class="dot"></span></div>
+        <div class="join"><svg class="i sm"><use href="#i-add"/></svg>Join another class</div>
+      </div>
+      <div style="opacity:.35">
+        <div class="sv-teamchip"><span class="sv-avatar" style="width:28px; height:28px; font-size:11px; background:#1f66a3">T3</span><span class="sv-ellip" style="font-size:12px; font-weight:600">Team 3</span></div>
+        <nav class="sv-nav">
+          <button class="sv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="lbl">Assignments</span><span class="sv-num" style="font-size:10px; color:var(--amber-700)">2 due</span></button>
+          <button class="sv-navbtn"><svg class="i"><use href="#i-folder"/></svg><span class="lbl">Team files</span></button>
+          <button class="sv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="lbl">Projects</span></button>
+        </nav>
+      </div>
+      <div class="sv-spacer"></div>
+      <div class="sv-foot"><div class="sv-acct"><span class="sv-ellip" style="font-size:12px; color:var(--muted-foreground)">ana@college.edu</span><button class="sv-pwlink">Change password</button></div><button class="sv-btn outline sm">Sign out</button></div>
+    </aside>
+    <main class="sv-main"><div class="sv-panel"><section class="sv-screen">
+      <div class="sv-head">
+        <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:6px"><h1 class="sv-h1">Assignments</h1><span class="sv-sub">Everything you owe, and everything your team owes together.</span></div>
+        <div style="margin:14px 0 18px"><div class="sv-tabs"><button class="sv-tab on">All</button><button class="sv-tab">To do · 2</button><button class="sv-tab">Submitted · 1</button><button class="sv-tab">Graded · 14</button></div></div>
+      </div>
+      <div class="sv-scroll">
+        <div style="display:flex; flex-direction:column; gap:22px">
+          <div>
+            <div class="weekhd"><span class="wn">Week 7</span><span class="sv-sub">Oct 13–17</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Combo</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Rotational dynamics</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Due Thu 9:00am</span></span><span class="sv-badge outline">Not started</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--lavender-600)"><span class="sv-rowtype">Amplify</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Torque and the see-saw</span><span class="sv-badge outline">Individual + team</span></span><span class="sv-rowdue">Team part due Thu 5:00pm</span></span><span class="sv-badge outline">Not started</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: #7c3aed"><span class="sv-rowtype">Live</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Angular momentum check</span><span class="sv-badge outline">Individual + team</span></span><span class="sv-rowdue">Answered Tuesday</span></span><span class="sv-badge sky">Turned in</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+          <div>
+            <div class="weekhd"><span class="wn">Week 6</span><span class="sv-sub">Oct 6–10</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Combo</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Energy in rotating systems</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Handed in Oct 9</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">18 / 20</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--orange-500)"><span class="sv-rowtype">Challenge</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Design a flywheel</span><span class="sv-badge outline">Individual + team</span></span><span class="sv-rowdue">Handed in Oct 8</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">5 / 5</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section></div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 2. Mark's class -->
+<figure class="shot" id="marks-class">
+  <div class="cap">
+    <h2>2. The same student in Mark's class<small>Assignments, Live questions, Project grading, Teams</small></h2>
+    <ul>
+      <li><b>The menu shows only what the class has.</b> No Team files, because that bucket is off here. Projects stays because Project grading is on.</li>
+      <li>Every row reads <b>Assignment</b>, not Combo, Challenge or Amplify. Those are AP 50's kinds.</li>
+      <li><b>Late comes from the due date.</b> AP 50's rule that marks every earlier week Late doesn't apply here.</li>
+      <li>Live questions work as in AP 50. When team mode starts, the banner asks the student to join their team.</li>
+    </ul>
+  </div>
+  <section class="sv screen">
+    <aside class="sv-sidebar">
+      <div class="brandline">Collage-Team</div>
+      <button class="switchbtn"><span class="sv-title">Mark's class</span><svg class="i sm" style="color:var(--muted-foreground)"><use href="#i-down"/></svg></button>
+      <div class="sv-meta"><span>Spring 2027</span></div>
+      <div class="sv-teamchip"><span class="sv-avatar" style="width:28px; height:28px; font-size:11px; background:#0e7490">T5</span><span class="sv-ellip" style="font-size:12px; font-weight:600">Team 5</span></div>
+      <nav class="sv-nav">
+        <button class="sv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="lbl">Assignments</span><span class="sv-num" style="font-size:10px; color:var(--amber-700)">2 due</span></button>
+        <button class="sv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="lbl">Projects</span></button>
+      </nav>
+      <div class="sv-spacer"></div>
+      <div class="sv-foot"><div class="sv-acct"><span class="sv-ellip" style="font-size:12px; color:var(--muted-foreground)">ana@college.edu</span><button class="sv-pwlink">Change password</button></div><button class="sv-btn outline sm">Sign out</button></div>
+    </aside>
+    <main class="sv-main"><div class="sv-panel"><section class="sv-screen">
+      <div class="sv-head">
+        <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:6px"><h1 class="sv-h1">Assignments</h1><span class="sv-sub">Everything you owe, and everything your team owes together.</span></div>
+        <div class="livebar" style="margin-top:12px"><span class="ico"><svg class="i"><use href="#i-groups"/></svg></span><div style="flex:1"><b><span class="pulse"></span>Team mode is on</b><span>Thursday warm-up · sit with Team 5 and answer together</span></div><button class="sv-btn primary sm">Join</button></div>
+        <div style="margin:14px 0 18px"><div class="sv-tabs"><button class="sv-tab on">All</button><button class="sv-tab">To do · 2</button><button class="sv-tab">Submitted · 1</button><button class="sv-tab">Graded · 3</button></div></div>
+      </div>
+      <div class="sv-scroll">
+        <div style="display:flex; flex-direction:column; gap:22px">
+          <div>
+            <div class="weekhd"><span class="wn">Week 3</span><span class="sv-sub">Feb 9–13</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: #7c3aed"><span class="sv-rowtype">Live</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Thursday warm-up</span><span class="sv-badge outline">Individual + team</span></span><span class="sv-rowdue">In class now</span></span><span class="sv-badge sky">Turned in</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Assignment</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Problem set 3</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Due Fri 11:59pm</span></span><span class="sv-badge outline">Not started</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+          <div>
+            <div class="weekhd"><span class="wn">Week 2</span><span class="sv-sub">Feb 2–6</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Assignment</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Problem set 2</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Was due Fri, Feb 6 · you can still hand it in</span></span><span class="sv-badge warning">Late</span><span class="sv-num sv-rowgrade">—</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Assignment</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Lab write-up: pendulum</span><span class="sv-badge outline">Team</span></span><span class="sv-rowdue">Handed in by Team 5 · Feb 5</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">17 / 20</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+          <div>
+            <div class="weekhd"><span class="wn">Week 1</span><span class="sv-sub">Jan 26–30</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Assignment</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Problem set 1</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Handed in Jan 30</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">19 / 20</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section></div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 3. Late hand-in -->
+<figure class="shot" id="late-handin">
+  <div class="cap">
+    <h2>3. Handing in after the deadline<small>Mark's class: "Hand-ins close at the deadline" is off</small></h2>
+    <ul>
+      <li><b>Standard behaviour:</b> after the due time the hand-in stays open and is marked Late. The page says so before the student uploads.</li>
+      <li><b>In AP 50</b> the common rule is on, so the same page says the hand-in closed and to ask staff to reopen it. That's today's behaviour, now switched per class.</li>
+      <li>The student matches PDF pages to questions. AP 50's "a Combo is one PDF" rule doesn't apply in Mark's class.</li>
+    </ul>
+  </div>
+  <section class="sv screen">
+    <aside class="sv-sidebar">
+      <div class="brandline">Collage-Team</div>
+      <button class="switchbtn"><span class="sv-title">Mark's class</span><svg class="i sm" style="color:var(--muted-foreground)"><use href="#i-down"/></svg></button>
+      <div class="sv-meta"><span>Spring 2027</span></div>
+      <div class="sv-teamchip"><span class="sv-avatar" style="width:28px; height:28px; font-size:11px; background:#0e7490">T5</span><span class="sv-ellip" style="font-size:12px; font-weight:600">Team 5</span></div>
+      <nav class="sv-nav">
+        <button class="sv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="lbl">Assignments</span><span class="sv-num" style="font-size:10px; color:var(--amber-700)">2 due</span></button>
+        <button class="sv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="lbl">Projects</span></button>
+      </nav>
+      <div class="sv-spacer"></div>
+      <div class="sv-foot"><div class="sv-acct"><span class="sv-ellip" style="font-size:12px; color:var(--muted-foreground)">ana@college.edu</span><button class="sv-pwlink">Change password</button></div><button class="sv-btn outline sm">Sign out</button></div>
+    </aside>
+    <main class="sv-main"><div class="sv-panel"><section class="sv-screen">
+      <div class="sv-head"><button class="sv-btn link" style="gap:4px"><svg class="i sm"><use href="#i-back"/></svg>Assignments</button></div>
+      <div class="sv-scroll sv-detailgrid">
+        <div class="sv-detailmain">
+          <div style="display:flex; align-items:center; gap:10px"><span class="sv-eyebrow" style="color:var(--navy-700); font-weight:600">Assignment</span><span class="sv-badge outline">Individual</span><span class="sv-badge warning">Late</span></div>
+          <h1 class="sv-h1" style="margin-top:6px">Problem set 2</h1>
+          <div class="sv-sub" style="margin-top:5px">Week 2 · out of 20</div>
+
+          <div class="callout" style="margin-top:16px; background:#fdf1dc; border-color:#f3d6a4"><svg class="i sm" style="color:var(--amber-700); margin-top:1px"><use href="#i-clock"/></svg><div><b>This was due Fri, Feb 6 at 11:59pm.</b> You can still hand it in. It will be marked Late, and your instructor sees when it arrived.</div></div>
+
+          <div class="sv-card" style="margin-top:14px">
+            <div class="sv-eyebrow">Description</div>
+            <p style="margin:8px 0 0; font-size:14px; line-height:1.6">Problems 2.1–2.6 from the course notes. Show your working: a clear diagram and the equation you start from earn most of the credit, even if the final number is off.</p>
+          </div>
+
+          <div class="sv-card" style="margin-top:12px">
+            <div class="sv-eyebrow">Your work</div>
+            <button class="sv-dz" style="width:100%; margin-top:10px; font:inherit; color:inherit"><svg class="i" style="width:26px; height:26px; color:var(--muted-foreground)"><use href="#i-upload"/></svg><b style="font-size:14px">Drop your PDF here</b><span class="sv-sub">Then match its pages to the six questions, so each grader finds your answer.</span></button>
+          </div>
+
+          <div class="compare">
+            <div class="side open"><b>Mark's class (rule off)</b>Open after the deadline. Handed-in work is marked Late.</div>
+            <div class="side shut"><b>AP 50 (rule on)<span class="rulebadge">Common rule</span></b>"Hand-in closed at the deadline. Ask your instructor or TF to reopen it for you."</div>
+          </div>
+        </div>
+        <div class="sv-detailside">
+          <div class="sv-card" style="padding:16px 18px">
+            <div class="sv-eyebrow">Status</div>
+            <div style="margin-top:8px; display:flex; align-items:center; gap:8px"><span class="sv-badge warning">Late</span><span class="sv-sub">Nothing handed in yet</span></div>
+            <div class="sv-rule" style="margin:14px 0"></div>
+            <div class="sv-eyebrow">Due</div>
+            <div style="margin-top:6px; font-size:13px">Fri, Feb 6 · 11:59pm</div>
+            <div class="sv-rule" style="margin:14px 0"></div>
+            <div class="sv-eyebrow">Grade</div>
+            <div class="sv-sub" style="margin-top:6px">Out of 20. Shown here once it's released.</div>
+          </div>
+        </div>
+      </div>
+    </section></div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 4. Bucket switched off mid-term -->
+<figure class="shot" id="bucket-off">
+  <div class="cap">
+    <h2>4. When a bucket is switched off mid-term<small>AP 50 after the admin turned off Team files and Peer evaluation</small></h2>
+    <ul>
+      <li><b>Team files leaves the menu.</b> The files aren't deleted; they come back if the bucket is turned back on.</li>
+      <li><b>Grades already earned stay</b> (Decision 1). The team evaluation from Week 4 is still in Graded, read-only, so the student's total doesn't change.</li>
+      <li>No new team evaluations appear while Peer evaluation is off.</li>
+      <li>The student isn't told about buckets. They just see a class with fewer things in it.</li>
+    </ul>
+  </div>
+  <section class="sv screen">
+    <aside class="sv-sidebar">
+      <div class="brandline">Collage-Team</div>
+      <button class="switchbtn"><span class="sv-title">Applied Physics 50 · Section A</span><svg class="i sm" style="color:var(--muted-foreground)"><use href="#i-down"/></svg></button>
+      <div class="sv-meta"><span>AP50A</span><span>· Fall 2026</span></div>
+      <div class="sv-teamchip"><span class="sv-avatar" style="width:28px; height:28px; font-size:11px; background:#1f66a3">T3</span><span class="sv-ellip" style="font-size:12px; font-weight:600">Team 3</span></div>
+      <nav class="sv-nav">
+        <button class="sv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="lbl">Assignments</span><span class="sv-num" style="font-size:10px; color:var(--amber-700)">2 due</span></button>
+        <button class="sv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="lbl">Projects</span></button>
+      </nav>
+      <div class="sv-spacer"></div>
+      <div class="sv-foot"><div class="sv-acct"><span class="sv-ellip" style="font-size:12px; color:var(--muted-foreground)">ana@college.edu</span><button class="sv-pwlink">Change password</button></div><button class="sv-btn outline sm">Sign out</button></div>
+    </aside>
+    <main class="sv-main"><div class="sv-panel"><section class="sv-screen">
+      <div class="sv-head">
+        <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:6px"><h1 class="sv-h1">Assignments</h1><span class="sv-sub">Everything you owe, and everything your team owes together.</span></div>
+        <div style="margin:14px 0 18px"><div class="sv-tabs"><button class="sv-tab">All</button><button class="sv-tab">To do · 2</button><button class="sv-tab">Submitted · 1</button><button class="sv-tab on">Graded · 14</button></div></div>
+      </div>
+      <div class="sv-scroll">
+        <div style="display:flex; flex-direction:column; gap:22px">
+          <div>
+            <div class="weekhd"><span class="wn">Week 6</span><span class="sv-sub">Oct 6–10</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Combo</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Energy in rotating systems</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Handed in Oct 9</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">18 / 20</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--orange-500)"><span class="sv-rowtype">Challenge</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Design a flywheel</span><span class="sv-badge outline">Individual + team</span></span><span class="sv-rowdue">Handed in Oct 8</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">5 / 5</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+          <div>
+            <div class="weekhd"><span class="wn">Week 4</span><span class="sv-sub">Sep 22–26</span><span class="sv-rule" style="flex:1"></span></div>
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <button class="sv-row" style="--row-accent: #0f766e"><span class="sv-rowtype">Team eval</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Mid-term team evaluation</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Submitted Sep 26 · results and comments can still be opened</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">9 / 10</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+              <button class="sv-row" style="--row-accent: var(--navy-700)"><span class="sv-rowtype">Combo</span><span class="sv-rowmain"><span class="sv-rowhead"><span class="sv-rowtitle">Momentum and collisions</span><span class="sv-badge outline">Individual</span></span><span class="sv-rowdue">Handed in Sep 25</span></span><span class="sv-badge success">Graded</span><span class="sv-num sv-rowgrade">20 / 20</span><span class="sv-rowchev"><svg class="i"><use href="#i-chev"/></svg></span></button>
+            </div>
+          </div>
+          <div class="callout" style="background:var(--cream-300); border-style:dashed"><svg class="i sm" style="color:var(--muted-foreground); margin-top:1px"><use href="#i-info"/></svg><div class="sv-sub" style="font-size:12.5px">Annotation, not part of the screen: Peer evaluation was switched off in Week 6. Its graded evaluation above stays, read-only. Team files, which held 212 of this class's files, is hidden from the menu and kept.</div></div>
+        </div>
+      </div>
+    </section></div></main>
+    <div class="mocktag">Mockup · sample data</div>
+  </section>
+</figure>
+
+<!-- ===================================================================== 5. Concept: on-platform work with AI -->
+<figure class="shot" id="workspace">
+  <div class="cap">
+    <h2>5. Working on the platform, with AI<small>Youngjin's class: On-platform work and AI for students</small><span class="concept">Concept · not built</span></h2>
+    <ul>
+      <li><b>Not built yet.</b> This sketch shows where the two new buckets would sit, to anchor the conversation with Mark and Youngjin.</li>
+      <li><b>On-platform work</b> saves every draft. Sticky notes and the timeline show how the answer developed (Mark's "thought process").</li>
+      <li><b>AI for students</b> sits beside the work. The student is told plainly that their instructor can see the conversation (Youngjin's "AI use").</li>
+      <li>Each AI exchange is marked on the timeline and summarised in Student progress. The instructor can turn AI off for any assignment.</li>
+    </ul>
+  </div>
+  <section class="sv screen">
+    <aside class="sv-sidebar">
+      <div class="brandline">Collage-Team</div>
+      <button class="switchbtn"><span class="sv-title">Youngjin's class</span><svg class="i sm" style="color:var(--muted-foreground)"><use href="#i-down"/></svg></button>
+      <div class="sv-meta"><span>Spring 2027</span></div>
+      <div class="sv-teamchip"><span class="sv-avatar" style="width:28px; height:28px; font-size:11px; background:#9405e6">T2</span><span class="sv-ellip" style="font-size:12px; font-weight:600">Team 2</span></div>
+      <nav class="sv-nav">
+        <button class="sv-navbtn on"><svg class="i"><use href="#i-assignment"/></svg><span class="lbl">Assignments</span><span class="sv-num" style="font-size:10px; color:var(--amber-700)">1 due</span></button>
+        <button class="sv-navbtn"><svg class="i"><use href="#i-trophy"/></svg><span class="lbl">Projects</span></button>
+      </nav>
+      <div class="sv-spacer"></div>
+      <div class="sv-foot"><div class="sv-acct"><span class="sv-ellip" style="font-size:12px; color:var(--muted-foreground)">ana@college.edu</span><button class="sv-pwlink">Change password</button></div><button class="sv-btn outline sm">Sign out</button></div>
+    </aside>
+    <main class="sv-main"><div class="sv-panel"><section class="sv-screen">
+      <div class="sv-head" style="display:flex; align-items:center; gap:12px">
+        <button class="sv-btn link" style="gap:4px"><svg class="i sm"><use href="#i-back"/></svg>Assignments</button>
+        <span style="flex:1"></span>
+        <span class="sv-badge outline">Individual</span><span class="sv-sub">Due Wed 11:59pm</span>
+        <button class="sv-btn primary sm">Hand in</button>
+      </div>
+      <h1 class="sv-h1" style="margin-top:10px">Design brief: a footbridge for the quad</h1>
+      <div class="ws">
+        <div class="sv-card" style="padding:0; overflow:hidden">
+          <div class="wsbar"><span class="saved"><svg class="i xs"><use href="#i-check"/></svg>Saved · draft 7</span><span>·</span><span>Every change is kept</span><span style="flex:1"></span><button class="sv-btn ghost sm"><svg class="i sm"><use href="#i-clock"/></svg>Drafts</button><button class="sv-btn ghost sm"><svg class="i sm"><use href="#i-add"/></svg>Sticky note</button></div>
+          <div class="doc">
+            <h3>1. Loads</h3>
+            <p style="margin:0">The bridge spans 12 m and must carry a crowd. Using 4 kN/m² over a 2 m deck, the live load is <span class="eq">w = 8 kN/m</span>. With the deck's own weight the total comes to about <span class="eq">11 kN/m</span>.</p>
+            <h3 style="margin-top:14px">2. Choosing the beam</h3>
+            <p style="margin:0">For a simply supported span the largest moment is at the middle, <span class="eq">M = wL²/8 ≈ 198 kN·m</span>. I first tried a timber beam, but the depth it needs is over 600 mm, so I'm comparing a steel section…</p>
+          </div>
+          <div class="board">
+            <span class="bl">Thinking board</span>
+            <div class="sticky" style="left:18px; top:30px; background:#fff3b0; transform:rotate(-2deg)">Is 4 kN/m² right for a crowd, or too cautious?<small>Draft 3 · Mon</small></div>
+            <div class="sticky" style="left:190px; top:44px; background:#d8f0ff; transform:rotate(1.5deg)">Timber too deep → try steel. Check deflection, not only strength.<small>Draft 5 · Tue</small></div>
+            <div class="sticky" style="left:362px; top:28px; background:#ffe1ec; transform:rotate(-1deg)">Asked AI how codes treat crowd loading; it said check our local standard.<small>Draft 6 · Tue · AI</small></div>
+            <div class="sticky" style="left:534px; top:52px; background:#e5f8e0; transform:rotate(2deg)">Next: sketch the section and label it.<small>Draft 7 · now</small></div>
+          </div>
+          <div class="timeline"><span>Mon</span><span class="tick"></span><span class="line"></span><span class="tick"></span><span class="line"></span><span class="tick"></span><span class="line"></span><span class="tick"></span><span class="line"></span><span class="tick ai"></span><span class="line"></span><span class="tick ai"></span><span class="line"></span><span class="tick now"></span><span>Now</span><span style="margin-left:12px; display:inline-flex; align-items:center; gap:5px"><span class="tick ai" style="display:inline-block"></span>AI used</span></div>
+        </div>
+        <div class="sv-card ai" style="padding:0">
+          <div class="head"><svg class="i" style="color:#7c3aed"><use href="#i-spark"/></svg><b>AI helper</b><span class="sv-badge outline">On for this assignment</span></div>
+          <div class="note"><svg class="i xs" style="vertical-align:-2px; margin-right:4px"><use href="#i-eye"/></svg>Your instructor can read this conversation. It helps them see how you worked; it isn't graded.</div>
+          <div class="msg me">Is 4 kN/m² a normal crowd load for a footbridge?</div>
+          <div class="msg bot">It's a common figure in many design codes, but it varies. What does the standard your course uses say? Try finding the table for pedestrian bridges and compare.</div>
+          <div class="msg me">Why does deflection matter if the beam is strong enough?</div>
+          <div class="msg bot">A beam can be safe and still bend enough to feel bouncy or crack the surface. What limit on deflection would you expect for a 12 m span? Try L/360 and see how your sections compare.</div>
+          <div class="input">Ask about your work…</div>
+        </div>
+      </div>
+    </section></div></main>
+    <div class="mocktag">Concept · not built</div>
+  </section>
+</figure>
+
+</body>
+</html>

@@ -14,6 +14,7 @@ import type {
   TeamSet,
   TeamWithMembers,
 } from "./types";
+import type { TeamWork } from "./teamWork";
 
 const TINTS = [
   "#0382ed", "#8a3ffc", "#d1449c", "#e8710a", "#1f9d55",
@@ -35,8 +36,19 @@ const db = () => requireSupabase();
  * The common one: the page holds students that have since been deleted (another
  * tab, another person), so writing team membership trips the foreign key.
  */
+/**
+ * A delete the database refused because something still points at the row:
+ * since 0064, a team with recorded work. Callers catch this and archive.
+ */
+export class StillInUseError extends Error {}
+
 export function dbError(error: { message: string }): Error {
   const m = error.message;
+  if (/update or delete on table "teams" violates foreign key constraint/i.test(m)) {
+    return new StillInUseError(
+      "Something is recorded against this team, so it can't be deleted. It can be archived instead.",
+    );
+  }
   if (/foreign key constraint/i.test(m)) {
     if (/team_members_student_id/i.test(m)) {
       return new Error(
@@ -51,7 +63,7 @@ export function dbError(error: { message: string }): Error {
   }
   if (/row-level security policy for table "courses"/i.test(m)) {
     return new Error(
-      "Couldn't create your AP 50 sessions. This usually means the page is an " +
+      "Couldn't save that to the class. This usually means the page is an " +
         "older build that predates accounts, or the sign-in has lapsed — reload, " +
         "and sign out and back in if it persists.",
     );
@@ -255,31 +267,14 @@ export async function deleteCourse(id: string): Promise<void> {
   if (error) throw dbError(error);
 }
 
-/** The course this tool is built for. Its sessions are fixed, not user-created. */
-export const COURSE_NAME = "Applied Physics 50";
-/**
- * What a brand-new account is given to start with, and nothing more. These were
- * once the only codes the app would show — pickSessions dropped everything else
- * — which is why renaming a course was impossible. A course may now be called
- * whatever its owner calls it.
- */
-export const SESSION_CODES = ["AP50A", "AP50B"] as const;
-
-
 /**
  * The account's courses, oldest first, one per code.
- *
- * It used to KEEP only AP50A and AP50B and drop everything else, which made
- * renaming a course impossible in the worst way: rename the code and the course
- * vanished from the switcher while ensureSessions created a fresh AP50A beside
- * it. The two seeded codes are a starting point, not the set of courses that may
- * exist.
  *
  * Still de-duplicated by code, because 0002 de-duplicates by (owner, code) in
  * the database and a client that disagreed with that would show a row the next
  * reload deletes. A course with no code stands on its own id.
  */
-function pickSessions(all: Course[]): Course[] {
+function oneEach(all: Course[]): Course[] {
   const byKey = new Map<string, Course>();
   for (const c of all) {
     const key = c.code ?? `id:${c.id}`;
@@ -291,78 +286,47 @@ function pickSessions(all: Course[]): Course[] {
   );
 }
 
-/** In-flight provisioning, so concurrent callers share one attempt. */
-let sessionsInFlight: Promise<Course[]> | null = null;
+/**
+ * Hands this account every class a platform admin made for its confirmed
+ * email (0069), and says how many. Run on every sign-in; 0 almost always.
+ *
+ * Never throws. It is a step on the way to reading the account's classes, and
+ * a database without 0069, or a dropped request, must not stop anyone signing
+ * in: the class is still there to claim next time.
+ */
+export async function claimMyClasses(): Promise<number> {
+  try {
+    const { data, error } = await db().rpc("claim_my_classes");
+    if (error) return 0;
+    return typeof data === "number" ? data : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /**
- * Guarantees the two AP 50 sessions exist and returns them in order. The app is
- * single-course, so sessions are provisioned rather than created by hand.
+ * The classes this account owns, oldest first, after claiming any an admin
+ * made for it.
  *
- * Concurrent callers are a real case (React's dev double-invoke, two tabs, two
- * people opening at once). Three guards: callers share one in-flight promise, a
- * duplicate-key rejection from the DB is treated as success, and the read
- * de-duplicates by code — so a race can never surface two AP50A sessions.
+ * Nothing is created here. Every new account used to be handed two Applied
+ * Physics 50 courses on first sign-in; classes are now set up by a platform
+ * admin, with the buckets and rules they need (docs/modules-design.md,
+ * section 8), and an account that owns none sees "Your class is being set up".
+ *
+ * OWNED, not merely visible. listCourses reads through three SELECT policies —
+ * your own (0003), one you are enrolled on (0006), one you are a TF on (0007) —
+ * so a new instructor who is already a TF on a colleague's course would
+ * otherwise be handed that colleague's course as though it were hers.
  */
-export async function ensureSessions(term = "Fall"): Promise<Course[]> {
-  if (sessionsInFlight) return sessionsInFlight;
-  sessionsInFlight = (async () => {
-    const sb = db();
-    // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
-    // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
-    // four of them sat in series on the cold path, each returning a user the app
-    // was already holding. getSession() reads local storage.
-    //
-    // Safe because the uid here only SHAPES a query, never authorises one. Every
-    // request carries the JWT and Postgres re-derives auth.uid() from it, so a
-    // tampered local session buys nothing: it just builds a query RLS refuses.
-    const { data: auth } = await sb.auth.getSession();
-    const ownerId = auth.session?.user.id;
-    if (!ownerId) throw new Error("Not signed in.");
-
-    // RLS already limits reads to this account; owner_id is set explicitly so
-    // the row passes the WITH CHECK on insert.
-    // OWNED, not merely visible. listCourses reads through three SELECT policies
-    // — your own (0003), one you are enrolled on (0006), one you are a TF on
-    // (0007) — so "did anything come back" is not the same question as "have you
-    // been set up". A new instructor who is already a TF on a colleague's course
-    // would otherwise be told she was provisioned and handed that colleague's
-    // course as though it were hers.
-    const visible = await listCourses();
-    const existing = visible.filter((c) => c.owner_id === ownerId);
-
-    // BOOTSTRAP ONCE, not forever. This used to re-provision whichever of
-    // AP50A/AP50B it could not see, which meant renaming a course silently grew
-    // a replacement for it on the next load — and deleting one you did not want
-    // was impossible, because it came straight back.
-    //
-    // An account that owns any course has been set up. What it owns after that
-    // is its own business.
-    if (existing.length) return pickSessions(existing);
-    const missing = [...SESSION_CODES];
-
-    const { error } = await sb
-      .from("courses")
-      .insert(missing.map((code) => ({ name: COURSE_NAME, code, term, owner_id: ownerId })));
-    // 23505 = unique_violation: another caller won the race, which is fine.
-    if (error && !/duplicate key|23505/i.test(error.message)) throw dbError(error);
-    // A silent no-op (RLS filtering the insert away) would otherwise show as an
-    // empty workspace rather than a problem.
-    const after = pickSessions(
-      (await listCourses()).filter((c) => c.owner_id === ownerId),
-    );
-    if (!after.length) {
-      throw new Error(
-        "Signed in, but the first sessions could not be created. The database refused them — " +
-          "check that migrations 0003-0005 have been run in Supabase.",
-      );
-    }
-    return after;
-  })();
-  try {
-    return await sessionsInFlight;
-  } finally {
-    sessionsInFlight = null;
-  }
+export async function loadOwnedClasses(): Promise<Course[]> {
+  const sb = db();
+  // getSession, not getUser: getUser() is a network call, and the uid here only
+  // shapes a query. Postgres re-derives auth.uid() from the JWT for the rest.
+  const { data: auth } = await sb.auth.getSession();
+  const ownerId = auth.session?.user.id;
+  if (!ownerId) throw new Error("Not signed in.");
+  await claimMyClasses();
+  return oneEach((await listCourses()).filter((c) => c.owner_id === ownerId));
 }
 
 // ---------------- students ----------------
@@ -489,8 +453,9 @@ export async function createTeamSet(input: {
   );
 }
 /**
- * Removes the set, its teams and their memberships (FK cascade). Any team-level
- * results recorded against those teams go with them — callers must say so.
+ * Removes the set, its teams and their memberships. Since 0064 the database
+ * refuses (StillInUseError) while anything is recorded against one of its
+ * teams; check teamRecordedWork first and say why.
  */
 export async function deleteTeamSet(id: string): Promise<void> {
   const { error } = await db().from("team_sets").delete().eq("id", id);
@@ -565,13 +530,17 @@ export async function setTeamSetSize(id: string, teamSize: number): Promise<void
   if (error) throw dbError(error);
 }
 
-/** Teams of a set with their members resolved, ordered. */
+/**
+ * Teams of a set with their members resolved, ordered. Archived teams (0064)
+ * are left out: filtered here rather than in the query, so a database
+ * without the column still loads.
+ */
 export async function listTeams(teamSetId: string, roster: Student[]): Promise<TeamWithMembers[]> {
-  const teams = await selectAll<Team>((from, to) =>
+  const teams = (await selectAll<Team>((from, to) =>
     db().from("teams").select("*").eq("team_set_id", teamSetId)
       .order("position").order("id")
       .range(from, to),
-  );
+  )).filter((t) => !t.archived_at);
   if (!teams.length) return [];
   const links = await selectAllIn<{ team_id: string; student_id: string }>(
     teams.map((t) => t.id),
@@ -601,10 +570,41 @@ export async function renameTeam(id: string, name: string): Promise<void> {
   const { error } = await db().from("teams").update({ name }).eq("id", id);
   if (error) throw dbError(error);
 }
+/**
+ * Deletes a team and its membership. Since 0064 the database refuses
+ * (StillInUseError) while anything is recorded against it: archive it then.
+ */
 export async function deleteTeam(id: string): Promise<void> {
   const { error } = await db().from("teams").delete().eq("id", id);
   if (error) throw dbError(error);
 }
+/**
+ * Takes a team out of use without deleting anything recorded against it: it
+ * leaves the team lists and its students become unassigned. Who was on it
+ * for past activities stays in activity_rosters.
+ */
+export async function archiveTeam(id: string): Promise<void> {
+  const sb = db();
+  const { error } = await sb.from("teams").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) {
+    if (/archived_at/.test(error.message)) {
+      throw new Error(
+        "Archiving a team needs supabase/migrations/0064_team_data_safety.sql — run it in the Supabase SQL editor.",
+      );
+    }
+    throw dbError(error);
+  }
+  const gone = await sb.from("team_members").delete().eq("team_id", id);
+  if (gone.error) throw dbError(gone.error);
+}
+/** Every team in a set, archived ones included: what deleting the set touches. */
+export async function teamIdsOfSet(teamSetId: string): Promise<string[]> {
+  const rows = await selectAll<{ id: string }>((from, to) =>
+    db().from("teams").select("id").eq("team_set_id", teamSetId).order("id").range(from, to),
+  );
+  return rows.map((r) => r.id);
+}
+/** Deletes every team in a set. Refused like deleteTeam if any has recorded work. */
 export async function deleteTeamsOfSet(teamSetId: string): Promise<void> {
   const { error } = await db().from("teams").delete().eq("team_set_id", teamSetId);
   if (error) throw dbError(error);
@@ -627,73 +627,37 @@ export async function moveStudents(
   }
 }
 /**
- * How many recorded results are attached to this set's teams. Re-forming teams
- * deletes the team rows, and check_in_results.team_id cascades — so this is what
- * a re-form would destroy.
+ * What is recorded against these teams, table by table (0064). Read from the
+ * schema on the database side, so every table that points at teams is
+ * counted. Throws when it can't count: callers treat that as "keep
+ * everything", never as "nothing to lose".
  */
-/** Recorded results for ONE team — what a per-team delete would cascade away. */
-export async function countOneTeamResults(teamId: string): Promise<number> {
-  const [results, projects] = await Promise.all([
-    countAll(
-      db().from("check_in_results").select("id", { count: "exact", head: true })
-        .eq("team_id", teamId).neq("status", "none"),
-    ),
-    countProjectGradings([teamId]),
-  ]);
-  return results + projects;
-}
-
-/**
- * Project grades (0059) on these teams — each grader's go at one, done or not.
- * A deleted team takes them with it, so the counts that warn before a team
- * delete include them, as recorded team scores. A database without 0059 has
- * none to lose.
- */
-async function countProjectGradings(teamIds: string[]): Promise<number> {
-  if (!teamIds.length) return 0;
-  try {
-    return await countAllIn(teamIds, (chunk) =>
-      db().from("project_gradings").select("slot", { count: "exact", head: true }).in("team_id", chunk),
-    );
-  } catch (e) {
-    const m = String((e as Error)?.message ?? e);
-    if (/project_gradings/.test(m) && /does not exist|schema cache|could not find/i.test(m)) return 0;
-    throw e;
+export async function teamRecordedWork(teamIds: string[]): Promise<TeamWork[]> {
+  if (!teamIds.length) return [];
+  const { data, error } = await db().rpc("team_recorded_work", { team_ids: teamIds });
+  if (error) {
+    if (/team_recorded_work/.test(error.message)) {
+      throw new Error(
+        "Counting what is recorded on teams needs supabase/migrations/0064_team_data_safety.sql — " +
+          "run it in the Supabase SQL editor.",
+      );
+    }
+    throw dbError(error);
   }
+  return ((data ?? []) as { source: string; n: number | string }[]).map((r) => ({
+    source: r.source,
+    n: Number(r.n),
+  }));
 }
 
 /**
- * Check-in sheet marks for ONE team (0016) — the other thing a team delete
- * cascades away. Separate from the results above because the sheet writes its
- * own table.
+ * Fill a set with evenly-sized teams built from the roster. Adds teams and
+ * removes none: re-forming in place (deleteTeamsOfSet first) or into a new
+ * set is the caller's choice. See TeamsPillar.
  */
-export async function countOneTeamMarks(teamId: string): Promise<number> {
-  return countAll(
-    db().from("tutorial_marks").select("id", { count: "exact", head: true }).eq("team_id", teamId),
-  );
-}
-
-export async function countTeamResults(teamSetId: string): Promise<number> {
-  const teams = await selectAll<{ id: string }>((from, to) =>
-    db().from("teams").select("id").eq("team_set_id", teamSetId).order("id").range(from, to),
-  );
-  if (!teams.length) return 0;
-  const ids = teams.map((t) => t.id);
-  const [results, projects] = await Promise.all([
-    countAllIn(ids, (chunk) =>
-      db().from("check_in_results").select("id", { count: "exact", head: true })
-        .in("team_id", chunk).neq("status", "none"),
-    ),
-    countProjectGradings(ids),
-  ]);
-  return results + projects;
-}
-
-/** Replace a set's teams with evenly-sized ones built from the roster. */
 export async function autoFormTeams(
   teamSetId: string, roster: Student[], size: number,
 ): Promise<void> {
-  await deleteTeamsOfSet(teamSetId);
   // Team 1, Team 2. There was a list of cell-biology names here — Helix,
   // Ribosome, Vesicle — and they read well on a design mock and badly in a room:
   // a TF calling out a team, an instructor reading a roster, and a CSV of team

@@ -63,7 +63,7 @@ function gradeOf(
   const own = r.score ?? 0;
   const week =
     kind === "individual" && r.student_id
-      ? comboTotal(activity, r.student_id, own, data.activities, data.checkIns, data.results)
+      ? comboTotal(activity, r.student_id, own, data.activities, data.checkIns, data.results, data.rules)
       : null;
   if (!week) {
     return { grade: `${own} / ${pts(pointsTotal(activity))}`, pending: false, unmarked: [] };

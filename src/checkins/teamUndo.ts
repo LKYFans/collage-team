@@ -12,22 +12,21 @@
 //
 // A RENAME IS REVERTED ONLY IF THE NAME IS STILL THE ONE THE DRAFT GAVE.
 //
-// A TEAM THE DRAFT MADE IS REMOVED ONLY IF IT IS EMPTY AND BARE. Deleting a team
-// cascades away its check-in scores, its sheet marks and its photos, recordings
-// and files — so it goes only when it ends up with nobody on it and none of
-// those on it either, counted at the moment of the undo. A count that cannot be
-// made keeps the team: guessing "nothing to lose" is the one wrong answer.
+// A TEAM THE DRAFT MADE IS REMOVED ONLY IF IT IS EMPTY AND BARE: nobody on it
+// and nothing recorded against it in any table (teamRecordedWork, 0064, which
+// reads them from the schema), counted at the moment of the undo. The database
+// refuses to delete a team with work on it anyway; a count that cannot be made
+// keeps the team: guessing "nothing to lose" is the one wrong answer.
 
 import {
-  countOneTeamMarks,
-  countOneTeamResults,
   deleteTeam,
   deleteTeamSet,
   moveStudents,
   renameTeam,
   setCurrentTeamSet,
+  teamRecordedWork,
 } from "./data";
-import { countResourcesForTeams } from "./resources";
+import { hasWork } from "./teamWork";
 import type { Student, TeamWithMembers } from "./types";
 
 /** What a team change wrote, kept so it can be put back. */
@@ -130,15 +129,10 @@ export function planTeamUndo(
   return { restore, stayed, renameBack, remove, kept, teamIds: teams.map((t) => t.id) };
 }
 
-/** Nothing filed on it that deleting it would destroy. Unsure counts as no. */
+/** Nothing recorded against it in any table. Unsure counts as no. */
 async function bare(teamId: string): Promise<boolean> {
   try {
-    const [results, marks, files] = await Promise.all([
-      countOneTeamResults(teamId),
-      countOneTeamMarks(teamId),
-      countResourcesForTeams([teamId]),
-    ]);
-    return results === 0 && marks === 0 && files === 0;
+    return !hasWork(await teamRecordedWork([teamId]));
   } catch {
     return false;
   }

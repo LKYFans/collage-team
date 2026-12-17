@@ -191,3 +191,48 @@ describe("every other type is untouched", () => {
     expect(host.textContent).toContain("plus the team discussion");
   });
 });
+
+// Class rule ap50.amplify_elsewhere off (0068): the list is built with
+// `elsewhere: null`, and an Amplify is handed in here like everything else.
+describe("an Amplify in a class without the Amplify rule", () => {
+  it("hands in here, and says nothing about Amplify", async () => {
+    await show({ ...assignment("amplify"), status: "Not started", elsewhere: null });
+
+    expect(buttonSaying("Submit assignment")).toBeTruthy();
+    expect(host.textContent).not.toContain("Answered in Amplify");
+    expect(host.textContent).not.toContain("Complete this assignment in");
+  });
+
+  it("says where it goes when the list says so", async () => {
+    await show({ ...assignment("amplify"), elsewhere: "Amplify" });
+    expect(buttonSaying("Submit assignment")).toBeFalsy();
+  });
+});
+
+// An Assignment's own scope (0068) decides what the student sees, not its type.
+describe("an Assignment", () => {
+  const tabs = () => [...host.querySelectorAll('[aria-label="Assignment view"] [role="tab"]')].map((t) => t.textContent);
+  const ofScope = (scope: "indiv" | "team" | "both"): Assignment => {
+    const a = assignment("assignment");
+    return { ...a, activity: { ...a.activity, scope }, status: "Not started", elsewhere: null };
+  };
+
+  it("handed in by each student, then their team, has both tabs", async () => {
+    await show(ofScope("both"));
+    expect(tabs()).toEqual(["Individual", "Team"]);
+    expect(host.textContent).toContain("Individual + team");
+  });
+
+  it("handed in by each student has no tabs and a hand-in", async () => {
+    await show(ofScope("indiv"));
+    expect(tabs()).toEqual([]);
+    expect(buttonSaying("Submit assignment")).toBeTruthy();
+  });
+
+  it("handed in by each team says so", async () => {
+    await show(ofScope("team"));
+    expect(tabs()).toEqual([]);
+    expect(host.textContent).toContain("Team");
+    expect(buttonSaying("Submit assignment")).toBeFalsy();
+  });
+});
