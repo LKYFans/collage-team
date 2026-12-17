@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,460 Vitest cases** in 119 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,470 Vitest cases** in 119 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **15 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks and 0065's Live questions switch. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **16 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch and 0066's rubric setting. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -74,7 +74,7 @@ Layer: SQL, generated from the list of tables so a new table is covered automati
   - read only their own results, submissions and recordings, and their own team's files and marks;
   - can't set a score, status or flag;
   - can't hand in after a closed deadline without a reopen.
-- **TFs:** their powers follow the class's TF switches: grade, run check-ins, run live questions, release, edit rubrics. Each switch grants only its own powers: with only the check-in switch a TF can't run a live session, and with only the live one they can't post check-ins or set the live week (`supabase/tests/0065_live_tf_permission.sql`).
+- **TFs:** their powers follow the class's TF switches (grade, run check-ins, run live questions, release) and one setting on each TF (edit rubrics, which also needs grading). Each grants only its own powers: with only the check-in switch a TF can't run a live session, and with only the live one they can't post check-ins or set the live week (`supabase/tests/0065_live_tf_permission.sql`). Only the instructor can change any of them; a TF can't turn one on for themselves (`0065`, `0066` tests). No permission depends on an email address.
 - **Anonymous users:** can't read any table or run any function.
 - **Platform admins:** can read class settings and counts, never student work.
 
@@ -150,7 +150,7 @@ Layer: browser.
 | Phase | Done when |
 |---|---|
 | Before any change | Done: `npm run test:sql` and CI exist, and were green on the code as it was. |
-| 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. Live questions has its own TF switch (P5). AP 50's exports are unchanged (P7, last part). Status: P2 passes, the SQL tests are changed, and the live switch is built and tested; the rubric switch waits on a decision; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
+| 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. Live questions has its own TF switch (P5). AP 50's exports are unchanged (P7, last part). Status: P2 passes, the SQL tests are changed, and the live switch and the per-TF rubric setting are built and tested; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
 | 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. |
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |

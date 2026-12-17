@@ -97,9 +97,9 @@ export interface Capabilities {
    */
   release: boolean;
   /**
-   * Write criteria and questions. Follows grading (0036): the person marking
-   * is the person who finds the rung worded wrong, and the criteria are the
-   * same judgement the grading switch already trusts, written down once.
+   * Write criteria and questions. The owner, and a TF the instructor has
+   * allowed (each TF's own setting, 0066) while TFs may grade: the person
+   * marking is the person who finds the rung worded wrong.
    */
   rubric: boolean;
   /** Post and unpost check-ins to students, and set which week is live. */

@@ -1586,12 +1586,23 @@ export async function addTFs(
   if (error) throw dbError(error);
 }
 
+/**
+ * Whether one TF writes rubric criteria and questions (0066). The instructor's
+ * to set; a TF can't write their own row, so a refused write reads back as
+ * nothing changed, and that is reported rather than shown as done.
+ */
+export async function setTFRubric(tfId: string, on: boolean): Promise<void> {
+  const { data, error } = await db().from("course_tfs").update({ can_edit_rubric: on }).eq("id", tfId).select("id");
+  if (error) throw dbError(error);
+  if (!data || data.length === 0) throw new Error("Only the instructor can change who edits rubrics.");
+}
+
 export async function removeTF(id: string): Promise<void> {
   const { error } = await db().from("course_tfs").delete().eq("id", id);
   if (error) throw dbError(error);
 }
 
-/** Course-wide, exactly as the design specifies — never per person. */
+/** Course-wide switches. Rubric editing is the one set per TF: setTFRubric. */
 export async function setTFPermissions(
   courseId: string,
   perms: { tf_can_grade?: boolean; tf_can_checkin?: boolean; tf_can_release?: boolean; tf_can_run_live?: boolean },
@@ -1731,10 +1742,11 @@ export type AccountRole = "faculty" | "student";
  */
 /**
  * Whether this account may write the course's rubrics — asked of the database,
- * which is what decides (0037's can_write_rubric, the function the policies
- * run). The app used to guess from the grading switch and show the pencil to
- * every TF who may grade, and the database refused the ones the rule did not
- * name with an error on click.
+ * which is what decides (can_write_rubric, the function the policies run:
+ * since 0066, the owner, or a TF whose row has can_edit_rubric while TFs may
+ * grade). The app used to guess from the grading switch and show the pencil to
+ * every TF who may grade, and the database refused the rest with an error on
+ * click.
  *
  * Null when the function is not there yet — a database that has not run 0037 —
  * so the caller falls back to the guess rather than showing nobody a pencil.

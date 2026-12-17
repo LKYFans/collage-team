@@ -415,6 +415,18 @@ select '0065 live questions TF permission',
                                      or prosrc not like '%can_run_live_course%'))
             then 'applied'
             else 'NOT APPLIED — run 0065_live_tf_permission.sql' end
+union all
+select '0066 rubric editing per TF',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'course_tfs'
+                            and column_name = 'can_edit_rubric')
+             -- The check reads the setting, and no longer an address.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.can_write_rubric(uuid)')
+                            and prosrc like '%can_edit_rubric%'
+                            and prosrc not ilike '%email%')
+            then 'applied'
+            else 'NOT APPLIED — run 0066_tf_rubric_permission.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

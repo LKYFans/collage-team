@@ -403,6 +403,12 @@ export interface CourseTF {
   avatar_tint: string | null;
   /** Set once the TF signs up with the address they were added under. */
   user_id: string | null;
+  /**
+   * Whether this TF writes rubric criteria and questions, while the course
+   * lets TFs grade (0066). Set by the instructor for each TF. Optional because
+   * a database without 0066 has no column.
+   */
+  can_edit_rubric?: boolean;
   position: number;
   created_at: string;
 }

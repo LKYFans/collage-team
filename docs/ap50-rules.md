@@ -71,7 +71,7 @@ Where it lives:
 
 ### One rule becomes a TF permission instead
 
-**Rubric editing by one named TF.** Today `can_write_rubric` lets the owner edit rubrics, plus one TF identified by a hard-coded email address (migrations 0036, 0037). It becomes a per-class TF switch, "TFs who grade can edit rubrics", next to the existing TF switches on the People tab. AP 50 turns it on; the database function reads the switch, not an email.
+**Rubric editing by one named TF.** *Done (`0066`).* `can_write_rubric` used to let the owner edit rubrics, plus one TF identified by a hard-coded email address (migrations 0036, 0037). It is now a setting on each TF, "Edits rubrics", beside their name on the TFs page; it still needs grading on for TFs. The migration turned it on for the TF the old rule named, reading the address from the database rather than copying it, so AP 50 works as before. The database function reads the setting, not an email.
 
 ## 3. Kept as standard
 

@@ -27,6 +27,7 @@ vi.mock("./facultyData", () => ({
   countWorkForStudent,
   removeTF: vi.fn(async () => undefined),
   setTFPermissions: vi.fn(async () => undefined),
+  setTFRubric: vi.fn(async () => undefined),
 }));
 
 vi.mock("./FacultyApp", () => ({ FacultyError: () => null }));
@@ -218,5 +219,60 @@ describe("the Live questions switch", () => {
   it("isn't offered on a database without 0065, where the check-in switch decides", async () => {
     await mount(facultyData([]));
     expect(sw()).toBeNull();
+  });
+});
+
+// 0066: who edits rubrics is set for each TF, beside their name.
+describe("rubric editing per TF", () => {
+  const tf = (id: string, name: string, can_edit_rubric?: boolean): CourseTF => ({
+    id,
+    course_id: "c1",
+    name,
+    email: `${id}@example.test`,
+    avatar_tint: null,
+    // Signed in, so the screen doesn't look up declined invitations.
+    user_id: `u-${id}`,
+    position: 0,
+    created_at: "",
+    ...(can_edit_rubric === undefined ? {} : { can_edit_rubric }),
+  });
+  const toggle = (name: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${name} edits rubrics"]`);
+  const gradingText = () =>
+    host.querySelector('[role="switch"][aria-label="Grading"]')?.parentElement?.textContent ?? "";
+
+  it("shows each TF's own setting, and turning one on writes that TF only", async () => {
+    const { setTFRubric } = await import("./facultyData");
+    vi.mocked(setTFRubric).mockClear();
+    await mount(facultyData([], [tf("t1", "Ana", true), tf("t2", "Bo", false)]));
+
+    expect(toggle("Ana")?.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => toggle("Bo")!.click());
+    expect(setTFRubric).toHaveBeenCalledTimes(1);
+    expect(setTFRubric).toHaveBeenCalledWith("t2", true);
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Ana")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("goes back when the write is refused", async () => {
+    const { setTFRubric } = await import("./facultyData");
+    vi.mocked(setTFRubric).mockRejectedValueOnce(new Error("Only the instructor can change who edits rubrics."));
+    await mount(facultyData([], [tf("t2", "Bo", false)]));
+
+    await act(async () => toggle("Bo")!.click());
+    expect(toggle("Bo")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("the Grading switch no longer claims every grader edits rubrics", async () => {
+    await mount(facultyData([], [tf("t1", "Ana", false)]));
+    expect(gradingText()).toContain("set for each TF");
+    expect(gradingText()).not.toContain("edit rubric criteria");
+  });
+
+  it("isn't offered on a database without 0066", async () => {
+    await mount(facultyData([], [tf("t1", "Ana")]));
+    expect(toggle("Ana")).toBeNull();
+    expect(gradingText()).not.toContain("set for each TF");
   });
 });

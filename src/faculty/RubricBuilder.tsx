@@ -1009,7 +1009,7 @@ export function RubricBuilder({
   onError,
 }: {
   activity: Activity;
-  /** Criteria and questions. The owner, and a TF who may grade (0036). */
+  /** Criteria and questions. The owner, and a TF allowed to while TFs may grade (0066). */
   canEdit?: boolean;
   /**
    * The activity itself — its total, its completion mode, its attachments.
