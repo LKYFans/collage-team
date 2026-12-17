@@ -165,7 +165,9 @@ insert into bucket_of values
   ('te_notes', 'peer_eval'),
   ('team_resources', 'team_files'), ('team_folders', 'team_files'),
   -- On-platform work
-  ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work');
+  ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work'),
+  -- AI for students
+  ('student_ai_messages', 'ai_for_students');
 
 -- The guard's bucket on each table: '' follows the activity's bucket only.
 create temp view guarded as
@@ -556,6 +558,9 @@ insert into work_drafts (activity_id, student_id, n, body)
 insert into work_notes (activity_id, student_id, body)
   select '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011', 'Note'
    where not exists (select 1 from work_notes);
+insert into student_ai_messages (activity_id, student_id, role, body)
+  select '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011', 'student', 'Question'
+   where not exists (select 1 from student_ai_messages);
 set session_replication_role = origin;
 
 do $$
@@ -582,6 +587,14 @@ begin
     end if;
     -- The bucket to switch: the table's own, or for '' its row's activity's.
     b := coalesce(nullif(g.arg, ''), activity_bucket(place.aid));
+    -- Everything b needs is on (0072's needs a bucket that starts off), so b
+    -- is the only thing switched off below.
+    perform pg_temp.switch(w.r, true)
+       from (with recursive need(id) as (
+               select r from buckets x, unnest(x.requires) r where x.id = b
+               union
+               select r from need n join buckets x on x.id = n.id, unnest(x.requires) r)
+             select id as r from need) w;
     select a.attname into col from pg_attribute a
      where a.attrelid = ('public.' || g.tbl)::regclass and a.attnum > 0 and not a.attisdropped
      order by a.attnum limit 1;

@@ -3,8 +3,12 @@
 // On-platform work (docs/buckets.md), the staff side: how each student got
 // to their answer. Every draft they kept, on a slider, and the sticky notes
 // they wrote beside them. Read-only: nobody changes a draft or a note (0071).
+// With AI for students on (0072), each student's conversation with the tutor
+// too, tagged with the draft they were on, and the switch for this
+// assignment's tutor.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { TutorMessage } from "@/assistant/studentAi";
 import type { Student } from "@/checkins/types";
 import {
   loadDraftBody,
@@ -26,6 +30,12 @@ import {
   type StudentWorkSummary,
   type WorkNote,
 } from "@/work/types";
+import {
+  exchanges,
+  loadTutorMessages,
+  loadTutorSummary,
+  type TutorSummary,
+} from "@/work/tutor";
 
 function message(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
@@ -33,35 +43,73 @@ function message(e: unknown, fallback: string): string {
 
 const when = (iso: string) => `${dayLabel(iso)} ${timeLabel(iso)}`;
 
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** This assignment's tutor, where the class has AI for students. */
+export interface TutorSwitch {
+  /** Students may ask it here. */
+  on: boolean;
+  /** Whether this person may turn it on or off. */
+  canChange: boolean;
+  onChange: (next: boolean) => Promise<void>;
+}
+
 /** The card on an assignment's page: each student, how much they kept, and a way in. */
 export function WorkHistoryCard(props: {
   activityId: string;
   roster: readonly Student[];
+  /** Null where the class doesn't have AI for students. */
+  tutor?: TutorSwitch | null;
 }) {
-  const { activityId, roster } = props;
+  const { activityId, roster, tutor = null } = props;
+  const withTutor = tutor !== null;
   const [summary, setSummary] = useState<StudentWorkSummary[] | null>(null);
+  const [asked, setAsked] = useState<Map<string, TutorSummary>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Student | null>(null);
 
   useEffect(() => {
     let live = true;
     setSummary(null);
+    setAsked(new Map());
     setError(null);
     setOpen(null);
-    loadWorkSummary(activityId).then(
-      (s) => live && setSummary(s),
+    Promise.all([
+      loadWorkSummary(activityId),
+      withTutor ? loadTutorSummary(activityId) : Promise.resolve([]),
+    ]).then(
+      ([s, t]: [StudentWorkSummary[], TutorSummary[]]) => {
+        if (!live) return;
+        setSummary(s);
+        setAsked(new Map(t.map((r) => [r.student_id, r])));
+      },
       (e) => live && setError(message(e, "Couldn't read how students worked.")),
     );
     return () => {
       live = false;
     };
-  }, [activityId]);
+  }, [activityId, withTutor]);
 
   const rows = useMemo(
     () => summaryRows(roster, summary ?? []),
     [roster, summary],
   );
-  const withWork = rows.filter((r) => r.drafts || r.notes).length;
+  const questionsOf = (id: string) => asked.get(id)?.questions ?? 0;
+  /** The later of their last draft or note and their last question. */
+  const lastOf = (r: (typeof rows)[number]) => {
+    const q = asked.get(r.student.id)?.last_at ?? null;
+    return !q
+      ? r.last_at
+      : !r.last_at
+        ? q
+        : Date.parse(q) > Date.parse(r.last_at)
+          ? q
+          : r.last_at;
+  };
+  const hasWork = (r: (typeof rows)[number]) =>
+    r.drafts > 0 || r.notes > 0 || questionsOf(r.student.id) > 0;
+  const withWork = rows.filter(hasWork).length;
 
   return (
     <section
@@ -75,16 +123,20 @@ export function WorkHistoryCard(props: {
         </span>
         {summary ? (
           <span className="fv-sub fv-num">
-            {withWork} of {rows.length} have drafts or notes
+            {withWork} of {rows.length} have{" "}
+            {withTutor ? "drafts, notes or questions" : "drafts or notes"}
           </span>
         ) : null}
       </div>
+
+      {tutor && !open ? <TutorLine tutor={tutor} /> : null}
 
       {open ? (
         <WorkReplay
           activityId={activityId}
           student={open}
           onBack={() => setOpen(null)}
+          tutor={withTutor}
         />
       ) : error ? (
         <p
@@ -102,8 +154,9 @@ export function WorkHistoryCard(props: {
         <>
           <p className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
             Every draft a student kept while writing here, and the notes they
-            wrote beside them. Students know you can see these; they aren&apos;t
-            graded.
+            wrote beside them
+            {withTutor ? ", and what they asked the tutor" : ""}. Students know
+            you can see these; they aren&apos;t graded.
           </p>
           <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
             {rows.map((r) => (
@@ -116,22 +169,24 @@ export function WorkHistoryCard(props: {
                   padding: "6px 4px",
                   borderTop: "1px solid var(--fv-neutral-200)",
                   fontSize: "var(--fv-xs)",
-                  color:
-                    r.drafts || r.notes ? "var(--fv-navy)" : "var(--fv-muted)",
+                  color: hasWork(r) ? "var(--fv-navy)" : "var(--fv-muted)",
                 }}
               >
                 <span style={{ flex: 1, minWidth: 0 }}>{r.student.name}</span>
                 <span className="fv-num fv-sub">
-                  {r.drafts || r.notes
-                    ? `${r.drafts} ${r.drafts === 1 ? "draft" : "drafts"} · ${r.notes} ${r.notes === 1 ? "note" : "notes"}` +
-                      (r.last_at ? ` · last ${when(r.last_at)}` : "")
+                  {hasWork(r)
+                    ? `${count(r.drafts, "draft", "drafts")} · ${count(r.notes, "note", "notes")}` +
+                      (withTutor
+                        ? ` · ${count(questionsOf(r.student.id), "question", "questions")}`
+                        : "") +
+                      (lastOf(r) ? ` · last ${when(lastOf(r) as string)}` : "")
                     : "Nothing yet"}
                 </span>
                 <button
                   type="button"
                   className="fv-btn outline sm"
                   style={{ height: 26, padding: "0 9px" }}
-                  disabled={!r.drafts && !r.notes}
+                  disabled={!hasWork(r)}
                   onClick={() => setOpen(r.student)}
                   title={`How ${r.student.name} worked`}
                 >
@@ -146,15 +201,68 @@ export function WorkHistoryCard(props: {
   );
 }
 
-/** One student's drafts on a slider, with their notes. */
+/** Whether students may ask the tutor here, and the switch for those who may change it. */
+function TutorLine({ tutor }: { tutor: TutorSwitch }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div
+      className="fv-sub"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        flexWrap: "wrap",
+        marginTop: 8,
+        padding: "8px 10px",
+        border: "1px solid var(--fv-neutral-200)",
+        borderRadius: "var(--fv-r-md)",
+      }}
+    >
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {tutor.on
+          ? "Students can ask the AI tutor on this assignment."
+          : "The AI tutor is off for this assignment."}
+      </span>
+      {tutor.canChange ? (
+        <button
+          type="button"
+          className="fv-btn outline sm"
+          style={{ height: 26, padding: "0 9px" }}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            tutor
+              .onChange(!tutor.on)
+              .catch((e) => setError(message(e, "That didn't save.")))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {tutor.on ? "Turn it off here" : "Turn it on here"}
+        </button>
+      ) : null}
+      {error ? (
+        <span role="alert" style={{ color: "var(--fv-amber)", width: "100%" }}>
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** One student's drafts on a slider, with their notes and tutor questions. */
 export function WorkReplay(props: {
   activityId: string;
   student: Student;
   onBack: () => void;
+  /** Read their conversation with the tutor too (AI for students). */
+  tutor?: boolean;
 }) {
-  const { activityId, student, onBack } = props;
+  const { activityId, student, onBack, tutor = false } = props;
   const [drafts, setDrafts] = useState<DraftStamp[] | null>(null);
   const [notes, setNotes] = useState<WorkNote[]>([]);
+  const [talk, setTalk] = useState<TutorMessage[]>([]);
   const [at, setAt] = useState(0);
   const [body, setBody] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,11 +276,15 @@ export function WorkReplay(props: {
     Promise.all([
       loadDraftList(activityId, student.id),
       loadNotes(activityId, student.id),
+      tutor
+        ? loadTutorMessages(activityId, student.id)
+        : Promise.resolve([] as TutorMessage[]),
     ]).then(
-      ([d, n]) => {
+      ([d, n, m]) => {
         if (!live) return;
         setDrafts(d);
         setNotes(n);
+        setTalk(m);
         setAt(d.length ? d[d.length - 1].n : 0);
       },
       (e) => live && setError(message(e, "Couldn't read their drafts.")),
@@ -180,7 +292,7 @@ export function WorkReplay(props: {
     return () => {
       live = false;
     };
-  }, [activityId, student.id]);
+  }, [activityId, student.id, tutor]);
 
   // The text of the draft the slider is on. Dragging fires for every step,
   // so it waits for the slider to rest before asking.
@@ -214,6 +326,8 @@ export function WorkReplay(props: {
   const prevWords = index > 0 ? list[index - 1].words : 0;
   const sittings = useMemo(() => sessions(list), [list]);
   const beside = notesAt(notes, at);
+  const pairs = exchanges(talk);
+  const askedHere = pairs.filter((p) => p.question.draft_n === at).length;
 
   return (
     <div style={{ marginTop: 8 }}>
@@ -230,6 +344,7 @@ export function WorkReplay(props: {
             {list.length} {list.length === 1 ? "draft" : "drafts"} in{" "}
             {sittings.length} {sittings.length === 1 ? "sitting" : "sittings"} ·{" "}
             {notes.length} {notes.length === 1 ? "note" : "notes"}
+            {tutor ? ` · ${count(pairs.length, "question", "questions")}` : ""}
           </span>
         ) : null}
       </div>
@@ -261,7 +376,11 @@ export function WorkReplay(props: {
             aria-valuetext={
               cur ? `Draft ${cur.n}, ${when(cur.created_at)}` : undefined
             }
-            style={{ width: "100%", marginTop: 12, accentColor: "var(--fv-navy)" }}
+            style={{
+              width: "100%",
+              marginTop: 12,
+              accentColor: "var(--fv-navy)",
+            }}
           />
           <div
             className="fv-sub fv-num"
@@ -272,6 +391,11 @@ export function WorkReplay(props: {
                 ? `Draft ${cur.n} of ${list.length} · ${when(cur.created_at)}`
                 : ""}
             </span>
+            {askedHere ? (
+              <span>
+                {count(askedHere, "question", "questions")} to the tutor here ·
+              </span>
+            ) : null}
             {cur ? (
               <span>
                 {cur.words} words ({deltaLabel(cur.words - prevWords)})
@@ -305,7 +429,7 @@ export function WorkReplay(props: {
         </>
       ) : (
         <p className="fv-sub" style={{ marginTop: 8 }}>
-          No drafts, only notes.
+          {notes.length ? "No drafts, only notes." : "No drafts."}
         </p>
       )}
 
@@ -366,6 +490,75 @@ export function WorkReplay(props: {
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+
+      {pairs.length ? (
+        <div style={{ marginTop: 12 }}>
+          <div className="fv-eyebrow">Questions to the tutor</div>
+          <ol style={{ listStyle: "none", margin: "6px 0 0", padding: 0 }}>
+            {pairs.map(({ question: q, answer: a }) => (
+              <li
+                key={q.id}
+                style={{
+                  padding: "8px 0",
+                  borderTop: "1px solid var(--fv-neutral-200)",
+                  fontSize: "var(--fv-xs)",
+                  lineHeight: 1.55,
+                  color: "var(--fv-navy)",
+                }}
+              >
+                <div
+                  style={{ display: "flex", alignItems: "baseline", gap: 8 }}
+                >
+                  <strong
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {q.body}
+                  </strong>
+                  {q.draft_n ? (
+                    <button
+                      type="button"
+                      className="fv-btn ghost sm"
+                      style={{ height: 24, padding: "0 8px", flex: "none" }}
+                      onClick={() => setAt(q.draft_n as number)}
+                      aria-pressed={at === q.draft_n}
+                      title={`Show draft ${q.draft_n}, which they were on when they asked`}
+                    >
+                      Draft {q.draft_n}
+                    </button>
+                  ) : (
+                    <span className="fv-sub" style={{ flex: "none" }}>
+                      Before the first draft
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    paddingLeft: 10,
+                    borderLeft: "2px solid var(--fv-neutral-200)",
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    color: a ? "var(--fv-navy)" : "var(--fv-muted)",
+                  }}
+                >
+                  {a ? a.body : "No answer came back."}
+                </div>
+                <div
+                  className="fv-sub"
+                  style={{ marginTop: 2, fontSize: "var(--fv-2xs)" }}
+                >
+                  {when(q.created_at)}
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       ) : null}
     </div>

@@ -21,6 +21,7 @@ import { pastDeadline } from "@/checkins/handIn";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isCompletionMet, isOpenToStudents } from "@/checkins/studentData";
 import { whatGoesWith } from "@/buckets/recordedUnder";
+import { isActive } from "@/buckets/active";
 import {
   HIDDEN_INSTANT,
   isCompletion,
@@ -1758,7 +1759,23 @@ export function ActivityDetail(props: {
           {/* On-platform work (0071): how each student got to their answer.
               A student's own answer only; the team half keeps the plain box. */}
           {!editing && workHistoryOn(activity.type, onTeamHalf, data.buckets) ? (
-            <WorkHistoryCard activityId={activity.id} roster={data.roster} />
+            <WorkHistoryCard
+              activityId={activity.id}
+              roster={data.roster}
+              // AI for students (0072): the tutor's switch for this assignment.
+              tutor={
+                isActive(data.buckets, "ai_for_students")
+                  ? {
+                      on: activity.student_ai !== false,
+                      canChange: data.can.author,
+                      onChange: async (next) => {
+                        await updateActivity(activity.id, { student_ai: next });
+                        await onChanged();
+                      },
+                    }
+                  : null
+              }
+            />
           ) : null}
         </div>
 

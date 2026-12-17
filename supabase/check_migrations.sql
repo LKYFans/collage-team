@@ -498,6 +498,21 @@ select '0071 on-platform work',
                      and t.tgrelid in (to_regclass('public.work_drafts'), to_regclass('public.work_notes'))) = 2
             then 'applied'
             else 'NOT APPLIED — run 0071_on_platform_work.sql' end
+union all
+select '0072 ai for students',
+       case when exists (select 1 from buckets where id = 'ai_for_students')
+             and to_regclass('public.student_ai_messages') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'activities'
+                            and column_name = 'student_ai')
+             and to_regprocedure('public.ask_student_ai(uuid, text)') is not null
+             and to_regprocedure('public.answer_student_ai(uuid, text)') is not null
+             and to_regprocedure('public.student_ai_summary(uuid)') is not null
+             and (select count(*) from pg_trigger t
+                   where t.tgname = 'trg_bucket_writes'
+                     and t.tgrelid = to_regclass('public.student_ai_messages')) = 1
+            then 'applied'
+            else 'NOT APPLIED — run 0072_ai_for_students.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

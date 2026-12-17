@@ -13,8 +13,10 @@
 // which is the "control that always fails" the faculty app avoids everywhere.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { TutorMessage } from "../studentAi";
 import type { AiAccess } from "./allowList";
 import type { Verified } from "./handle";
+import { TutorRefusal, type StudentAiDeps } from "./studentAiHandle";
 
 export function supabaseVerifier(url: string, anonKey: string) {
   return async (token: string, courseId: string): Promise<Verified> => {
@@ -123,5 +125,54 @@ export function supabaseActivityVerifier(url: string, anonKey: string) {
       return { ok: false, status: 403, error: "Only this course's instructor can write explanations." };
     }
     return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access, classOn };
+  };
+}
+
+/**
+ * A database refusal the student can read, by its Postgres code (0072 raises
+ * each with a sentence written for them). Anything else is the server's
+ * problem, not theirs, and is thrown as it is.
+ */
+export function tutorRefusal(error: { code?: string; message: string }): TutorRefusal | null {
+  const status =
+    error.code === "42501" ? 403 : error.code === "54000" ? 429 : error.code === "22004" || error.code === "22001" ? 400 : null;
+  return status ? new TutorRefusal(status, error.message) : null;
+}
+
+/**
+ * The student tutor's database, as the student: their sign-in checked, the
+ * admin page's site switch read, and the two 0072 functions called with
+ * their own token. No key here could write past them.
+ */
+export function supabaseStudentDb(url: string, anonKey: string): StudentAiDeps["connect"] {
+  return async (token) => {
+    const sb = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: auth, error: authError } = await sb.auth.getUser(token);
+    if (authError || !auth.user) {
+      return { ok: false, status: 401, error: "Your sign-in has expired. Reload the page and sign in again." };
+    }
+    const fail = (what: string, error: { code?: string; message: string }): never => {
+      throw tutorRefusal(error) ?? new Error(`${what} failed: ${error.message}`);
+    };
+    return {
+      ok: true,
+      db: {
+        userId: auth.user.id,
+        access: await aiAccess(sb),
+        ask: async (activityId, question) => {
+          const { data, error } = await sb.rpc("ask_student_ai", { aid: activityId, question });
+          if (error) fail("ask_student_ai", error);
+          return data;
+        },
+        answer: async (questionId, text) => {
+          const { data, error } = await sb.rpc("answer_student_ai", { qid: questionId, answer: text });
+          if (error) fail("answer_student_ai", error);
+          return data as TutorMessage;
+        },
+      },
+    };
   };
 }

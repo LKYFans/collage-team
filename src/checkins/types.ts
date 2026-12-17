@@ -241,6 +241,12 @@ export interface Activity {
   stage: number; // 0 setup,1 individual,2 discuss,3 resubmit,4 closed
   resubmit_mode: "team" | "individual" | "choice";
   source_text: string | null;
+  /**
+   * Whether students may ask the AI tutor on this assignment (0072), where the
+   * class has AI for students. On unless the instructor turns it off.
+   * Optional because a database before 0072 has no column.
+   */
+  student_ai?: boolean;
   files: FileRef[];
   opens_at: string | null;
   individual_due_at: string | null;

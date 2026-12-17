@@ -36,6 +36,7 @@ import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 import { studentScreenActive } from "@/buckets/active";
 import { workspaceOn } from "@/work/model";
+import { tutorOn } from "@/work/tutor";
 import { ClosedActivity } from "./ClosedActivity";
 
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
@@ -1355,6 +1356,8 @@ export function StudentApp({
           enrolment={enrolment}
           onBack={() => setScreen("detail")}
           onSubmit={onSubmit}
+          // AI for students (0072): the tutor, unless this assignment has it off.
+          tutor={tutorOn(enrolment.buckets, selected.activity.student_ai)}
         />,
       );
     }

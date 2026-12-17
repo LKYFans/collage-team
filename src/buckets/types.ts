@@ -13,7 +13,8 @@ export type BucketId =
   | "peer_eval"
   | "team_files"
   | "instructor_ai"
-  | "on_platform_work";
+  | "on_platform_work"
+  | "ai_for_students";
 
 /** Faculty screens that belong to one bucket. The rest are the basics. */
 export type BucketFacultyScreen = "projects" | "checkin";

@@ -8,7 +8,6 @@
 
 import {
   type FormEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -41,6 +40,7 @@ import {
 } from "@/work/types";
 import { useDraftSaver } from "@/work/useDraftSaver";
 import { MyWork } from "./MyWork";
+import { Tutor } from "./Tutor";
 
 const CSS = `
 .sv-ws { margin-top: 0; }
@@ -69,10 +69,10 @@ export function Workspace(props: {
   enrolment: Enrolment;
   onBack: () => void;
   onSubmit: (text: string, expectedUpdatedAt: string | null) => Promise<void>;
-  /** More beside the drafts and notes (the AI helper, when it's on). */
-  extra?: ReactNode;
+  /** Show the AI tutor (AI for students, 0072) beside the drafts and notes. */
+  tutor?: boolean;
 }) {
-  const { assignment, enrolment, onBack, onSubmit, extra } = props;
+  const { assignment, enrolment, onBack, onSubmit, tutor } = props;
   const aid = assignment.activity.id;
   const sid = enrolment.student.id;
   const graded = assignment.myResult?.status === "scored";
@@ -266,7 +266,6 @@ export function Workspace(props: {
           error={useError}
         />
       </div>
-      {extra}
     </div>
   );
 
@@ -277,7 +276,28 @@ export function Workspace(props: {
       mode="indiv"
       onBack={onBack}
       onSubmit={onSubmit}
-      workspace={{ onText, put, saved, panel }}
+      workspace={{
+        onText,
+        put,
+        saved,
+        panel: tutor ? (
+          <>
+            {panel}
+            <Tutor
+              activityId={aid}
+              studentId={sid}
+              flush={saver.flush}
+              closed={
+                graded
+                  ? "Graded · the tutor is closed for this assignment. Your conversation stays here."
+                  : null
+              }
+            />
+          </>
+        ) : (
+          panel
+        ),
+      }}
     />
   );
 }

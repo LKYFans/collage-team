@@ -41,6 +41,12 @@ export interface ModelCall {
    * answers questions in words as often as it drafts.
    */
   requireTool?: boolean;
+  /**
+   * The longest answer to allow, in tokens. Left out, the provider's file
+   * sets its own (room for the longest draft the assistant writes); the
+   * student tutor asks for far less, because its answers are short.
+   */
+  maxOutputTokens?: number;
 }
 
 export interface ModelResult {

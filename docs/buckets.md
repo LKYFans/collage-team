@@ -44,7 +44,7 @@ Every class has these, whatever buckets are on:
 | [Instructor AI helper](#instructor-ai-helper) | Built | No one; it exists already | – |
 | [Student progress](#student-progress) | Partly built | Kelly; Youngjin ("mainly AI use") | – |
 | [On-platform work](#on-platform-work) | Built | Mark (no AI), Youngjin (with AI) | Assignments |
-| [AI for students](#ai-for-students) | To build | Youngjin | On-platform work |
+| [AI for students](#ai-for-students) | Built | Youngjin | On-platform work |
 | [Formative checks](#formative-checks) | To define | Mark ("formative assessment") | – |
 
 ## Assignments
@@ -223,20 +223,27 @@ Drafts and notes are never changed or deleted, by anyone. Only the student adds 
 
 ## AI for students
 
-**For:** an AI helper students can use while working, with every use recorded.
+**For:** an AI tutor students use while working, with every use kept for their instructor to read.
 
-**Who uses it:** students use it; the instructor sees how it was used.
+**Who uses it:** students ask it; the instructor and TFs read how it was used.
 
-**Built:** nothing for students. (The AI that exists helps instructors only.)
+**Built (`0072`):**
+- a tutor beside the student's work (On-platform work): it asks questions back and points at what to look at, and doesn't write the answer for them. Each question goes with the assignment's brief and the student's latest draft, so the tutor talks about their work;
+- on for a class from the admin page; then on for every assignment of that class, and the instructor can turn it off for one on the activity page;
+- every question and every answer kept, tagged with the draft the student was on; on the activity page, "How students worked" shows each student's conversation beside their drafts;
+- the same site switch as the instructor's AI (admin page) turns it off for everyone.
 
-**To build:**
-- an AI panel inside On-platform work;
-- on or off per class, and per assignment;
-- every exchange recorded, summarised in Student progress.
+Questions and answers are never changed or deleted, by anyone. Only the student asks, only while the bucket is on, only on an assignment of their class that is open to them. A student can ask 100 questions an assignment in a day. Off for every class until a platform admin switches it on.
+
+**Known limit:** the answer is written with the student's own sign-in (the server holds no key that could write past them), so a student who calls the database directly could put an answer of their own making under one of their own questions, once. They can't change or remove anything kept, or reach anyone else's.
+
+**Not yet:** team work has no tutor; a summary of AI use across the class belongs to Student progress.
 
 **Needs:** On-platform work.
 
-**Its data:** new.
+**Its data:** `student_ai_messages`.
+
+**Code:** `src/student/Tutor.tsx`, `src/work/tutor.ts`, `src/assistant/server/studentTutor.ts`, `studentAiHandle.ts`, `app/api/student-ai/`.
 
 ## Formative checks
 

@@ -27,6 +27,15 @@ const work = vi.hoisted(() => ({
 }));
 vi.mock("@/work/data", () => work);
 
+const tutor = vi.hoisted(() => ({
+  askTutor: vi.fn(),
+  loadTutorMessages: vi.fn(async () => []),
+}));
+vi.mock("@/work/tutor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/work/tutor")>()),
+  ...tutor,
+}));
+
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,7 +89,7 @@ let host: HTMLDivElement;
 let root: Root;
 const submit = vi.fn(async () => undefined);
 
-async function show(a = assignment()) {
+async function show(a = assignment(), withTutor = false) {
   await act(async () => {
     root.render(
       <Workspace
@@ -88,6 +97,7 @@ async function show(a = assignment()) {
         enrolment={enrolment}
         onBack={() => undefined}
         onSubmit={submit}
+        tutor={withTutor}
       />,
     );
   });
@@ -327,5 +337,37 @@ describe("the work space", () => {
     await wait(IDLE_MS);
     expect(work.saveDraft).toHaveBeenCalledWith("a1", "Hello");
     expect(host.textContent).toContain("Saved · draft 1");
+  });
+
+  it("shows the tutor only where it's on, and closes it once graded", async () => {
+    await show();
+    expect(host.textContent).not.toContain("Ask the tutor");
+    expect(tutor.loadTutorMessages).not.toHaveBeenCalled();
+    await show(assignment(), true);
+    expect(host.textContent).toContain("Ask the tutor");
+    expect(tutor.loadTutorMessages).toHaveBeenCalledWith("a1", "s1");
+    await show(assignment({ status: "scored" }), true);
+    expect(host.textContent).toContain(
+      "Graded · the tutor is closed for this assignment.",
+    );
+    expect(host.querySelector("#sv-tutor-q")).toBeNull();
+  });
+
+  it("keeps what's in the box as a draft before the tutor is asked, so it sees it", async () => {
+    tutor.askTutor.mockResolvedValue({ ok: false, error: "x" });
+    await show(assignment(), true);
+    await typeInto(box(), "My newest thinking");
+    await typeInto(
+      host.querySelector<HTMLTextAreaElement>("#sv-tutor-q")!,
+      "Is this right?",
+    );
+    expect(work.saveDraft).not.toHaveBeenCalled();
+    await act(async () => button("Ask")!.click());
+    await wait(0);
+    expect(work.saveDraft).toHaveBeenCalledWith("a1", "My newest thinking");
+    expect(tutor.askTutor).toHaveBeenCalledWith("a1", "Is this right?");
+    expect(work.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      tutor.askTutor.mock.invocationCallOrder[0],
+    );
   });
 });

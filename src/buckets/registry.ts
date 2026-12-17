@@ -113,6 +113,17 @@ export const BUCKETS: readonly BucketDef[] = [
     studentScreens: [],
     tables: ["work_drafts", "work_notes"],
   },
+  {
+    id: "ai_for_students",
+    label: "AI for students",
+    blurb: "A tutor beside students' work that helps them think rather than answering for them; you can read every conversation.",
+    requires: ["on_platform_work"],
+    onForNewClasses: false,
+    activityTypes: [],
+    facultyScreens: [],
+    studentScreens: [],
+    tables: ["student_ai_messages"],
+  },
 ];
 
 /**

@@ -62,8 +62,8 @@ The full definitions, with what exists and what to build, are in [buckets.md](bu
 | Team files | Built | Teams |
 | Instructor AI helper | Built | – |
 | Student progress | Partly built | – |
-| On-platform work | To build | – |
-| AI for students | To build | On-platform work |
+| On-platform work | Built (0071) | Assignments |
+| AI for students | Built (0072) | On-platform work |
 | Formative checks | To define | – |
 
 **AI for students is its own bucket**, not a setting of On-platform work, because an admin should be able to see and flip it on its own: Mark's class has On-platform work without it, Youngjin's has both. Recording AI use is part of the AI bucket, and shows up in Student progress when both are on.
@@ -369,6 +369,16 @@ Phase 5 has started. On-platform work is built (`0071_on_platform_work.sql`, `sr
 - **Staff see how each student worked** on the assignment's page: a "How students worked" card lists every student with what they kept, and opens one student's drafts on a slider with their notes. Students are told their instructor and TFs can see them, and that they aren't graded.
 - **Off for every class until an admin switches it on**, and off with Assignments. With it off, students write in the plain box and nothing new is kept; what was kept stays readable. A class whose switches can't be read is treated as before the bucket existed (`DEFAULT_ACTIVE`).
 - **Not yet:** team answers keep the plain box (the team's row is shared), and PDF pages aren't part of the drafts.
+
+AI for students is built (`0072_ai_for_students.sql`, `/api/student-ai`):
+
+- **A tutor beside the work space.** It asks questions back, points at what to look at and checks reasoning; its instructions forbid writing the answer or the student's text, however the question is put. Each question goes with the assignment's brief and the student's latest draft (saved just before), so it talks about their work.
+- **Everything is kept, and students are told.** Every question and answer, tagged with the draft the student was on; never changed or deleted. The panel says plainly that their instructor can read the conversation and that it isn't graded.
+- **Staff read it beside the drafts.** "How students worked" counts each student's questions, and one student's page lists each question and answer with a button to the draft they were on.
+- **On or off per class and per assignment.** An admin switches the bucket on for a class (it needs On-platform work); then the instructor can turn the tutor off for one assignment on its page. The admin page's site switch for AI turns it off everywhere.
+- **Who pays:** only classes an admin switched on, 100 questions per student per assignment a day, and a brake on bursts. The site's email allow-list is for instructors and isn't asked here.
+- **Known limit:** the answer is written with the student's own sign-in (there is no server key that writes past them), so a student calling the database directly could put an answer of their own making under one of their own questions, once. They can't change anything kept.
+- **Not yet:** team work has no tutor; the tutor's live evaluation (`studentTutor.eval.test.ts`) needs a provider key to run.
 
 ## 10. Decisions needed
 

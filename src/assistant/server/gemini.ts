@@ -54,10 +54,15 @@ export function geminiRequest(call: ModelCall) {
   return {
     systemInstruction: { parts: [{ text: call.system }] },
     contents: call.turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: parts(t) })),
-    tools: [{ functionDeclarations: call.tools.map(declaration) }],
-    // "ANY" makes Gemini call one of the tools it was given.
-    toolConfig: { functionCallingConfig: { mode: call.requireTool ? "ANY" : "AUTO" } },
-    generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+    // Words only when there are no tools (the student tutor).
+    ...(call.tools.length
+      ? {
+          tools: [{ functionDeclarations: call.tools.map(declaration) }],
+          // "ANY" makes Gemini call one of the tools it was given.
+          toolConfig: { functionCallingConfig: { mode: call.requireTool ? "ANY" : "AUTO" } },
+        }
+      : {}),
+    generationConfig: { maxOutputTokens: call.maxOutputTokens ?? MAX_OUTPUT_TOKENS },
   };
 }
 
