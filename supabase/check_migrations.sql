@@ -473,6 +473,18 @@ select '0069 admin page',
                             and prosrc like '%pending_owner_email%')
             then 'applied'
             else 'NOT APPLIED — run 0069_admin_classes.sql' end
+union all
+select '0070 bucket enforcement',
+       case when to_regprocedure('public.bucket_writes_open(uuid, uuid, text)') is not null
+             and to_regprocedure('public.activity_bucket(uuid)') is not null
+             and exists (select 1 from buckets where id = 'live_questions' and 'live' = any (activity_types))
+             -- Every bucket table and check_in_results: 38 tables, once each.
+             and (select count(*) from pg_trigger where tgname = 'trg_bucket_writes') = 38
+             and (select count(*) from pg_policies
+                   where schemaname = 'storage' and tablename = 'objects'
+                     and permissive = 'RESTRICTIVE' and policyname like 'bucket off:%') = 2
+            then 'applied'
+            else 'NOT APPLIED — run 0070_bucket_enforcement.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

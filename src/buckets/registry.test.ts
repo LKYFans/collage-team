@@ -1,6 +1,6 @@
 // The bucket list is written three times: the registry (for the apps), the
-// buckets table that 0067 fills (for the database), and the "Its data" lines
-// of docs/buckets.md (for people). These keep them the same.
+// buckets table that 0067 fills and 0070 guards (for the database), and the
+// "Its data" lines of docs/buckets.md (for people). These keep them the same.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,30 @@ describe("the bucket registry", () => {
 
   it("has the basics' tables as docs/buckets.md does", () => {
     expect([...BASICS_TABLES].sort()).toEqual([...(doc.get("The basics (always on, not a bucket)") ?? [])].sort());
+  });
+
+  it("gives each bucket the kinds of activity the database gives it (0070)", () => {
+    const enforcement = read("../../supabase/migrations/0070_bucket_enforcement.sql");
+    const kinds = new Map<string, string[]>();
+    for (const m of enforcement.matchAll(/update buckets set activity_types = '\{([a-z_,]*)\}'\s+where id = '([a-z_]+)'/g)) {
+      kinds.set(m[2], m[1] ? m[1].split(",") : []);
+    }
+    for (const b of BUCKETS) {
+      expect([b.id, [...(kinds.get(b.id) ?? [])].sort()]).toEqual([b.id, [...b.activityTypes].sort()]);
+    }
+  });
+
+  it("guards every table of every bucket in the database, with its own bucket (0070)", () => {
+    const enforcement = read("../../supabase/migrations/0070_bucket_enforcement.sql");
+    const start = enforcement.indexOf("select * from (values");
+    const end = enforcement.indexOf(") v(tbl, bucket)", start);
+    const guarded = [...enforcement.slice(start, end).matchAll(/\('([a-z_]+)', '([a-z_]*)'\)/g)]
+      .map((m) => `${m[1]}:${m[2]}`).sort();
+    // activity_rosters follows the activity's bucket ('') because handing in
+    // team work writes it; check_in_results is the basics' one guarded table.
+    const want = BUCKETS.flatMap((b) => b.tables.map((t) => `${t}:${t === "activity_rosters" ? "" : b.id}`))
+      .concat("check_in_results:").sort();
+    expect(guarded).toEqual(want);
   });
 
   it("puts every kind of activity in exactly one bucket", () => {

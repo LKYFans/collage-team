@@ -32,9 +32,10 @@ export function supabaseVerifier(url: string, anonKey: string) {
       };
     }
 
-    const [{ data: course, error }, access] = await Promise.all([
+    const [{ data: course, error }, access, classOn] = await Promise.all([
       sb.from("courses").select("id, owner_id").eq("id", courseId).maybeSingle(),
       aiAccess(sb),
+      aiBucketOn(sb, courseId),
     ]);
     if (error) throw new Error(`reading the course failed: ${error.message}`);
     if (!course || course.owner_id !== auth.user.id) {
@@ -46,8 +47,37 @@ export function supabaseVerifier(url: string, anonKey: string) {
           "and teams are the instructor's to change.",
       };
     }
-    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access };
+    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access, classOn };
   };
+}
+
+/**
+ * Whether the class has the Instructor AI helper bucket on (0067), asked with
+ * the instructor's own sign-in. Null when it can't say — a database without
+ * 0067, or the call failing — and the other checks decide alone.
+ */
+export async function aiBucketOn(sb: Pick<SupabaseClient, "rpc">, courseId: string): Promise<boolean | null> {
+  try {
+    const { data, error } = await sb.rpc("bucket_on", { cid: courseId, bid: "instructor_ai" });
+    if (error) return null;
+    return typeof data === "boolean" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The same, for the class an activity is in. */
+export async function activityAiBucketOn(
+  sb: Pick<SupabaseClient, "rpc" | "from">,
+  activityId: string,
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await sb.from("activities").select("course_id").eq("id", activityId).maybeSingle();
+    if (error || !data) return null;
+    return aiBucketOn(sb, (data as { course_id: string }).course_id);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -83,14 +113,15 @@ export function supabaseActivityVerifier(url: string, anonKey: string) {
       return { ok: false, status: 401, error: "Your sign-in has expired. Reload the page and sign in again." };
     }
 
-    const [{ data: owns, error }, access] = await Promise.all([
+    const [{ data: owns, error }, access, classOn] = await Promise.all([
       sb.rpc("owns_activity", { aid: activityId }),
       aiAccess(sb),
+      activityAiBucketOn(sb, activityId),
     ]);
     if (error) throw new Error(`checking the activity failed: ${error.message}`);
     if (owns !== true) {
       return { ok: false, status: 403, error: "Only this course's instructor can write explanations." };
     }
-    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access };
+    return { ok: true, userId: auth.user.id, email: auth.user.email ?? null, access, classOn };
   };
 }

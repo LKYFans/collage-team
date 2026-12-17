@@ -158,6 +158,23 @@ describe("handleAssistant", () => {
     expect(listed.limiter.take).toHaveBeenCalled();
   });
 
+  // The class's Instructor AI helper bucket (0067), enforced here (0070's phase).
+  it("refuses a class without the AI helper bucket, whoever is listed", async () => {
+    const off = deps({
+      verify: vi.fn(async () => ({ ok: true as const, userId: "u1", email: "kelly@x.edu", access: "listed" as const, classOn: false })),
+    });
+    const refused = await call(off);
+    expect(refused.status).toBe(403);
+    expect(!refused.body.ok && refused.body.error).toMatch(/switched off for this class/);
+    expect(off.limiter.take).not.toHaveBeenCalled();
+
+    const on = deps({
+      verify: vi.fn(async () => ({ ok: true as const, userId: "u1", email: "kelly@x.edu", classOn: true })),
+    });
+    await call(on);
+    expect(on.limiter.take).toHaveBeenCalled();
+  });
+
   it("refuses past the rate limit, after the sign-in check", async () => {
     const d = deps({ limiter: { take: vi.fn(() => ({ ok: false as const, retryAfterSec: 90 })) } });
     const out = await call(d);

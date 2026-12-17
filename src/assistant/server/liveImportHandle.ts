@@ -16,7 +16,7 @@ import {
   type LiveImportResponse,
 } from "../liveDraft";
 import { bearer, wait, type Verified } from "./handle";
-import { AI_OFF, aiVerdict } from "./allowList";
+import { AI_CLASS_OFF, AI_OFF, aiVerdict } from "./allowList";
 import { DRAFT_QUESTIONS, LIVE_IMPORT_PROMPT, parseDraftQuestions } from "./liveImport";
 import { ModelError, type Model, type ModelResult } from "./model";
 import type { RateLimiter } from "./rateLimit";
@@ -135,6 +135,7 @@ export async function handleLiveImport(
   }
   const verdict = aiVerdict(deps.allowed, who);
   if (verdict === "off") return refuse(403, AI_OFF);
+  if (verdict === "class_off") return refuse(403, AI_CLASS_OFF);
   if (verdict !== "yes") {
     return refuse(403, "PDF import is not switched on for your account. Ask whoever runs this site to add you.");
   }

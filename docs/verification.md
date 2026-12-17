@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,610 Vitest cases** in 135 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,620 Vitest cases** in 136 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **19 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules and 0069's admin page. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **20 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules, 0069's admin page and 0070's bucket enforcement. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -64,7 +64,16 @@ With a bucket off:
 
 Layers: SQL (per bucket, as student, TF and owner) and unit (sidebars and screens are built from the bucket state).
 
-**Phase 1 (sidebars and screens):** `src/faculty/bucketSwitches.test.tsx` (the faculty sidebar, a pasted link, an off activity opened read-only, the AI helper), `src/student/studentBuckets.test.tsx` (the student sidebar, a link, graded work kept read-only), `src/faculty/live/AddActivityMenu.test.tsx`, the Teams screen as "Students", and `src/buckets/registry.test.ts` (the registry, the `buckets` table and docs/buckets.md agree; Teams off takes what needs it). The database part is phase 4.
+**Phase 1 (sidebars and screens):** `src/faculty/bucketSwitches.test.tsx` (the faculty sidebar, a pasted link, an off activity opened read-only, the AI helper), `src/student/studentBuckets.test.tsx` (the student sidebar, a link, graded work kept read-only), `src/faculty/live/AddActivityMenu.test.tsx`, the Teams screen as "Students", and `src/buckets/registry.test.ts` (the registry, the `buckets` table and docs/buckets.md agree; Teams off takes what needs it). The database part is phase 4, below.
+
+**Phase 4 (database):** `supabase/tests/0070_bucket_enforcement.sql`:
+
+- **From the schema:** every table belongs to the basics or a bucket; every bucket table has the guard, keyed on its own bucket, and a never-empty column that leads to its class; no table of the basics has it except `check_in_results`; every kind of activity is in exactly one bucket. A new table without the guard fails.
+- **Real student actions, bucket off then on:** handing in and adding a PDF or recording (Assignments), a hand-in to a live activity, answering, voting, locking and voting for a leader (Live questions), saving a peer evaluation (Peer evaluation, and Teams off), adding, renaming and deleting team files (Team files), and uploading or deleting the stored files. Each is refused while off and goes through once on. The student still reads what is there; the instructor and a TF still write.
+- **Teams off** lets a team hand in an assignment and records its roster.
+- **Every guarded table, one by one** (generated from the triggers): with only its bucket off, a student's update and delete past row-level security (as a function would write) are refused, the instructor's isn't, and once back on the student's isn't either. A guarded table with no row to try fails.
+
+`src/buckets/registry.test.ts` checks the migration's table list and activity kinds against the registry, and `src/assistant/server/` tests the AI routes refusing a class without the Instructor AI helper. Breaking any part of the guard on purpose fails a test (each was tried: 24 in the migration, 10 in the server and the registry).
 
 ### P4. One class can't see another
 
@@ -164,5 +173,5 @@ Layer: browser.
 | 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. Status: done (0067). |
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. Status: done (0068). Each rule is tested on and off where it plugs in (P7, Phase 2); the older tests run with the rules on. "No AP 50 courses for a new instructor" is phase 3. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. Status: built (0069). P5 (admins) passes in SQL; P6 is covered piece by piece (Phase 3 under P6), not yet by the one three-class account; no new instructor gets AP 50 courses. P4 isn't generated from the table list yet, and P9 needs the browser. |
-| 4. Database enforcement | P3 (database part) passes for every bucket. |
+| 4. Database enforcement | P3 (database part) passes for every bucket. Status: done (0070). Every bucket table is guarded and tested one by one; the AI routes follow the Instructor AI helper bucket. |
 | 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. |

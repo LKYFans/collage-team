@@ -79,7 +79,7 @@ A bucket is **active** when it is on and everything it needs is active. Switchin
 | "Add activity" offers its types | Yes | No |
 | Its existing activities | Normal | Staff see them greyed, marked "bucket off", read-only. Students don't see them. |
 | Grades already earned | Count | **Decision 1.** Recommended: keep them in the gradebook, the export and the student's grade list, read-only. |
-| Student writes in the database | Allowed | Refused (from phase 4) |
+| Student writes in the database | Allowed | Refused (since phase 4, `0070`) |
 | Staff reads in the database | Allowed | Allowed, so exports and the read-only view work |
 | Rows, files, settings | Kept | Kept, untouched |
 | Live updates | Subscribed | Not subscribed |
@@ -350,6 +350,16 @@ Phase 3 is done (`0069_admin_classes.sql`, `app/admin/`, `src/admin/`):
 - **An account that teaches and is a student** gets a link from each app to the other. A student account that owns a class and is on nobody's roster opens the instructor app.
 - **The AI allow-list is in the database** (`ai_allowed`), with a switch for the whole platform (`platform_settings`). The server asks `my_ai_access()` with the person's own sign-in. Either list lets someone in; the switch, off, keeps everyone out. `ASSISTANT_ALLOWED_EMAILS` still works beside it.
 - **Admins add and remove admins** on the Platform screen, by the email someone has signed in with. The last admin can't be removed. The first admin is still added by hand in SQL.
+
+Phase 4 is done (`0070_bucket_enforcement.sql`):
+
+- **The database refuses students' writes to a bucket that is off.** Every table of every bucket has one trigger (`trg_bucket_writes`). A write by someone signed in who isn't the class's instructor or a TF is refused when the table's bucket isn't active, or when the activity the row belongs to is in a bucket that isn't active. Being a trigger, it also covers the functions that write for students (a live vote, a team's lock, a leader vote, a peer evaluation), and any written later.
+- **Hand-ins follow their activity.** `check_in_results` is in the basics, so it is guarded by the activity's bucket alone: no hand-in to a live activity with Live questions off.
+- **Teams off doesn't stop team hand-ins.** A team assignment is in Assignments. Handing it in records the team as it stood (`activity_rosters`), so that table follows the activity's bucket rather than Teams.
+- **Files too.** Students can't upload or delete a hand-in PDF, a recording or a team file while its bucket is off (restrictive storage policies).
+- **Staff and the server are never refused.** The instructor and TFs still write (the apps show them an off bucket read-only), and so does anything with nobody signed in. Reads are untouched, so graded work stays visible (Decision 1).
+- **The AI routes ask too.** `/api/assistant`, `/api/live-import` and `/api/live-explain` refuse a class without the Instructor AI helper bucket, asking `bucket_on` with the instructor's own sign-in.
+- **Activity kinds by bucket** are in the database (`buckets.activity_types`), as in the registry.
 
 ## 10. Decisions needed
 

@@ -11,7 +11,7 @@ Status:
 
 ## Rules every bucket follows
 
-1. **Off hides, never deletes.** Switching a bucket off hides its screens and stops new work in it. Its activities, grades, files and settings stay where they are. Switching it back on shows everything as it was. Platform admins switch buckets (`set_course_bucket`, `0067`); each change is logged.
+1. **Off hides, never deletes.** Switching a bucket off hides its screens and stops new work in it; the database refuses students' writes to it (`0070`). Its activities, grades, files and settings stay where they are. Switching it back on shows everything as it was. Platform admins switch buckets (`set_course_bucket`, `0067`); each change is logged.
 2. **A bucket deletes only its own data.** Nothing done in one bucket may delete another bucket's data. (Today re-forming teams deletes other buckets' data. That gets fixed before any switch exists.)
 3. **A bucket shows only when everything it needs is on.** If Teams is off, Project grading is hidden too, and comes back when Teams does.
 4. **Class rules change how a bucket works for one class.** A bucket works the standard way in every class. A class rule (for example, AP 50's "a week is worth 30") is written once and switched on only for the classes that want it. See [AP 50 rules](ap50-rules.md).
