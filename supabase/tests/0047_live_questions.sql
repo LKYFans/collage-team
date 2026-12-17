@@ -405,7 +405,10 @@ begin
   perform pg_temp.refused(O, 'select refreeze_activity_roster(' || L || ', ''30000000-0000-4000-8000-000000000001'')',
     'teams cannot be re-frozen once team mode has started', 'teams can''t change');
   perform pg_temp.ok(O, 'delete from students where id = ''10000000-0000-4000-8000-000000000031''', 'a student can still be removed from the course');
-  perform pg_temp.ok(O, 'delete from teams where id = ''40000000-0000-4000-8000-00000000000b''', 'a team can still be deleted');
+  -- Since 0064 a team that played can't be deleted: its answers and score
+  -- would go with it. It's archived instead (see 0064's test).
+  perform pg_temp.refused(O, 'delete from teams where id = ''40000000-0000-4000-8000-00000000000b''',
+    'a team that played can''t be deleted (0064)', 'foreign key');
   perform pg_temp.ok(O, 'delete from activities where id = ' || L, 'and the activity itself');
 end $$;
 

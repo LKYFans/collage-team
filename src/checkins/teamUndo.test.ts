@@ -9,8 +9,7 @@ import { ada, alan, grace, kj, roster, team, team1, team2 } from "@/faculty/assi
 const moveStudents = vi.fn(async () => undefined);
 const renameTeam = vi.fn(async () => undefined);
 const deleteTeam = vi.fn(async () => undefined);
-const countOneTeamResults = vi.fn(async () => 0);
-const countOneTeamMarks = vi.fn(async (_teamId: string) => 0);
+const teamRecordedWork = vi.fn(async (_teamIds: string[]) => [] as { source: string; n: number }[]);
 const deleteTeamSet = vi.fn(async () => undefined);
 const setCurrentTeamSet = vi.fn(async () => undefined);
 vi.mock("./data", () => ({
@@ -19,11 +18,8 @@ vi.mock("./data", () => ({
   deleteTeam,
   deleteTeamSet,
   setCurrentTeamSet,
-  countOneTeamResults,
-  countOneTeamMarks,
+  teamRecordedWork,
 }));
-const countResourcesForTeams = vi.fn(async () => 0);
-vi.mock("./resources", () => ({ countResourcesForTeams }));
 
 const {
   applyTeamUndo: applyUndo,
@@ -99,10 +95,13 @@ describe("applyUndo", () => {
     expect(undoText(out)).toBe("Undone — moved 2 students back, renamed 1 team back, removed 1 team it made.");
   });
 
-  it("keeps a new team that has a score, a mark or a photo on it now", async () => {
-    for (const counter of [countOneTeamResults, countOneTeamMarks, countResourcesForTeams]) {
+  // The database counts every table that points at teams (0064's
+  // team_recorded_work, checked in supabase/tests/0064_team_data_safety.sql),
+  // so here any table at all must keep the team.
+  it("keeps a new team that has anything recorded on it now, in any table", async () => {
+    for (const source of ["check_in_results", "tutorial_marks", "team_resources", "live_votes", "a_table_added_later"]) {
       vi.clearAllMocks();
-      counter.mockResolvedValueOnce(1);
+      teamRecordedWork.mockResolvedValueOnce([{ source, n: 1 }]);
       const out = await applyUndo(planUndo(record, roster, teamsAfter));
       expect(deleteTeam).not.toHaveBeenCalled();
       expect(out.removed).toBe(0);
@@ -111,7 +110,7 @@ describe("applyUndo", () => {
   });
 
   it("keeps the team when its work cannot be counted, rather than guessing there is none", async () => {
-    countOneTeamMarks.mockRejectedValueOnce(new Error("offline"));
+    teamRecordedWork.mockRejectedValueOnce(new Error("offline"));
     const out = await applyUndo(planUndo(record, roster, teamsAfter));
     expect(deleteTeam).not.toHaveBeenCalled();
     expect(out.notes.join(" ")).toMatch(/Helix/);
@@ -151,7 +150,9 @@ describe("undoNewSet", () => {
   });
 
   it("keeps the new set, out of use, once anything has been recorded on it", async () => {
-    countOneTeamMarks.mockImplementation(async (id: string) => (id === "n2" ? 1 : 0));
+    teamRecordedWork.mockImplementation(async (ids: string[]) =>
+      ids.includes("n2") ? [{ source: "tutorial_marks", n: 1 }] : [],
+    );
     const out = await undoNewSet(madeSet);
     expect(setCurrentTeamSet).toHaveBeenCalledWith("c1", "set-old");
     expect(deleteTeamSet).not.toHaveBeenCalled();

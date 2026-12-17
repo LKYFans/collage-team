@@ -103,9 +103,9 @@ The warning before re-forming counts only gradebook rows, project grades and che
 
 ### The fix
 
-1. **Re-forming makes a new team set instead of deleting teams.** `team_sets` and `courses.current_team_set_id` already exist. "Form new teams" creates a set, fills it and makes it current. The old teams stay, so everything that points at them stays. `activity_rosters` already records who was on which team for past activities. A set with nothing attached can still be deleted.
-2. **The database refuses cross-bucket deletes.** Every foreign key from another bucket's table (or the gradebook) to `teams` changes from `ON DELETE CASCADE` to `ON DELETE RESTRICT`. `team_members` keeps its cascade: membership belongs to Teams. Deleting a single team that has data becomes "archive team" (`teams.archived_at`).
-3. **A test enforces the rule.** A bucket may cascade-delete only its own tables. An SQL test lists foreign keys between tables of different buckets and fails on any `CASCADE`. The table-to-bucket map is the "Its data" lines in [buckets.md](buckets.md).
+1. **Re-forming makes a new team set instead of deleting teams.** *Built (phase 0).* `team_sets` and `courses.current_team_set_id` already exist. When anything is recorded against the set's teams, re-forming creates a new set, fills it and makes it current if the old one was. The old teams stay, so everything that points at them stays. `activity_rosters` already records who was on which team for past activities. A set with nothing recorded is still re-formed in place, and can still be deleted.
+2. **The database refuses cross-bucket deletes.** *Built (`0064`).* Every foreign key to `teams` except `team_members` changes from `ON DELETE CASCADE` to `ON DELETE NO ACTION`: the delete is refused while anything points at the team. (NO ACTION rather than RESTRICT because it is checked after the whole statement, so deleting a class, which removes both sides, still works. Team files hang off teams alone, so a trigger clears the class's team work first.) Deleting a team that has data becomes "archive team" (`teams.archived_at`). `team_recorded_work(team_ids)` says what is recorded, read from the schema, for the warnings.
+3. **A test enforces the rule.** *Built (`supabase/tests/0064_team_data_safety.sql`).* A cascade is allowed within one bucket, or from the basics into a bucket (deleting a class, a student or an activity). The test fails on any other `CASCADE`, and on a table with no bucket. The table-to-bucket map is the "Its data" lines in [buckets.md](buckets.md); a unit test keeps the two lists the same.
 4. **Live questions stops borrowing from Live discussion grading.** It uses that bucket's absence table for roll call (`0051`) and its permission (`can_run_checkins_course`). Absences become part of the basics ("attendance"), and Live questions gets its own TF permission.
 5. **The one rule tied to a person goes.** `can_write_rubric` grants rubric edits to one TF by a hard-coded email (`0036`, `0037`). It becomes a per-class TF permission, next to the existing `tf_can_*` switches.
 
@@ -306,7 +306,7 @@ Each phase ships on its own and leaves AP 50 working. [verification.md](verifica
 
 | Phase | What | Visible change |
 |---|---|---|
-| 0. Data safety | Re-forming makes a new team set; cross-bucket `RESTRICT`; the cascade test; attendance in the basics; Live questions' own permission; the rubric email rule replaced | None, except that re-forming keeps old teams |
+| 0. Data safety | Re-forming makes a new team set; cross-bucket deletes refused; the cascade test; attendance in the basics; Live questions' own permission; the rubric email rule replaced | None, except that re-forming keeps old teams |
 | 1. Bucket switches | `buckets`, `course_buckets`, `class_changes`, backfill; the bucket registry; every switch point in section 7 | None for AP 50 |
 | 2. Class rules | `course_rules`, backfill; `src/classRules/ap50/`; each AP 50 rule moved out of general code, with the standard behaviour beside it | None for AP 50; other classes get standard behaviour |
 | 3. Admin and many classes | `platform_admins`, `/admin`, create class, pending-owner claim; stop creating AP 50 courses for new instructors; student class switcher; per-class app choice | The admin page; new instructors get no AP 50 courses |

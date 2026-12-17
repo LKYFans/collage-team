@@ -6,16 +6,16 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,400 Vitest cases** in 116 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,450 Vitest cases** in 118 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **13 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects).
+- **14 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
 
 **What's missing:**
 
-- **Nothing runs by itself.** There's no CI, no command that runs the SQL tests, no lint, and no end-to-end tests (`test:e2e` exists but has no tests).
-- **Nothing checks that one feature can't destroy another's data.** Some SQL tests assert the opposite: `supabase/tests/0059_projects.sql:329-335` checks that a team's project grades "went with it" when the team is deleted.
+- **No lint, and no end-to-end tests** (`test:e2e` exists but has no tests).
 - **No permission tests for the core tables.** 128 of the 172 row-level security policies are in migrations before 0047 and have no test. That covers courses, students, results, submissions, recordings, team files and the check-in sheet.
 - **No test of isolation between courses** outside projects and peer evaluation.
 - **Nothing tests a person who is in more than one class.**
@@ -41,12 +41,15 @@ Layers: SQL (counts across `information_schema.tables` before and after) and uni
 
 ### P2. No bucket can delete another bucket's data
 
-- No foreign key from one bucket's table to another bucket's table, or to a table in the basics (`teams`, `activities`, `students`), is `ON DELETE CASCADE`. Checked by reading the schema; the table-to-bucket map is the "Its data" lines in [buckets.md](buckets.md).
-- Re-forming teams leaves every row in the 13 tables that hang off teams unchanged (marks, absences, graders, team files and folders, team history, live votes, locks, attempts, leader votes, team setup, project grades, team results).
-- Deleting a team that has any recorded work is refused, and the team is archived instead.
-- The warning before deleting or re-forming counts every table the schema says depends on teams, read from the schema rather than a hand-kept list.
+- Every table belongs to the basics or to one bucket (the "Its data" lines in [buckets.md](buckets.md)). A foreign key may cascade a delete only within one bucket, or from the basics into a bucket: deleting a class, a student or an activity takes what hangs off it. Nothing cascades from a bucket into another bucket or into the basics. Checked by reading the schema; a table with no bucket fails the check.
+- Re-forming teams leaves every row in the 13 tables that point at teams unchanged (marks, absences, graders, team files and folders, team history, live votes, locks, attempts, leader votes, team setup, project grades, team results).
+- Deleting a team, or a team set, that has any recorded work is refused, and the team is archived instead.
+- The warning before deleting or re-forming counts every table the schema says points at teams, read from the schema rather than a hand-kept list.
+- Deleting a whole class still deletes everything in it.
 
-Layers: SQL (schema check and behaviour) and unit (warning counts).
+Layers: SQL (schema check and behaviour, `supabase/tests/0064_team_data_safety.sql`), unit (the Teams screen's re-form, archive and delete choices; the table-to-bucket list matches buckets.md).
+
+**Not covered yet:** deletes of a student or an activity still cascade into every bucket, as the rule above allows. With buckets that can be off (phase 1) that can remove a hidden bucket's data, so phase 1 adds a warning that counts every table pointing at the student or activity, read from the schema like the teams one.
 
 ### P3. "Off" is enforced, not only hidden
 
@@ -122,35 +125,32 @@ Layer: browser.
 
 ## Tests that must change
 
-- **SQL tests that assert data is destroyed** become tests that the delete is refused:
-  - `supabase/tests/0059_projects.sql:301-335`;
-  - `0047_live_questions.sql:407-409`;
-  - activity deletes in 0049 and 0058.
+- **SQL tests that assert data is destroyed: done in phase 0.** `0059_projects.sql` and `0047_live_questions.sql` now check that deleting a team with work is refused. The activity deletes in 0049 and 0058 still cascade, as P2 allows (activities are in the basics).
 - **AP 50 tests become class-rule tests**, run with the rule on and off:
   - the "Total (30)" case in `canvasCsv` (the per-activity columns stay a standard test, since that export stays standard);
   - `comboTotal`;
   - `checkInCsv`;
   - the AP 50 course setup (`ensureSessions`), which has no test today.
-- **Tests that can't fail** get real data paths. In `src/checkins/teamUndo.test.ts`, "keeps a new team that has a score, a mark or a photo" uses the same three counters as the code, so it can't notice a table nobody counts. P2's schema-driven check replaces it.
+- **Tests that can't fail: done in phase 0.** Team undo now asks the database what is recorded (`team_recorded_work`, read from the schema), and `0064_team_data_safety.sql` checks that it counts every table.
 
 ## What to build to run all this
 
-1. **`npm run test:sql`:** reset the local database (`scripts/local-db.sh reset`) and run every file in `supabase/tests/` in order, failing on the first `FAIL`. Today each file is run by hand, and some may have drifted from the current schema.
-2. **CI** (GitHub Actions) on every pull request: typecheck, `npm test`, `npm run test:sql`, and later the browser tests. It needs Docker for the local Supabase.
+1. **`npm run test:sql`: done.** `scripts/test-sql.sh` starts a throwaway Postgres, applies `supabase/tests/support/supabase-shim.sql` (the parts of Supabase the migrations use: auth, storage, the API roles), every migration, then every test file, failing on the first `FAIL`. One test (0049) had drifted: it expected a typed answer to stop at three tries, which 0050 changed on purpose.
+2. **CI: done.** `.github/workflows/ci.yml` runs typecheck, `npm test` and `npm run test:sql` on every pull request; later the browser tests.
 3. **A verification skill** (`.claude/skills/verify-collage-team/`). A step-by-step guide an agent follows to start the app against a local database, sign in as each role, drive the real screens and capture screenshots as proof, plus a feature map listing each bucket's user journeys. Generated with `/pstack:create-verification-skill` once the app can start in a session (see below).
 4. **Shared fixtures for SQL tests:**
    - two classes;
    - an owner, two TFs with different switches, students on and off teams, and an outsider;
    - one account that owns A, is a TF on B and a student on C.
 
-**Not possible in this cloud session yet:** the local database needs Docker, and Docker isn't running here. Building and proving the verification skill needs a session where `scripts/local-db.sh` starts, either on a computer with Docker or in a cloud environment whose setup starts Docker.
+**Still not possible in a cloud session:** running the app itself. The SQL tests need only Postgres, but the app needs a local Supabase (sign-in and the API), and the cloud session couldn't download its Docker images (the registries refused with rate limits). Building and proving the verification skill needs a session where `scripts/local-db.sh` starts, on a computer with Docker or in a cloud environment that can pull the images.
 
 ## Done when, per phase
 
 | Phase | Done when |
 |---|---|
-| Before any change | `npm run test:sql` and CI exist and are green on `main` as it is. |
-| 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. AP 50's exports are unchanged (P7, last part). |
+| Before any change | Done: `npm run test:sql` and CI exist, and were green on the code as it was. |
+| 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. AP 50's exports are unchanged (P7, last part). Status: P2 passes and the SQL tests are changed; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
 | 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. |
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |

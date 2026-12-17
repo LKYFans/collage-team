@@ -23,13 +23,10 @@ vi.mock("@/checkins/data", () => ({
   deleteTeam: vi.fn(),
   createTeamSet: vi.fn(),
   listTeamSets: vi.fn(),
-  countOneTeamResults: vi.fn(async () => 0),
-  countOneTeamMarks: vi.fn(async () => 0),
 }));
 const saveTeamEvalShape = vi.fn(async () => undefined);
 const setTeamEvalSettings = vi.fn(async () => undefined);
 vi.mock("@/teameval/data", () => ({ saveTeamEvalShape, setTeamEvalSettings }));
-vi.mock("@/checkins/resources", () => ({ countResourcesForTeams: vi.fn(async () => 0) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

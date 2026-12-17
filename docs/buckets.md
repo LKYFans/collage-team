@@ -25,7 +25,10 @@ Every class has these, whatever buckets are on:
 - TFs and what each is allowed to do;
 - weeks (the class's schedule);
 - the activity list, which every bucket that adds activities shares;
-- the gradebook and the grade export.
+- the gradebook and the grade export;
+- attendance (who was absent from an activity), which Live discussion grading and Live questions both use.
+
+**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance).
 
 ## Summary
 
@@ -60,7 +63,7 @@ Every class has these, whatever buckets are on:
 **To build:**
 - a standard "Assignment" kind where the instructor chooses individual, team or both. Today the only kinds are AP 50's (Challenge, Combo, Skills, Amplify), which become a class rule.
 
-**Its data:** `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook, shared with other buckets), `activity_questions`, `rubric_items`, `submission_marks`, `submission_files`, `submission_pages`, `hand_in_reopens`, `feedback_images`, `recordings`.
+**Its data:** `activity_questions`, `rubric_items`, `submission_marks`, `submission_files`, `submission_pages`, `hand_in_reopens`, `feedback_images`, `recordings`.
 
 **Code:** `src/faculty/ActivitiesScreen.tsx`, `ActivityDetail.tsx`, `RubricBuilder.tsx`, `GradingScreen.tsx`, `ReviewScreen.tsx`; `src/student/Assignments.tsx`, `MyWork.tsx`, `PdfSubmit.tsx`; `src/checkins/data.ts`, `studentData.ts`, `submissions.ts`.
 
@@ -99,7 +102,7 @@ Every class has these, whatever buckets are on:
 - a separate TF permission from Live questions (they share one today);
 - instructors play back team recordings (no screen does today).
 
-**Its data:** `tutorial_marks`, `tutorial_absences` (also used by Live questions; becomes part of the basics as attendance), `tutorial_graders`.
+**Its data:** `tutorial_marks`, `tutorial_graders`. (Absences are attendance, in the basics, because Live questions uses them too.)
 
 **Code:** `src/faculty/CheckInScreen.tsx`, `CheckInPicker.tsx`, `ActivityTeamPanel.tsx`; `src/checkins/tutorial.ts`.
 

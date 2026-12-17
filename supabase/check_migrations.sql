@@ -385,6 +385,21 @@ select '0063 project results released to students',
                             and qual ilike '%released_at%')
             then 'applied'
             else 'NOT APPLIED — run 0063_project_release.sql' end
+union all
+select '0064 team data safety',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'teams'
+                            and column_name = 'archived_at')
+             and to_regprocedure('public.team_recorded_work(uuid[])') is not null
+             and exists (select 1 from pg_trigger
+                          where tgrelid = 'public.courses'::regclass
+                            and tgname = 'courses_clear_team_work')
+             -- Nothing but membership still goes with a team.
+             and not exists (select 1 from pg_constraint
+                              where contype = 'f' and confrelid = 'public.teams'::regclass
+                                and confdeltype = 'c' and conrelid <> 'public.team_members'::regclass)
+            then 'applied'
+            else 'NOT APPLIED — run 0064_team_data_safety.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

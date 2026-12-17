@@ -223,6 +223,8 @@ export interface Team {
   name: string;
   position: number;
   created_at: string;
+  /** Set when the team was taken out of use with work recorded on it (0064). */
+  archived_at?: string | null;
 }
 
 /** A team with its resolved member students (composed client-side). */
