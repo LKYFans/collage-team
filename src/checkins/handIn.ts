@@ -7,6 +7,10 @@
 // that always fails. Keep the two in step: a screen that thinks a hand-in is
 // open when the database does not is a student pressing Submit at 9:01 and
 // being told they have no permission.
+//
+// A class can switch that rule off (common.handins_close, 0068): then nothing
+// closes and late work is marked Late. These functions are the rule itself;
+// src/classRules/common/handinsClose.ts asks whether a class has it.
 
 import type { Activity } from "./types";
 

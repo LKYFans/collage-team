@@ -19,7 +19,7 @@ import {
   type TFInvitation,
 } from "@/checkins/invites";
 import { initials, tintFor } from "@/checkins/data";
-import { SCOPE_OF, type Student } from "@/checkins/types";
+import { type Student, scopeOf } from "@/checkins/types";
 import { SIcon } from "./icons";
 import { Assignments } from "./Assignments";
 import { MyWork } from "./MyWork";
@@ -920,7 +920,7 @@ export function StudentApp({
   const openAssignment = (id: string) => {
     const a = assignments.find((x) => x.activity.id === id);
     setSelId(id);
-    setTab(a && SCOPE_OF[a.activity.type] === "team" ? "team" : "indiv");
+    setTab(a && scopeOf(a.activity) === "team" ? "team" : "indiv");
     setScreen("detail");
   };
 

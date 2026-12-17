@@ -20,6 +20,8 @@
 // award is read against — the same "+1" is a deduction of 2 on a 3-point
 // question and of 1 on a 2-point one. All of that conversion is in model.ts.
 
+import { ruleOn, type ClassRules } from "@/classRules/active";
+import { oneCombinedPdf } from "@/classRules/ap50/comboOnePdf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Activity, ActivityQuestion, FileRef, RubricItem } from "@/checkins/types";
 import { isCompletion } from "@/checkins/types";
@@ -1007,8 +1009,11 @@ export function RubricBuilder({
   onStep1,
   onChanged,
   onError,
+  rules,
 }: {
   activity: Activity;
+  /** The class's rules (0068); undefined is every rule on, as before rules. */
+  rules?: ClassRules;
   /** Criteria and questions. The owner, and a TF allowed to while TFs may grade (0066). */
   canEdit?: boolean;
   /**
@@ -1044,6 +1049,7 @@ export function RubricBuilder({
    */
   const blankCombo =
     canAuthor &&
+    ruleOn(rules, "ap50.combo_rubric") &&
     activity.type === "combo" &&
     !isCompletion(activity) &&
     items != null &&
@@ -1081,7 +1087,7 @@ export function RubricBuilder({
           live &&
           ladder.length === 0 &&
           qs.length === 0 &&
-          (await seedComboIfBlank(activity, canAuthor))
+          (await seedComboIfBlank(activity, canAuthor, rules))
         ) {
           if (!live) return;
           [ladder, qs] = await Promise.all([
@@ -1532,7 +1538,7 @@ export function RubricBuilder({
                       canEdit={canEdit && !busy}
                       scored={!completion}
                       total={total}
-                      canSub={activity.type !== "combo"}
+                      canSub={!oneCombinedPdf(activity, rules)}
                       onRename={(label) =>
                         g.question ? renameQ(g.question, label) : "This block has no question row."
                       }

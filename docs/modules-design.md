@@ -207,12 +207,14 @@ Admins **don't** get a blanket bypass of the course rules. Student work is stude
 src/buckets/
   types.ts       BucketId, BucketDef
   registry.ts    BUCKETS: the only list of buckets
-  active.ts      isActive(), useBuckets(courseId)
+  active.ts      isActive(), activeFrom()
+  data.ts        loadActiveBuckets(courseId)
 src/classRules/
   types.ts       RuleId, RuleDef
   registry.ts    RULES: the only list of class rules
-  active.ts      ruleOn(), useRules(courseId)
-  ap50/          one file per AP 50 rule
+  active.ts      ruleOn(), rulesFrom()
+  data.ts        loadClassRules(courseId)
+  ap50/          one file per AP 50 rule that needs one
   common/        rules any class can switch on
 ```
 
@@ -327,7 +329,15 @@ Phase 0 comes first because without it "off" isn't lossless.
 - The instructor AI helper goes with its bucket.
 - Deleting an activity or a student still takes everything recorded under it, but the warning now counts it by bucket, read from the schema (`recorded_under`), and says when some of it is in a bucket that is off.
 
-The kind dropdown on the activity page moves with the class rules (phase 2).
+Phase 2 is done (`0068_class_rules.sql`, `src/classRules/`):
+
+- Every class that existed got all eight rules, on, so AP 50 works as before. A class made since gets none, so it has the standard behaviour. A missing row is off.
+- Platform admins switch a rule with `set_course_rule`, logged in `class_changes` beside the bucket switches. Nobody else can.
+- Both apps read the class's rules with its buckets. Until they are read (a database before 0068, or data built by hand in a test) every rule counts as on, which is how the code behaved before rules.
+- Each AP 50 rule is a module in `src/classRules/ap50/` or a `ruleOn()` check at the one place it plugs in; [ap50-rules.md](ap50-rules.md) lists them. The standard behaviour is beside each one.
+- The standard kind is "Assignment" (`activities.type = 'assignment'`), and its scope is the instructor's choice (`activities.scope`). Every screen reads scope through `scopeOf()`.
+- A class without AP 50's sheet names its own two check-in scores (`courses.checkin_scores`).
+- The database's hand-in deadline (`hand_in_open`) reads "Hand-ins close at the deadline". Without it a late hand-in goes in and is marked Late.
 
 ## 10. Decisions needed
 

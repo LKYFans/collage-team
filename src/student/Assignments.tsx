@@ -4,7 +4,7 @@
 // docs/team-module/design-handoff-student-view/README.md.
 //
 // The modelling rule the whole screen hangs off: SCOPE, not type. The activity
-// type only picks a label and an accent colour; SCOPE_OF[type] decides whether
+// type only picks a label and an accent colour; scopeOf(activity) decides whether
 // the detail shows Individual/Team tabs and which layout renders.
 //
 // Real data arrives via props (activities, weeks, due dates, status, grade,
@@ -19,9 +19,10 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { BriefText } from "@/checkins/BriefText";
 import { briefFiles } from "@/checkins/briefLinks";
-import { handInClosed, indivDueAt, pastDeadline } from "@/checkins/handIn";
+import { indivDueAt } from "@/checkins/handIn";
 import { ensureTeamResult } from "@/checkins/studentData";
-import { getMyMarks, SCALE_LABEL, type StudentMark } from "@/checkins/tutorial";
+import { getMyMarks, type StudentMark } from "@/checkins/tutorial";
+import { checkInScoreNames, type ScoreNames } from "@/classRules/ap50/checkinSheet";
 import {
   listTeamResources,
   previewable,
@@ -40,7 +41,7 @@ import type {
   Scope,
   Student,
 } from "@/checkins/types";
-import { INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL } from "@/checkins/types";
+import { INDIV_ELSEWHERE, SCOPE_LABEL, TYPE_LABEL, scopeOf } from "@/checkins/types";
 // The activity's attachments are the instructor's file, read here rather than
 // written: the rules and the signing live with the side that uploads them, and
 // a second copy of "is this a PDF" on the reading side is how the two surfaces
@@ -52,11 +53,13 @@ import { Recorder } from "./Recorder";
 import { liveStatusLabel } from "@/live/status";
 import { teamEvalStatusLabel } from "@/teameval/status";
 import { Ic, LiveDot } from "@/live/ui";
+import { closedInClass, openButLate } from "@/classRules/common/handinsClose";
 
 // ------------------------------------------------------------------ tokens
 
 /** Accent per type — the only thing type controls, besides its label. */
 const ACCENT: Record<ActivityType, string> = {
+  assignment: "var(--navy-700)",
   challenge: "var(--orange-500)",
   combo: "var(--navy-700)",
   skills: "var(--sky-700)",
@@ -66,6 +69,7 @@ const ACCENT: Record<ActivityType, string> = {
 };
 
 const TYPE_BADGE: Record<ActivityType, string> = {
+  assignment: "sky",
   challenge: "orange",
   combo: "sky",
   skills: "sky",
@@ -90,8 +94,10 @@ const STATUS_BADGE: Record<AssignmentStatus, string> = {
  * Null for everything a student hands in through this app.
  */
 function elsewhereName(a: Assignment): string | null {
-  if (SCOPE_OF[a.activity.type] === "team") return null;
-  return INDIV_ELSEWHERE[a.activity.type];
+  if (scopeOf(a.activity) === "team") return null;
+  // Worked out with the class's rules when the list was built (0068); a
+  // hand-built Assignment without it reads as before rules.
+  return a.elsewhere !== undefined ? a.elsewhere : INDIV_ELSEWHERE[a.activity.type];
 }
 
 /**
@@ -218,7 +224,7 @@ export function fmtWhen(iso: string | null | undefined): string | null {
 /** The due line under a row title, and the warning badge on the detail card. */
 function dueLine(a: Assignment): string {
   const act = a.activity;
-  const scope = SCOPE_OF[act.type];
+  const scope = scopeOf(act);
   const closed = act.stage >= 4;
   const verb = closed ? "Closed" : "Due";
   const indiv = fmtWhen(indivDueAt(act));
@@ -267,7 +273,7 @@ function handedIn(a: Assignment): boolean {
  */
 function handedInAt(a: Assignment): string | null {
   if (!handedIn(a)) return null;
-  const lead = SCOPE_OF[a.activity.type] === "team" ? a.teamResult : a.myResult;
+  const lead = scopeOf(a.activity) === "team" ? a.teamResult : a.myResult;
   return lead?.submitted_at ?? a.submitted;
 }
 
@@ -292,7 +298,7 @@ function submittedAt(a: Assignment): string | null {
  * missing-and-overdue. This one means the work is in.
  */
 function lateHandIn(a: Assignment): boolean {
-  if (SCOPE_OF[a.activity.type] === "team") return false;
+  if (scopeOf(a.activity) === "team") return false;
   const due = indivDueAt(a.activity);
   const when = handedInAt(a);
   if (!due || !when) return false;
@@ -378,7 +384,7 @@ const CARD_BODY: CSSProperties = {
 
 function ActivityRow({ a, onSelect }: { a: Assignment; onSelect: (id: string) => void }) {
   const act = a.activity;
-  const scope = SCOPE_OF[act.type];
+  const scope = scopeOf(act);
   // A count, never the files themselves. Six names and six thumbnails on every
   // row of a term is a wall, and this row is a thing you scan past; the point
   // here is only that there IS something to open one tap away.
@@ -953,7 +959,8 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
   const arrived = handedIn(a);
   const late = lateHandIn(a);
   // Past the deadline and not reopened: nothing here can be replaced or added.
-  const closed = handInClosed(a.activity, a.reopened);
+  // Never, in a class that keeps hand-ins open (0068).
+  const closed = closedInClass(a.activity, a.reopened, a.closes !== false);
   /**
    * Nothing was handed in HERE, so nothing here may talk about one.
    *
@@ -1072,10 +1079,13 @@ function LiveGrading({
   marks,
   members,
   loading,
+  names,
 }: {
   marks: StudentMark[];
   members: Student[];
   loading: boolean;
+  /** What the class calls its two scores (0068). */
+  names: ScoreNames;
 }) {
   // A presenter who is not on the team today — the activity was run with the
   // team as it was then — is still somebody who presented, not "Not recorded".
@@ -1159,8 +1169,8 @@ function LiveGrading({
               <div style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 9 }}>
                 {(
                   [
-                    { label: SCALE_LABEL.accuracy, value: m.accuracy },
-                    { label: SCALE_LABEL.discussion, value: m.discussion },
+                    { label: names.accuracy, value: m.accuracy },
+                    { label: names.discussion, value: m.discussion },
                   ] as const
                 ).map((s) => (
                   <div key={s.label}>
@@ -1240,7 +1250,7 @@ function AssignmentDetail({
   showLiveGrading: boolean;
 }) {
   const act = a.activity;
-  const scope = SCOPE_OF[act.type];
+  const scope = scopeOf(act);
   /** Named when the individual half is answered on another platform. */
   const elsewhere = elsewhereName(a);
   // Tab state is ignored for single-scope activities, so it can never strand
@@ -1387,8 +1397,12 @@ function AssignmentDetail({
   // Past the deadline (0044). Closed shuts the door on work that never came;
   // work that did is still there to look at. Reopened past it is open, and
   // late — said beside the button, before they hand in, not after.
-  const closedIndiv = handInClosed(act, a.reopened);
-  const reopenedLate = a.reopened && pastDeadline(act);
+  // A class that keeps hand-ins open (0068) never closes, and what arrives
+  // past the deadline there is late without anyone reopening it.
+  const closes = a.closes !== false;
+  const closedIndiv = closedInClass(act, a.reopened, closes);
+  const reopenedLate = closes && openButLate(act, a.reopened, closes);
+  const openLate = !closes && openButLate(act, a.reopened, closes);
 
   // Seeing an activity and being able to hand work in are separate things: an
   // activity is visible from the moment it opens, but its check-in is a
@@ -1399,13 +1413,15 @@ function AssignmentDetail({
       ? "The deadline has passed — ask your instructor if you need it reopened"
       : a.myResult?.status === "draft"
         ? `Draft saved ${fmtWhen(a.myResult.updated_at) ?? "recently"}${
-            reopenedLate ? " · reopened for you, marked late" : ""
+            reopenedLate ? " · reopened for you, marked late" : openLate ? " · past the deadline, marked late" : ""
           }`
         : submittedAt(a)
           ? `Submitted ${submittedAt(a)}${lateHandIn(a) ? " · Late" : ""}`
           : reopenedLate
             ? "Reopened for you — anything you hand in now is marked late"
-            : "Nothing saved yet";
+            : openLate
+              ? "Past the deadline — anything you hand in now is marked late"
+              : "Nothing saved yet";
 
   return (
     <section className="sv-screen">
@@ -1569,7 +1585,12 @@ function AssignmentDetail({
         <div className="sv-detailside">
           {onIndiv ? <StatusCard a={a} scope={scope} /> : null}
           {onTeam && showLiveGrading ? (
-            <LiveGrading marks={marks} members={enrolment.teammates} loading={marksLoading} />
+            <LiveGrading
+              marks={marks}
+              members={enrolment.teammates}
+              loading={marksLoading}
+              names={checkInScoreNames(enrolment.course, enrolment.rules)}
+            />
           ) : null}
         </div>
       </div>

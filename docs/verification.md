@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,500 Vitest cases** in 124 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,550 Vitest cases** in 129 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **17 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting and 0067's bucket switches. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **18 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches and 0068's class rules. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -107,6 +107,8 @@ Layers: unit (the routing and class loading as pure functions), SQL (policies) a
 
 Layers: unit (every grading and export test runs with the rules on and with them off) and SQL (rules enforced in the database, such as the hand-in deadline).
 
+**Phase 2:** `src/classRules/rules.test.ts` takes each of the eight rules on and off at the function it plugs into (kinds, Amplify, combo rubric, one PDF, a week of 30, Late in the gradebook, the check-in sheet's names, hand-ins closing). The screens that change are tested both ways: the activity page's kind picker (`activityKindsRule.test.tsx`), "+ Activity" (`newActivityKind.test.tsx`), the check-in sheet's headings and rename (`CheckInScreen.test.tsx`), an Amplify and an Assignment for the student (`amplifyIndiv.test.tsx`), hand-ins that stay open (`handInDeadline.test.tsx`, and no Reopen in `ActivityDetail.test.tsx`), and the student's list built with the class's rules (`src/checkins/studentRules.test.ts`). `src/classRules/registry.test.ts` checks the registry against 0068. `supabase/tests/0068_class_rules.sql` checks the backfill, who can switch a rule, the new kind and scope, the score names, and a late hand-in refused with the rule on and accepted with it off. Breaking any rule's check on purpose fails a test (each was tried). The older tests still run with every rule on, which is AP 50 as it was; they are not all run twice. The exports read no rule, so AP 50's CSVs can't move; the before-and-after comparison on AP 50's data is still to do (phase 0).
+
 ### P8. Grades agree everywhere
 
 For the same data, the gradebook screen, the grades CSV, the Canvas CSV and the student's own view show the same numbers.
@@ -156,7 +158,7 @@ Layer: browser.
 | Before any change | Done: `npm run test:sql` and CI exist, and were green on the code as it was. |
 | 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. Live questions has its own TF switch (P5). AP 50's exports are unchanged (P7, last part). Status: P2 passes, the SQL tests are changed, and the live switch and the per-TF rubric setting are built and tested; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
 | 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. Status: done (0067). |
-| 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. |
+| 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. Status: done (0068). Each rule is tested on and off where it plugs in (P7, Phase 2); the older tests run with the rules on. "No AP 50 courses for a new instructor" is phase 3. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |
 | 4. Database enforcement | P3 (database part) passes for every bucket. |
 | 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. |

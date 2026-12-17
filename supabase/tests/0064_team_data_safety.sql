@@ -106,7 +106,7 @@ insert into bucket_of values
   ('course_weeks', 'basics'), ('activities', 'basics'), ('check_ins', 'basics'),
   ('check_in_results', 'basics'), ('tutorial_absences', 'basics'),
   ('buckets', 'basics'), ('course_buckets', 'basics'), ('class_changes', 'basics'),
-  ('platform_admins', 'basics'),
+  ('platform_admins', 'basics'), ('class_rules', 'basics'), ('course_rules', 'basics'),
   -- Assignments
   ('activity_questions', 'assignments'), ('rubric_items', 'assignments'),
   ('submission_marks', 'assignments'), ('submission_files', 'assignments'),

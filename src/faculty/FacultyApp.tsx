@@ -62,6 +62,8 @@ import { AssistantPanel, SHEET_QUERY } from "./assistant/AssistantPanel";
 import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
 import { BucketOff } from "./BucketOff";
 import { loadActiveBuckets } from "@/buckets/data";
+import { loadClassRules } from "@/classRules/data";
+import type { ClassRules } from "@/classRules/active";
 import { facultyScreenActive, isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
 import { bucketDef, bucketOfFacultyScreen, bucketOfType } from "@/buckets/registry";
 import "./faculty.css";
@@ -230,6 +232,12 @@ export interface FacultyData {
    * everything on: hand-built data, or a database before 0067.
    */
   buckets?: ActiveBuckets;
+  /**
+   * The class rules on in this class (0068): how its buckets work here.
+   * Undefined is every rule on, as before rules: hand-built data, or a
+   * database before 0068.
+   */
+  rules?: ClassRules;
 }
 
 const FULL_SCREEN: Screen[] = ["detail", "rubric", "grade"];
@@ -598,7 +606,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, buckets] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, buckets, rules] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -629,6 +637,8 @@ export function FacultyApp({
         // Which buckets the class has. Never fails the load: anything wrong
         // reading them shows everything, as before there were switches.
         loadActiveBuckets(courseId),
+        // And its class rules, the same way.
+        loadClassRules(courseId),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -685,6 +695,7 @@ export function FacultyApp({
         stats,
         can: capabilitiesFor(course, isOwner, rubric),
         buckets,
+        rules,
       });
     } finally {
       busy.current = false;
@@ -1067,6 +1078,7 @@ export function FacultyApp({
         return selected ? (
           <RubricBuilder
             activity={selected}
+            rules={data.rules}
             canEdit={data.can.rubric}
             canAuthor={data.can.author}
             wizard={fresh === selected.id}

@@ -40,6 +40,7 @@ import {
 /* ------------------------------------------------------------------ type map */
 
 const ACCENT: Record<ActivityType, string> = {
+  assignment: "var(--navy-700)",
   challenge: "var(--orange-500)",
   combo: "var(--navy-700)",
   skills: "var(--sky-700)",
@@ -49,6 +50,7 @@ const ACCENT: Record<ActivityType, string> = {
 };
 
 const TYPE_BADGE: Record<ActivityType, string> = {
+  assignment: "sky",
   challenge: "orange",
   combo: "sky",
   skills: "sky",

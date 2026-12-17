@@ -11,7 +11,7 @@ export const BUCKETS: readonly BucketDef[] = [
     label: "Assignments",
     blurb: "Post work, collect it from students, and grade it.",
     requires: [],
-    activityTypes: ["challenge", "combo", "skills", "amplify"],
+    activityTypes: ["assignment", "challenge", "combo", "skills", "amplify"],
     facultyScreens: [],
     studentScreens: [],
     tables: [
@@ -103,7 +103,7 @@ export const BUCKETS: readonly BucketDef[] = [
 export const BASICS_TABLES: readonly string[] = [
   "courses", "profiles", "students", "course_invites", "course_tfs", "tf_invitation_declines",
   "course_weeks", "activities", "check_ins", "check_in_results", "tutorial_absences",
-  "buckets", "course_buckets", "class_changes", "platform_admins",
+  "buckets", "course_buckets", "class_changes", "platform_admins", "class_rules", "course_rules",
 ];
 
 const byId = new Map(BUCKETS.map((b) => [b.id, b]));

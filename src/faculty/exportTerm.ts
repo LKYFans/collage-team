@@ -37,7 +37,6 @@ import { isCompletionMet } from "@/checkins/studentData";
 import { SCALE, type StudentMark } from "@/checkins/tutorial";
 import {
   isCompletion,
-  SCOPE_OF,
   type Activity,
   type ActivityQuestion,
   type CheckIn,
@@ -45,6 +44,7 @@ import {
   type Course,
   type Student,
   type TeamWithMembers,
+  scopeOf,
 } from "@/checkins/types";
 import { cellFor, pointsTotal, studentPercents } from "./model";
 
@@ -186,7 +186,7 @@ export interface CanvasColumn {
  */
 export function canvasColumns(activities: Activity[], checkIns: CheckIn[]): CanvasColumn[] {
   return activities
-    .filter((a) => SCOPE_OF[a.type] !== "team")
+    .filter((a) => scopeOf(a) !== "team")
     .sort(
       (a, b) =>
         (a.week ?? 0) - (b.week ?? 0) ||

@@ -440,6 +440,25 @@ select '0067 bucket switches',
                                       where cb.course_id = c.id) < 8)
             then 'applied'
             else 'NOT APPLIED — run 0067_bucket_switches.sql' end
+union all
+select '0068 class rules',
+       case when to_regclass('public.course_rules') is not null
+             and to_regprocedure('public.course_rule_on(uuid, text)') is not null
+             and to_regprocedure('public.set_course_rule(uuid, text, boolean)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'activities'
+                            and column_name = 'scope')
+             -- The deadline asks the class's rule.
+             and exists (select 1 from pg_proc
+                          where oid = to_regprocedure('public.hand_in_open(uuid, uuid)')
+                            and prosrc like '%common.handins_close%')
+             -- Every class that existed has AP 50's rules.
+             and not exists (select 1 from courses c
+                              where (select count(*) from course_rules r
+                                      where r.course_id = c.id) < 8
+                                and c.created_at < (select min(updated_at) from course_rules))
+            then 'applied'
+            else 'NOT APPLIED — run 0068_class_rules.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

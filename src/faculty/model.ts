@@ -5,11 +5,12 @@
 // THE SAME NUMBER, so they come from one function. Computing them separately is
 // how they came to disagree in an earlier pass.
 
+import { ruleOn, type ClassRules } from "@/classRules/active";
+import { indivDueAt, pastDeadline } from "@/checkins/handIn";
 import type { ResultRow } from "@/checkins/data";
 import { isCompletionMet } from "@/checkins/studentData";
 import {
   isCompletion,
-  SCOPE_OF,
   type Activity,
   type ActivityQuestion,
   type CheckIn,
@@ -18,6 +19,7 @@ import {
   type Scope,
   type Student,
   type Team,
+  scopeOf,
 } from "@/checkins/types";
 
 /**
@@ -316,14 +318,17 @@ export function autoCompletionParts(
   combo: Pick<Activity, "id" | "type" | "week" | "completion">,
   activities: Activity[],
   checkIns: CheckIn[],
+  /** The class's rules: this is AP 50's "A week is worth 30". Undefined is on. */
+  rules?: ClassRules,
 ): { activity: Activity; label: string; worth: number }[] {
+  if (!ruleOn(rules, "ap50.week_worth_30")) return [];
   if (combo.type !== "combo" || isCompletion(combo) || combo.week == null) return [];
   return activities
     .filter(
       (a) =>
         a.id !== combo.id &&
         a.week === combo.week &&
-        SCOPE_OF[a.type] !== "team" &&
+        scopeOf(a) !== "team" &&
         isCompletion(a),
     )
     .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
@@ -358,8 +363,10 @@ export function comboTotal(
   activities: Activity[],
   checkIns: CheckIn[],
   results: ResultRow[],
+  /** The class's rules: this is AP 50's "A week is worth 30". Undefined is on. */
+  rules?: ClassRules,
 ): ComboTotal | null {
-  const parts = autoCompletionParts(combo, activities, checkIns);
+  const parts = autoCompletionParts(combo, activities, checkIns, rules);
   if (!parts.length) return null;
 
   const auto: AutoPart[] = parts.map((p) => {
@@ -436,7 +443,7 @@ export function statFor(
   roster: Student[],
   teams: Team[],
 ): ActivityStat {
-  const scope = SCOPE_OF[activity.type];
+  const scope = scopeOf(activity);
   const verb = verbFor(activity);
   const total = scope === "team" ? teams.length : roster.length;
 
@@ -583,8 +590,11 @@ export function cellFor(
   checkIns: CheckIn[],
   results: ResultRow[],
   liveWeek: number | null,
+  /** The class's rules; undefined is every rule on, as before rules. */
+  rules?: ClassRules,
+  now: number = Date.now(),
 ): Cell {
-  const scope = SCOPE_OF[activity.type];
+  const scope = scopeOf(activity);
   const applies =
     scope === "both" ? true : scope === "team" ? subject.kind === "team" : subject.kind === "student";
   if (!applies) return { state: "na", score: null, result: null, checkIn: null };
@@ -602,7 +612,7 @@ export function cellFor(
     ) ?? null;
 
   return {
-    state: stateOf(result, activity, liveWeek),
+    state: stateOf(result, activity, liveWeek, subject.kind, rules, now),
     score: result && result.status === "scored" && !result.is_ci ? result.score : null,
     result,
     checkIn,
@@ -613,11 +623,20 @@ function stateOf(
   r: ResultRow | null,
   activity: Activity,
   liveWeek: number | null,
+  subject: "student" | "team",
+  rules: ClassRules | undefined,
+  now: number,
 ): CellState {
   if (!r || r.status === "none") {
-    // Past its week with nothing handed in is late, not merely unstarted.
-    const past = liveWeek != null && activity.week != null && activity.week < liveWeek;
-    return past ? "late" : "not_started";
+    // AP 50 (class rule "Earlier weeks turn Late"): past its week with nothing
+    // handed in is late, whatever the due date.
+    if (ruleOn(rules, "ap50.earlier_weeks_late")) {
+      const past = liveWeek != null && activity.week != null && activity.week < liveWeek;
+      return past ? "late" : "not_started";
+    }
+    // Standard: late once its due date has passed, as the student is told.
+    const due = subject === "team" ? (activity.team_due_at ?? indivDueAt(activity)) : indivDueAt(activity);
+    return pastDeadline({ due_at: due, individual_due_at: null }, now) ? "late" : "not_started";
   }
   switch (r.status) {
     case "scored":
@@ -656,7 +675,7 @@ export function studentPercents(
     let earned = 0;
     let possible = 0;
     for (const a of activities) {
-      if (SCOPE_OF[a.type] === "team") continue;
+      if (scopeOf(a) === "team") continue;
       const ci = checkIns.find((c) => c.activity_id === a.id && c.kind === "individual");
       if (!ci) continue;
       const r = results.find((x) => x.check_in_id === ci.id && x.student_id === s.id);

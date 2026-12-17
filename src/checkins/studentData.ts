@@ -10,9 +10,12 @@
 import { requireSupabase } from "@/lib/supabaseClient";
 import { typeActive, type ActiveBuckets } from "@/buckets/active";
 import { loadActiveBuckets } from "@/buckets/data";
+import { loadClassRules } from "@/classRules/data";
+import type { ClassRules } from "@/classRules/active";
 import { currentSetOf, dbError } from "./data";
 import { listMyRosters } from "./rosters";
-import { INDIV_ELSEWHERE, SCOPE_OF } from "./types";
+import { scopeOf } from "./types";
+import { answeredElsewhere } from "@/classRules/ap50/amplifyElsewhere";
 import type {
   Activity,
   ActivityQuestion,
@@ -31,6 +34,7 @@ import { listLiveProgress } from "@/live/data";
 import { liveStatus, type LiveProgress } from "@/live/status";
 import { listTeamEvalProgress, type TeamEvalProgress } from "@/teameval/data";
 import { teamEvalStatus } from "@/teameval/status";
+import { handInsClose } from "@/classRules/common/handinsClose";
 
 const db = () => requireSupabase();
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -84,6 +88,11 @@ export interface Enrolment {
    * 0067.
    */
   buckets?: ActiveBuckets;
+  /**
+   * The class rules on in this class (0068). Undefined is every rule on, as
+   * before rules: hand-built data, or a database before 0068.
+   */
+  rules?: ClassRules;
 }
 
 /**
@@ -155,9 +164,9 @@ export async function getEnrolment(): Promise<Enrolment | null> {
   }
 
   // Never fails the load: anything wrong reading them shows everything.
-  const buckets = await loadActiveBuckets(course.id);
+  const [buckets, rules] = await Promise.all([loadActiveBuckets(course.id), loadClassRules(course.id)]);
 
-  return { student: me, course, team, teammates, buckets };
+  return { student: me, course, team, teammates, buckets, rules };
 }
 
 // ------------------------------------------------------------ assignments
@@ -219,6 +228,17 @@ export interface Assignment {
    * it was graded: shown read-only, so the student's grades don't move.
    */
   bucketOff?: boolean;
+  /**
+   * Where its individual half is answered when not here ("Amplify"), worked
+   * out with the class's rules (0068). Undefined on hand-built data, which
+   * reads it straight from INDIV_ELSEWHERE as before rules.
+   */
+  elsewhere?: string | null;
+  /**
+   * Whether this class closes hand-ins at the deadline (0068). Undefined on
+   * hand-built data, which closes them as before rules.
+   */
+  closes?: boolean;
 }
 
 /**
@@ -424,12 +444,14 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
     // agreeing with SCOPE_OF the moment Amplify gained an individual half. A
     // team-only activity leads with the team's result; anything with an
     // individual half leads with the student's own.
-    const teamOnly = SCOPE_OF[activity.type] === "team";
+    const teamOnly = scopeOf(activity) === "team";
     const lead = teamOnly ? teamResult : myResult;
     const leadCheckIn = teamOnly ? teamCheckIn : indivCheckIn;
     // ...unless that individual half is answered on another platform, in which
     // case an empty row is the normal state of it and not a missed deadline.
-    const elsewhere = !teamOnly && INDIV_ELSEWHERE[activity.type] !== null;
+    const closes = handInsClose(enrolment.rules);
+    const elsewhereAt = teamOnly ? null : answeredElsewhere(activity.type, enrolment.rules);
+    const elsewhere = elsewhereAt !== null;
 
     const progress = activity.type === "live" ? liveOf(activity.id) : undefined;
     const evalProgress = activity.type === "teameval" ? evals.get(activity.id) : undefined;
@@ -459,6 +481,8 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
       ...(teamAbsent ? { teamAbsent } : {}),
       submitted: lead?.updated_at ?? null,
       reopened: reopened.has(activity.id),
+      elsewhere: elsewhereAt,
+      closes,
     };
   });
 }

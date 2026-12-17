@@ -27,7 +27,6 @@ import {
 import {
   HIDDEN_INSTANT,
   SCOPE_LABEL,
-  SCOPE_OF,
   TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
@@ -36,6 +35,7 @@ import {
   type ResultStatus,
   type Student,
   type TeamWithMembers,
+  scopeOf,
 } from "@/checkins/types";
 import {
   cellFor,
@@ -55,6 +55,7 @@ import { allTeamsOf } from "@/checkins/rosters";
 import type { FacultyData } from "./FacultyApp";
 import { AddActivityMenu, NEW_KINDS, type NewKind } from "./live/AddActivityMenu";
 import { isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
+import { newActivityKind } from "@/classRules/ap50/activityKinds";
 import { whatGoesWith } from "@/buckets/recordedUnder";
 import { bucketDef, bucketOfType } from "@/buckets/registry";
 
@@ -213,7 +214,7 @@ export function ActivitiesScreen(props: {
     const live = data.course.live_week;
     const target =
       live ?? groups.find((g) => g.week != null && g.activities.length > 0)?.week ?? null;
-    return target == null ? [] : data.activities.filter((a) => a.week === target && SCOPE_OF[a.type] !== "team");
+    return target == null ? [] : data.activities.filter((a) => a.week === target && scopeOf(a) !== "team");
   }, [data.course.live_week, data.activities, groups]);
 
   const unassigned = useMemo(() => {
@@ -316,7 +317,9 @@ export function ActivitiesScreen(props: {
         return true;
       }
 
-      const type: ActivityType = "combo";
+      // A Combo in an AP 50 class; elsewhere an Assignment each student hands
+      // in, which the activity page can widen to teams (0068).
+      const { type, scope } = newActivityKind(data.rules);
       const created = await createActivity({
         courseId: data.course.id,
         week,
@@ -328,15 +331,15 @@ export function ActivitiesScreen(props: {
       // question_count 0 says "nobody has written the questions yet", which is
       // what stops the rubric page seeding some number of them on first open.
       // 0014 relaxed the constraint that used to forbid it.
-      await updateActivity(created.id, { type, question_count: 0, points_total: 0 });
+      await updateActivity(created.id, { type, question_count: 0, points_total: 0, ...(scope ? { scope } : {}) });
 
       // No points and no questions: what this is out of is one number the
       // instructor sets on the activity, and its questions are written on the
       // rubric. Guessing either here is what the old per-type shape did.
-      const withShape = { ...created, type, question_count: 0, points_total: 0 };
-      const scope = SCOPE_OF[type];
-      if (scope !== "team") await ensureCheckIn(withShape, "individual", data.checkIns);
-      if (scope !== "indiv") await ensureCheckIn(withShape, "team", data.checkIns);
+      const withShape = { ...created, type, scope, question_count: 0, points_total: 0 };
+      const who = scopeOf(withShape);
+      if (who !== "team") await ensureCheckIn(withShape, "individual", data.checkIns);
+      if (who !== "indiv") await ensureCheckIn(withShape, "team", data.checkIns);
 
       // Refresh BEFORE navigating, so the activity is in `data` by the time the
       // detail screen looks for it. Without this the screen opened against a
@@ -877,7 +880,7 @@ function RowView({
                       {TYPE_LABEL[a.type]}
                     </span>
                     <span className="fv-title">{a.title}</span>
-                    <span className="fv-badge">{SCOPE_LABEL[SCOPE_OF[a.type]]}</span>
+                    <span className="fv-badge">{SCOPE_LABEL[scopeOf(a)]}</span>
                     {/* Without this the list looks the same whether the class
                         can see the work or not. Quiet, but on the row itself. */}
                     {hidden ? (
@@ -980,7 +983,7 @@ function ColumnView({
 
   const cells = (subject: { kind: "student" | "team"; id: string }, who: string) =>
     columns.map((a) => {
-      const cell = cellFor(a, subject, data.checkIns, data.results, live);
+      const cell = cellFor(a, subject, data.checkIns, data.results, live, data.rules);
       const label = `${who} · ${a.title} · ${STATE_LABEL[cell.state]}`;
       return (
         <td key={a.id}>
@@ -1060,7 +1063,7 @@ function ColumnView({
               <th className="fv-sticky-l" style={STICKY_L} />
               {columns.map((a) => {
                 const stat = data.stats.get(a.id);
-                const scope = SCOPE_OF[a.type];
+                const scope = scopeOf(a);
                 const meta =
                   scope === "team"
                     ? "Team"

@@ -27,6 +27,13 @@ export interface Course {
    */
   tf_can_run_live?: boolean;
   /**
+   * What this class calls the check-in sheet's two scores (0068), when it
+   * doesn't use AP 50's sheet. Null until the instructor names them; read
+   * through checkInScoreNames(). Optional because a database before 0068 has
+   * no column.
+   */
+  checkin_scores?: string[] | null;
+  /**
    * When this course's uploaded media was cleared, if it ever was (0027).
    * Optional because a database without 0027 has no column at all, and
    * undefined reads as "not cleared", which is the truth there.
@@ -65,10 +72,21 @@ export interface Profile {
  * each teammate on the instructor's categories. Its one individual half is
  * scored by score_team_eval — points for submitting, less a late penalty.
  */
-export type ActivityType = "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval";
+/**
+ * "assignment" is the standard kind (0068): a class without the AP 50 rule
+ * "AP 50 activity kinds" makes these, and the instructor picks who hands one in
+ * (activity.scope). The four AP 50 kinds have that fixed by their type.
+ */
+export type ActivityType = "assignment" | "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval";
 export type Scope = "indiv" | "team" | "both";
 
+/**
+ * Who hands each type in when the activity doesn't say. Read through scopeOf(),
+ * which lets an activity's own scope (0068) win: an Assignment's scope is the
+ * instructor's choice, so the map only gives it a default.
+ */
 export const SCOPE_OF: Record<ActivityType, Scope> = {
+  assignment: "indiv",
   challenge: "both",
   combo: "indiv",
   skills: "indiv",
@@ -81,6 +99,15 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
   live: "both",
   teameval: "indiv",
 };
+
+/**
+ * Who hands this activity in: its own scope when it has one (0068), else its
+ * type's. Use this rather than SCOPE_OF[activity.type], which is wrong for an
+ * Assignment set to team or both.
+ */
+export function scopeOf(a: { type: ActivityType; scope?: Scope | null }): Scope {
+  return a.scope ?? SCOPE_OF[a.type];
+}
 
 /**
  * Types whose INDIVIDUAL half is answered somewhere other than this app, and
@@ -101,6 +128,7 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
  * the upload button.
  */
 export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
+  assignment: null,
   challenge: null,
   combo: null,
   skills: null,
@@ -111,6 +139,7 @@ export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
 };
 
 export const TYPE_LABEL: Record<ActivityType, string> = {
+  assignment: "Assignment",
   challenge: "Challenge",
   combo: "Combo",
   skills: "Skills",
@@ -177,6 +206,12 @@ export interface Activity {
   title: string;
   dates_label: string | null;
   type: ActivityType;
+  /**
+   * Who hands it in, when the activity chooses rather than its type (0068):
+   * set on an Assignment, null on the AP 50 kinds. Read through scopeOf().
+   * Optional because a database before 0068 has no column.
+   */
+  scope?: Scope | null;
   /**
    * What this activity is out of. One number, chosen by faculty; every
    * criterion deducts from it.
@@ -422,6 +457,7 @@ export interface CourseTF {
  * an instructor deliberately set to points goes on saying "Completion".
  */
 export const IS_COMPLETION: Record<ActivityType, boolean> = {
+  assignment: false,
   challenge: true,
   combo: false,
   amplify: true,
@@ -431,6 +467,7 @@ export const IS_COMPLETION: Record<ActivityType, boolean> = {
 };
 
 export const TYPE_ACCENT: Record<ActivityType, string> = {
+  assignment: "var(--fv-navy-700)",
   challenge: "var(--fv-orange)",
   combo: "var(--fv-navy-700)",
   amplify: "var(--fv-lavender)",

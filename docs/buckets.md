@@ -28,7 +28,7 @@ Every class has these, whatever buckets are on:
 - the gradebook and the grade export;
 - attendance (who was absent from an activity), which Live discussion grading and Live questions both use.
 
-**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance); the switches: `buckets`, `course_buckets`, `class_changes`, `platform_admins`.
+**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance); the switches: `buckets`, `course_buckets`, `class_changes`, `platform_admins`, `class_rules`, `course_rules`.
 
 ## Summary
 
@@ -58,10 +58,10 @@ Every class has these, whatever buckets are on:
 - students hand in typed answers, PDFs (with each page matched to a question) or team audio;
 - rubric builder and grading screen; feedback with images;
 - TFs mark, the instructor reviews and releases;
-- reopening a hand-in for one student; duplicating an activity.
+- reopening a hand-in for one student; duplicating an activity;
+- the standard "Assignment" kind, where the instructor chooses who hands it in: each student, each team, or both (0068). AP 50's kinds (Challenge, Combo, Skills, Amplify) are a class rule.
 
-**To build:**
-- a standard "Assignment" kind where the instructor chooses individual, team or both. Today the only kinds are AP 50's (Challenge, Combo, Skills, Amplify), which become a class rule.
+**To build:** nothing essential.
 
 **Its data:** `activity_questions`, `rubric_items`, `submission_marks`, `submission_files`, `submission_pages`, `hand_in_reopens`, `feedback_images`, `recordings`.
 
@@ -96,8 +96,10 @@ Every class has these, whatever buckets are on:
 - marks per presenter, absences, and which grader has which team;
 - students see their marks with the activity.
 
+**Built since:** each class names its own two scores on the sheet (0068). AP 50's "Preparation and understanding" and "Engagement and reflection" are a class rule.
+
 **To build:**
-- each class names its own scores. Today there are always two check-ins per team, each presenter scored 1–5 on "Preparation and understanding" and "Engagement and reflection". That becomes an AP 50 class rule;
+- more or fewer than two check-ins per team, or than two scores;
 - instructors play back team recordings (no screen does today).
 
 **Its data:** `tutorial_marks`, `tutorial_graders`. (Absences are attendance, in the basics, because Live questions uses them too.)

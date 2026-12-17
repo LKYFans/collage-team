@@ -262,6 +262,15 @@ describe("reopening a hand-in for one student", () => {
     expect(buttonIn(rowFor("Di"), "Reopen")).toBeFalsy();
   });
 
+  // Class rule common.handins_close off (0068): nothing closes, so there is
+  // nothing to reopen, and the database isn't asked who it was reopened for.
+  it("offers nothing to reopen in a class that keeps hand-ins open", async () => {
+    await mount({ ...owner(), rules: new Set() } as unknown as FacultyData, dueIn(-DAY));
+    await openNotSubmitted();
+    expect(buttonIn(rowFor("Di"), "Reopen")).toBeFalsy();
+    expect(host.textContent).not.toContain("Hand-ins closed");
+  });
+
   // 0055: a TF who grades reopens and closes, as the owner does.
   it("a grading TF can reopen and close", async () => {
     await mount(tf(), dueIn(-DAY));

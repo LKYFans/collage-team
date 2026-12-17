@@ -35,6 +35,8 @@ app/ck/            the app: signs you in and opens the faculty or student app
 app/api/           server routes for the AI helpers
 src/buckets/       THE BUCKET REGISTRY: which buckets exist, what each needs, its tabs,
                    activity kinds and tables; whether one is on in a class
+src/classRules/    THE CLASS RULES: AP 50's own way of working (ap50/) and rules any class
+                   may want (common/); whether one is on in a class
 src/faculty/       the instructor and TF app
 src/student/       the student app
 src/checkins/      data access shared by both apps (courses, roster, activities, grades)
@@ -61,6 +63,22 @@ supabase/check_migrations.sql   paste into production to see which migrations ar
 Buckets are switched by platform admins (`platform_admins`), with
 `select set_course_bucket('<class id>', '<bucket id>', true | false)`. Each change is logged in
 `class_changes`. The admin page comes in phase 3 of the design.
+
+## Class rules
+
+A bucket works the standard way in every class. A class rule changes how it works for the
+classes that switch it on; AP 50's rules are the first set ([`docs/ap50-rules.md`](docs/ap50-rules.md)).
+To add one:
+
+1. Add it to `src/classRules/registry.ts` and to the `class_rules` insert of a new migration;
+   `src/classRules/registry.test.ts` fails until the two agree.
+2. Ask `ruleOn(rules, "<id>")` at the one place it changes behaviour (or give it a small module
+   in `src/classRules/<set>/`), with the standard behaviour beside it. Never test for AP 50 by
+   name.
+3. Test it on and off (`src/classRules/rules.test.ts`).
+
+Rules are switched by platform admins with
+`select set_course_rule('<class id>', '<rule id>', true | false)`, logged in `class_changes`.
 
 ## Production migrations
 

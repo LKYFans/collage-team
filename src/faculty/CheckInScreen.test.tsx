@@ -47,6 +47,12 @@ vi.mock("@/checkins/tutorial", async (importOriginal) => {
   };
 });
 
+const setCheckInScoreNames = vi.fn(async (): Promise<void> => undefined);
+vi.mock("./facultyData", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  setCheckInScoreNames,
+}));
+
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -546,5 +552,64 @@ describe("CheckInScreen · teams as they were", () => {
     expect(refreezeRoster).toHaveBeenCalledWith("a1", "set1");
     expect(absentNames()).toEqual(["Ada Lovelace"]);
     expect(textOf()).not.toContain("Teams have changed");
+  });
+});
+
+// What the two scores are called (class rule ap50.checkin_sheet, 0068). AP 50
+// has its own two; any other class names them, and the owner renames them here.
+describe("the two scores' names", () => {
+  const headers = () => [...host.querySelectorAll("thead th")].map((th) => th.textContent);
+  const withRules = (rules: Set<string>, over: Record<string, unknown> = {}) =>
+    ({
+      ...facultyData(),
+      rules,
+      course: { id: "c1", name: "Physics 12", code: "PH12", checkin_scores: ["Clarity", "Teamwork"] },
+      can: { runCheckIns: true, isOwner: true },
+      ...over,
+    }) as unknown as FacultyData;
+  const rename = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Rename the scores");
+
+  it("are AP 50's with its sheet, and there is nothing to rename", async () => {
+    await mount(withRules(new Set(["ap50.checkin_sheet"])), { start: "a1" });
+    expect(headers()).toContain("Preparation and understanding 1–5");
+    expect(headers()).toContain("Engagement and reflection 1–5");
+    expect(rename()).toBeUndefined();
+  });
+
+  it("are AP 50's before the class's rules are read", async () => {
+    await mount(facultyData(), { start: "a1" });
+    expect(headers()).toContain("Preparation and understanding 1–5");
+  });
+
+  it("are the class's own without it", async () => {
+    await mount(withRules(new Set()), { start: "a1" });
+    expect(headers()).toContain("Clarity 1–5");
+    expect(headers()).toContain("Teamwork 1–5");
+    expect(headers().join(" ")).not.toContain("Preparation");
+  });
+
+  it("are Score 1 and Score 2 until the class names them", async () => {
+    await mount(withRules(new Set(), { course: { id: "c1", name: "Physics 12", checkin_scores: null } }), {
+      start: "a1",
+    });
+    expect(headers()).toContain("Score 1 1–5");
+    expect(headers()).toContain("Score 2 1–5");
+  });
+
+  it("can be renamed by the owner", async () => {
+    await mount(withRules(new Set()), { start: "a1" });
+    await act(async () => rename()!.click());
+    const second = host.querySelector<HTMLInputElement>("#fv-score-2")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(second, "Depth");
+      second.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Save")!.click());
+    expect(setCheckInScoreNames).toHaveBeenCalledWith("c1", ["Clarity", "Depth"]);
+  });
+
+  it("can't be renamed by a TF", async () => {
+    await mount(withRules(new Set(), { can: { runCheckIns: true, isOwner: false } }), { start: "a1" });
+    expect(rename()).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@
 // per-question marks and teaching fellows — plus the writes that have to keep
 // two things in step.
 
+import { ruleOn, type ClassRules } from "@/classRules/active";
 import { requireSupabase } from "@/lib/supabaseClient";
 import {
   countAll,
@@ -536,9 +537,15 @@ export async function seedRubricTemplate(
  */
 const seeding = new Map<string, Promise<boolean>>();
 
-export function seedComboIfBlank(activity: Activity, canSeed: boolean): Promise<boolean> {
+export function seedComboIfBlank(
+  activity: Activity,
+  canSeed: boolean,
+  /** AP 50's "Combo rubric filled in automatically". Undefined is on, as before rules. */
+  rules?: ClassRules,
+): Promise<boolean> {
   if (
     !canSeed ||
+    !ruleOn(rules, "ap50.combo_rubric") ||
     activity.type !== "combo" ||
     isCompletion(activity) ||
     pointsTotal(activity) !== 0
@@ -784,6 +791,8 @@ export async function duplicateActivity(
   // Only when the column answered: a client reading a database without 0019
   // gets undefined, and writing that back would fail against the older schema.
   if (source.completion != null) patch.completion = source.completion;
+  // An Assignment's choice of who hands it in (0068); likewise only when set.
+  if (source.scope != null) patch.scope = source.scope;
   await updateActivity(created.id, patch);
 
   const [questions, rubric, checkIns] = await Promise.all([
@@ -1599,6 +1608,16 @@ export async function setTFRubric(tfId: string, on: boolean): Promise<void> {
 
 export async function removeTF(id: string): Promise<void> {
   const { error } = await db().from("course_tfs").delete().eq("id", id);
+  if (error) throw dbError(error);
+}
+
+/**
+ * What this class calls the check-in sheet's two scores (0068). Only read when
+ * the class doesn't use AP 50's sheet; the owner's to set, like the rest of the
+ * course row.
+ */
+export async function setCheckInScoreNames(courseId: string, names: [string, string]): Promise<void> {
+  const { error } = await db().from("courses").update({ checkin_scores: names }).eq("id", courseId);
   if (error) throw dbError(error);
 }
 

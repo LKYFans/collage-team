@@ -23,37 +23,21 @@ AP 50's classes have all seven on. Every other class has them off and gets the s
 | **Earlier weeks turn Late** | In the gradebook, work missing from any week before the live week shows "Late", whatever its due date. | Gradebook | Late comes from the due date, as it already does on the student side and the activity page. | No |
 | **AP 50's check-in sheet** | Two check-ins per team each session, each with a presenter scored 1–5 on "Preparation and understanding" and "Engagement and reflection". An absent student gets 0. The check-in CSV gives each day the average of the marked scores, out of 5. | Live discussion grading | The class sets how many check-ins per team and names its own scores. (First version: the class names the two scores; the count stays at two.) | Only if the count or the number of scores becomes configurable: the slot and score checks in 0016 and 0041. |
 
-Where each one lives in the code today:
+**Status: done (`0068_class_rules.sql`, `src/classRules/`).** Every class that existed got all eight rules (these seven and the common one below), on, so AP 50 works as before. A class made since gets none. Platform admins switch them with `set_course_rule`, logged in `class_changes`. Each rule is a small module that general code asks at the place it plugs in:
 
-- **Activity kinds:**
-  - `src/checkins/types.ts:60-112` (`ActivityType`, `SCOPE_OF`, `TYPE_LABEL`) and `:408-424` (`IS_COMPLETION`, `TYPE_ACCENT`);
-  - `src/student/Assignments.tsx:59-75` and `src/student/TeamResources.tsx:42-60` (badges);
-  - `src/faculty/ActivitiesScreen.tsx:313` (new activities start as Combo);
-  - `src/faculty/ActivityDetail.tsx:1546-1563` (kind picker) and `:1178-1187`;
-  - the type check in migrations 0006, 0047 and 0058; per-kind backfills in 0007, 0019 and 0023.
-- **Amplify elsewhere:**
-  - `src/checkins/types.ts:77-103` (`INDIV_ELSEWHERE`);
-  - `src/checkins/studentData.ts:245,392-411`;
-  - `src/student/Assignments.tsx:88-95`;
-  - `src/faculty/GradingScreen.tsx:291,943-953`;
-  - `src/faculty/ActivityDetail.tsx:899`.
-- **Combo rubric:**
-  - `src/faculty/comboRubric.ts`;
-  - `src/faculty/facultyData.ts:441-549`;
-  - called from `src/faculty/RubricBuilder.tsx:1045-1119,1497-1515`, `src/faculty/GradingScreen.tsx:376` and `src/faculty/ActivityDetail.tsx:1188-1195`.
-- **Combo as one PDF:**
-  - `src/student/SubmitScreen.tsx:104-109,178-180`;
-  - `src/faculty/GradingScreen.tsx:957-961`;
-  - `src/faculty/RubricBuilder.tsx:1535`.
-- **A week is worth 30:**
-  - `src/faculty/model.ts:258-390` (`autoCompletionParts`, `comboTotal`);
-  - `src/faculty/GradingScreen.tsx:594-651,754-761,1007-1060,1422-1452`.
-- **Earlier weeks turn Late:** `src/faculty/model.ts:612-621`.
-- **Check-in sheet:**
-  - `src/checkins/tutorial.ts:68-83,207-218`;
-  - `src/faculty/CheckInScreen.tsx` (roll call at `:435-473`, headers at `:646-707`);
-  - `src/faculty/exportTerm.ts:279-400`;
-  - migrations 0016, 0040 and 0041.
+- **Activity kinds** (`src/classRules/ap50/activityKinds.ts`):
+  - the new kind is `assignment`, and `activities.scope` holds who hands one in (0068); everything reads scope through `scopeOf()` in `src/checkins/types.ts`, never from the kind alone;
+  - "+ Activity" makes a Combo with the rule on, else an Assignment each student hands in (`src/faculty/ActivitiesScreen.tsx`);
+  - the activity page offers the four AP 50 kinds with the rule on, else Assignment and a "Handed in by" choice; an activity keeps a kind the class no longer offers (`src/faculty/ActivityDetail.tsx`);
+  - completion or points was already a choice per activity (0019).
+- **Amplify elsewhere** (`src/classRules/ap50/amplifyElsewhere.ts`): read by the student list (`studentData.ts`, which stores it on each assignment), the grading screen and the activity page's Reopen controls.
+- **Combo rubric:** `seedComboIfBlank` in `src/faculty/facultyData.ts`, the Rubric page's blank-combo check and the activity page's kind change.
+- **Combo as one PDF** (`src/classRules/ap50/comboOnePdf.ts`): the hand-in screen, the grading screen and the Rubric page.
+- **A week is worth 30:** `autoCompletionParts` and `comboTotal` in `src/faculty/model.ts`, so grading and review both follow it.
+- **Earlier weeks turn Late:** `cellFor` in `src/faculty/model.ts`. Off, a gradebook cell is late once its due date has passed (a team cell goes by the team deadline when there is one).
+- **Check-in sheet** (`src/classRules/ap50/checkinSheet.ts`): off, the sheet's headings and the student's card use `courses.checkin_scores` (0068), "Score 1" and "Score 2" until the instructor names them on the sheet. The count stays at two and the export is unchanged: it averages the marked scores whatever they are called.
+
+Tests: `src/classRules/rules.test.ts` takes each rule on and off; `registry.test.ts` checks the registry against 0068; the screens are covered in `activityKindsRule.test.tsx`, `newActivityKind.test.tsx`, `CheckInScreen.test.tsx`, `amplifyIndiv.test.tsx`, `handInDeadline.test.tsx`, `ActivityDetail.test.tsx` and `src/checkins/studentRules.test.ts`; the database side in `supabase/tests/0068_class_rules.sql`.
 
 ## 2. Common class rules
 
@@ -61,13 +45,7 @@ Where each one lives in the code today:
 |---|---|---|---|---|
 | **Hand-ins close at the deadline** | After the due time a student can't hand in, take back or change their individual work unless staff reopen it for them. Work handed in through a reopen still shows Late. Team work never closes. On for AP 50. | Assignments | Hand in any time; work after the due date is marked Late. | Yes: `hand_in_open()` (0044) reads the class's rule instead of always closing. |
 
-Where it lives:
-
-- migration 0044 (`hand_in_open`, `guard_hand_in_deadline`, the submission file, page and storage policies) and 0055 (TFs who grade may reopen);
-- `src/checkins/handIn.ts:44`;
-- `src/student/SubmitScreen.tsx:74-97`;
-- `src/student/Assignments.tsx:956,1390`;
-- `src/faculty/ActivityDetail.tsx:888-935,1839-1893`.
+**Status: done (0068).** The database reads the rule in `hand_in_open()` (`course_rule_on(course_id, 'common.handins_close')`), so the deadline trigger and the file, page and storage policies follow it. The apps ask `src/classRules/common/handinsClose.ts`: off, the hand-in stays open past the deadline and says what arrives is late, and the activity page offers no Reopen, since nothing closes.
 
 ### One rule becomes a TF permission instead
 

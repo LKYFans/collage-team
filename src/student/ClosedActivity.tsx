@@ -5,12 +5,12 @@
 // to hand in or change. Students aren't told about buckets: it is just closed.
 
 import type { Assignment } from "@/checkins/studentData";
-import { SCOPE_OF, TYPE_LABEL } from "@/checkins/types";
+import { TYPE_LABEL, scopeOf } from "@/checkins/types";
 import { SIcon } from "./icons";
 
 export function ClosedActivity({ assignment, onBack }: { assignment: Assignment; onBack: () => void }) {
   const a = assignment.activity;
-  const both = SCOPE_OF[a.type] === "both" && assignment.teamGrade && assignment.teamGrade !== assignment.grade;
+  const both = scopeOf(a) === "both" && assignment.teamGrade && assignment.teamGrade !== assignment.grade;
   return (
     <section className="sv-screen">
       <div className="sv-head">
