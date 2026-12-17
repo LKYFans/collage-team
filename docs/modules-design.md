@@ -136,8 +136,9 @@ New migration, following the existing conventions (safe to re-run, a header sayi
 ```sql
 -- Bucket ids and what each needs. The TypeScript registry must match (a test checks).
 create table if not exists buckets (
-  id       text primary key,
-  requires text[] not null default '{}'
+  id                 text primary key,
+  requires           text[] not null default '{}',
+  on_for_new_classes boolean not null default false  -- until the admin page picks them
 );
 
 create table if not exists course_buckets (
@@ -175,7 +176,7 @@ create or replace function course_rule_on(cid uuid, rid text) returns boolean ..
 ```
 
 - **Backfill:** every existing course gets every bucket that exists today, on, and every AP 50 rule, on. AP 50 sees no change.
-- **Defaults afterwards:** a missing row is off, so adding a new bucket or rule never changes a running class.
+- **Defaults afterwards:** a missing row is off, so adding a new bucket or rule never changes a running class. A class created later gets the buckets marked `on_for_new_classes` (built in phase 1: today's eight).
 - **Writes** go through `set_course_bucket` and `set_course_rule` RPCs, which also write `class_changes`.
 - **Reads:** course staff and enrolled students can read their class's rows; the apps need them to draw their tabs.
 
@@ -307,18 +308,31 @@ Each phase ships on its own and leaves AP 50 working. [verification.md](verifica
 | Phase | What | Visible change |
 |---|---|---|
 | 0. Data safety | Re-forming makes a new team set; cross-bucket deletes refused; the cascade test; attendance in the basics; Live questions' own permission; the rubric email rule replaced | None, except that re-forming keeps old teams |
-| 1. Bucket switches | `buckets`, `course_buckets`, `class_changes`, backfill; the bucket registry; every switch point in section 7 | None for AP 50 |
+| 1. Bucket switches | `buckets`, `course_buckets`, `class_changes`, `platform_admins` (added by hand until phase 3), backfill; the bucket registry; every switch point in section 7; the delete warning names what is recorded in each bucket | None for AP 50 |
 | 2. Class rules | `course_rules`, backfill; `src/classRules/ap50/`; each AP 50 rule moved out of general code, with the standard behaviour beside it | None for AP 50; other classes get standard behaviour |
-| 3. Admin and many classes | `platform_admins`, `/admin`, create class, pending-owner claim; stop creating AP 50 courses for new instructors; student class switcher; per-class app choice | The admin page; new instructors get no AP 50 courses |
+| 3. Admin and many classes | `/admin` for platform admins, create class, pending-owner claim; stop creating AP 50 courses for new instructors; student class switcher; per-class app choice | The admin page; new instructors get no AP 50 courses |
 | 4. Database enforcement | `bucket_on()` in student write rules and RPCs of each bucket | None in the app |
 | 5. New buckets | Student progress page; On-platform work; AI for students; Formative checks once defined; individual projects if needed | New features |
 
 Phase 0 comes first because without it "off" isn't lossless.
 
+**Status.** Phase 0 is done. Phase 1 is done (`0067_bucket_switches.sql`, `src/buckets/`):
+
+- Every class that existed got every bucket, on; a class made since gets the buckets marked `on_for_new_classes`. A missing row is off.
+- Platform admins switch a bucket with `set_course_bucket`, logged in `class_changes`. Nobody else can, the instructor included (Decision 2). Admins are added by hand in SQL until the admin page.
+- Both apps read the class's buckets with the rest of their data. Tabs and screens of a bucket that is off are hidden, and a link to one lands on Activities with a note (faculty) or on the list (students).
+- "+ Activity" offers only the kinds of active buckets.
+- Staff see an off bucket's activities greyed, marked "… off", and open them read-only. Students don't see them, except work already graded, which stays read-only so grades don't move (Decision 1).
+- Without Teams the Teams tab is "Students": the roster and class code, no team tools.
+- The instructor AI helper goes with its bucket.
+- Deleting an activity or a student still takes everything recorded under it, but the warning now counts it by bucket, read from the schema (`recorded_under`), and says when some of it is in a bucket that is off.
+
+The kind dropdown on the activity page moves with the class rules (phase 2).
+
 ## 10. Decisions needed
 
-1. **Grades from a bucket that's off.** Recommended: they stay in the gradebook, the export and the student's grade list, read-only. The alternative hides them, which changes students' totals when a bucket is switched off mid-term.
-2. **Who switches buckets and class rules.** Recommended for the first version: platform admins only.
+1. **Grades from a bucket that's off.** *Adopted in phase 1.* Recommended: they stay in the gradebook, the export and the student's grade list, read-only. The alternative hides them, which changes students' totals when a bucket is switched off mid-term.
+2. **Who switches buckets and class rules.** *Adopted in phase 1.* Recommended for the first version: platform admins only.
 3. **Instructors creating their own class.** Should an instructor without an admin-made class be able to create one, or only wait for an admin?
 4. **Individual projects.** Projects are graded per team today. Do Mark's or Youngjin's classes grade projects per student?
 5. **Formative checks.** What should it do that live questions and completion-only assignments don't?
@@ -327,5 +341,5 @@ Phase 0 comes first because without it "off" isn't lossless.
 ## 11. Things to keep in mind
 
 - Production migrations are pasted by hand and not recorded. Every new migration must be safe to re-run and gets a check in `supabase/check_migrations.sql`.
-- The README and most of `docs/team-module/` describe an earlier prototype. Update the README when phase 1 lands, so the registries are the documented way in.
+- Most of `docs/team-module/` describes an earlier prototype. The README now describes the platform, with the bucket registry as the way in (updated in phase 1).
 - AP 50 runs on the live database throughout. Each phase's proof includes "AP 50 unchanged".

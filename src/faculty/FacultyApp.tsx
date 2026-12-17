@@ -60,6 +60,10 @@ import { PROJECT_PARAMS } from "./projects/where";
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
 import { AssistantPanel, SHEET_QUERY } from "./assistant/AssistantPanel";
 import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
+import { BucketOff } from "./BucketOff";
+import { loadActiveBuckets } from "@/buckets/data";
+import { facultyScreenActive, isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
+import { bucketDef, bucketOfFacultyScreen, bucketOfType } from "@/buckets/registry";
 import "./faculty.css";
 
 export type Screen =
@@ -220,6 +224,12 @@ export interface FacultyData {
   /** Keyed by activity id — the one derived object both views read. */
   stats: Map<string, ActivityStat>;
   can: Capabilities;
+  /**
+   * The buckets this class has (0067). A screen needs both: `can` says whether
+   * this person may, `buckets` whether the class has it at all. Undefined is
+   * everything on: hand-built data, or a database before 0067.
+   */
+  buckets?: ActiveBuckets;
 }
 
 const FULL_SCREEN: Screen[] = ["detail", "rubric", "grade"];
@@ -588,7 +598,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, buckets] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -616,6 +626,9 @@ export function FacultyApp({
         // lookup — a database before 0042 — is a dropdown that says the role
         // instead of the name, never a load that fails.
         getInstructorName(known.owner_id).catch(() => null),
+        // Which buckets the class has. Never fails the load: anything wrong
+        // reading them shows everything, as before there were switches.
+        loadActiveBuckets(courseId),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -671,6 +684,7 @@ export function FacultyApp({
         instructor,
         stats,
         can: capabilitiesFor(course, isOwner, rubric),
+        buckets,
       });
     } finally {
       busy.current = false;
@@ -781,6 +795,15 @@ export function FacultyApp({
   // null for exactly this case, which is a blank panel and no explanation.
   useEffect(() => {
     if (!data) return;
+    // A screen whose bucket this class doesn't have: a pasted link, or an
+    // admin switching it off while somebody is on it.
+    const bucket = bucketOfFacultyScreen(screen);
+    if (bucket && !facultyScreenActive(data.buckets, screen)) {
+      replaceNext.current = true;
+      setError(`${bucketDef(bucket).label} isn't part of this class, so that link has nothing to open.`);
+      setScreen("activities");
+      return;
+    }
     const shut =
       (screen === "checkin" && !data.can.runCheckIns) ||
       (screen === "tfs" && !data.can.manageTFs) ||
@@ -889,9 +912,22 @@ export function FacultyApp({
         </div>
       );
     }
+    // An activity whose bucket the class no longer has, on any of its screens:
+    // kept and shown, not changed. Its work and grades are all still there,
+    // and come back as they were when the bucket is switched on again.
+    if (FULL_SCREEN.includes(screen) && selected && !typeActive(data.buckets, selected.type)) {
+      return (
+        <BucketOff
+          activity={selected}
+          bucket={bucketDef(bucketOfType(selected.type))}
+          stat={data.stats.get(selected.id)}
+          onBack={() => setScreen("activities")}
+        />
+      );
+    }
     switch (screen) {
       case "checkin":
-        return data.can.runCheckIns ? (
+        return data.can.runCheckIns && facultyScreenActive(data.buckets, "checkin") ? (
           <CheckInScreen
             data={data}
             selId={selId}
@@ -916,7 +952,9 @@ export function FacultyApp({
           />
         ) : null;
       case "projects":
-        return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
+        return facultyScreenActive(data.buckets, "projects") ? (
+          <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />
+        ) : null;
       case "teams":
         return (
           <TeamsScreen
@@ -1078,7 +1116,8 @@ export function FacultyApp({
 
   const full = FULL_SCREEN.includes(screen);
   /** Owner only, because every change it can draft is a roster write — see verify.ts. */
-  const canAssist = Boolean(data?.can.manageRoster);
+  // The instructor's, and only where the class has the helper.
+  const canAssist = Boolean(data?.can.manageRoster) && isActive(data?.buckets, "instructor_ai");
   const closeAssistant = () => {
     setAssistantOpen(false);
     // After the launcher is back in the tree, which is the next frame.
@@ -1236,6 +1275,13 @@ export function FacultyApp({
                 // reads as "nothing has been marked yet" rather than "this is
                 // not yours to see". Showing a control that always fails is the
                 // thing worth avoiding.
+                // Screens of a bucket the class doesn't have.
+                .filter((t) => facultyScreenActive(data?.buckets, t.id))
+                // Without Teams the roster and the class code are still there:
+                // the basics. The tab is then just the students.
+                .map((t) =>
+                  t.id === "teams" && !isActive(data?.buckets, "teams") ? { ...t, label: "Students" } : t,
+                )
                 .filter((t) => t.id !== "tfs" || (data?.can.manageTFs ?? true))
                 .filter((t) => t.id !== "checkin" || (data?.can.runCheckIns ?? true))
                 .filter((t) => t.id !== "review" || (data ? showReview(data) : true))

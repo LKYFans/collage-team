@@ -53,7 +53,13 @@ import { FAvatar, FIcon } from "./icons";
 import type { ResultRow } from "@/checkins/data";
 import { allTeamsOf } from "@/checkins/rosters";
 import type { FacultyData } from "./FacultyApp";
-import { AddActivityMenu, type NewKind } from "./live/AddActivityMenu";
+import { AddActivityMenu, NEW_KINDS, type NewKind } from "./live/AddActivityMenu";
+import { isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
+import { whatGoesWith } from "@/buckets/recordedUnder";
+import { bucketDef, bucketOfType } from "@/buckets/registry";
+
+/** The kind of activity each "+ Activity" choice makes, for its bucket. */
+const KIND_TYPE: Record<NewKind, ActivityType> = { activity: "challenge", live: "live", teameval: "teameval" };
 
 
 const GLYPH: Record<CellState, string> = {
@@ -405,6 +411,7 @@ export function ActivitiesScreen(props: {
                 New week
               </button>
               <AddActivityMenu
+                kinds={NEW_KINDS.filter((k) => typeActive(data.buckets, KIND_TYPE[k]))}
                 disabled={busy || weekNumbers.length === 0}
                 title={weekNumbers.length === 0 ? "Add a week first — every activity belongs to one." : undefined}
                 onPick={(kind) => startNewActivity(undefined, kind)}
@@ -798,7 +805,8 @@ function RowView({
             <WeekHead
               group={g}
               canEdit={data.can.author}
-              canGoLive={data.can.runCheckIns}
+              // The live week is the check-in sheet's: Live discussion grading.
+              canGoLive={data.can.runCheckIns && isActive(data.buckets, "live_discussion")}
               isLive={g.week != null && g.week === data.course.live_week}
               busy={busy}
               onDates={onDates}
@@ -828,7 +836,7 @@ function RowView({
                 }}
               >
                 <span style={{ flex: 1 }}>Nothing in this week yet.</span>
-                {data.can.author && weekNo != null ? (
+                {data.can.author && weekNo != null && typeActive(data.buckets, KIND_TYPE.activity) ? (
                   <button
                     type="button"
                     className="fv-btn outline sm"
@@ -846,6 +854,8 @@ function RowView({
                 const stat = data.stats.get(a.id);
                 const accent = TYPE_ACCENT[a.type];
                 const hidden = isHidden(a);
+                // Its bucket is off: kept and listed, greyed, opened read-only.
+                const off = !typeActive(data.buckets, a.type);
                 const pct = (n: number) =>
                   stat && stat.total > 0 ? `${(n / stat.total) * 100}%` : "0%";
                 return (
@@ -856,7 +866,7 @@ function RowView({
                   <div
                     key={a.id}
                     className="fv-row"
-                    style={{ borderLeftColor: accent, padding: 0 }}
+                    style={{ borderLeftColor: accent, padding: 0, opacity: off ? 0.6 : undefined }}
                   >
                   <button
                     type="button"
@@ -875,6 +885,11 @@ function RowView({
                         Hidden
                       </span>
                     ) : null}
+                    {off ? (
+                      <span className="fv-badge" title="Kept as it was; switched off for this class">
+                        {bucketDef(bucketOfType(a.type)).label} off
+                      </span>
+                    ) : null}
                     {stat ? (
                       <span className="fv-prog">
                         <span className="fv-track">
@@ -888,7 +903,7 @@ function RowView({
                       <FIcon name="chevronRight" size={18} />
                     </span>
                   </button>
-                  {canAuthor ? (
+                  {canAuthor && !off ? (
                     <button
                       type="button"
                       className="fv-iconbtn"
@@ -901,10 +916,12 @@ function RowView({
                       <FIcon name="copy" size={15} />
                     </button>
                   ) : null}
-                  {canAuthor ? (
+                  {/* Read-only while its bucket is off: deleting is a change. */}
+                  {canAuthor && !off ? (
                     <RowDelete
                       activity={a}
                       busy={busy}
+                      buckets={data.buckets}
                       onDelete={() =>
                         void run(async () => {
                           // See ActivityDetail: every bucket's objects must
@@ -1235,10 +1252,13 @@ function StudentRow({
 function RowDelete({
   activity,
   busy,
+  buckets,
   onDelete,
 }: {
   activity: Activity;
   busy: boolean;
+  /** The class's buckets, so the warning can say which are off. */
+  buckets?: ActiveBuckets;
   onDelete: () => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -1255,16 +1275,18 @@ function RowDelete({
         onClick={() => {
           setAsking(true);
           setCost(null);
-          void countWorkForActivity(activity.id)
-            .then(({ submissions, graded }) =>
-              setCost(
-                submissions === 0
-                  ? "Nothing has been handed in for this yet."
-                  : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                    (graded ? `, ${graded} of them graded,` : "") +
-                    " will be deleted with it.",
-              ),
-            )
+          void Promise.all([
+            countWorkForActivity(activity.id).then(({ submissions, graded }) =>
+              submissions === 0
+                ? "Nothing has been handed in for this yet."
+                : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                  (graded ? `, ${graded} of them graded,` : "") +
+                  " will be deleted with it.",
+            ),
+            // Every table, a bucket that is off included (0067).
+            whatGoesWith("activities", [activity.id], buckets),
+          ])
+            .then(([first, rest]) => setCost(rest ? `${first} ${rest}` : first))
             .catch(() => setCost("Could not check what would be deleted."));
         }}
       >

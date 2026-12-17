@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  forClassBuckets,
   getEnrolment,
   listAssignments,
   submitMyWork,
@@ -32,6 +33,8 @@ import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
+import { studentScreenActive } from "@/buckets/active";
+import { ClosedActivity } from "./ClosedActivity";
 
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
 
@@ -809,7 +812,8 @@ export function StudentApp({
     // redeeming a code is the only thing that enrols anyone now.
     const e = await getEnrolment();
     setEnrolment(e);
-    setAssignments(e ? await listAssignments(e) : []);
+    // Only what the class's buckets include, plus grades already given.
+    setAssignments(e ? forClassBuckets(await listAssignments(e), e.buckets) : []);
     return e;
   }, []);
 
@@ -839,6 +843,15 @@ export function StudentApp({
   }, [load]);
 
   const selected = assignments.find((a) => a.activity.id === selId) ?? null;
+
+  // A tab the class doesn't have, reached by a link or switched off while
+  // open: back to the list, quietly. Students aren't told about buckets; the
+  // class simply has fewer things in it.
+  useEffect(() => {
+    if (!enrolment || studentScreenActive(enrolment.buckets, screen)) return;
+    replaceNext.current = true;
+    setScreen("list");
+  }, [enrolment, screen]);
 
   // The instructor can now hide an activity that is already open, so one can
   // vanish from under a student mid-session. Without this the work and detail
@@ -878,7 +891,7 @@ export function StudentApp({
   // minutes later is too late for a class that's waiting. Only the sessions
   // still running are watched.
   const liveIds = assignments
-    .filter((a) => a.activity.type === "live" && a.live?.phase !== "closed")
+    .filter((a) => a.activity.type === "live" && !a.bucketOff && a.live?.phase !== "closed")
     .map((a) => a.activity.id)
     .join(",");
   useEffect(() => {
@@ -952,26 +965,30 @@ export function StudentApp({
               </span>
             )}
           </button>
-          <button
-            className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
-            onClick={() => {
-              setScreen("tr");
-              setTrId(null);
-            }}
-          >
-            <SIcon name="groups" size={18} />
-            <span className="lbl">Team files</span>
-          </button>
-          <button
-            className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
-            onClick={() => {
-              setScreen("projects");
-              setProjId(null);
-            }}
-          >
-            <SIcon name="trophy" size={18} />
-            <span className="lbl">Projects</span>
-          </button>
+          {studentScreenActive(enrolment?.buckets, "tr") ? (
+            <button
+              className={"sv-navbtn" + (screen === "tr" || screen === "trDetail" ? " on" : "")}
+              onClick={() => {
+                setScreen("tr");
+                setTrId(null);
+              }}
+            >
+              <SIcon name="groups" size={18} />
+              <span className="lbl">Team files</span>
+            </button>
+          ) : null}
+          {studentScreenActive(enrolment?.buckets, "projects") ? (
+            <button
+              className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
+              onClick={() => {
+                setScreen("projects");
+                setProjId(null);
+              }}
+            >
+              <SIcon name="trophy" size={18} />
+              <span className="lbl">Projects</span>
+            </button>
+          ) : null}
         </nav>
 
         <div className="sv-spacer" />
@@ -1149,6 +1166,20 @@ export function StudentApp({
     );
   }
 
+  // Graded work from something the class no longer uses: the grade, and
+  // nothing to do. Its own screens would offer work that can't be handed in.
+  if (OF_ASSIGNMENT.includes(screen) && selected?.bucketOff) {
+    return shell(
+      <ClosedActivity
+        assignment={selected}
+        onBack={() => {
+          setSelId(null);
+          setScreen("list");
+        }}
+      />,
+    );
+  }
+
   // Live questions open on their own screen: answering, team voting and
   // results in one place, following the session as the instructor runs it.
   if (screen === "detail" && selected?.activity.type === "live") {
@@ -1252,7 +1283,7 @@ export function StudentApp({
     );
   }
 
-  if (screen === "projects") {
+  if (screen === "projects" && studentScreenActive(enrolment?.buckets, screen)) {
     return shell(
       <StudentProjects
         enrolment={enrolment}
@@ -1263,7 +1294,7 @@ export function StudentApp({
     );
   }
 
-  if (screen === "tr" || screen === "trDetail") {
+  if ((screen === "tr" || screen === "trDetail") && studentScreenActive(enrolment?.buckets, screen)) {
     return shell(
       <TeamResources
         enrolment={enrolment}

@@ -8,6 +8,8 @@
 // the schedule is legible in the code a student's screen is actually built from.
 
 import { requireSupabase } from "@/lib/supabaseClient";
+import { typeActive, type ActiveBuckets } from "@/buckets/active";
+import { loadActiveBuckets } from "@/buckets/data";
 import { currentSetOf, dbError } from "./data";
 import { listMyRosters } from "./rosters";
 import { INDIV_ELSEWHERE, SCOPE_OF } from "./types";
@@ -76,6 +78,12 @@ export interface Enrolment {
   course: Course;
   team: Team | null;
   teammates: Student[];
+  /**
+   * The buckets this class has (0067): which tabs and activities the student
+   * sees. Undefined is everything on: hand-built data, or a database before
+   * 0067.
+   */
+  buckets?: ActiveBuckets;
 }
 
 /**
@@ -146,7 +154,10 @@ export async function getEnrolment(): Promise<Enrolment | null> {
     }
   }
 
-  return { student: me, course, team, teammates };
+  // Never fails the load: anything wrong reading them shows everything.
+  const buckets = await loadActiveBuckets(course.id);
+
+  return { student: me, course, team, teammates, buckets };
 }
 
 // ------------------------------------------------------------ assignments
@@ -203,6 +214,25 @@ export interface Assignment {
   live?: LiveProgress;
   /** Team evaluations only: whether they've submitted, and if results are out (0058). */
   teamEval?: TeamEvalProgress;
+  /**
+   * Its bucket is off in this class (0067), and it is on the list only because
+   * it was graded: shown read-only, so the student's grades don't move.
+   */
+  bucketOff?: boolean;
+}
+
+/**
+ * What a student sees of a class's activities once its buckets are known.
+ * An activity whose bucket is off goes, unless it was already graded: that one
+ * stays, read-only, so switching a bucket off never takes a grade away.
+ */
+export function forClassBuckets(list: Assignment[], buckets: ActiveBuckets | null | undefined): Assignment[] {
+  const out: Assignment[] = [];
+  for (const a of list) {
+    if (typeActive(buckets, a.activity.type)) out.push(a);
+    else if (a.status === "Graded") out.push({ ...a, bucketOff: true });
+  }
+  return out;
 }
 
 export function statusOf(r: CheckInResult | null, stage: number): AssignmentStatus {

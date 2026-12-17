@@ -1,58 +1,70 @@
-# Collage AI — Team Learning Module (3rd pillar)
+# Collage Team
 
-A team- and project-based learning engine modeled on Harvard's AP 50 (Prof. Kelly Miller).
-Two roles (Instructor / Student), four-stage activity pipeline, immutable originals,
-completeness-vs-correctness grading, AI-suggested rubric grading, OCR review.
+A course platform for team- and project-based classes. It started as Harvard's AP 50 and is
+becoming modular: each class has the **buckets** (pieces of functionality) it needs, switched
+on or off per class without losing data, and the **class rules** that change how a bucket works
+for that class.
 
-**This is a frontend-only build.** An in-memory store (persisted to the browser) stands in
-for the backend; a `services/` layer enforces the business rules the way an API would. See
-[`docs/team-module/DECISIONS.md`](docs/team-module/DECISIONS.md).
+- What each bucket is, what exists and what is still to build: [`docs/buckets.md`](docs/buckets.md)
+- The design for buckets, class rules and the admin page: [`docs/modules-design.md`](docs/modules-design.md)
+- AP 50's own rules: [`docs/ap50-rules.md`](docs/ap50-rules.md)
+- What every change must prove, and how: [`docs/verification.md`](docs/verification.md)
 
 ## Stack
-React 18 · TypeScript · **Next.js (App Router)** · Zustand · Vitest · Playwright.
-Client-rendered and frontend-only — no route handlers, no server data (see DECISIONS D7).
+
+Next.js (App Router) · React 18 · TypeScript · Supabase (Postgres with row-level security,
+auth, storage) · Vitest · Playwright.
 
 ## Run
+
 ```bash
 npm install
-npm run dev            # http://localhost:5180  (boots into the §9 demo, student role)
-npm run build          # next production build
-npm run test           # rule-enforcement + unit tests (Vitest)
+npm run dev            # http://localhost:5180/ck
 npm run typecheck
-```
-- Switch roles with the far-left rail (🎓 Instructor / 👤 Student).
-- Reset the demo to seed: append `?reset` to any URL.
-
-## Source of truth
-- Spec: [`docs/team-module/frontend_build_spec.md`](docs/team-module/frontend_build_spec.md)
-- Approved design: `docs/team-module/design/` (screenshots, `.dc.html`, `_ds` tokens)
-- Decisions / deferred: `docs/team-module/DECISIONS.md`, `docs/team-module/TODO-deferred.md`
-
-## Layout
-```
-app/          Next App Router route tree (i/* instructor, s/* student) — thin pages
-              that render the screen components; layout.tsx mounts the shell
-src/
-  shell/      AppShell + role rail, sidebar, top bar, Boot (client chrome)
-  routes/     student/ + instructor/ screen components
-  components/ §8 shared inventory
-  services/   rule enforcement (immutability, prep gate, privacy) + mock OCR/AI adapters
-  store/      Zustand store (persisted to localStorage)
-  seed/       §9 seed data
-  types/      §3 data model
-  flags/      TEAM_MODULE_* feature flags
-  styles/     global.css (imports the _ds design system + all app styles)
-tests/rules/  the priority §11 rule-enforcement suite
+npm test               # Vitest
+npm run test:sql       # SQL tests under real row-level security, on a throwaway Postgres
 ```
 
-## Milestones
-- **M1 (done)** — shell, routing, role switch, tokens, shared components; student prep flow
-  (prep → OCR review → submit-and-lock); immutability + prep-gate enforced & tested.
-- **M2 (done)** — team stage (discussion, collective/individual workspaces, participation, privacy).
-- **M3 (done)** — instructor core: activity builder (5 tabs, live toggles), roster import wizard,
-  team management, rubric builder, AI-suggested grading + approve/release, gradebook, course
-  dashboard, activity library, and the student grade view. Full author→grade→release→student loop.
-- M4 — ◇ stubs polish (oral, live controls, results, AI-gen, formation, peer-eval), empty/loading/
-  error states, responsive, Playwright happy paths, seed-reset command, deploy.
+Supabase setup is in [`supabase/SETUP.md`](supabase/SETUP.md); `scripts/local-db.sh` and
+`scripts/dev-local.sh` run against a local Supabase (needs Docker).
 
-Reset states: `?reset` = populated "grading day" demo · `?reset=fresh` = pre-prep (student authoring).
+## Where things are
+
+```
+app/ck/            the app: signs you in and opens the faculty or student app
+app/api/           server routes for the AI helpers
+src/buckets/       THE BUCKET REGISTRY: which buckets exist, what each needs, its tabs,
+                   activity kinds and tables; whether one is on in a class
+src/faculty/       the instructor and TF app
+src/student/       the student app
+src/checkins/      data access shared by both apps (courses, roster, activities, grades)
+src/live/, src/projects/, src/teameval/   one bucket each, shared by both apps
+src/assistant/     the instructor AI helper
+supabase/migrations/   numbered SQL migrations, each safe to re-run
+supabase/tests/        SQL tests, one per migration from 0047 (npm run test:sql)
+supabase/check_migrations.sql   paste into production to see which migrations are applied
+```
+
+## Adding to a bucket, or a new one
+
+1. Add or change its entry in `src/buckets/registry.ts`: its tabs (`facultyScreens`,
+   `studentScreens`), the activity kinds it offers, what it needs, and its tables.
+2. A new bucket also needs a row in the `buckets` table (a new migration, with
+   `on_for_new_classes` false so no running class changes) and a section in `docs/buckets.md`.
+   `src/buckets/registry.test.ts` fails until the three agree.
+3. Show its screens only where `isActive(data.buckets, id)` is true. Permissions stay
+   separate: `capabilitiesFor` in `src/faculty/FacultyApp.tsx` says whether this person may;
+   the buckets say whether the class has it.
+4. Switching a bucket off must lose nothing: no delete may cascade from one bucket into
+   another (`supabase/tests/0064_team_data_safety.sql` checks the schema).
+
+Buckets are switched by platform admins (`platform_admins`), with
+`select set_course_bucket('<class id>', '<bucket id>', true | false)`. Each change is logged in
+`class_changes`. The admin page comes in phase 3 of the design.
+
+## Production migrations
+
+Migrations are pasted by hand into the Supabase SQL editor, in order. Each is safe to re-run.
+After pasting, run `supabase/check_migrations.sql` to confirm.
+
+`docs/team-module/` describes an earlier front-end prototype and is kept for history.

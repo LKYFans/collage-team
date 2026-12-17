@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,470 Vitest cases** in 119 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,500 Vitest cases** in 124 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **16 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch and 0066's rubric setting. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **17 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting and 0067's bucket switches. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -39,6 +39,8 @@ For any class and any bucket: switch it off, then on.
 
 Layers: SQL (counts across `information_schema.tables` before and after) and unit (export equality).
 
+**Phase 1:** `supabase/tests/0067_bucket_switches.sql` switches every bucket off and on and compares every public table's row count, the class's activities and team members. Switching writes only `course_buckets` and `class_changes`, touches no stored file, and no export reads the switches, so the CSVs can't move.
+
 ### P2. No bucket can delete another bucket's data
 
 - Every table belongs to the basics or to one bucket (the "Its data" lines in [buckets.md](buckets.md)). A foreign key may cascade a delete only within one bucket, or from the basics into a bucket: deleting a class, a student or an activity takes what hangs off it. Nothing cascades from a bucket into another bucket or into the basics. Checked by reading the schema; a table with no bucket fails the check.
@@ -49,7 +51,7 @@ Layers: SQL (counts across `information_schema.tables` before and after) and uni
 
 Layers: SQL (schema check and behaviour, `supabase/tests/0064_team_data_safety.sql`), unit (the Teams screen's re-form, archive and delete choices; the table-to-bucket list matches buckets.md).
 
-**Not covered yet:** deletes of a student or an activity still cascade into every bucket, as the rule above allows. With buckets that can be off (phase 1) that can remove a hidden bucket's data, so phase 1 adds a warning that counts every table pointing at the student or activity, read from the schema like the teams one.
+**Deleting a student or an activity** still cascades into every bucket, as the rule above allows. Since phase 1 the warning before it counts every row that would go, table by table, following the cascading foreign keys in the schema (`recorded_under`), and names any bucket that is off. `0067_bucket_switches.sql` checks the counts equal what the delete really removes.
 
 ### P3. "Off" is enforced, not only hidden
 
@@ -61,6 +63,8 @@ With a bucket off:
 - a pasted link to one of its screens redirects.
 
 Layers: SQL (per bucket, as student, TF and owner) and unit (sidebars and screens are built from the bucket state).
+
+**Phase 1 (sidebars and screens):** `src/faculty/bucketSwitches.test.tsx` (the faculty sidebar, a pasted link, an off activity opened read-only, the AI helper), `src/student/studentBuckets.test.tsx` (the student sidebar, a link, graded work kept read-only), `src/faculty/live/AddActivityMenu.test.tsx`, the Teams screen as "Students", and `src/buckets/registry.test.ts` (the registry, the `buckets` table and docs/buckets.md agree; Teams off takes what needs it). The database part is phase 4.
 
 ### P4. One class can't see another
 
@@ -151,7 +155,7 @@ Layer: browser.
 |---|---|
 | Before any change | Done: `npm run test:sql` and CI exist, and were green on the code as it was. |
 | 0. Data safety | P2 passes. The SQL tests that asserted deletion now assert refusal. Live questions has its own TF switch (P5). AP 50's exports are unchanged (P7, last part). Status: P2 passes, the SQL tests are changed, and the live switch and the per-TF rubric setting are built and tested; the export code is untouched, but the before-and-after comparison on a copy of AP 50's data needs that data. |
-| 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. |
+| 1. Bucket switches | P1 and P3 (sidebars and screens) pass for every built bucket. Status: done (0067). |
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. |
 | 4. Database enforcement | P3 (database part) passes for every bucket. |

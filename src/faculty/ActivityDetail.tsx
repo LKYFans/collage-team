@@ -16,6 +16,7 @@ import { briefFiles } from "@/checkins/briefLinks";
 import { pastDeadline } from "@/checkins/handIn";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isCompletionMet, isOpenToStudents } from "@/checkins/studentData";
+import { whatGoesWith } from "@/buckets/recordedUnder";
 import {
   HIDDEN_INSTANT,
   INDIV_ELSEWHERE,
@@ -1691,16 +1692,18 @@ export function ActivityDetail(props: {
                   onClick={() => {
                     setConfirmDelete(true);
                     setDeleteCost(null);
-                    void countWorkForActivity(activity.id)
-                      .then(({ submissions, graded }) =>
-                        setDeleteCost(
-                          submissions === 0
-                            ? "Nothing has been handed in for this yet."
-                            : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                              (graded ? `, ${graded} of them graded,` : "") +
-                              " will be deleted with it.",
-                        ),
-                      )
+                    void Promise.all([
+                      countWorkForActivity(activity.id).then(({ submissions, graded }) =>
+                        submissions === 0
+                          ? "Nothing has been handed in for this yet."
+                          : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                            (graded ? `, ${graded} of them graded,` : "") +
+                            " will be deleted with it.",
+                      ),
+                      // Every table, a bucket that is off included (0067).
+                      whatGoesWith("activities", [activity.id], data.buckets),
+                    ])
+                      .then(([first, rest]) => setDeleteCost(rest ? `${first} ${rest}` : first))
                       .catch(() => setDeleteCost("Could not check what would be deleted."));
                   }}
                 >

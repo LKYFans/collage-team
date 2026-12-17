@@ -427,6 +427,19 @@ select '0066 rubric editing per TF',
                             and prosrc not ilike '%email%')
             then 'applied'
             else 'NOT APPLIED — run 0066_tf_rubric_permission.sql' end
+union all
+select '0067 bucket switches',
+       case when to_regclass('public.course_buckets') is not null
+             and to_regclass('public.class_changes') is not null
+             and to_regclass('public.platform_admins') is not null
+             and to_regprocedure('public.bucket_on(uuid, text)') is not null
+             and to_regprocedure('public.set_course_bucket(uuid, text, boolean)') is not null
+             -- Every class has a row for every bucket it had before.
+             and not exists (select 1 from courses c
+                              where (select count(*) from course_buckets cb
+                                      where cb.course_id = c.id) < 8)
+            then 'applied'
+            else 'NOT APPLIED — run 0067_bucket_switches.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

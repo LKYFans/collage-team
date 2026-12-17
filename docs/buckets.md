@@ -11,7 +11,7 @@ Status:
 
 ## Rules every bucket follows
 
-1. **Off hides, never deletes.** Switching a bucket off hides its screens and stops new work in it. Its activities, grades, files and settings stay where they are. Switching it back on shows everything as it was.
+1. **Off hides, never deletes.** Switching a bucket off hides its screens and stops new work in it. Its activities, grades, files and settings stay where they are. Switching it back on shows everything as it was. Platform admins switch buckets (`set_course_bucket`, `0067`); each change is logged.
 2. **A bucket deletes only its own data.** Nothing done in one bucket may delete another bucket's data. (Today re-forming teams deletes other buckets' data. That gets fixed before any switch exists.)
 3. **A bucket shows only when everything it needs is on.** If Teams is off, Project grading is hidden too, and comes back when Teams does.
 4. **Class rules change how a bucket works for one class.** A bucket works the standard way in every class. A class rule (for example, AP 50's "a week is worth 30") is written once and switched on only for the classes that want it. See [AP 50 rules](ap50-rules.md).
@@ -28,7 +28,7 @@ Every class has these, whatever buckets are on:
 - the gradebook and the grade export;
 - attendance (who was absent from an activity), which Live discussion grading and Live questions both use.
 
-**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance).
+**Its data:** `courses`, `profiles`, `students`, `course_invites`, `course_tfs`, `tf_invitation_declines`, `course_weeks`, `activities`, `check_ins`, `check_in_results` (the gradebook), `tutorial_absences` (attendance); the switches: `buckets`, `course_buckets`, `class_changes`, `platform_admins`.
 
 ## Summary
 
@@ -76,11 +76,10 @@ Every class has these, whatever buckets are on:
 **Built:**
 - form teams by size, import them from a spreadsheet, or have the AI helper form them by rules;
 - several team sets, with one marked current;
-- undo for imports and team changes; the Canvas team export.
+- undo for imports and team changes; the Canvas team export;
+- re-forming teams with recorded work makes a new team set and keeps the old one, and a team with recorded work is archived rather than deleted (`0064`), so no other bucket's data goes with it.
 
-**To build:**
-- re-forming teams makes a new team set and keeps the old one. Today it deletes the old teams, and with them other buckets' data (check-in marks, live-question votes, project grades, team files);
-- archiving a single team instead of deleting it.
+**Without it** (switched off), the Teams tab is "Students": the roster and the class code, which are the basics. Teams already formed are kept.
 
 **Its data:** `team_sets`, `teams`, `team_members`, `activity_rosters` (who was on which team for each activity), `courses.current_team_set_id`.
 
@@ -180,7 +179,9 @@ Every class has these, whatever buckets are on:
 
 **Built:** forms teams by rules, seats students, imports rosters from attachments, fills in peer-evaluation setup, drafts live questions from a PDF and writes explanations. It only proposes changes; the instructor applies them.
 
-**To build:** on or off per class from the admin page. Today one setting turns it on or off for the whole server, with an email allow-list.
+**Built:** on or off per class, as a bucket (`0067`).
+
+**To build:** switching it from the admin page (phase 3). The server-wide setting and its email allow-list still apply on top, until the allow-list moves into the database.
 
 **Its data:** none of its own.
 

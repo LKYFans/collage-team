@@ -10,6 +10,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TeamsPillar } from "@/checkins/TeamsPillar";
+import { isActive } from "@/buckets/active";
+import { whatGoesWith } from "@/buckets/recordedUnder";
 import { addStudents, setStudentEmail, setStudentName } from "@/checkins/data";
 import {
   clearRoster,
@@ -1042,7 +1044,7 @@ export function TeamsScreen(props: {
 
   // ---------------- team builder ----------------
 
-  if (builder) {
+  if (builder && isActive(data.buckets, "teams")) {
     return (
       <div className="fv-panel">
         <div className="fv-topbar">
@@ -1087,14 +1089,17 @@ export function TeamsScreen(props: {
   // every roster write is owner-only in RLS, so the controls would only ever
   // produce an error.
   const canEdit = data.can.manageRoster;
+  // Without the Teams bucket this is the roster and the class code: the
+  // basics. Teams already formed are kept, just not shown or changed here.
+  const teamsOn = isActive(data.buckets, "teams");
 
   return (
     <div className="fv-panel">
       <div className="fv-head">
-        <h1 className="fv-h1">Roster &amp; teams</h1>
+        <h1 className="fv-h1">{teamsOn ? <>Roster &amp; teams</> : "Students"}</h1>
         <span className="fv-sub">
-          {course.code ?? course.name} · {plural(roster.length, "student", "students")} — teams are
-          assigned by faculty; self-selection is not offered.
+          {course.code ?? course.name} · {plural(roster.length, "student", "students")}
+          {teamsOn ? " — teams are assigned by faculty; self-selection is not offered." : ""}
         </span>
       </div>
 
@@ -1150,7 +1155,7 @@ export function TeamsScreen(props: {
 
           <span style={{ flex: 1 }} />
 
-          {canEdit ? (
+          {canEdit && teamsOn ? (
             <button
               type="button"
               className="fv-btn outline sm"
@@ -1574,13 +1579,15 @@ export function TeamsScreen(props: {
                       onClick={() => {
                         setArmedRemove(s.id);
                         setRemoveCost(null);
-                        void countWorkForStudent(s.id)
-                          .then((n) =>
-                            setRemoveCost(
-                              n === 0
-                                ? null
-                                : `${n} submission${n === 1 ? "" : "s"} of theirs will be deleted too.`,
-                            ),
+                        void Promise.all([
+                          countWorkForStudent(s.id).then((n) =>
+                            n === 0 ? null : `${n} submission${n === 1 ? "" : "s"} of theirs will be deleted too.`,
+                          ),
+                          // Every table, a bucket that is off included (0067).
+                          whatGoesWith("students", [s.id], data.buckets),
+                        ])
+                          .then(([first, rest]) =>
+                            setRemoveCost(first && rest ? `${first} ${rest}` : first ?? rest),
                           )
                           .catch(() => setRemoveCost(null));
                       }}
