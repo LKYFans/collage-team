@@ -400,6 +400,21 @@ select '0064 team data safety',
                                 and confdeltype = 'c' and conrelid <> 'public.team_members'::regclass)
             then 'applied'
             else 'NOT APPLIED — run 0064_team_data_safety.sql' end
+union all
+select '0065 live questions TF permission',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'courses'
+                            and column_name = 'tf_can_run_live')
+             and to_regprocedure('public.can_run_live_course(uuid)') is not null
+             -- Every session function asks the new permission, none the old.
+             and not exists (select 1 from pg_proc
+                              where pronamespace = 'public'::regnamespace
+                                and proname in ('start_live_team', 'close_live',
+                                                'add_live_member', 'release_live_individual')
+                                and (prosrc like '%can_run_checkins_course%'
+                                     or prosrc not like '%can_run_live_course%'))
+            then 'applied'
+            else 'NOT APPLIED — run 0065_live_tf_permission.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

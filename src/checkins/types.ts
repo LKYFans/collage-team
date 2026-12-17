@@ -19,6 +19,14 @@ export interface Course {
    */
   tf_can_release?: boolean;
   /**
+   * Whether TFs run live questions sessions: start team mode, close, add a
+   * late student, release the answers (0065). Its own switch, so a class can
+   * hand TFs live questions without check-ins, or the other way round.
+   * Optional because a database without 0065 has no column, and there the
+   * check-in switch still decides.
+   */
+  tf_can_run_live?: boolean;
+  /**
    * When this course's uploaded media was cleared, if it ever was (0027).
    * Optional because a database without 0027 has no column at all, and
    * undefined reads as "not cleared", which is the truth there.

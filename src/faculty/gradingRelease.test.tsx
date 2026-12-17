@@ -86,7 +86,7 @@ function facultyData(owner: boolean, tutorialStatus = "submitted"): FacultyData 
     teams: [],
     tfs: [],
     stats: new Map(),
-    can: { isOwner: owner, author: owner, grade: true, rubric: true, release: owner, runCheckIns: true, manageRoster: owner, manageTFs: owner },
+    can: { isOwner: owner, author: owner, grade: true, rubric: true, release: owner, runCheckIns: true, runLive: true, manageRoster: owner, manageTFs: owner },
   } as unknown as FacultyData;
 }
 

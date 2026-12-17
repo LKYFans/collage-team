@@ -99,7 +99,6 @@ Every class has these, whatever buckets are on:
 
 **To build:**
 - each class names its own scores. Today there are always two check-ins per team, each presenter scored 1–5 on "Preparation and understanding" and "Engagement and reflection". That becomes an AP 50 class rule;
-- a separate TF permission from Live questions (they share one today);
 - instructors play back team recordings (no screen does today).
 
 **Its data:** `tutorial_marks`, `tutorial_graders`. (Absences are attendance, in the basics, because Live questions uses them too.)
@@ -116,10 +115,10 @@ Every class has these, whatever buckets are on:
 - question builder; the AI helper drafts questions from a PDF and writes explanations;
 - answer alone, then team vote with a team leader and roll call;
 - lock rules, results, releasing answers, practice after the session;
-- scores go to the gradebook, individually or by team.
+- scores go to the gradebook, individually or by team;
+- its own TF switch, "Live questions" (`0065`), separate from Live discussion grading's check-in switch; roll call writes to attendance, which is in the basics.
 
 **To build:**
-- its own TF permission and its own attendance, so it doesn't depend on Live discussion grading;
 - individual-only mode when Teams is off.
 
 **Its data:** `live_state`, `live_questions`, `live_keys`, `live_responses`, `live_votes`, `live_locks`, `live_attempts`, `live_leader_votes`, `live_team_setup`, `live_explanations`.

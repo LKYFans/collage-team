@@ -141,6 +141,7 @@ function facultyData(over: Partial<FacultyData> = {}): FacultyData {
       author: true,
       grade: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },

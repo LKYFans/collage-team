@@ -104,6 +104,8 @@ export interface Capabilities {
   rubric: boolean;
   /** Post and unpost check-ins to students, and set which week is live. */
   runCheckIns: boolean;
+  /** Run a live questions session: start team mode, close it (0065). */
+  runLive: boolean;
   /** Add, remove and email students; form teams. */
   manageRoster: boolean;
   /** See and change the TF roster and its permissions. */
@@ -125,6 +127,9 @@ export function capabilitiesFor(
     release: isOwner || (course.tf_can_grade && course.tf_can_release === true),
     rubric: isOwner || (rubric ?? course.tf_can_grade),
     runCheckIns: isOwner || course.tf_can_checkin,
+    // Undefined is a database without 0065, where the check-in switch still
+    // decides who runs a session.
+    runLive: isOwner || (course.tf_can_run_live ?? course.tf_can_checkin),
     manageRoster: isOwner,
     manageTFs: isOwner,
   };
@@ -133,9 +138,9 @@ export function capabilitiesFor(
 /**
  * What a teaching fellow is told they may do here.
  *
- * Named after the two course-wide permissions, so the sentence changes the
- * moment the instructor moves either switch. Saying "read-only" while check-ins
- * are granted is the same lie the switch itself used to tell.
+ * Named after the course-wide switches, so the sentence changes the
+ * moment the instructor moves one. Saying "read-only" while check-ins are
+ * granted is the same lie the switch itself used to tell.
  */
 function tfNote(can: Capabilities): string {
   const rest = can.release
@@ -143,12 +148,15 @@ function tfNote(can: Capabilities): string {
     : "the instructor reviews and releases grades, and edits activities and the roster.";
   const marks = can.release ? "grade and release submissions" : "grade submissions";
   const grade = can.rubric ? `${marks} and edit rubrics` : marks;
-  if (can.grade && can.runCheckIns) {
-    return `You can ${grade}, post check-ins and set the live week; ${rest}`;
-  }
+  const run = [
+    can.runCheckIns ? "post check-ins and set the live week" : null,
+    can.runLive ? "run live questions" : null,
+  ].filter((s): s is string => s !== null);
+  const runs = run.join(", ");
+  if (can.grade && run.length) return `You can ${grade}, ${runs}; ${rest}`;
   if (can.grade) return `You can ${grade}; ${rest}`;
-  if (can.runCheckIns) return `You can post check-ins and set the live week, but not grade; ${rest}`;
-  return "Grading and check-ins are both turned off for TFs on this course, so this view is read-only.";
+  if (run.length) return `You can ${runs}, but not grade; ${rest}`;
+  return "Grading, check-ins and live questions are all turned off for TFs on this course, so this view is read-only.";
 }
 
 /**

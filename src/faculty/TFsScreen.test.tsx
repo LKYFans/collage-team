@@ -78,6 +78,7 @@ function facultyData(roster: Student[], tfs: CourseTF[] = []): FacultyData {
       author: true,
       grade: true, rubric: true, release: true,
       runCheckIns: true,
+      runLive: true,
       manageRoster: true,
       manageTFs: true,
     },
@@ -194,6 +195,28 @@ describe("the Release grades switch", () => {
 
   it("is not offered while TFs cannot grade", async () => {
     await mount({ ...facultyData([]), course: { ...course, tf_can_grade: false, tf_can_release: true } });
+    expect(sw()).toBeNull();
+  });
+});
+
+// 0065: running live questions is its own switch.
+describe("the Live questions switch", () => {
+  const sw = () => host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Live questions"]');
+
+  it("reads the course, and turning it on writes tf_can_run_live and nothing else", async () => {
+    const { setTFPermissions } = await import("./facultyData");
+    vi.mocked(setTFPermissions).mockClear();
+    await mount({ ...facultyData([]), course: { ...course, tf_can_checkin: true, tf_can_run_live: false } });
+
+    expect(sw()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => sw()!.click());
+    expect(setTFPermissions).toHaveBeenCalledTimes(1);
+    expect(setTFPermissions).toHaveBeenCalledWith("c1", { tf_can_run_live: true });
+    expect(sw()?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("isn't offered on a database without 0065, where the check-in switch decides", async () => {
+    await mount(facultyData([]));
     expect(sw()).toBeNull();
   });
 });

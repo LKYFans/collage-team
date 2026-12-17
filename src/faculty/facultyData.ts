@@ -1594,7 +1594,7 @@ export async function removeTF(id: string): Promise<void> {
 /** Course-wide, exactly as the design specifies — never per person. */
 export async function setTFPermissions(
   courseId: string,
-  perms: { tf_can_grade?: boolean; tf_can_checkin?: boolean; tf_can_release?: boolean },
+  perms: { tf_can_grade?: boolean; tf_can_checkin?: boolean; tf_can_release?: boolean; tf_can_run_live?: boolean },
 ): Promise<void> {
   const { error } = await db().from("courses").update(perms).eq("id", courseId);
   if (error) throw dbError(error);

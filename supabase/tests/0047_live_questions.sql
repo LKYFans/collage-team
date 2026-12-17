@@ -226,10 +226,11 @@ begin
   perform pg_temp.refused(A1, format('insert into live_votes (question_id, activity_id, team_id, student_id, answer) values (%s, %s, ''40000000-0000-4000-8000-00000000000a'', %s, ''B'')', q1, L, sA1),
     'no direct writes to votes');
   perform pg_temp.refused(A1, 'select start_live_team(' || L || ')', 'a student cannot start team mode');
-  perform pg_temp.refused(T, 'select start_live_team(' || L || ')', 'a TF without the check-in switch cannot start');
+  perform pg_temp.refused(T, 'select start_live_team(' || L || ')', 'a TF without the live questions switch cannot start');
 
-  update courses set tf_can_checkin = true where id = '20000000-0000-4000-8000-000000000001';
-  perform pg_temp.ok(T, 'select start_live_team(' || L || ')', 'a TF who runs check-ins starts team mode');
+  -- Its own switch since 0065 (0065's test checks the check-in one isn't enough).
+  update courses set tf_can_run_live = true where id = '20000000-0000-4000-8000-000000000001';
+  perform pg_temp.ok(T, 'select start_live_team(' || L || ')', 'a TF who runs live questions starts team mode');
   perform pg_temp.sees(O, 'select 1 from activity_rosters where activity_id = ' || L, 4, 'starting froze the four team members');
   perform pg_temp.refused(T, 'select start_live_team(' || L || ')', 'team mode cannot start twice', 'already');
 
@@ -277,7 +278,7 @@ begin
 
   -- close and score
   perform pg_temp.refused(A1, 'select close_live(' || L || ')', 'a student cannot close');
-  perform pg_temp.ok(T, 'select close_live(' || L || ')', 'a TF who runs check-ins closes');
+  perform pg_temp.ok(T, 'select close_live(' || L || ')', 'a TF who runs live questions closes');
   perform pg_temp.refused(A1, format('select cast_vote(%s, ''B'')', q2), 'no votes after close', 'Team mode');
   perform pg_temp.sees(A1, 'select 1 from live_keys where activity_id = ' || L, 3, 'after close a student reads the keys');
   perform pg_temp.sees(X, 'select 1 from live_keys', 0, 'someone not enrolled never does');

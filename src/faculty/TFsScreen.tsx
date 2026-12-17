@@ -76,14 +76,20 @@ export function TFsScreen(props: {
   const [gradeOv, setGradeOv] = useState<boolean | null>(null);
   const [checkinOv, setCheckinOv] = useState<boolean | null>(null);
   const [releaseOv, setReleaseOv] = useState<boolean | null>(null);
+  const [liveOv, setLiveOv] = useState<boolean | null>(null);
   useEffect(() => setGradeOv(null), [course.tf_can_grade]);
   useEffect(() => setCheckinOv(null), [course.tf_can_checkin]);
   useEffect(() => setReleaseOv(null), [course.tf_can_release]);
+  useEffect(() => setLiveOv(null), [course.tf_can_run_live]);
 
   const grading = gradeOv ?? course.tf_can_grade;
   const checkin = checkinOv ?? course.tf_can_checkin;
   // Undefined is a database without 0055, where TFs can only send for review.
   const releasing = releaseOv ?? course.tf_can_release === true;
+  // Undefined is a database without 0065: there the check-in switch decides,
+  // and a switch of its own would write a column that isn't there.
+  const hasLiveSwitch = course.tf_can_run_live !== undefined;
+  const live = liveOv ?? course.tf_can_run_live === true;
 
   const nextPosition = useMemo(
     () => tfs.reduce((n, t) => Math.max(n, t.position), -1) + 1,
@@ -278,8 +284,16 @@ export function TFsScreen(props: {
     }
   }
 
-  async function setPerm(key: "tf_can_grade" | "tf_can_checkin" | "tf_can_release", next: boolean) {
-    const hold = { tf_can_grade: setGradeOv, tf_can_checkin: setCheckinOv, tf_can_release: setReleaseOv }[key];
+  async function setPerm(
+    key: "tf_can_grade" | "tf_can_checkin" | "tf_can_release" | "tf_can_run_live",
+    next: boolean,
+  ) {
+    const hold = {
+      tf_can_grade: setGradeOv,
+      tf_can_checkin: setCheckinOv,
+      tf_can_release: setReleaseOv,
+      tf_can_run_live: setLiveOv,
+    }[key];
     hold(next);
     setError(null);
     try {
@@ -571,6 +585,15 @@ export function TFsScreen(props: {
               () => void setPerm("tf_can_checkin", !checkin),
               false,
             )}
+            {hasLiveSwitch
+              ? permRow(
+                  "Live questions",
+                  "Can start team mode and close a live questions session. Making it visible stays with you; scoring is the Grading switch.",
+                  live,
+                  () => void setPerm("tf_can_run_live", !live),
+                  false,
+                )
+              : null}
           </div>
         </div>
       </div>

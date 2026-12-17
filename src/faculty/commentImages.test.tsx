@@ -98,6 +98,7 @@ function facultyData(type: ActivityType, grade = true): FacultyData {
       release: grade,
       rubric: grade,
       runCheckIns: true,
+      runLive: true,
       manageRoster: grade,
       manageTFs: grade,
     },
