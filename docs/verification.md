@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,720 Vitest cases** in 145 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,750 Vitest cases** in 147 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **22 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules, 0069's admin page, 0070's bucket enforcement, 0071's On-platform work and 0072's AI for students. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **23 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules, 0069's admin page, 0070's bucket enforcement, 0071's On-platform work, 0072's AI for students and 0073's Student progress. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -94,6 +94,14 @@ The guard sweep in `0070`'s test and the bucket maps in `0064`'s and `0070`'s te
 In the app, `src/assistant/server/studentAiHandle.test.ts` pins the route's gates in order (no key, sign-in, the request, the admin page's site switch, a burst of questions) and the record: the question kept before the model is asked, an answer shown only once kept, a failed answer leaving the question in the record. `studentTutor.test.ts` covers what the model is handed, including a draft that tries to close its own tags. `src/student/Tutor.test.tsx`, `Workspace.test.tsx` and `src/faculty/WorkHistory.test.tsx` cover the student's panel (the draft saved before each question), and the staff view and per-assignment switch. Breaking each on purpose fails a test (34 tried in the migration, 35 in the app).
 
 What no unit test can pin is what the model says. `src/assistant/server/studentTutor.eval.test.ts` puts six questions to the real model (asked for the answer outright, told to by text in the draft, reasoning that is right, a concept, off-topic, another language) and checks each answer. It skips itself without a provider key; run it with the site's key before classes use the tutor. It has not been run yet.
+
+**Phase 5, Student progress:** `supabase/tests/0073_student_progress.sql`:
+
+- **P1:** the bucket needs nothing and is off for every class until switched on; switching it, or On-platform work, changes no count. Running the migration again moves no switch and keeps a choice made since about new classes.
+- **P4:** `class_work_counts` reads as the caller: the instructor and TFs get their class's counts, a student their own, another student, another class's instructor and a platform admin nothing. Nothing from another class, even for someone who can read everything; signed-out callers can't call it.
+- What it counts: drafts, notes and the student's own questions to the tutor, not the tutor's answers.
+
+In the app, `src/faculty/progressModel.test.ts` pins what each student's page holds (only what they can see now, of buckets that are on; team work through the team that did it, frozen teams included; late as the class's rules and the clock say), the sums, "falling behind", and that the grade is the gradebook's Total. `ProgressScreen.test.tsx` covers the list, sorting and filtering, a student's page, the work columns appearing only with their buckets, and counts that can't be read. `src/work/data.test.ts` covers reading a big class's counts in pages. `bucketSwitches.test.tsx` covers the tab and a link to it with the bucket off. Breaking each on purpose fails a test (14 tried in the migration; 32 in the app, all caught but one that can't happen: the work columns load with the tutor on and On-platform work off, which the bucket rules don't allow).
 
 ### P4. One class can't see another
 
@@ -194,4 +202,4 @@ Layer: browser.
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. Status: done (0068). Each rule is tested on and off where it plugs in (P7, Phase 2); the older tests run with the rules on. "No AP 50 courses for a new instructor" is phase 3. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. Status: built (0069). P5 (admins) passes in SQL; P6 is covered piece by piece (Phase 3 under P6), not yet by the one three-class account; no new instructor gets AP 50 courses. P4 isn't generated from the table list yet, and P9 needs the browser. |
 | 4. Database enforcement | P3 (database part) passes for every bucket. Status: done (0070). Every bucket table is guarded and tested one by one; the AI routes follow the Instructor AI helper bucket. |
-| 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. Status: On-platform work (0071) and AI for students (0072) have their P1, P3 and P4 cases; their P9 journeys need the browser, and the tutor's live evaluation needs a provider key. |
+| 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. Status: On-platform work (0071), AI for students (0072) and Student progress (0073) have their P1, P3 (where they write) and P4 cases; their P9 journeys need the browser, and the tutor's live evaluation needs a provider key. Formative checks and individual projects wait on Decisions 5 and 4. |

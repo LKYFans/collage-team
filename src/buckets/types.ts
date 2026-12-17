@@ -14,10 +14,11 @@ export type BucketId =
   | "team_files"
   | "instructor_ai"
   | "on_platform_work"
-  | "ai_for_students";
+  | "ai_for_students"
+  | "student_progress";
 
 /** Faculty screens that belong to one bucket. The rest are the basics. */
-export type BucketFacultyScreen = "projects" | "checkin";
+export type BucketFacultyScreen = "projects" | "checkin" | "progress";
 
 /** Student screens that belong to one bucket. The rest are the basics. */
 export type BucketStudentScreen = "tr" | "trDetail" | "projects";

@@ -9,6 +9,7 @@ import type {
   DraftStamp,
   NoteColor,
   StudentWorkSummary,
+  WorkCount,
   WorkNote,
 } from "./types";
 
@@ -103,4 +104,25 @@ export async function loadWorkSummary(
   const { data, error } = await db().rpc("work_summary", { aid: activityId });
   if (error) throw dbError(error);
   return (data ?? []) as StudentWorkSummary[];
+}
+
+/**
+ * Per assignment and student of a class: drafts, notes and questions to the
+ * tutor (0073). Only rows with any; row-level security decides whose.
+ */
+export async function loadWorkCounts(courseId: string): Promise<WorkCount[]> {
+  const out: WorkCount[] = [];
+  // One row per student per assignment they've worked on: past 1,000 in a
+  // big class, so in pages, in a fixed order.
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db()
+      .rpc("class_work_counts", { cid: courseId })
+      .order("activity_id")
+      .order("student_id")
+      .range(from, from + PAGE - 1);
+    if (error) throw dbError(error);
+    const rows = (data ?? []) as WorkCount[];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
 }

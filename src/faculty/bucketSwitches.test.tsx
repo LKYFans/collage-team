@@ -70,6 +70,7 @@ vi.mock("@/faculty/ActivitiesScreen", () => ({ ActivitiesScreen: () => <div>ACTI
 vi.mock("@/faculty/TeamsScreen", () => ({ TeamsScreen: () => <div>TEAMS</div> }));
 vi.mock("@/faculty/live/LiveDetail", () => ({ LiveDetail: () => <div>LIVE BUILDER</div> }));
 vi.mock("@/faculty/projects/ProjectsScreen", () => ({ ProjectsScreen: () => <div>PROJECTS</div> }));
+vi.mock("@/faculty/ProgressScreen", () => ({ ProgressScreen: () => <div>PROGRESS</div> }));
 vi.mock("@/faculty/assistant/AssistantPanel", () => ({ AssistantPanel: () => <div>ASSISTANT</div>, SHEET_QUERY: "(max-width: 1px)" }));
 vi.mock("@/faculty/assistant/AssistantLauncher", () => ({ AssistantLauncher: () => null }));
 
@@ -103,9 +104,9 @@ afterEach(() => {
 });
 
 describe("the faculty app in a class with every bucket", () => {
-  it("shows every tab, as before switches", async () => {
+  it("shows every tab", async () => {
     await open("/ck", without());
-    expect(labels()).toEqual(["Activities", "Projects", "Check-in", "Review", "Teams", "TFs"]);
+    expect(labels()).toEqual(["Activities", "Projects", "Check-in", "Review", "Progress", "Teams", "TFs"]);
     expect(host.textContent).toContain("ASSISTANT");
   });
 
@@ -117,13 +118,13 @@ describe("the faculty app in a class with every bucket", () => {
 
 describe("the faculty app in a class without some buckets", () => {
   it("leaves out the tabs of buckets that are off", async () => {
-    await open("/ck", without("projects", "live_discussion"));
+    await open("/ck", without("projects", "live_discussion", "student_progress"));
     expect(labels()).toEqual(["Activities", "Review", "Teams", "TFs"]);
   });
 
   it("calls the Teams tab Students without Teams, and drops what needs Teams", async () => {
     await open("/ck", without("teams"));
-    expect(labels()).toEqual(["Activities", "Review", "Students", "TFs"]);
+    expect(labels()).toEqual(["Activities", "Review", "Progress", "Students", "TFs"]);
   });
 
   it("sends a link to a screen the class doesn't have to Activities, and says why", async () => {
@@ -131,6 +132,17 @@ describe("the faculty app in a class without some buckets", () => {
     expect(host.textContent).toContain("ACTIVITIES");
     expect(host.textContent).not.toContain("PROJECTS");
     expect(host.textContent).toContain("Project grading isn't part of this class, so that link has nothing to open.");
+  });
+
+  it("opens Student progress when it's on", async () => {
+    await open("/ck?s=progress", without());
+    expect(host.textContent).toContain("PROGRESS");
+  });
+
+  it("sends a link to Student progress to Activities when it's off", async () => {
+    await open("/ck?s=progress", without("student_progress"));
+    expect(host.textContent).not.toContain("PROGRESS");
+    expect(host.textContent).toContain("Student progress isn't part of this class, so that link has nothing to open.");
   });
 
   it("opens an activity whose bucket is off read-only, with its work kept", async () => {

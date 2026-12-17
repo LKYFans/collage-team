@@ -45,3 +45,12 @@ export interface StudentWorkSummary {
   first_at: string | null;
   last_at: string | null;
 }
+
+/** One row of class_work_counts() (0073): a student's work on one assignment. */
+export interface WorkCount {
+  activity_id: string;
+  student_id: string;
+  drafts: number;
+  notes: number;
+  questions: number;
+}

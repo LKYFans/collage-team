@@ -50,6 +50,7 @@ import { ActivityDetail } from "./ActivityDetail";
 import { CheckInScreen } from "./CheckInScreen";
 import { GradingScreen } from "./GradingScreen";
 import { ReviewScreen } from "./ReviewScreen";
+import { ProgressScreen } from "./ProgressScreen";
 import { reviewCount } from "./reviewModel";
 import { RubricBuilder } from "./RubricBuilder";
 import { TeamsScreen, type Incoming } from "./TeamsScreen";
@@ -74,6 +75,7 @@ export type Screen =
   | "projects"
   | "checkin"
   | "review"
+  | "progress"
   | "teams"
   | "tfs"
   | "detail"
@@ -256,6 +258,7 @@ const SCREENS: string[] = [
   "projects",
   "checkin",
   "review",
+  "progress",
   "teams",
   "tfs",
   "detail",
@@ -969,6 +972,10 @@ export function FacultyApp({
             onError={fail}
           />
         ) : null;
+      case "progress":
+        return facultyScreenActive(data.buckets, "progress") ? (
+          <ProgressScreen data={data} onOpenActivity={(id) => openActivity(id)} />
+        ) : null;
       case "projects":
         return facultyScreenActive(data.buckets, "projects") ? (
           <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />
@@ -1303,6 +1310,8 @@ export function FacultyApp({
                   // The instructor's in-tray: what the TFs have marked, waiting
                   // to go out. Sits after the marking and before the roster.
                   { id: "review" as const, label: "Review", icon: "assignment" },
+                  // How each student is doing, across everything above it.
+                  { id: "progress" as const, label: "Progress", icon: "insights" },
                   { id: "teams" as const, label: "Teams", icon: "groups" },
                   { id: "tfs" as const, label: "TFs", icon: "school" },
                 ] as const

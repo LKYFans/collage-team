@@ -513,6 +513,12 @@ select '0072 ai for students',
                      and t.tgrelid = to_regclass('public.student_ai_messages')) = 1
             then 'applied'
             else 'NOT APPLIED — run 0072_ai_for_students.sql' end
+union all
+select '0073 student progress',
+       case when exists (select 1 from buckets where id = 'student_progress')
+             and to_regprocedure('public.class_work_counts(uuid)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0073_student_progress.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

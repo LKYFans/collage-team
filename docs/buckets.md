@@ -42,7 +42,7 @@ Every class has these, whatever buckets are on:
 | [Peer evaluation](#peer-evaluation) | Built | No one; it exists already | Teams |
 | [Team files](#team-files) | Built | No one; it exists already | Teams |
 | [Instructor AI helper](#instructor-ai-helper) | Built | No one; it exists already | – |
-| [Student progress](#student-progress) | Partly built | Kelly; Youngjin ("mainly AI use") | – |
+| [Student progress](#student-progress) | Built | Kelly; Youngjin ("mainly AI use") | – |
 | [On-platform work](#on-platform-work) | Built | Mark (no AI), Youngjin (with AI) | Assignments |
 | [AI for students](#ai-for-students) | Built | Youngjin | On-platform work |
 | [Formative checks](#formative-checks) | To define | Mark ("formative assessment") | – |
@@ -193,16 +193,24 @@ Every class has these, whatever buckets are on:
 
 **For:** one page per student showing how they're doing across everything their class uses.
 
-**Who uses it:** the instructor and TFs; later perhaps the student.
+**Who uses it:** the instructor and TFs. Students don't see it.
 
-**Built (scattered):** the gradebook view, per-activity numbers, "to grade" and "due" counts, per-student live-question views, per-student check-in marks, grade and Canvas exports.
+**Built (`0073`):**
+- a Progress tab listing every student: how much they've handed in, how many items are late, their grade so far, and, when those buckets are on, their drafts, notes and questions to the AI tutor;
+- "Falling behind" marks a student with two or more items late, and the page says so; the list sorts by name, most late or lowest grade, or shows only who's falling behind;
+- a page per student: every item they can see, newest week first, where it stands (team work read through their team), and their drafts, notes and questions on each; each item opens its activity;
+- it counts only what students can see now, of buckets that are on. Each item's state and the grade come from the gradebook's own code, so the two pages always agree.
 
 **To build:**
-- the per-student page, built from whichever buckets are on;
-- progress over time, and students who are falling behind;
-- an AI-use section when AI for students is on.
+- progress over time, not just where things stand today;
+- live-question and check-in participation on the student's page;
+- perhaps a view for the student.
 
 **Its data:** none of its own; it reads other buckets.
+
+Drafts, notes and questions are counted by `class_work_counts()`, which reads as the person asking, so row-level security decides whose rows they see. Switching the bucket off only hides the tab.
+
+**Code:** `src/faculty/ProgressScreen.tsx`, `progressModel.ts`; `loadWorkCounts` in `src/work/data.ts`.
 
 ## On-platform work
 

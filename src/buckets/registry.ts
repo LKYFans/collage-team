@@ -124,6 +124,17 @@ export const BUCKETS: readonly BucketDef[] = [
     studentScreens: [],
     tables: ["student_ai_messages"],
   },
+  {
+    id: "student_progress",
+    label: "Student progress",
+    blurb: "A page per student: what they've handed in, what's late, their grade so far, and how they worked.",
+    requires: [],
+    onForNewClasses: false,
+    activityTypes: [],
+    facultyScreens: ["progress"],
+    studentScreens: [],
+    tables: [],
+  },
 ];
 
 /**

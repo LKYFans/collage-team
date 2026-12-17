@@ -2796,3 +2796,56 @@ button.fv-person-open:focus-visible {
   outline: 2px dashed var(--fv-navy-700);
   outline-offset: 2px;
 }
+
+/* Student progress (ProgressScreen.tsx). */
+.fv-pg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.fv-pg-tbl th {
+  text-align: left;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+.fv-pg-tools .fv-seg > button {
+  white-space: nowrap;
+}
+.fv-pg-tbl td.fv-rvcell {
+  font-size: var(--fv-xs);
+}
+.fv-pg-tbl td.fv-num {
+  white-space: nowrap;
+}
+.fv-pg-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font: inherit;
+  color: var(--fv-navy);
+  cursor: pointer;
+  text-align: left;
+}
+.fv-pg-who:hover .fv-pg-name {
+  text-decoration: underline;
+}
+.fv-pg-name {
+  font-size: var(--fv-xs);
+  font-weight: 600;
+}
+.fv-pg-team {
+  font-size: var(--fv-2xs);
+}
+.fv-pg-late {
+  color: var(--fv-amber);
+  font-weight: 600;
+}
+.fv-badge.fv-pg-behind {
+  color: var(--fv-amber);
+  border-color: var(--fv-amber);
+}

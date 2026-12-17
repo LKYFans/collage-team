@@ -61,7 +61,7 @@ The full definitions, with what exists and what to build, are in [buckets.md](bu
 | Peer evaluation | Built | Teams |
 | Team files | Built | Teams |
 | Instructor AI helper | Built | – |
-| Student progress | Partly built | – |
+| Student progress | Built (0073) | – |
 | On-platform work | Built (0071) | Assignments |
 | AI for students | Built (0072) | On-platform work |
 | Formative checks | To define | – |
@@ -379,6 +379,16 @@ AI for students is built (`0072_ai_for_students.sql`, `/api/student-ai`):
 - **Who pays:** only classes an admin switched on, 100 questions per student per assignment a day, and a brake on bursts. The site's email allow-list is for instructors and isn't asked here.
 - **Known limit:** the answer is written with the student's own sign-in (there is no server key that writes past them), so a student calling the database directly could put an answer of their own making under one of their own questions, once. They can't change anything kept.
 - **Not yet:** team work has no tutor; the tutor's live evaluation (`studentTutor.eval.test.ts`) needs a provider key to run.
+
+Student progress is built (`0073_student_progress.sql`, `src/faculty/ProgressScreen.tsx`):
+
+- **A Progress tab** lists every student: handed in, late, grade so far, and their drafts, notes and questions to the tutor when those buckets are on. Sort by name, most late or lowest grade, or show only who's falling behind (two or more late, as the page says).
+- **A page per student** lists every item they can see, newest week first, where it stands and how they worked on it; each item opens its activity.
+- **The same numbers as the gradebook.** Each item's state is the gradebook's cell and the grade is its Total, from the same code, so the two pages can't disagree. It counts only what students can see now, of buckets that are on.
+- **No data of its own.** One read-only count (`class_work_counts`) reads as the person asking, so it shows nothing they couldn't already read. Off for every class until an admin switches it on; switching it off only hides the tab.
+- **Not yet:** progress over time, and live-question or check-in participation on the student's page.
+
+That finishes what phase 5 can build now. Formative checks waits on Decision 5 (what it should do that live questions and completion-only assignments don't) and individual projects on Decision 4.
 
 ## 10. Decisions needed
 

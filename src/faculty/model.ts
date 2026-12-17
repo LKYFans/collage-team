@@ -568,6 +568,19 @@ export type CellState =
   | "discussing"
   | "na";
 
+/** What a cell's state is called, in the gradebook and on Student progress. */
+export const STATE_LABEL: Record<CellState, string> = {
+  graded: "Graded",
+  turned_in: "Turned in · not graded",
+  late: "Late",
+  complete: "Complete",
+  not_complete: "Not complete",
+  not_started: "Not started",
+  excused: "Excused",
+  discussing: "Discussing",
+  na: "Does not apply",
+};
+
 export interface Cell {
   state: CellState;
   /** The score to print, when the state is `graded`. */

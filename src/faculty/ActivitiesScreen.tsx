@@ -42,6 +42,7 @@ import {
   groupByWeek,
   nextPositionIn,
   pointsLabel,
+  STATE_LABEL,
   studentPercents,
   teamPercent,
   toGradeLabel,
@@ -73,18 +74,6 @@ const GLYPH: Record<CellState, string> = {
   excused: "–",
   discussing: "●",
   na: "·",
-};
-
-const STATE_LABEL: Record<CellState, string> = {
-  graded: "Graded",
-  turned_in: "Turned in · not graded",
-  late: "Late",
-  complete: "Complete",
-  not_complete: "Not complete",
-  not_started: "Not started",
-  excused: "Excused",
-  discussing: "Discussing",
-  na: "Does not apply",
 };
 
 /**

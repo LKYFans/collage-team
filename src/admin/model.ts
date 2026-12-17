@@ -46,7 +46,7 @@ export const BUCKET_GROUPS: readonly { label: string; ids: readonly BucketId[] }
   { label: "Coursework", ids: ["assignments", "on_platform_work", "ai_for_students"] },
   { label: "In class", ids: ["live_questions", "live_discussion", "projects"] },
   { label: "Teams", ids: ["teams", "peer_eval", "team_files"] },
-  { label: "Insight and help", ids: ["instructor_ai"] },
+  { label: "Insight and help", ids: ["student_progress", "instructor_ai"] },
 ];
 
 /**
@@ -54,13 +54,6 @@ export const BUCKET_GROUPS: readonly { label: string; ids: readonly BucketId[] }
  * what is coming; never switchable, and the database has no row for them.
  */
 export const PLANNED: readonly { id: string; group: string; label: string; blurb: string; status: string; needs?: string }[] = [
-  {
-    id: "student_progress",
-    group: "Insight and help",
-    label: "Student progress",
-    blurb: "One page per student showing how they're doing across the class.",
-    status: "Partly built",
-  },
   {
     id: "formative_checks",
     group: "Insight and help",
