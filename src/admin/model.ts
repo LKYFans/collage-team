@@ -43,7 +43,7 @@ export interface ChangeRow {
 
 /** The buckets in the order and groups the admin page shows them. */
 export const BUCKET_GROUPS: readonly { label: string; ids: readonly BucketId[] }[] = [
-  { label: "Coursework", ids: ["assignments"] },
+  { label: "Coursework", ids: ["assignments", "on_platform_work"] },
   { label: "In class", ids: ["live_questions", "live_discussion", "projects"] },
   { label: "Teams", ids: ["teams", "peer_eval", "team_files"] },
   { label: "Insight and help", ids: ["instructor_ai"] },
@@ -54,13 +54,6 @@ export const BUCKET_GROUPS: readonly { label: string; ids: readonly BucketId[] }
  * what is coming; never switchable, and the database has no row for them.
  */
 export const PLANNED: readonly { id: string; group: string; label: string; blurb: string; status: string; needs?: string }[] = [
-  {
-    id: "on_platform_work",
-    group: "Coursework",
-    label: "On-platform work",
-    blurb: "Students work here; drafts and notes show their thinking, not just the final answer.",
-    status: "To build",
-  },
   {
     id: "ai_for_students",
     group: "Coursework",

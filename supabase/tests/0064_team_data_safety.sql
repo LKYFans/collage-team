@@ -131,7 +131,9 @@ insert into bucket_of values
   ('te_comments', 'peer_evaluation'), ('te_submissions', 'peer_evaluation'),
   ('te_notes', 'peer_evaluation'),
   -- Team files
-  ('team_resources', 'team_files'), ('team_folders', 'team_files');
+  ('team_resources', 'team_files'), ('team_folders', 'team_files'),
+  -- On-platform work
+  ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work');
 
 do $$
 declare missing text; bad text;

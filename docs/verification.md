@@ -6,9 +6,9 @@ The rework (buckets, class rules, many classes) touches most of the repo. This p
 
 **What exists:**
 
-- **About 1,620 Vitest cases** in 136 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
+- **About 1,670 Vitest cases** in 140 files (`npm test`), mostly pure logic such as grading arithmetic, exports, roster and team import, team forming and answer checking. These are good: they test what a teacher would notice.
 - **Component tests** render screens with the data layer mocked. They prove a button calls the right function, not what that function does to the data.
-- **20 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules, 0069's admin page and 0070's bucket enforcement. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
+- **21 SQL test files** (`supabase/tests/`) run under real row-level security as owner, TF, student and outsider, but only for migrations 0047 and later (live questions, peer evaluation, projects), plus 0064's data-safety checks, 0065's Live questions switch, 0066's rubric setting, 0067's bucket switches, 0068's class rules, 0069's admin page, 0070's bucket enforcement and 0071's On-platform work. `npm run test:sql` runs them all against a throwaway Postgres with every migration applied (`scripts/test-sql.sh`; no Docker needed).
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, `npm test` and `npm run test:sql` on every pull request.
 - **`supabase/check_migrations.sql`**, pasted into production by hand. It shows a migration was applied, not that it behaves.
 - **`npm run typecheck`.**
@@ -74,6 +74,15 @@ Layers: SQL (per bucket, as student, TF and owner) and unit (sidebars and screen
 - **Every guarded table, one by one** (generated from the triggers): with only its bucket off, a student's update and delete past row-level security (as a function would write) are refused, the instructor's isn't, and once back on the student's isn't either. A guarded table with no row to try fails.
 
 `src/buckets/registry.test.ts` checks the migration's table list and activity kinds against the registry, and `src/assistant/server/` tests the AI routes refusing a class without the Instructor AI helper. Breaking any part of the guard on purpose fails a test (each was tried: 24 in the migration, 10 in the server and the registry).
+
+**Phase 5, On-platform work:** `supabase/tests/0071_on_platform_work.sql`:
+
+- **P1:** with the bucket off (or Assignments off) a student can't save a draft or add a note, and still reads every one; staff too. Back on, numbering carries on. Running the migration again moves no switch and loses nothing.
+- **P3:** drafts and notes are written only through `save_work_draft` and `add_work_note`; straight inserts, and anyone's update or delete (the instructor's included), change nothing. Only the student's own, on an open assignment of their class (not live questions or a peer evaluation, not one that opens tomorrow, not another class's).
+- **P4:** a student reads their own; the instructor and TFs their class's; another student, another class's instructor or student, and a platform admin read nothing, through the tables or the reading functions.
+- The limits (100,000 characters, 2,000 drafts, 500 notes) and the bucket's place: needs Assignments, off for every class until switched on.
+
+The guard sweep in `0070`'s test and the bucket maps in `0064`'s and `0070`'s tests include the new tables, so the guard and the delete rules cover them. In the app, `src/work/useDraftSaver.test.tsx` covers when a draft is saved (a pause, the longest wait, one at a time, an error not retried until the next change, what's in the box kept when the screen goes, and an empty box on a new device never kept over the real draft); `src/student/Workspace.test.tsx` the student's screen; `src/faculty/WorkHistory.test.tsx` the staff card and slider; `src/work/model.test.ts` where each shows. Breaking each on purpose fails a test (23 tried in the migration, 16 in the app).
 
 ### P4. One class can't see another
 
@@ -174,4 +183,4 @@ Layer: browser.
 | 2. Class rules | P7 and P8 pass. Every AP 50 test runs with the rules on and off. Status: done (0068). Each rule is tested on and off where it plugs in (P7, Phase 2); the older tests run with the rules on. "No AP 50 courses for a new instructor" is phase 3. |
 | 3. Admin and many classes | P4, P5 (admins) and P6 pass. P9's first five steps pass. Status: built (0069). P5 (admins) passes in SQL; P6 is covered piece by piece (Phase 3 under P6), not yet by the one three-class account; no new instructor gets AP 50 courses. P4 isn't generated from the table list yet, and P9 needs the browser. |
 | 4. Database enforcement | P3 (database part) passes for every bucket. Status: done (0070). Every bucket table is guarded and tested one by one; the AI routes follow the Instructor AI helper bucket. |
-| 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. |
+| 5. New buckets | Each new bucket adds its own P1, P3 and P4 cases, and a P9 journey in the verification skill's feature map. Status: On-platform work has its P1, P3 and P4 cases (0071); its P9 journey needs the browser. |

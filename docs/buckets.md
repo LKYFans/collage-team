@@ -43,7 +43,7 @@ Every class has these, whatever buckets are on:
 | [Team files](#team-files) | Built | No one; it exists already | Teams |
 | [Instructor AI helper](#instructor-ai-helper) | Built | No one; it exists already | – |
 | [Student progress](#student-progress) | Partly built | Kelly; Youngjin ("mainly AI use") | – |
-| [On-platform work](#on-platform-work) | To build | Mark (no AI), Youngjin (with AI) | – |
+| [On-platform work](#on-platform-work) | Built | Mark (no AI), Youngjin (with AI) | Assignments |
 | [AI for students](#ai-for-students) | To build | Youngjin | On-platform work |
 | [Formative checks](#formative-checks) | To define | Mark ("formative assessment") | – |
 
@@ -210,14 +210,16 @@ Every class has these, whatever buckets are on:
 
 **Who uses it:** students work; the instructor and TFs look at how the work developed.
 
-**Built (pieces only):** a typed-answer box (each save overwrites the last), PDF upload, team audio, team files.
+**Built (`0071`):**
+- a work space for an assignment a student hands in on their own: it saves every draft as they type, numbered 1, 2, 3..., and any one can be put back in the answer box;
+- sticky notes beside the answer (Mark's example), each tagged with the draft it was written beside;
+- on the activity page, "How students worked": each student's drafts on a slider and their notes, for the instructor and TFs.
 
-**To build:**
-- a work space that saves every draft;
-- notes and a sticky-note board (Mark's example);
-- a view that replays how a student's work developed.
+Drafts and notes are never changed or deleted, by anyone. Only the student adds them, only while the bucket is on, only on an assignment of their class that is open to them. Off for every class until a platform admin switches it on.
 
-**Its data:** new.
+**Not yet:** team work keeps the plain answer box; PDF pages aren't part of the drafts.
+
+**Its data:** `work_drafts`, `work_notes`.
 
 ## AI for students
 

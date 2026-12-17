@@ -12,7 +12,8 @@ export type BucketId =
   | "projects"
   | "peer_eval"
   | "team_files"
-  | "instructor_ai";
+  | "instructor_ai"
+  | "on_platform_work";
 
 /** Faculty screens that belong to one bucket. The rest are the basics. */
 export type BucketFacultyScreen = "projects" | "checkin";
@@ -28,6 +29,12 @@ export interface BucketDef {
   blurb: string;
   /** Buckets that must be on for this one to be. */
   requires: BucketId[];
+  /**
+   * On in a class made without choosing (on_for_new_classes in the database),
+   * and when a class's switches can't be read. The buckets that existed
+   * before switches are; ones added since start off.
+   */
+  onForNewClasses: boolean;
   /** Activity kinds that belong to it: offered by "+ Activity", hidden when it's off. */
   activityTypes: ActivityType[];
   facultyScreens: BucketFacultyScreen[];

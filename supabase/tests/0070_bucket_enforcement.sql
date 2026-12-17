@@ -128,11 +128,13 @@ begin
 end $$;
 
 /** Switch a bucket in class C, as the admin page would (0067 tests the RPC). */
+-- A bucket off for new classes (On-platform work) has no row in C until
+-- it is first switched, as on the admin page.
 create function pg_temp.switch(b text, turn_on boolean) returns void language plpgsql as $$
 begin
-  update course_buckets set enabled = turn_on
-   where course_id = '20000000-0000-4000-8000-000000000001' and bucket_id = b;
-  if not found then raise exception 'FAIL  class C has no switch for %', b; end if;
+  insert into course_buckets (course_id, bucket_id, enabled)
+  values ('20000000-0000-4000-8000-000000000001', b, turn_on)
+  on conflict (course_id, bucket_id) do update set enabled = excluded.enabled;
 end $$;
 
 -- Which bucket each table belongs to: docs/buckets.md, as in 0064's test.
@@ -161,7 +163,9 @@ insert into bucket_of values
   ('te_questions', 'peer_eval'), ('te_ratings', 'peer_eval'),
   ('te_comments', 'peer_eval'), ('te_submissions', 'peer_eval'),
   ('te_notes', 'peer_eval'),
-  ('team_resources', 'team_files'), ('team_folders', 'team_files');
+  ('team_resources', 'team_files'), ('team_folders', 'team_files'),
+  -- On-platform work
+  ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work');
 
 -- The guard's bucket on each table: '' follows the activity's bucket only.
 create temp view guarded as
@@ -545,6 +549,13 @@ insert into live_leader_votes (activity_id, team_id, student_id, candidate_id)
 insert into live_team_setup (activity_id, team_id)
   select '50000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-00000000000b'
    where not exists (select 1 from live_team_setup);
+-- Tables later migrations guard (0071 on) are swept here too.
+insert into work_drafts (activity_id, student_id, n, body)
+  select '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011', 1, 'Draft'
+   where not exists (select 1 from work_drafts);
+insert into work_notes (activity_id, student_id, body)
+  select '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011', 'Note'
+   where not exists (select 1 from work_notes);
 set session_replication_role = origin;
 
 do $$
@@ -601,11 +612,15 @@ end $$;
 
 -- ------------------------------------------------------- 7. run it again
 select pg_temp.switch('projects', false);
+create temp table guarded_before on commit drop as select * from guarded;
 \ir ../migrations/0070_bucket_enforcement.sql
 do $$
 begin
-  perform pg_temp.eq((select count(*)::text from guarded), '38', 'the file run again: still 38 guarded tables, once each');
-  perform pg_temp.eq((select count(*)::text from pg_trigger where tgname = 'trg_bucket_writes'), '38', 'with no second trigger');
+  perform pg_temp.eq((select string_agg(tbl || ':' || arg, ',' order by tbl) from guarded),
+                     (select string_agg(tbl || ':' || arg, ',' order by tbl) from guarded_before),
+    'the file run again: the same tables guarded, by the same buckets');
+  perform pg_temp.eq((select count(*)::text from pg_trigger where tgname = 'trg_bucket_writes'),
+                     (select count(*)::text from guarded_before), 'with no second trigger');
   perform pg_temp.eq((select array_to_string(activity_types, ',') from buckets where id = 'assignments'),
     'assignment,challenge,combo,skills,amplify', 'the kinds are as they were');
   perform pg_temp.eq((select enabled::text from course_buckets

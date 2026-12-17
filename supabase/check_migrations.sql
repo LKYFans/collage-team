@@ -478,13 +478,26 @@ select '0070 bucket enforcement',
        case when to_regprocedure('public.bucket_writes_open(uuid, uuid, text)') is not null
              and to_regprocedure('public.activity_bucket(uuid)') is not null
              and exists (select 1 from buckets where id = 'live_questions' and 'live' = any (activity_types))
-             -- Every bucket table and check_in_results: 38 tables, once each.
-             and (select count(*) from pg_trigger where tgname = 'trg_bucket_writes') = 38
+             -- Every bucket table and check_in_results: 38 tables, once each
+             -- (more once later migrations guard their own).
+             and (select count(*) from pg_trigger where tgname = 'trg_bucket_writes') >= 38
              and (select count(*) from pg_policies
                    where schemaname = 'storage' and tablename = 'objects'
                      and permissive = 'RESTRICTIVE' and policyname like 'bucket off:%') = 2
             then 'applied'
             else 'NOT APPLIED — run 0070_bucket_enforcement.sql' end
+union all
+select '0071 on-platform work',
+       case when exists (select 1 from buckets where id = 'on_platform_work')
+             and to_regclass('public.work_drafts') is not null
+             and to_regclass('public.work_notes') is not null
+             and to_regprocedure('public.save_work_draft(uuid, text)') is not null
+             and to_regprocedure('public.add_work_note(uuid, text, text)') is not null
+             and (select count(*) from pg_trigger t
+                   where t.tgname = 'trg_bucket_writes'
+                     and t.tgrelid in (to_regclass('public.work_drafts'), to_regclass('public.work_notes'))) = 2
+            then 'applied'
+            else 'NOT APPLIED — run 0071_on_platform_work.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

@@ -2,25 +2,61 @@
 // buckets table that 0067 fills and 0070 guards (for the database), and the
 // "Its data" lines of docs/buckets.md (for people). These keep them the same.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ActivityType } from "@/checkins/types";
 import { SCOPE_OF } from "@/checkins/types";
-import { ALL_ACTIVE, activeFrom, facultyScreenActive, isActive, studentScreenActive, typeActive } from "./active";
+import { ALL_ACTIVE, DEFAULT_ACTIVE, activeFrom, facultyScreenActive, isActive, studentScreenActive, typeActive } from "./active";
 import { BASICS_TABLES, BUCKETS, bucketOfType } from "./registry";
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
-/** id → requires, from the insert into buckets in 0067. */
-function fromMigration(sql: string): Map<string, string[]> {
-  const start = sql.indexOf("insert into buckets (id, requires, on_for_new_classes) values");
-  const end = sql.indexOf(";", start);
-  const out = new Map<string, string[]>();
-  for (const m of sql.slice(start, end).matchAll(/\('([a-z_]+)',\s*'\{([a-z_,]*)\}'/g)) {
-    out.set(m[1], m[2] ? m[2].split(",") : []);
+/** Every migration, in order. */
+// A path, not new URL(literal, import.meta.url): Vite rewrites that form as an asset.
+const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations");
+const MIGRATIONS = readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => ({ file: f, sql: readFileSync(join(MIGRATIONS_DIR, f), "utf8") }));
+
+/**
+ * id → requires and on_for_new_classes, from every insert into buckets: 0067
+ * adds the first eight, and each later bucket its own migration.
+ */
+function fromMigrations(): Map<string, { requires: string[]; onForNew: boolean; file: string }> {
+  const out = new Map<string, { requires: string[]; onForNew: boolean; file: string }>();
+  const head = "insert into buckets (id, requires, on_for_new_classes) values";
+  for (const { file, sql } of MIGRATIONS) {
+    for (let start = sql.indexOf(head); start >= 0; start = sql.indexOf(head, start + 1)) {
+      const end = sql.indexOf(";", start);
+      for (const m of sql.slice(start, end).matchAll(/\('([a-z_]+)',\s*'\{([a-z_,]*)\}',\s*(true|false)\)/g)) {
+        if (out.has(m[1])) throw new Error(`${m[1]} is added twice (${out.get(m[1])?.file}, ${file})`);
+        out.set(m[1], { requires: m[2] ? m[2].split(",") : [], onForNew: m[3] === "true", file });
+      }
+    }
   }
   return out;
+}
+
+/**
+ * table:bucket for every bucket guard: 0070's list, then each later
+ * migration's own trigger lines.
+ */
+function guards(): string[] {
+  const out: string[] = [];
+  for (const { file, sql } of MIGRATIONS) {
+    if (file.startsWith("0070_")) {
+      const start = sql.indexOf("select * from (values");
+      const end = sql.indexOf(") v(tbl, bucket)", start);
+      for (const m of sql.slice(start, end).matchAll(/\('([a-z_]+)', '([a-z_]*)'\)/g)) out.push(`${m[1]}:${m[2]}`);
+    } else if (file > "0070_") {
+      const re = /create trigger trg_bucket_writes before insert or update or delete on ([a-z_]+)\s+for each row execute function guard_bucket_write\('([a-z_]*)'\)/g;
+      for (const m of sql.matchAll(re)) out.push(`${m[1]}:${m[2]}`);
+    }
+  }
+  return out.sort();
 }
 
 /** Heading → tables, from each "**Its data:**" line under a "## " heading. */
@@ -36,12 +72,24 @@ function fromDoc(md: string): Map<string, string[]> {
 }
 
 describe("the bucket registry", () => {
-  const sql = fromMigration(read("../../supabase/migrations/0067_bucket_switches.sql"));
+  const sql = fromMigrations();
   const doc = fromDoc(read("../../docs/buckets.md"));
 
   it("lists the same buckets as the database, needing the same things", () => {
     expect(sql.size).toBe(BUCKETS.length);
-    for (const b of BUCKETS) expect([b.id, sql.get(b.id)]).toEqual([b.id, b.requires]);
+    for (const b of BUCKETS) expect([b.id, sql.get(b.id)?.requires]).toEqual([b.id, b.requires]);
+  });
+
+  it("starts new classes with the same buckets as the database does", () => {
+    for (const b of BUCKETS) expect([b.id, sql.get(b.id)?.onForNew]).toEqual([b.id, b.onForNewClasses]);
+  });
+
+  it("adds each bucket after 0067 in its own migration, off for new classes until chosen", () => {
+    for (const [id, row] of sql) {
+      if (row.file.startsWith("0067_")) continue;
+      expect([id, row.file > "0067_"]).toEqual([id, true]);
+    }
+    expect(sql.get("on_platform_work")?.file).toBe("0071_on_platform_work.sql");
   });
 
   it("only needs buckets that exist", () => {
@@ -70,12 +118,8 @@ describe("the bucket registry", () => {
     }
   });
 
-  it("guards every table of every bucket in the database, with its own bucket (0070)", () => {
-    const enforcement = read("../../supabase/migrations/0070_bucket_enforcement.sql");
-    const start = enforcement.indexOf("select * from (values");
-    const end = enforcement.indexOf(") v(tbl, bucket)", start);
-    const guarded = [...enforcement.slice(start, end).matchAll(/\('([a-z_]+)', '([a-z_]*)'\)/g)]
-      .map((m) => `${m[1]}:${m[2]}`).sort();
+  it("guards every table of every bucket in the database, with its own bucket (0070 on)", () => {
+    const guarded = guards();
     // activity_rosters follows the activity's bucket ('') because handing in
     // team work writes it; check_in_results is the basics' one guarded table.
     const want = BUCKETS.flatMap((b) => b.tables.map((t) => `${t}:${t === "activity_rosters" ? "" : b.id}`))
@@ -96,10 +140,15 @@ describe("the bucket registry", () => {
 describe("which buckets are active", () => {
   const rows = (off: string[]) => BUCKETS.map((b) => ({ bucket_id: b.id, enabled: !off.includes(b.id) }));
 
-  it("is everything when there are no switches to read", () => {
-    expect(activeFrom(null)).toEqual(ALL_ACTIVE);
+  it("is what classes had before switches when there are none to read", () => {
+    expect(activeFrom(null)).toEqual(DEFAULT_ACTIVE);
     expect(isActive(undefined, "projects")).toBe(true);
     expect(isActive(null, "projects")).toBe(true);
+    // A bucket added since needs its own tables, which an old database lacks.
+    expect(isActive(undefined, "on_platform_work")).toBe(false);
+    expect(isActive(null, "on_platform_work")).toBe(false);
+    expect([...DEFAULT_ACTIVE].sort()).toEqual(BUCKETS.filter((b) => b.onForNewClasses).map((b) => b.id).sort());
+    expect(DEFAULT_ACTIVE.size).toBe(8);
   });
 
   it("is everything that is on, when nothing is off", () => {

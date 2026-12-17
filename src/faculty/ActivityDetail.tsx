@@ -58,6 +58,8 @@ import { teamsOf } from "@/checkins/rosters";
 import { linkToActivity } from "./FacultyApp";
 import type { FacultyData, GradeFocus } from "./FacultyApp";
 import { ActivityTeamPanel } from "./ActivityTeamPanel";
+import { WorkHistoryCard } from "./WorkHistory";
+import { workHistoryOn } from "@/work/model";
 import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
 /**
@@ -1751,6 +1753,12 @@ export function ActivityDetail(props: {
                 </button>
               </div>
             </div>
+          ) : null}
+
+          {/* On-platform work (0071): how each student got to their answer.
+              A student's own answer only; the team half keeps the plain box. */}
+          {!editing && workHistoryOn(activity.type, onTeamHalf, data.buckets) ? (
+            <WorkHistoryCard activityId={activity.id} roster={data.roster} />
           ) : null}
         </div>
 

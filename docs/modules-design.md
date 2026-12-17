@@ -361,6 +361,15 @@ Phase 4 is done (`0070_bucket_enforcement.sql`):
 - **The AI routes ask too.** `/api/assistant`, `/api/live-import` and `/api/live-explain` refuse a class without the Instructor AI helper bucket, asking `bucket_on` with the instructor's own sign-in.
 - **Activity kinds by bucket** are in the database (`buckets.activity_types`), as in the registry.
 
+Phase 5 has started. On-platform work is built (`0071_on_platform_work.sql`, `src/work/`):
+
+- **Students write their own answer in a work space.** It is the "My work" screen with drafts and notes round it. Each version of the answer is kept as a draft once typing pauses (4 seconds, or 30 at most while typing goes on), numbered 1, 2, 3...; the same text is never kept twice. Any draft can be put back in the box, and what was there is kept first. Handing in is unchanged.
+- **Sticky notes** (Mark's example) sit beside the answer, each tagged with the draft the student was on.
+- **Nothing is changed or deleted.** Drafts and notes have no update or delete rule; the only way in is `save_work_draft` and `add_work_note`, for the student whose work it is, on an assignment of their class that is open to them. At most 2,000 drafts and 500 notes per student and assignment.
+- **Staff see how each student worked** on the assignment's page: a "How students worked" card lists every student with what they kept, and opens one student's drafts on a slider with their notes. Students are told their instructor and TFs can see them, and that they aren't graded.
+- **Off for every class until an admin switches it on**, and off with Assignments. With it off, students write in the plain box and nothing new is kept; what was kept stays readable. A class whose switches can't be read is treated as before the bucket existed (`DEFAULT_ACTIVE`).
+- **Not yet:** team answers keep the plain box (the team's row is shared), and PDF pages aren't part of the drafts.
+
 ## 10. Decisions needed
 
 1. **Grades from a bucket that's off.** *Adopted in phase 1.* Recommended: they stay in the gradebook, the export and the student's grade list, read-only. The alternative hides them, which changes students' totals when a bucket is switched off mid-term.

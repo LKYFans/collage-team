@@ -23,6 +23,7 @@ import { type Student, scopeOf } from "@/checkins/types";
 import { SIcon } from "./icons";
 import { Assignments } from "./Assignments";
 import { MyWork } from "./MyWork";
+import { Workspace } from "./Workspace";
 import { assignmentKey, TeamResources } from "./TeamResources";
 import { GradedView } from "./GradedView";
 import { SubmitScreen } from "./SubmitScreen";
@@ -34,6 +35,7 @@ import { StudentProjects } from "./projects/StudentProjects";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 import { studentScreenActive } from "@/buckets/active";
+import { workspaceOn } from "@/work/model";
 import { ClosedActivity } from "./ClosedActivity";
 
 type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
@@ -1307,49 +1309,62 @@ export function StudentApp({
   }
 
   if (screen === "work" && selected) {
+    const onSubmit = async (text: string, expectedUpdatedAt: string | null): Promise<void> => {
+      // expectedUpdatedAt has to be threaded through, not defaulted: it is
+      // the stamp the screen read, and it is what makes a teammate's
+      // concurrent submit detectable rather than silently overwritten.
+      // Passing null instead would send every re-submit down the INSERT
+      // branch, hit the unique index, and read as a permanent conflict.
+      if (workMode === "team") {
+        // Guarded in MyWork too, but never write a submission we cannot
+        // attribute to a team.
+        // The activity's team: the one it was recorded against, once
+        // anything was (0045), so a resubmit lands on the same row.
+        const teamId = selected.teamId ?? enrolment.team?.id ?? null;
+        if (!selected.teamCheckIn || !teamId) return;
+        await submitTeamWork(
+          selected.teamCheckIn.id,
+          teamId,
+          text,
+          expectedUpdatedAt,
+        );
+      } else {
+        if (!selected.indivCheckIn) return;
+        await submitMyWork(
+          selected.indivCheckIn.id,
+          enrolment.student.id,
+          text,
+          expectedUpdatedAt,
+        );
+      }
+      // A refetch failure must not be reported as a failed submit — the
+      // write already landed, and telling the student otherwise makes them
+      // press Submit again against a stale stamp.
+      try {
+        await load();
+      } catch (e) {
+        setError(String((e as Error)?.message ?? e));
+      }
+    };
+    // On-platform work keeps every draft of a student's own answer (0071).
+    // Team answers keep the plain box: the team row is shared.
+    if (workspaceOn(workMode, enrolment.buckets)) {
+      return shell(
+        <Workspace
+          assignment={selected}
+          enrolment={enrolment}
+          onBack={() => setScreen("detail")}
+          onSubmit={onSubmit}
+        />,
+      );
+    }
     return shell(
       <MyWork
         assignment={selected}
         enrolment={enrolment}
         mode={workMode}
         onBack={() => setScreen("detail")}
-        onSubmit={async (text, expectedUpdatedAt) => {
-          // expectedUpdatedAt has to be threaded through, not defaulted: it is
-          // the stamp the screen read, and it is what makes a teammate's
-          // concurrent submit detectable rather than silently overwritten.
-          // Passing null instead would send every re-submit down the INSERT
-          // branch, hit the unique index, and read as a permanent conflict.
-          if (workMode === "team") {
-            // Guarded in MyWork too, but never write a submission we cannot
-            // attribute to a team.
-            // The activity's team: the one it was recorded against, once
-            // anything was (0045), so a resubmit lands on the same row.
-            const teamId = selected.teamId ?? enrolment.team?.id ?? null;
-            if (!selected.teamCheckIn || !teamId) return;
-            await submitTeamWork(
-              selected.teamCheckIn.id,
-              teamId,
-              text,
-              expectedUpdatedAt,
-            );
-          } else {
-            if (!selected.indivCheckIn) return;
-            await submitMyWork(
-              selected.indivCheckIn.id,
-              enrolment.student.id,
-              text,
-              expectedUpdatedAt,
-            );
-          }
-          // A refetch failure must not be reported as a failed submit — the
-          // write already landed, and telling the student otherwise makes them
-          // press Submit again against a stale stamp.
-          try {
-            await load();
-          } catch (e) {
-            setError(String((e as Error)?.message ?? e));
-          }
-        }}
+        onSubmit={onSubmit}
       />,
     );
   }

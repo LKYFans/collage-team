@@ -84,8 +84,8 @@ export interface Enrolment {
   teammates: Student[];
   /**
    * The buckets this class has (0067): which tabs and activities the student
-   * sees. Undefined is everything on: hand-built data, or a database before
-   * 0067.
+   * sees. Undefined is DEFAULT_ACTIVE, what classes had before switches:
+   * hand-built data, or a database before 0067.
    */
   buckets?: ActiveBuckets;
   /**

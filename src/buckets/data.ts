@@ -2,13 +2,14 @@
 // platform admins only (0067).
 
 import { requireSupabase } from "@/lib/supabaseClient";
-import { ALL_ACTIVE, activeFrom, type ActiveBuckets, type BucketRow } from "./active";
+import { DEFAULT_ACTIVE, activeFrom, type ActiveBuckets, type BucketRow } from "./active";
 
 const db = () => requireSupabase();
 
 /**
  * The buckets active in one class. Anything that goes wrong reading them,
- * a database before 0067 included, shows everything, as before switches:
+ * a database before 0067 included, shows what every class had before
+ * switches (DEFAULT_ACTIVE):
  * hiding is a courtesy, and the database is what refuses (phase 4).
  */
 export async function loadActiveBuckets(courseId: string): Promise<ActiveBuckets> {
@@ -17,9 +18,9 @@ export async function loadActiveBuckets(courseId: string): Promise<ActiveBuckets
       .from("course_buckets")
       .select("bucket_id,enabled")
       .eq("course_id", courseId);
-    if (error) return ALL_ACTIVE;
+    if (error) return DEFAULT_ACTIVE;
     return activeFrom((data ?? []) as BucketRow[]);
   } catch {
-    return ALL_ACTIVE;
+    return DEFAULT_ACTIVE;
   }
 }

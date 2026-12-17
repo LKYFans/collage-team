@@ -230,7 +230,8 @@ export interface FacultyData {
   /**
    * The buckets this class has (0067). A screen needs both: `can` says whether
    * this person may, `buckets` whether the class has it at all. Undefined is
-   * everything on: hand-built data, or a database before 0067.
+   * DEFAULT_ACTIVE, what classes had before switches: hand-built data, or a
+   * database before 0067.
    */
   buckets?: ActiveBuckets;
   /**
