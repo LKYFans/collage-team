@@ -39,6 +39,7 @@ import { COMBO_TEMPLATE, type RubricTemplate } from "./comboRubric";
 import { shareInFlight } from "./inFlight";
 import { copyLive } from "@/live/data";
 import { copyTeamEval } from "@/teameval/data";
+import { copyQuiz } from "@/quiz/data";
 
 const db = () => requireSupabase();
 
@@ -836,10 +837,11 @@ export async function duplicateActivity(
   // Live questions keep theirs in their own tables (0047).
   const liveQuestions = source.type === "live" ? await copyLive(source.id, created.id) : 0;
   const evalItems = source.type === "teameval" ? await copyTeamEval(source.id, created.id) : 0;
+  const quizQuestions = source.type === "quiz" ? await copyQuiz(source.id, created.id) : 0;
 
   return {
     activity: { ...created, ...patch },
-    questions: questionRows.length + liveQuestions + evalItems,
+    questions: questionRows.length + liveQuestions + evalItems + quizQuestions,
     criteria: rubricRows.length,
   };
 }

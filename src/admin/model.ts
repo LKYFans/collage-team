@@ -46,22 +46,14 @@ export const BUCKET_GROUPS: readonly { label: string; ids: readonly BucketId[] }
   { label: "Coursework", ids: ["assignments", "on_platform_work", "ai_for_students"] },
   { label: "In class", ids: ["live_questions", "live_discussion", "projects"] },
   { label: "Teams", ids: ["teams", "peer_eval", "team_files"] },
-  { label: "Insight and help", ids: ["student_progress", "instructor_ai"] },
+  { label: "Insight and help", ids: ["formative_checks", "student_progress", "instructor_ai"] },
 ];
 
 /**
  * Buckets planned and not built (docs/buckets.md). Shown so an admin sees
  * what is coming; never switchable, and the database has no row for them.
  */
-export const PLANNED: readonly { id: string; group: string; label: string; blurb: string; status: string; needs?: string }[] = [
-  {
-    id: "formative_checks",
-    group: "Insight and help",
-    label: "Formative checks",
-    blurb: "Low-stakes checks that give feedback rather than grades. Waiting on a definition.",
-    status: "To define",
-  },
-];
+export const PLANNED: readonly { id: string; group: string; label: string; blurb: string; status: string; needs?: string }[] = [];
 
 const KNOWN = new Set<string>(BUCKETS.map((b) => b.id));
 

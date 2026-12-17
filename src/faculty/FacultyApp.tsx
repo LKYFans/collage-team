@@ -57,6 +57,7 @@ import { TeamsScreen, type Incoming } from "./TeamsScreen";
 import { TFsScreen } from "./TFsScreen";
 import { LiveDetail } from "./live/LiveDetail";
 import { TeamEvalDetail } from "./teameval/TeamEvalDetail";
+import { QuizDetail } from "./quiz/QuizDetail";
 import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { PROJECT_PARAMS } from "./projects/where";
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
@@ -1025,6 +1026,23 @@ export function FacultyApp({
         if (selected?.type === "teameval") {
           return (
             <TeamEvalDetail
+              key={selected.id}
+              data={data}
+              activity={selected}
+              fresh={fresh === selected.id}
+              onBack={() => {
+                setFresh(null);
+                setScreen("activities");
+              }}
+              onChanged={() => refresh().catch(fail)}
+              onError={fail}
+            />
+          );
+        }
+        // A quiz: its own builder and its class's answers.
+        if (selected?.type === "quiz") {
+          return (
+            <QuizDetail
               key={selected.id}
               data={data}
               activity={selected}

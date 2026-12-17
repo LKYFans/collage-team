@@ -30,12 +30,17 @@ const items = () => [...host.querySelectorAll('[role="menuitem"] b')].map((b) =>
 describe("+ Activity", () => {
   it("offers every kind when the class has every bucket", async () => {
     await openWith();
-    expect(items()).toEqual(["Activity", "Live questions", "Team evaluation"]);
+    expect(items()).toEqual(["Activity", "Live questions", "Quiz", "Team evaluation"]);
   });
 
   it("leaves out the kinds whose buckets are off", async () => {
     await openWith(["activity"]);
     expect(items()).toEqual(["Activity"]);
+  });
+
+  it("offers a quiz when the class has formative checks", async () => {
+    await openWith(["activity", "quiz"]);
+    expect(items()).toEqual(["Activity", "Quiz"]);
   });
 
   it("can't be opened when the class has no kind of activity on", async () => {

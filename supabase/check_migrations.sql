@@ -519,6 +519,16 @@ select '0073 student progress',
              and to_regprocedure('public.class_work_counts(uuid)') is not null
             then 'applied'
             else 'NOT APPLIED — run 0073_student_progress.sql' end
+union all
+-- recompute_result_score is 0058's too: running 0058 again after this file
+-- would put quiz scores back under rubric recomputing.
+select '0074 formative checks',
+       case when exists (select 1 from buckets where id = 'formative_checks' and 'quiz' = any (activity_types))
+             and to_regprocedure('public.submit_quiz(uuid,jsonb,jsonb)') is not null
+             and to_regprocedure('public.score_quiz(uuid)') is not null
+             and (select prosrc from pg_proc where oid = to_regprocedure('public.recompute_result_score(uuid)')) like '%''quiz''%'
+            then 'applied'
+            else 'NOT APPLIED — run 0074_formative_checks.sql' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

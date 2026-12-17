@@ -73,11 +73,16 @@ export interface Profile {
  * scored by score_team_eval — points for submitting, less a late penalty.
  */
 /**
+ * "quiz" is a formative check (0074): questions like a Google Form that mark
+ * themselves when a student hands it in. score_quiz puts it in the gradebook,
+ * complete or the best score, as its completion switch says.
+ */
+/**
  * "assignment" is the standard kind (0068): a class without the AP 50 rule
  * "AP 50 activity kinds" makes these, and the instructor picks who hands one in
  * (activity.scope). The four AP 50 kinds have that fixed by their type.
  */
-export type ActivityType = "assignment" | "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval";
+export type ActivityType = "assignment" | "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval" | "quiz";
 export type Scope = "indiv" | "team" | "both";
 
 /**
@@ -98,6 +103,7 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
   amplify: "both",
   live: "both",
   teameval: "indiv",
+  quiz: "indiv",
 };
 
 /**
@@ -136,6 +142,7 @@ export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
   // Answered in the app, on its own screen — not a hand-in, and not elsewhere.
   live: null,
   teameval: null,
+  quiz: null,
 };
 
 export const TYPE_LABEL: Record<ActivityType, string> = {
@@ -146,6 +153,7 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   amplify: "Amplify",
   live: "Live questions",
   teameval: "Team evaluation",
+  quiz: "Quiz",
 };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
@@ -470,6 +478,9 @@ export const IS_COMPLETION: Record<ActivityType, boolean> = {
   skills: false,
   live: false,
   teameval: false,
+  // A new quiz is made counted for completion (the app sets the column); this
+  // is only what one means on a database without 0019.
+  quiz: true,
 };
 
 export const TYPE_ACCENT: Record<ActivityType, string> = {
@@ -480,6 +491,7 @@ export const TYPE_ACCENT: Record<ActivityType, string> = {
   skills: "var(--fv-sky)",
   live: "#7c3aed",
   teameval: "#0f766e",
+  quiz: "#be185d",
 };
 
 /**

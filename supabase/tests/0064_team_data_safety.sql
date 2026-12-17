@@ -135,7 +135,11 @@ insert into bucket_of values
   -- On-platform work
   ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work'),
   -- AI for students
-  ('student_ai_messages', 'ai_for_students');
+  ('student_ai_messages', 'ai_for_students'),
+  -- Formative checks
+  ('quiz_settings', 'formative_checks'), ('quiz_questions', 'formative_checks'),
+  ('quiz_keys', 'formative_checks'), ('quiz_attempts', 'formative_checks'),
+  ('quiz_answers', 'formative_checks');
 
 do $$
 declare missing text; bad text;

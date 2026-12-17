@@ -15,7 +15,8 @@ export type BucketId =
   | "instructor_ai"
   | "on_platform_work"
   | "ai_for_students"
-  | "student_progress";
+  | "student_progress"
+  | "formative_checks";
 
 /** Faculty screens that belong to one bucket. The rest are the basics. */
 export type BucketFacultyScreen = "projects" | "checkin" | "progress";

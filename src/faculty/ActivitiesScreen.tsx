@@ -55,13 +55,14 @@ import type { ResultRow } from "@/checkins/data";
 import { allTeamsOf } from "@/checkins/rosters";
 import type { FacultyData } from "./FacultyApp";
 import { AddActivityMenu, NEW_KINDS, type NewKind } from "./live/AddActivityMenu";
+import { ensureQuizCheckIn } from "@/quiz/data";
 import { isActive, typeActive, type ActiveBuckets } from "@/buckets/active";
 import { newActivityKind } from "@/classRules/ap50/activityKinds";
 import { whatGoesWith } from "@/buckets/recordedUnder";
 import { bucketDef, bucketOfType } from "@/buckets/registry";
 
 /** The kind of activity each "+ Activity" choice makes, for its bucket. */
-const KIND_TYPE: Record<NewKind, ActivityType> = { activity: "challenge", live: "live", teameval: "teameval" };
+const KIND_TYPE: Record<NewKind, ActivityType> = { activity: "challenge", live: "live", quiz: "quiz", teameval: "teameval" };
 
 
 const GLYPH: Record<CellState, string> = {
@@ -301,6 +302,25 @@ export function ActivitiesScreen(props: {
           opensAt: HIDDEN_INSTANT,
         });
         await updateActivity(created.id, { type: "teameval", question_count: 0, points_total: 0 });
+        await onChanged();
+        onOpen(created.id, { fresh: true });
+        return true;
+      }
+
+      if (kind === "quiz") {
+        // Its builder asks for the title and questions. Setting the type is
+        // what creates its quiz_settings row; the database keeps what it's out
+        // of in step as questions get answers (0074). Counts for completion
+        // until the instructor says otherwise. Its gradebook column is made
+        // here, so the class's hand-ins show from the first one.
+        const created = await createActivity({
+          courseId: data.course.id,
+          week,
+          title: "Untitled",
+          opensAt: HIDDEN_INSTANT,
+        });
+        await updateActivity(created.id, { type: "quiz", completion: true, question_count: 0, points_total: 0 });
+        await ensureQuizCheckIn(created.id, created.posted);
         await onChanged();
         onOpen(created.id, { fresh: true });
         return true;

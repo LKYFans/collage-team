@@ -107,11 +107,12 @@ describe("the bucket registry", () => {
     expect([...BASICS_TABLES].sort()).toEqual([...(doc.get("The basics (always on, not a bucket)") ?? [])].sort());
   });
 
-  it("gives each bucket the kinds of activity the database gives it (0070)", () => {
-    const enforcement = read("../../supabase/migrations/0070_bucket_enforcement.sql");
+  it("gives each bucket the kinds of activity the database gives it (0070, then each later bucket)", () => {
     const kinds = new Map<string, string[]>();
-    for (const m of enforcement.matchAll(/update buckets set activity_types = '\{([a-z_,]*)\}'\s+where id = '([a-z_]+)'/g)) {
-      kinds.set(m[2], m[1] ? m[1].split(",") : []);
+    for (const { sql } of MIGRATIONS) {
+      for (const m of sql.matchAll(/update buckets set activity_types = '\{([a-z_,]*)\}'\s+where id = '([a-z_]+)'/g)) {
+        kinds.set(m[2], m[1] ? m[1].split(",") : []);
+      }
     }
     for (const b of BUCKETS) {
       expect([b.id, [...(kinds.get(b.id) ?? [])].sort()]).toEqual([b.id, [...b.activityTypes].sort()]);
@@ -134,6 +135,7 @@ describe("the bucket registry", () => {
     expect(bucketOfType("live")).toBe("live_questions");
     expect(bucketOfType("teameval")).toBe("peer_eval");
     expect(bucketOfType("challenge")).toBe("assignments");
+    expect(bucketOfType("quiz")).toBe("formative_checks");
   });
 });
 

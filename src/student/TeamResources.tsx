@@ -47,6 +47,7 @@ const ACCENT: Record<ActivityType, string> = {
   amplify: "var(--lavender-600)",
   live: "#7c3aed",
   teameval: "#0f766e",
+  quiz: "#be185d",
 };
 
 const TYPE_BADGE: Record<ActivityType, string> = {
@@ -57,6 +58,7 @@ const TYPE_BADGE: Record<ActivityType, string> = {
   amplify: "lavender",
   live: "lavender",
   teameval: "sky",
+  quiz: "orange",
 };
 
 /* ------------------------------------------------------------------- helpers */

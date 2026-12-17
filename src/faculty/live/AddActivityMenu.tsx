@@ -1,16 +1,16 @@
 "use client";
 
 // "+ Activity" on the Activities screen: an ordinary activity, live
-// questions, or a team evaluation. Closes on a pick, a click elsewhere, or
+// questions, a quiz, or a team evaluation. Closes on a pick, a click elsewhere, or
 // Escape.
 
 import { useEffect, useRef, useState } from "react";
 import { Ic } from "@/live/ui";
 
-export type NewKind = "activity" | "live" | "teameval";
+export type NewKind = "activity" | "live" | "quiz" | "teameval";
 
 /** Every kind, in the menu's order. */
-export const NEW_KINDS: readonly NewKind[] = ["activity", "live", "teameval"];
+export const NEW_KINDS: readonly NewKind[] = ["activity", "live", "quiz", "teameval"];
 
 interface Props {
   disabled: boolean;
@@ -80,6 +80,17 @@ export function AddActivityMenu({ disabled, title, kinds = NEW_KINDS, onPick }: 
             <span>
               <b>Live questions</b>
               <span className="fv-sub">On their own before class, then as teams in class</span>
+            </span>
+          </button>
+          ) : null}
+          {kinds.includes("quiz") ? (
+          <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("quiz")}>
+            <span className="lq-newicon quiz">
+              <Ic name="check" size={18} />
+            </span>
+            <span>
+              <b>Quiz</b>
+              <span className="fv-sub">A short check that marks itself</span>
             </span>
           </button>
           ) : null}

@@ -64,7 +64,7 @@ The full definitions, with what exists and what to build, are in [buckets.md](bu
 | Student progress | Built (0073) | – |
 | On-platform work | Built (0071) | Assignments |
 | AI for students | Built (0072) | On-platform work |
-| Formative checks | To define | – |
+| Formative checks | Built (0074) | – |
 
 **AI for students is its own bucket**, not a setting of On-platform work, because an admin should be able to see and flip it on its own: Mark's class has On-platform work without it, Youngjin's has both. Recording AI use is part of the AI bucket, and shows up in Student progress when both are on.
 
@@ -314,7 +314,7 @@ Each phase ships on its own and leaves AP 50 working. [verification.md](verifica
 | 2. Class rules | `course_rules`, backfill; `src/classRules/ap50/`; each AP 50 rule moved out of general code, with the standard behaviour beside it | None for AP 50; other classes get standard behaviour |
 | 3. Admin and many classes | `/admin` for platform admins, create class, pending-owner claim; stop creating AP 50 courses for new instructors; student class switcher; per-class app choice | The admin page; new instructors get no AP 50 courses |
 | 4. Database enforcement | `bucket_on()` in student write rules and RPCs of each bucket | None in the app |
-| 5. New buckets | Student progress page; On-platform work; AI for students; Formative checks once defined; individual projects if needed | New features |
+| 5. New buckets | Student progress page; On-platform work; AI for students; Formative checks; individual projects if needed | New features |
 
 Phase 0 comes first because without it "off" isn't lossless.
 
@@ -388,7 +388,16 @@ Student progress is built (`0073_student_progress.sql`, `src/faculty/ProgressScr
 - **No data of its own.** One read-only count (`class_work_counts`) reads as the person asking, so it shows nothing they couldn't already read. Off for every class until an admin switches it on; switching it off only hides the tab.
 - **Not yet:** progress over time, and live-question or check-in participation on the student's page.
 
-That finishes what phase 5 can build now. Formative checks waits on Decision 5 (what it should do that live questions and completion-only assignments don't) and individual projects on Decision 4.
+Formative checks is built (`0074_formative_checks.sql`, `src/quiz/`), as Decision 5 settled it: quizzes in a Google Form's shape, a bucket of their own.
+
+- **A new kind of activity, Quiz.** Seven kinds of question: multiple choice, checkboxes, short answer, paragraph, number, math expression, 1–5 scale. The right answer is set on each question's card; "Start from a PDF" drafts them as it does for live questions.
+- **It marks itself.** In the database, when the student hands it in (`submit_quiz`): numbers and expressions as live questions mark them, short answers ignoring capitals and spaces. Paragraphs and scales aren't marked; the instructor reads them.
+- **Students see how they did straight away**: score and right or wrong per question, then the right answers and explanations on hand-in or after the due date, as the quiz says. Retakes, best try counting, unless the quiz allows one try.
+- **The gradebook.** Handing in shows as turned in. "Put in the gradebook" writes complete (the default) or each student's best score, released or sent for review as the person's grading rights say.
+- **The instructor's view** is a Google Form's responses: a card per question, most-missed first, and every student's answers.
+- **Not yet:** time limits, question banks, sections.
+
+That finishes what phase 5 can build now. Individual projects wait on Decision 4.
 
 ## 10. Decisions needed
 
@@ -396,7 +405,7 @@ That finishes what phase 5 can build now. Formative checks waits on Decision 5 (
 2. **Who switches buckets and class rules.** *Adopted in phase 1.* Recommended for the first version: platform admins only.
 3. **Instructors creating their own class.** Should an instructor without an admin-made class be able to create one, or only wait for an admin?
 4. **Individual projects.** Projects are graded per team today. Do Mark's or Youngjin's classes grade projects per student?
-5. **Formative checks.** What should it do that live questions and completion-only assignments don't?
+5. **Formative checks.** *Decided.* Quizzes in a Google Form's shape, a bucket of their own (built in phase 5, `0074`).
 6. **Schools or departments.** Not in this design: one level of admins over all classes. Needed later if each school runs its own classes.
 
 ## 11. Things to keep in mind

@@ -31,6 +31,7 @@ import "./student.css";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
+import { QuizAssignment } from "./quiz/QuizAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
@@ -1259,6 +1260,22 @@ export function StudentApp({
   if (screen === "detail" && selected?.activity.type === "live") {
     return shell(
       <LiveAssignment
+        key={selected.activity.id}
+        assignment={selected}
+        enrolment={enrolment}
+        onBack={() => {
+          setSelId(null);
+          setScreen("list");
+          void load().catch(() => undefined);
+        }}
+      />,
+    );
+  }
+
+  // A quiz opens on its own screen: the form, then how they did.
+  if (screen === "detail" && selected?.activity.type === "quiz") {
+    return shell(
+      <QuizAssignment
         key={selected.activity.id}
         assignment={selected}
         enrolment={enrolment}

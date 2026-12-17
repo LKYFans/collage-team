@@ -45,7 +45,7 @@ Every class has these, whatever buckets are on:
 | [Student progress](#student-progress) | Built | Kelly; Youngjin ("mainly AI use") | – |
 | [On-platform work](#on-platform-work) | Built | Mark (no AI), Youngjin (with AI) | Assignments |
 | [AI for students](#ai-for-students) | Built | Youngjin | On-platform work |
-| [Formative checks](#formative-checks) | To define | Mark ("formative assessment") | – |
+| [Formative checks](#formative-checks) | Built | Mark ("formative assessment") | – |
 
 ## Assignments
 
@@ -255,8 +255,22 @@ Questions and answers are never changed or deleted, by anyone. Only the student 
 
 ## Formative checks
 
-**For:** low-stakes checks that give feedback rather than grades. The details are Mark's to define.
+**For:** short quizzes, like a Google Form, that mark themselves and show students what they got right: checking understanding as the course goes, rather than grading it.
 
-**Built:** nearest today: live questions, completion-only activities, the check-in sheet.
+**Who uses it:** the instructor writes the quiz; students take it; the instructor and TFs read how the class did.
 
-**To define:** what it does that Live questions and completion-only assignments don't. It might turn out to be an option on other buckets ("doesn't count toward the grade") rather than a bucket of its own.
+**Built (`0074`):**
+- a new kind of activity, Quiz, on "+ Activity". A card per question, its kind picked from a list: multiple choice, checkboxes, short answer, paragraph, number, math expression, or a 1–5 scale. Each can have a picture. "Start from a PDF" drafts the questions, as it does for live questions (when the Instructor AI helper is on);
+- the right answer is set on the card: tick the right option, type the number and how far off still counts, or list the answers that count (capitals and spaces don't matter; an expression counts in any equivalent form, checked as live questions check them). Paragraphs and scales are never marked; the instructor reads them. A question with no right answer set isn't marked either;
+- per quiz: counts for completion (the default) or for its score; right answers shown as soon as a student hands it in, or after the due date; retakes allowed (their best try counts) or one try;
+- students fill it in like a form and hand it in. It is marked there and then: they see their score and right or wrong on each question straight away, with the right answers and the instructor's explanations when the quiz shows them. Their answers are kept on their device until they hand it in;
+- handing it in shows as turned in in the gradebook. "Put in the gradebook" on the quiz's page writes complete, or each student's best score; released when the person can release grades, sent for review otherwise. It closes at the due date only where the class closes hand-ins then (the class rule), and reopening a student's hand-in reopens it;
+- the quiz's page: a summary card per question, like a Google Form's responses (how many got it right, how the answers spread, most-missed first, counting first, latest or best tries), and a row per student with their tries and every answer.
+
+Once a student has handed it in, questions can't be added, removed or change kind, and options can't be added or removed. Wording, pictures, right answers and points can still change, and changing a right answer or points re-marks everyone. Only the instructor writes quizzes; TFs read them and can put them in the gradebook when they may grade. Off for every class until a platform admin switches it on.
+
+**Not yet:** a time limit; questions drawn at random from a bank; sections and page breaks.
+
+**Its data:** `quiz_settings`, `quiz_questions`, `quiz_keys`, `quiz_attempts`, `quiz_answers`.
+
+**Code:** `src/quiz/`, `src/faculty/quiz/`, `src/student/quiz/QuizAssignment.tsx`.

@@ -167,7 +167,11 @@ insert into bucket_of values
   -- On-platform work
   ('work_drafts', 'on_platform_work'), ('work_notes', 'on_platform_work'),
   -- AI for students
-  ('student_ai_messages', 'ai_for_students');
+  ('student_ai_messages', 'ai_for_students'),
+  -- Formative checks
+  ('quiz_settings', 'formative_checks'), ('quiz_questions', 'formative_checks'),
+  ('quiz_keys', 'formative_checks'), ('quiz_attempts', 'formative_checks'),
+  ('quiz_answers', 'formative_checks');
 
 -- The guard's bucket on each table: '' follows the activity's bucket only.
 create temp view guarded as
@@ -199,6 +203,15 @@ begin
      and g.arg is distinct from case when b.tbl = 'activity_rosters' then '' else b.bucket end;
   if bad is not null then raise exception 'FAIL  bucket tables not guarded by their bucket: %', bad; end if;
   raise notice 'ok    every bucket table has the guard, keyed on its own bucket';
+
+  -- Before each row, on insert, update and delete: a guard that misses one
+  -- lets that write through. (tgtype: 1 row, 2 before, 4 insert, 8 delete, 16 update.)
+  select string_agg(c.relname::text, ', ' order by c.relname) into bad
+    from pg_trigger t join pg_class c on c.oid = t.tgrelid
+   where t.tgname = 'trg_bucket_writes' and c.relnamespace = 'public'::regnamespace
+     and t.tgtype & 31 <> 31;
+  if bad is not null then raise exception 'FAIL  guards that miss a kind of write: %', bad; end if;
+  raise notice 'ok    every guard runs before each row is inserted, updated or deleted';
 
   select string_agg(b.tbl, ', ') into bad
     from bucket_of b join guarded g on g.tbl = b.tbl
@@ -561,6 +574,24 @@ insert into work_notes (activity_id, student_id, body)
 insert into student_ai_messages (activity_id, student_id, role, body)
   select '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000011', 'student', 'Question'
    where not exists (select 1 from student_ai_messages);
+insert into activities (id, course_id, title, type)
+  select '50000000-0000-4000-8000-000000000009', '20000000-0000-4000-8000-000000000001', 'Q', 'quiz'
+   where not exists (select 1 from activities where id = '50000000-0000-4000-8000-000000000009');
+insert into quiz_settings (activity_id)
+  select '50000000-0000-4000-8000-000000000009'
+   where not exists (select 1 from quiz_settings);
+insert into quiz_questions (id, activity_id, kind)
+  select '79000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000009', 'mc'
+   where not exists (select 1 from quiz_questions);
+insert into quiz_keys (question_id, activity_id, correct)
+  select '79000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000009', '{0}'
+   where not exists (select 1 from quiz_keys);
+insert into quiz_attempts (id, activity_id, student_id, n)
+  select '79000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000011', 1
+   where not exists (select 1 from quiz_attempts);
+insert into quiz_answers (attempt_id, activity_id, question_id, answer)
+  select '79000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000009', '79000000-0000-4000-8000-000000000001', 'A'
+   where not exists (select 1 from quiz_answers);
 set session_replication_role = origin;
 
 do $$

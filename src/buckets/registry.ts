@@ -135,6 +135,17 @@ export const BUCKETS: readonly BucketDef[] = [
     studentScreens: [],
     tables: [],
   },
+  {
+    id: "formative_checks",
+    label: "Formative checks",
+    blurb: "Short quizzes, like a Google Form, that mark themselves and show students what they got right.",
+    requires: [],
+    onForNewClasses: false,
+    activityTypes: ["quiz"],
+    facultyScreens: [],
+    studentScreens: [],
+    tables: ["quiz_settings", "quiz_questions", "quiz_keys", "quiz_attempts", "quiz_answers"],
+  },
 ];
 
 /**
