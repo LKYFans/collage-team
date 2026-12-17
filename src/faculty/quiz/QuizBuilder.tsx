@@ -87,7 +87,9 @@ export function QuizBuilder({
   onDone,
   onError,
 }: Props) {
-  const firstTime = snapshot.questions.length === 0;
+  // Fixed when it opens: Finish reloads the quiz under it before it closes,
+  // and the button shouldn't turn into Save while that happens.
+  const [firstTime] = useState(() => snapshot.questions.length === 0);
   const locked = snapshot.attempts.length > 0;
   const [step, setStep] = useState<0 | 1>(startStep);
   const [title, setTitle] = useState(

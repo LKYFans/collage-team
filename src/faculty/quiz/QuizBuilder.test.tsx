@@ -237,6 +237,20 @@ describe("building a quiz", () => {
     expect(done).toHaveBeenCalledWith(true);
   });
 
+  it("still says Finish while the saved quiz reloads under it", async () => {
+    await open(empty);
+    await typeInto(el('textarea[aria-label="Question 1"]'), "Unit of force?");
+    await typeInto(el('input[aria-label="Question 1, option A"]'), "Joule");
+    await typeInto(el('input[aria-label="Question 1, option B"]'), "Newton");
+    await click(el('[aria-label="Option B is right"]'));
+    await click(button("Finish"));
+    expect(done).toHaveBeenCalledWith(true);
+    // The quiz page reloads the quiz, now with its questions, before it closes the builder.
+    await open({ ...handedIn, attempts: [] });
+    expect(button("Finish")).toBeTruthy();
+    expect(button("Save")).toBeUndefined();
+  });
+
   it("saves how it counts, when answers show and whether it can be retaken", async () => {
     await open(handedIn, { ...activity, completion: true });
     await click(button("Its score"));
