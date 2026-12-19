@@ -10,6 +10,9 @@
 // averaged over the graders who finished, the total, every grader's score and
 // reason, and what a 5 down to a 1 means in each category. Graders are
 // numbered, never named; the database never sends a name (project_results).
+//
+// A project that takes a video (0065) has one more thing on its page, before
+// and after release: the team's video, to hand in and watch back (TeamVideo).
 
 import { useCallback, useEffect, useState } from "react";
 import type { Enrolment } from "@/checkins/studentData";
@@ -17,6 +20,7 @@ import { listStudentProjects, myProjectResults } from "@/projects/data";
 import { fmt, fmtMeasure, isMeasured, outOf, releasedResult } from "@/projects/model";
 import { POINTS_PER_CATEGORY, type ProjectCategory, type ProjectResults, type StudentProject } from "@/projects/types";
 import { SIcon } from "../icons";
+import { TeamVideo } from "./TeamVideo";
 
 /** Best first: people read down from what a 5 looks like. */
 const SCORES = [5, 4, 3, 2, 1] as const;
@@ -222,6 +226,8 @@ function ProjectDetail({
           .filter(Boolean)
           .join(" · ")}
       </div>
+
+      {project.takes_video ? <TeamVideo project={project} /> : null}
 
       {!released ? (
         <Note>

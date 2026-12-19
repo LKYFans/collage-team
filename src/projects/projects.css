@@ -1012,3 +1012,368 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------- the video (0065) */
+
+/* A team's video, the moments an AI draft marked on it, and the draft. For
+   and against are the rubric's own green and red; a draft is always in its
+   own tinted box with its badge, so it never reads as part of a grader's
+   sheet. */
+.pj {
+  --pj-for: #047857;
+  --pj-against: #b91c1c;
+  --pj-neutral: #64748b;
+  --pj-ai: #5b21b6;
+  --pj-ai-bg: #f5f3ff;
+  --pj-ai-line: #ddd6fe;
+}
+
+.pj-video {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.pj-video.compact {
+  padding: 10px;
+  margin-bottom: 12px;
+}
+.pj-videohead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+.pj-player {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: var(--fv-r-md);
+  background: #0b1220;
+}
+.pj-video.compact .pj-player {
+  max-height: 38vh;
+}
+.pj-playerwait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  color: #cbd5e1;
+}
+.pj-novideo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pj-novideo p {
+  margin: 0;
+}
+
+/* The timeline: the whole video left to right, a mark per moment. */
+.pj-tl {
+  margin-top: 10px;
+}
+.pj-tltrack {
+  position: relative;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--fv-neutral-200);
+}
+.pj-mark {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pj-neutral);
+  cursor: pointer;
+}
+/* A mark is small; what's pressed is bigger than what's drawn. */
+.pj-mark::after {
+  content: "";
+  position: absolute;
+  inset: -11px -4px;
+}
+.pj-mark.for {
+  background: var(--pj-for);
+}
+.pj-mark.against {
+  background: var(--pj-against);
+}
+.pj-mark:hover,
+.pj-mark:focus-visible {
+  outline: 2px solid var(--fv-navy);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.pj-playhead {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fv-navy);
+  pointer-events: none;
+}
+.pj-tllegend {
+  margin-top: 6px;
+  font-size: var(--fv-2xs);
+}
+.pj-key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0 3px 0 8px;
+  border-radius: 999px;
+  background: var(--pj-neutral);
+  vertical-align: baseline;
+}
+.pj-key:first-child {
+  margin-left: 0;
+}
+.pj-key.for {
+  background: var(--pj-for);
+}
+.pj-key.against {
+  background: var(--pj-against);
+}
+
+/* The draft. */
+.pj-ai {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.pj-aihead,
+.pj-aisughead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.pj-aihead .fv-sub {
+  flex: 1 1 260px;
+}
+.pj-aibadge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pj-ai-bg);
+  border: 1px solid var(--pj-ai-line);
+  color: var(--pj-ai);
+  font-size: var(--fv-2xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.pj-aiscore {
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  color: var(--fv-navy);
+}
+.pj-aireason,
+.pj-ainotes,
+.pj-momentwhy {
+  margin: 6px 0 0;
+  font-size: var(--fv-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.pj-ainotes {
+  color: var(--fv-muted);
+}
+.pj-aicats {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.pj-aicats > li {
+  padding: 10px 12px;
+  border-radius: var(--fv-r-md);
+  background: var(--pj-ai-bg);
+  border: 1px solid var(--pj-ai-line);
+}
+.pj-aicathead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.pj-aicatname {
+  font-weight: 600;
+}
+.pj-aih {
+  margin: 16px 0 8px;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+}
+
+/* On a grading sheet, under the category it's about. */
+.pj-aisug {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--fv-r-md);
+  background: var(--pj-ai-bg);
+  border: 1px solid var(--pj-ai-line);
+}
+
+/* Evidence: the moments behind a score, each a press away. */
+.pj-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pj-ev {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-300);
+  border-left: 4px solid var(--pj-neutral);
+  background: #fff;
+  font: inherit;
+  font-size: var(--fv-xs);
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.pj-ev.for {
+  border-left-color: var(--pj-for);
+}
+.pj-ev.against {
+  border-left-color: var(--pj-against);
+}
+.pj-evtime,
+.pj-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.pj-evlabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The moments, listed. */
+.pj-moments,
+.pj-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pj-moment {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0 8px 10px;
+  border-left: 4px solid var(--pj-neutral);
+}
+.pj-moment + .pj-moment {
+  margin-top: 6px;
+}
+.pj-moment.for {
+  border-left-color: var(--pj-for);
+}
+.pj-moment.against {
+  border-left-color: var(--pj-against);
+}
+.pj-time {
+  flex: none;
+  align-self: flex-start;
+  min-width: 44px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--te-accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pj-momentbody {
+  min-width: 0;
+}
+.pj-momenthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.pj-kind {
+  font-size: var(--fv-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pj-neutral);
+}
+.pj-kind.for {
+  color: var(--pj-for);
+}
+.pj-kind.against {
+  color: var(--pj-against);
+}
+.pj-momentlabel {
+  font-weight: 600;
+}
+.pj-momentcats {
+  margin: 4px 0 0;
+}
+
+/* What was said. */
+.pj-transcript {
+  margin-top: 14px;
+}
+.pj-transcript > summary {
+  cursor: pointer;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+}
+.pj-lines {
+  max-height: 320px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.pj-lines > li {
+  display: flex;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: var(--fv-sm);
+  line-height: 1.45;
+}
+.pj-lines > li.on {
+  background: var(--te-accent-50);
+}
+
+/* The editor: taking a video, and starting the rubric from a PDF. */
+.pj-videoopt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 14px;
+  font-size: var(--fv-sm);
+}
+.pj-videoopt input {
+  margin-top: 3px;
+}
+.pj-rubrichead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.pj-importnotes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: var(--fv-xs);
+}

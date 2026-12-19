@@ -21,6 +21,13 @@
 // graders both took "Grader 1"), the sheet says so and offers a free one,
 // if the team has one.
 //
+// On a project that takes a video (0065) the team's video is on top of the
+// sheet, and where the staff have asked for an AI draft each category shows
+// what it suggests — a score, a reason, and the moments in the video it rests
+// on, each a press away. "Use" copies the suggestion onto the sheet, where it
+// is the grader's to change like anything they typed. Nothing is filled in
+// for them: a sheet is only ever what its grader put on it.
+//
 // Taking a slot by mistake isn't a commitment. A sheet this visit opened and
 // then emptied again — a score tapped and untapped — is let go on the way
 // out, so the team shows nobody grading it. Any other sheet that isn't done
@@ -53,8 +60,10 @@ import {
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
+import { evidenceFor, isStale, suggestionFor, type AiReview, type Moment, type Suggestion } from "@/projects/video";
 import { MeasureField } from "./MeasureField";
 import { TopBar } from "./TopBar";
+import { Evidence, VideoPanel, type VideoHandle } from "./VideoPanel";
 
 /** Best first, left to right, the way the rubric is read. */
 const SCORES = [5, 4, 3, 2, 1] as const;
@@ -148,6 +157,11 @@ export function GradingSheet({
 
   /** What's saved for this grading, as the project last read it. */
   const serverRows = useMemo(() => scoresOf(snap.scores, team.id, slot), [snap.scores, team.id, slot]);
+
+  /** The AI draft for this team's video, when there is one that's about the video they have now (0065). */
+  const [aiDraft, setAiDraft] = useState<AiReview | null>(null);
+  const videoHandle = useRef<VideoHandle | null>(null);
+  const seekVideo = useCallback((t: number) => videoHandle.current?.seek(t), []);
 
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [busy, setBusy] = useState<"done" | "reopen" | "clear" | null>(null);
@@ -428,6 +442,28 @@ export function GradingSheet({
     retryFailed();
   };
 
+  /**
+   * Take the AI draft's suggestion for a category: its score, and its reason
+   * unless the grader has already written one of their own — theirs is never
+   * written over. From here it is on the sheet like anything else they chose.
+   */
+  const takeSuggestion = (categoryId: string, s: Suggestion) => {
+    if (readOnly) return;
+    const mine = (draftsRef.current.get(categoryId)?.reason ?? "").trim();
+    const change: Partial<Draft> = {};
+    if (s.score !== null) change.score = s.score;
+    if (s.reason && !mine) change.reason = s.reason;
+    if (!Object.keys(change).length) return;
+    setDraft(categoryId, change);
+    const pending = timers.current.get(categoryId);
+    if (pending) {
+      clearTimeout(pending.t);
+      timers.current.delete(categoryId);
+    }
+    void saveCategory(categoryId);
+    retryFailed();
+  };
+
   const rename = (v: string) => {
     if (readOnly) return;
     setName(v);
@@ -627,6 +663,19 @@ export function GradingSheet({
           </div>
         ) : null}
 
+        {snap.project.takes_video ? (
+          <VideoPanel
+            compact
+            project={snap.project}
+            team={team}
+            categories={categories}
+            canGrade={canGrade}
+            handle={videoHandle}
+            onReview={(review, video) => setAiDraft(review && !isStale(review, video) ? review : null)}
+            onError={onError}
+          />
+        ) : null}
+
         {readOnly ? (
           // Nothing to type into: the name is a fact about the sheet.
           <div className="pj-namerow">
@@ -700,6 +749,15 @@ export function GradingSheet({
                     limit: 1,
                   })[0]?.reason ?? null)
             }
+            ai={(() => {
+              // On a sheet still being filled in: a done one says what its grader decided.
+              const s = readOnly || !aiDraft ? null : suggestionFor(aiDraft, c.id);
+              return s && (s.score !== null || s.reason)
+                ? { suggestion: s, evidence: evidenceFor(aiDraft as AiReview, s) }
+                : null;
+            })()}
+            onTake={(s) => takeSuggestion(c.id, s)}
+            onSeek={seekVideo}
             onPick={(n) => pick(c.id, n)}
             onMeasure={(v) => measure(c.id, v)}
             onWrite={(v) => write(c.id, v)}
@@ -815,6 +873,9 @@ function CategoryRow({
   missingScore,
   missingReason,
   suggestion,
+  ai,
+  onTake,
+  onSeek,
   onPick,
   onMeasure,
   onWrite,
@@ -829,6 +890,10 @@ function CategoryRow({
   missingReason: boolean;
   /** A reason given before in this category, to use again. */
   suggestion: string | null;
+  /** What the AI draft suggests here, and the moments in the video it rests on (0065). */
+  ai: { suggestion: Suggestion; evidence: { index: number; moment: Moment }[] } | null;
+  onTake: (s: Suggestion) => void;
+  onSeek: (t: number) => void;
   onPick: (n: number) => void;
   onMeasure: (v: number | null) => void;
   onWrite: (v: string) => void;
@@ -909,6 +974,20 @@ function CategoryRow({
         </p>
       ) : null}
 
+      {ai ? (
+        <AiSuggestion
+          category={category}
+          suggestion={ai.suggestion}
+          evidence={ai.evidence}
+          taken={
+            (ai.suggestion.score === null || ai.suggestion.score === score) &&
+            (!ai.suggestion.reason || reason.trim() !== "")
+          }
+          onTake={() => onTake(ai.suggestion)}
+          onSeek={onSeek}
+        />
+      ) : null}
+
       {/* A reason given before, while the box is empty: one tap to use it. */}
       {!readOnly && !reason.trim() && suggestion ? (
         <button type="button" className="pj-reuse" title={suggestion} onClick={() => onReuse(suggestion)}>
@@ -917,5 +996,51 @@ function CategoryRow({
         </button>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * What the AI draft makes of one category: a score, why, and the moments in
+ * the video it rests on. A suggestion, set apart from the sheet and labelled:
+ * "Use" copies it across, and until then it is nobody's grade.
+ */
+function AiSuggestion({
+  category,
+  suggestion,
+  evidence,
+  taken,
+  onTake,
+  onSeek,
+}: {
+  category: ProjectCategory;
+  suggestion: Suggestion;
+  evidence: { index: number; moment: Moment }[];
+  /** There is nothing "Use" would still change. */
+  taken: boolean;
+  onTake: () => void;
+  onSeek: (t: number) => void;
+}) {
+  return (
+    <aside className="pj-aisug" aria-label={`AI draft for ${category.name}`}>
+      <div className="pj-aisughead">
+        <span className="pj-aibadge">AI draft</span>
+        <span className="pj-aiscore">
+          {suggestion.score === null ? "Can't say from the video" : `Suggests ${suggestion.score}`}
+        </span>
+        <span style={{ flex: 1 }} />
+        {!taken ? (
+          <button
+            type="button"
+            className="fv-btn outline sm"
+            title="Copy this onto your sheet. You can change it afterwards."
+            onClick={onTake}
+          >
+            Use
+          </button>
+        ) : null}
+      </div>
+      {suggestion.reason ? <p className="pj-aireason">{suggestion.reason}</p> : null}
+      <Evidence items={evidence} onSeek={onSeek} />
+    </aside>
   );
 }

@@ -1,0 +1,308 @@
+// Reads and writes for project videos and their AI drafts (0065).
+//
+// Straight to the tables and the bucket, under RLS: a team reads and adds its
+// own video, the staff read every team's, whoever may grade can add or remove
+// one and keeps the AI draft. The rules the database keeps — a project has to
+// take videos, one per team, nothing replaced in place, a team's video stays
+// once grading has started — come back as errors worded for the person who
+// hit them, and are passed on as they are.
+//
+// The row and the object are two things, kept in step by hand, the way audio
+// is (src/checkins/audio.ts): the object goes up first and the row second, so
+// a row never names a file that isn't there; on the way out the row goes
+// first, so nothing lists a video while it is being deleted.
+
+import { dbError } from "@/checkins/data";
+import { put, remove, signedUrl } from "@/checkins/storage";
+import { requireSupabase } from "@/lib/supabaseClient";
+import {
+  MAX_VIDEO_BYTES,
+  fmtSize,
+  videoMimeOf,
+  videoPath,
+  type ProjectAiReview,
+  type ProjectReviewResponse,
+  type ProjectVideo,
+  type VideoMime,
+} from "./video";
+
+const db = () => requireSupabase();
+const BUCKET = "project-videos";
+
+/** A database without 0065: no videos, no drafts. */
+export class VideosNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database can't take project videos yet — run supabase/migrations/0065_project_videos.sql " +
+        "in the Supabase SQL editor.",
+    );
+    this.name = "VideosNotInstalledError";
+  }
+}
+
+const THINGS = /\b(project_videos|project_ai_reviews|takes_video|my_project_team)\b/;
+const MISSING = /does not exist|schema cache|could not find/i;
+
+/** Whether an error is this database not having 0065, rather than anything going wrong. */
+export function videosNotInstalled(e: unknown): boolean {
+  const m = String((e as Error)?.message ?? e);
+  return THINGS.test(m) && MISSING.test(m);
+}
+
+async function guarded<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (videosNotInstalled(e)) throw new VideosNotInstalledError();
+    throw e;
+  }
+}
+
+const asVideo = (row: Record<string, unknown>): ProjectVideo => {
+  const d = row.duration_s === null || row.duration_s === undefined ? null : Number(row.duration_s);
+  return {
+    project_id: String(row.project_id),
+    team_id: String(row.team_id),
+    path: String(row.path),
+    mime: String(row.mime) as VideoMime,
+    size_bytes: Number(row.size_bytes),
+    duration_s: d !== null && Number.isFinite(d) ? d : null,
+    uploaded_by: typeof row.uploaded_by === "string" ? row.uploaded_by : null,
+    created_at: String(row.created_at ?? ""),
+  };
+};
+
+const asReview = (row: Record<string, unknown>): ProjectAiReview => {
+  const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  return {
+    project_id: String(row.project_id),
+    team_id: String(row.team_id),
+    video_path: String(row.video_path ?? ""),
+    model: String(row.model ?? ""),
+    transcript: list(row.transcript),
+    moments: list(row.moments),
+    suggestions: list(row.suggestions),
+    notes: typeof row.notes === "string" ? row.notes : "",
+    created_at: String(row.created_at ?? ""),
+  };
+};
+
+// ------------------------------------------------------------------ reads
+
+/** One team's video on a project, or null. A database without 0065 has none. */
+export async function loadTeamVideo(projectId: string, teamId: string): Promise<ProjectVideo | null> {
+  const { data, error } = await db()
+    .from("project_videos")
+    .select("*")
+    .eq("project_id", projectId)
+    .eq("team_id", teamId)
+    .maybeSingle();
+  if (error) {
+    if (videosNotInstalled(error)) return null;
+    throw dbError(error);
+  }
+  return data ? asVideo(data as Record<string, unknown>) : null;
+}
+
+/** Which teams have handed a video in on this project: what the team list marks. */
+export async function listVideoTeams(projectId: string): Promise<Set<string>> {
+  const { data, error } = await db().from("project_videos").select("team_id").eq("project_id", projectId);
+  if (error) {
+    if (videosNotInstalled(error)) return new Set();
+    throw dbError(error);
+  }
+  return new Set(((data ?? []) as { team_id: string }[]).map((r) => r.team_id));
+}
+
+/** The kept AI draft for one team, or null. Staff only: a student's read comes back empty (0065). */
+export async function loadReview(projectId: string, teamId: string): Promise<ProjectAiReview | null> {
+  const { data, error } = await db()
+    .from("project_ai_reviews")
+    .select("*")
+    .eq("project_id", projectId)
+    .eq("team_id", teamId)
+    .maybeSingle();
+  if (error) {
+    if (videosNotInstalled(error)) return null;
+    throw dbError(error);
+  }
+  return data ? asReview(data as Record<string, unknown>) : null;
+}
+
+/** The team the signed-in student is judged with on this project, or null (my_project_team, 0065). */
+export function myProjectTeam(projectId: string): Promise<string | null> {
+  return guarded(async () => {
+    const { data, error } = await db().rpc("my_project_team", { pid: projectId });
+    if (error) throw dbError(error);
+    return typeof data === "string" ? data : null;
+  });
+}
+
+/** A link the player can use for an hour. Null when the video can't be reached. */
+export async function videoUrl(path: string): Promise<string | null> {
+  return (await signedUrl(BUCKET, path)).url;
+}
+
+// ----------------------------------------------------------------- writes
+
+/**
+ * How long a video file runs, read by the browser without playing it. Null
+ * when the browser can't say (a codec it doesn't have, say): the upload goes
+ * ahead without it, and the review works it out from the footage.
+ */
+export function readDuration(file: Blob, timeoutMs = 8000): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") return resolve(null);
+    const url = URL.createObjectURL(file);
+    const el = document.createElement("video");
+    let settled = false;
+    const finish = (d: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      resolve(d !== null && Number.isFinite(d) && d > 0 ? Math.round(d * 10) / 10 : null);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    el.preload = "metadata";
+    el.onloadedmetadata = () => finish(el.duration);
+    el.onerror = () => finish(null);
+    el.src = url;
+  });
+}
+
+/** Why this file can't be a team's video, in words, or null when it can. */
+export function problemWithVideo(file: { type: string; name: string; size: number }): string | null {
+  if (!videoMimeOf(file)) return "That isn't a video this takes. Use an .mp4, .mov or .webm file.";
+  if (file.size > MAX_VIDEO_BYTES) {
+    return `That video is ${fmtSize(file.size)}; the most is ${fmtSize(MAX_VIDEO_BYTES)}. Export it at a lower quality, or trim it.`;
+  }
+  if (file.size === 0) return "That file is empty.";
+  return null;
+}
+
+/**
+ * Hand a team's video in. The file goes up first; if the row that names it is
+ * then refused — another teammate got there first, the project stopped taking
+ * videos — the file is taken back, so nothing sits in the bucket unnamed.
+ */
+export function uploadTeamVideo(opts: { projectId: string; teamId: string; file: File }): Promise<ProjectVideo> {
+  return guarded(async () => {
+    const { projectId, teamId, file } = opts;
+    const problem = problemWithVideo(file);
+    if (problem) throw new Error(problem);
+    const mime = videoMimeOf(file) as VideoMime;
+    const duration = await readDuration(file);
+    const path = videoPath(projectId, teamId, file.name, mime, Date.now());
+
+    const failure = await put(BUCKET, path, file, mime);
+    if (failure) {
+      throw new Error(
+        /row-level security|not authorized|unauthorized/i.test(failure.message)
+          ? "You can't add a video for this team."
+          : /exceeded the maximum allowed size|too large|413/i.test(failure.message)
+            ? "That video is bigger than this site accepts. Export it at a lower quality, or trim it."
+            : `The video could not be uploaded: ${failure.message}`,
+      );
+    }
+
+    const { data, error } = await db()
+      .from("project_videos")
+      .insert({ project_id: projectId, team_id: teamId, path, mime, size_bytes: file.size, duration_s: duration })
+      .select()
+      .single();
+    if (error || !data) {
+      await remove(BUCKET, [path]);
+      if (error && /duplicate key|23505/i.test(error.message)) {
+        throw new Error("Your team already has a video on this project. Remove it first to replace it.");
+      }
+      throw error ? dbError(error) : new Error("The video was uploaded but could not be recorded. Try again.");
+    }
+    return asVideo(data as Record<string, unknown>);
+  });
+}
+
+/**
+ * Take a team's video back. The row first: RLS turns a delete that isn't
+ * allowed into no rows rather than an error, and that is how a team finds out
+ * grading has started on them.
+ */
+export function removeTeamVideo(video: Pick<ProjectVideo, "project_id" | "team_id" | "path">): Promise<void> {
+  return guarded(async () => {
+    const { data, error } = await db()
+      .from("project_videos")
+      .delete()
+      .eq("project_id", video.project_id)
+      .eq("team_id", video.team_id)
+      .select("path");
+    if (error) throw dbError(error);
+    if (!data?.length) {
+      throw new Error("This video can't be removed now: grading has started on it. Ask your instructor.");
+    }
+    const failure = await remove(BUCKET, [video.path]);
+    if (failure) throw new Error(`The video was removed, but its file could not be deleted: ${failure.message}`);
+  });
+}
+
+/**
+ * Every video file on a project, removed from the bucket — for just before the
+ * project itself is deleted, when the rows cascade away and would leave the
+ * files behind with nothing to find them by. Best effort: a file that won't go
+ * doesn't stop the project being deleted.
+ */
+export async function purgeProjectVideos(projectId: string): Promise<void> {
+  const { data, error } = await db().from("project_videos").select("path").eq("project_id", projectId);
+  if (error || !data?.length) return;
+  await remove(
+    BUCKET,
+    (data as { path: string }[]).map((r) => r.path),
+  );
+}
+
+/** Drop a team's AI draft. */
+export function removeReview(projectId: string, teamId: string): Promise<void> {
+  return guarded(async () => {
+    const { error } = await db().from("project_ai_reviews").delete().eq("project_id", projectId).eq("team_id", teamId);
+    if (error) throw dbError(error);
+  });
+}
+
+/**
+ * Ask for an AI draft of one team's grading from their video. Minutes, not
+ * seconds: the route uploads the video to the model, waits for it to be
+ * watched, and keeps the draft before answering.
+ */
+export async function requestReview(projectId: string, teamId: string, signal?: AbortSignal): Promise<ProjectAiReview> {
+  const { data } = await db().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Your sign-in has expired. Reload the page and sign in again.");
+
+  let res: Response;
+  try {
+    res = await fetch("/api/project-review", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ projectId, teamId }),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    throw new Error("The review could not be reached. Check your connection and try again.");
+  }
+
+  let body: ProjectReviewResponse | null = null;
+  try {
+    body = (await res.json()) as ProjectReviewResponse;
+  } catch {
+    // A host timeout or crash page is HTML, not the route's JSON.
+  }
+  if (!body) {
+    throw new Error(
+      res.status === 504
+        ? "Reviewing that video took too long. It may still finish: reload in a minute, or try a shorter video."
+        : "The review sent back something unreadable. Try again.",
+    );
+  }
+  if (!body.ok) throw new Error(body.error);
+  return asReview(body.review as unknown as Record<string, unknown>);
+}

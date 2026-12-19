@@ -15,10 +15,15 @@
 // the student side: a student reads their course's projects and rubrics
 // straight from the tables, and their own team's results only through
 // project_results(), which says nothing until the project is released.
+//
+// Videos (0065) add projects.takes_video, written only when a project takes
+// one or did, so a project that doesn't saves on a database without 0065 as
+// before. The videos themselves and their AI drafts are in ./videoData.ts.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "@/checkins/data";
 import type { CategoryDraft } from "./defaults";
+import { purgeProjectVideos, VideosNotInstalledError } from "./videoData";
 import type {
   CategoryKind,
   GradingKey,
@@ -77,6 +82,9 @@ const MEASURE_COLUMN = /['"](kind|unit|value)['"] (column|of relation)/i;
 /** The release column, or the function a student reads results through (0063). */
 const RELEASE_THING = /\breleased_at\b|\bproject_results\b/i;
 
+/** The column that says a project takes a video (0065). */
+const VIDEO_COLUMN = /\btakes_video\b/i;
+
 function notInstalled(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e);
   return TABLES.test(m) && MISSING.test(m);
@@ -90,6 +98,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
     // Before the tables check, which a missing column also matches.
     if (MEASURE_COLUMN.test(m) && MISSING.test(m)) throw new MeasurementsNotInstalledError();
     if (RELEASE_THING.test(m) && MISSING.test(m)) throw new ReleaseNotInstalledError();
+    if (VIDEO_COLUMN.test(m) && MISSING.test(m)) throw new VideosNotInstalledError();
     if (notInstalled(e)) throw new ProjectsNotInstalledError();
     throw e;
   }
@@ -100,10 +109,11 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   return res.data as T;
 }
 
-/** Without 0063 there's no released_at: nothing is released. */
+/** Without 0063 there's no released_at: nothing is released. Without 0065 no project takes a video. */
 const asProject = (row: Record<string, unknown>): Project => ({
   ...(row as unknown as Project),
   released_at: typeof row.released_at === "string" ? row.released_at : null,
+  takes_video: row.takes_video === true,
 });
 
 const asCategory = (row: Record<string, unknown>): ProjectCategory => {
@@ -328,7 +338,7 @@ export function categoryRows(
 }
 
 export function createProject(
-  input: { courseId: string; title: string; gradersPerTeam: number; position: number },
+  input: { courseId: string; title: string; gradersPerTeam: number; position: number; takesVideo?: boolean },
   categories: CategoryDraft[],
 ): Promise<Project> {
   return guarded(async () => {
@@ -341,6 +351,8 @@ export function createProject(
             title: input.title.trim(),
             graders_per_team: input.gradersPerTeam,
             position: input.position,
+            // Only when it's on: a project that takes none saves without 0065.
+            ...(input.takesVideo ? { takes_video: true } : {}),
           })
           .select()
           .single(),
@@ -360,7 +372,7 @@ export function createProject(
 
 export function updateProject(
   projectId: string,
-  patch: Partial<Pick<Project, "title" | "graders_per_team">>,
+  patch: Partial<Pick<Project, "title" | "graders_per_team" | "takes_video">>,
 ): Promise<void> {
   return guarded(async () => {
     const { error } = await db().from("projects").update(patch).eq("id", projectId);
@@ -389,6 +401,9 @@ export function setProjectReleased(projectId: string, released: boolean): Promis
 
 export function deleteProject(projectId: string): Promise<void> {
   return guarded(async () => {
+    // Before the rows go: they are all that says where the teams' videos are
+    // (0065), and the cascade would leave the files in the bucket for good.
+    await purgeProjectVideos(projectId).catch(() => undefined);
     const { error } = await db().from("projects").delete().eq("id", projectId);
     if (error) throw dbError(error);
   });

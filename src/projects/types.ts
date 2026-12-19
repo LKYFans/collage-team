@@ -8,6 +8,11 @@
 // then marks their grading done. A measured category (0062) also takes a
 // number in the unit the instructor set — a run's time, say — and that number
 // can stand in for its reason.
+//
+// A project can also take a video from each team (0065). Then a grader can
+// ask for an AI draft of the team's grading — see ./video.ts. The draft is
+// the staff's alone and is never a grade: what counts is still what a grader
+// saved on their own sheet.
 
 /** Each category is out of this many points. */
 export const POINTS_PER_CATEGORY = 5;
@@ -41,6 +46,12 @@ export interface Project {
    * then, and on a database without 0063.
    */
   released_at: string | null;
+  /**
+   * Whether teams hand a video in for this project (0065), for the staff to
+   * grade from instead of — or as well as — standing at a table. False on a
+   * database without 0065.
+   */
+  takes_video: boolean;
   created_at: string;
   updated_at: string;
 }

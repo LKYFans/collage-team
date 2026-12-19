@@ -12,16 +12,24 @@
 // so does turning a measured one back into a score alone, for the gradings
 // that gave it a number and no reason (0062). The editor says so before it
 // saves.
+//
+// Two things a project fair never needed (0065). "Teams hand in a video":
+// each team uploads one, and the staff grade from it. And a rubric that
+// already exists as a PDF can be started from that PDF rather than retyped —
+// the assistant lays it out as categories, in the document's own words, for
+// the instructor to check here before anything is saved.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { createProject, deleteProject, saveCategories, updateProject } from "@/projects/data";
 import { blankCategory, defaultCategories, problemWith, type CategoryDraft } from "@/projects/defaults";
 import { isMeasured, outOf } from "@/projects/model";
+import { toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
+import { importRubricPdf } from "./rubricImportClient";
 import { TopBar } from "./TopBar";
 
 // What 0059 keeps: a title to 200 characters, a category name to 120.
@@ -60,8 +68,38 @@ export function ProjectEditor({
       ? snap.categories.map((c) => ({ id: c.id, name: c.name, levels: [...c.levels], kind: c.kind, unit: c.unit }))
       : defaultCategories(),
   );
+  const [takesVideo, setTakesVideo] = useState(snap?.project.takes_video ?? false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"save" | "delete" | null>(null);
+
+  // ---------------------------------------------- the rubric, from a PDF
+  const [importing, setImporting] = useState<string | null>(null);
+  const [imported, setImported] = useState<{ file: string; notes: string[] } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const importFrom = async (file: File) => {
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setImporting(file.name);
+    setImportError(null);
+    try {
+      const draft = await importRubricPdf({ courseId: data.course.id, file }, ctl.signal);
+      // In place of what's here: the PDF is the rubric, not an addition to
+      // one. Nothing is saved until Save, and Cancel leaves the old one.
+      setCategories(toCategoryDrafts(draft, () => crypto.randomUUID()));
+      if (draft.title && !title.trim()) setTitle(draft.title);
+      setImported({ file: file.name, notes: draft.notes });
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return;
+      setImportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (abort.current === ctl) setImporting(null);
+    }
+  };
 
   const n = Number(graders);
   const problem = problemWith(title, n, categories);
@@ -126,13 +164,19 @@ export function ProjectEditor({
     try {
       if (fresh) {
         const p = await createProject(
-          { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition },
+          { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition, takesVideo },
           categories,
         );
         onSaved(p.id);
         return;
       }
-      await updateProject(snap.project.id, { title: title.trim(), graders_per_team: n });
+      await updateProject(snap.project.id, {
+        title: title.trim(),
+        graders_per_team: n,
+        // Only when it changed: a project that never took a video saves on a
+        // database without 0065 as before.
+        ...(takesVideo !== snap.project.takes_video ? { takes_video: takesVideo } : {}),
+      });
       await saveCategories(snap.project.id, categories, snap.categories);
       onSaved(snap.project.id);
     } catch (e) {
@@ -214,7 +258,75 @@ export function ProjectEditor({
           </div>
         ) : null}
 
-        <h2 className="te-h2 pj-h2">Rubric</h2>
+        <label className="pj-videoopt">
+          <input
+            type="checkbox"
+            checked={takesVideo}
+            disabled={!canEdit}
+            onChange={(e) => setTakesVideo(e.target.checked)}
+          />
+          <span>
+            <strong>Teams hand in a video</strong>
+            <span className="fv-sub" style={{ display: "block" }}>
+              Each team uploads one video on their Projects tab, and graders watch it here. Staff can ask for an AI draft
+              of each team&rsquo;s grading from it; a grader still gives every score.
+            </span>
+          </span>
+        </label>
+
+        <div className="pj-rubrichead">
+          <h2 className="te-h2 pj-h2">Rubric</h2>
+          {canEdit ? (
+            <>
+              <input
+                ref={picker}
+                type="file"
+                accept="application/pdf,.pdf"
+                hidden
+                aria-label="Rubric PDF"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void importFrom(f);
+                }}
+              />
+              <button
+                type="button"
+                className="fv-btn outline sm"
+                disabled={importing !== null || busy}
+                title="Replaces the categories below with the ones in your PDF. Nothing is saved until you press Save."
+                onClick={() => picker.current?.click()}
+              >
+                {importing !== null ? "Reading the PDF…" : "Start from a PDF"}
+              </button>
+            </>
+          ) : null}
+        </div>
+        {importing !== null ? (
+          <p className="fv-sub" role="status">
+            Reading {importing}. This can take a minute.
+          </p>
+        ) : null}
+        {importError ? (
+          <p className="pj-miss" role="alert">
+            {importError}
+          </p>
+        ) : null}
+        {imported ? (
+          <div className="pj-note" role="status" style={{ flexDirection: "column" }}>
+            <span>
+              Drafted from <strong>{imported.file}</strong>. Read every level before you save: it is your rubric, and
+              the draft can be wrong.
+            </span>
+            {imported.notes.length ? (
+              <ul className="pj-importnotes">
+                {imported.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
         <div className="te-catgrid pj-catgrid">
           {categories.map((c, i) => (
             <div key={c.id} className="fv-card te-catcard">

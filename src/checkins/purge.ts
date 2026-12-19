@@ -437,8 +437,13 @@ export async function purgeActivityStorage(activityId: string): Promise<PurgeCou
  * `imports` holds the instructor's own PDFs of questions, uploaded to draft a
  * live-questions activity from — her material, like `activity-files`, not the
  * students'.
+ *
+ * `project-videos` (0065) IS the students' media, and the biggest files in the
+ * app — and it is not swept here YET. It is left out so that nothing claims it
+ * was: a project's videos go when the project is deleted (deleteProject), and
+ * teaching this sweep to count and clear them is the follow-up, not a default.
  */
-export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports">;
+export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports" | "project-videos">;
 
 export type ClearStep = "scan" | "objects" | "rows";
 

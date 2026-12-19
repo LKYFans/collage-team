@@ -852,6 +852,19 @@
   font-size: var(--text-sm); line-height: 1.55; max-width: 68ch;
 }
 .sv-pjtotal { margin-top: 16px; }
+/* The team's video (0065): handed in here, watched back here. */
+.sv-pjvideo { margin-top: 16px; }
+.sv-pjplayer {
+  display: block; width: 100%; max-height: 60vh; margin-top: 10px;
+  border-radius: var(--radius-md); background: #0b1220;
+}
+.sv-pjvideometa {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 12px; margin-top: 10px;
+}
+.sv-pjvideohow { margin: 8px 0 12px; font-size: var(--text-sm); line-height: 1.55; max-width: 62ch; }
+.sv-pjvideoproblem { margin: 10px 0 0; font-size: var(--text-sm); color: #b91c1c; }
+.sv-pjvideonote { margin: 12px 0 0; max-width: 62ch; line-height: 1.5; }
 .sv-pjbig {
   font-family: var(--font-serif); font-size: var(--text-3xl, 32px);
   font-weight: var(--weight-bold); line-height: 1.1; margin: 4px 0 2px;

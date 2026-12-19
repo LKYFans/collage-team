@@ -69,6 +69,7 @@ const updateProject = vi.fn(async () => undefined);
 const setProjectReleased = vi.fn(async (_id: string, on: boolean) => ({
   ...snapshot.project,
   released_at: on ? "2026-11-02T15:00:00Z" : null,
+  takes_video: false,
 }));
 
 vi.mock("@/projects/data", async (importOriginal) => {
@@ -119,6 +120,7 @@ function freshSnapshot(): ProjectSnapshot {
       team_set_id: null,
       position: 0,
       released_at: null,
+      takes_video: false,
       created_at: "",
       updated_at: "",
     },

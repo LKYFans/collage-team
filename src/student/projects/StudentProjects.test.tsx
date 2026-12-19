@@ -51,6 +51,7 @@ function fair(released_at: string | null): StudentProject {
       team_set_id: "set1",
       position: 0,
       released_at,
+      takes_video: false,
       created_at: "",
       updated_at: "",
     },
