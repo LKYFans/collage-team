@@ -287,7 +287,7 @@ describe("writing it", () => {
     expect(createTeamSet).not.toHaveBeenCalled();
   });
 
-  // What Undo on Roster & teams replays backwards (teamUndo.ts / importUndo.ts).
+  // What Undo on Roster and teams replays backwards (teamUndo.ts / importUndo.ts).
   it("says what it wrote, so the import can be undone", async () => {
     // Helix has no number in its name, so the file's 1 lands on it and renames it.
     const teams = [team("t1", "Helix", 0, [ADA]), team("t2", "Team 2", 1, [GRACE])];

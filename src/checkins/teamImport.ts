@@ -125,7 +125,7 @@ export interface TeamPlan {
 }
 
 /**
- * What applyTeamPlan wrote, so Roster & teams can offer to undo it. Only ids —
+ * What applyTeamPlan wrote, so Roster and teams can offer to undo it. Only ids —
  * where each student went, which teams were made and which renamed — and
  * nothing about where anyone WAS: the screen knows that from the teams it had
  * on hand before the press. See importUndo.ts.

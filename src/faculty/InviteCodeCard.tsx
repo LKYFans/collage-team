@@ -15,7 +15,7 @@
 //
 // OWNER ONLY, and not because of this file. course_invites has a single RLS
 // policy, owns_course(), and no student or TF read at all — a teaching fellow
-// reaches Roster & teams, so the caller gates on can.isOwner, but if that gate
+// reaches Roster and teams, so the caller gates on can.isOwner, but if that gate
 // were ever wrong the query would come back empty rather than leak a code.
 
 import { useEffect, useState } from "react";

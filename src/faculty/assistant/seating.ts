@@ -272,10 +272,23 @@ function describe(
  */
 export async function applyNewSet(
   courseId: string,
-  input: { size: number; previousSetId: string | null; groups: { name: string; studentIds: string[] }[] },
+  input: {
+    size: number;
+    previousSetId: string | null;
+    groups: { name: string; studentIds: string[] }[];
+    /** The activity these teams are for, when they are for one (Form teams' "Teams for"). */
+    activityId?: string | null;
+    /** What to call the set, made unique against the sets already there. Default "New Set". */
+    baseName?: string;
+  },
 ): Promise<SeatOutcome & { setName: string }> {
-  const name = freshSetName(await listTeamSets(courseId));
-  const set = await createTeamSet({ courseId, activityId: null, name, teamSize: input.size });
+  const name = freshSetName(await listTeamSets(courseId), input.baseName?.trim() || undefined);
+  const set = await createTeamSet({
+    courseId,
+    activityId: input.activityId ?? null,
+    name,
+    teamSize: input.size,
+  });
   const created: SeatRecord["created"] = [];
   let moved = 0;
   for (const [i, g] of input.groups.entries()) {

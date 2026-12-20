@@ -250,7 +250,7 @@ export async function deleteStudentStorage(studentId: string): Promise<number> {
  * cascaded away nobody can ever remove the objects it named.
  *
  * Shared because there are two ways a roster row goes — removed by hand on
- * Roster & teams, or cleared out by adding that person as a TF — and a second
+ * Roster and teams, or cleared out by adding that person as a TF — and a second
  * copy of this ordering is a second chance to write it backwards.
  */
 export async function removeStudentWithStorage(studentId: string): Promise<void> {

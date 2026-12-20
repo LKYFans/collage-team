@@ -1,8 +1,13 @@
 "use client";
 
-// Roster & teams.
+// Roster and teams.
 //
-// The handoff draws only the roster card. Three things it leaves out are kept
+// The page is the faculty mockup's: a header with Add students and Form
+// teams, the teams students are on as cards, and the roster under them. Form
+// teams opens a draft beside its settings (FormTeams.tsx) that writes nothing
+// until Apply.
+//
+// The handoff drew only the roster card. Three things it leaves out are kept
 // here because the rest of the app depends on them: the email address (the only
 // join key between a roster row and a login), file/paste import (nobody types
 // sixteen names twice), and a route to the team builder (team-scope activities,
@@ -41,7 +46,10 @@ import {
   type TeamPlan,
 } from "@/checkins/teamImport";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import { undoNewSet } from "@/checkins/teamUndo";
+import type { Course, Student, TeamWithMembers } from "@/checkins/types";
+import type { SeatRecord } from "./assistant/seating";
+import { FormTeams, TeamCard, layoutText } from "./FormTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -290,6 +298,10 @@ export function TeamsScreen(props: {
   incoming?: Incoming | null;
   /** Called once the incoming list is in the importer, so it is not taken twice. */
   onIncomingTaken?: () => void;
+  /** Every section this account can switch between — Form teams' Section field. */
+  sections?: Course[];
+  /** Switch the app to another section, staying on this page. */
+  onSection?: (courseId: string) => void;
 }): JSX.Element {
   const { data, onChanged, onError, incoming, onIncomingTaken } = props;
   const { course, roster, activities, checkIns, results, teams, tfs } = data;
@@ -305,6 +317,11 @@ export function TeamsScreen(props: {
    *  one click, beside the list of exactly which names would change. */
   const [fixNames, setFixNames] = useState(true);
   const [builder, setBuilder] = useState(false);
+  /** A draft of new teams is open (FormTeams). Nothing is written until Apply. */
+  const [forming, setForming] = useState(false);
+  /** What the last Apply did, with what Undo needs; record null once undone. */
+  const [formed, setFormed] = useState<{ text: string; record: SeatRecord | null } | null>(null);
+  const [undoingForm, setUndoingForm] = useState(false);
   /** window.confirm is suppressed here, so removals take two clicks. */
   const [armedRemove, setArmedRemove] = useState<string | null>(null);
   // Removing a student cascades away every submission and mark of theirs. Say
@@ -363,6 +380,11 @@ export function TeamsScreen(props: {
   /** What the last Undo did, shown where its button was. */
   const [undoNote, setUndoNote] = useState<string | null>(null);
   useEffect(() => setUndoNote(null), [course.id]);
+  // A draft and its Undo belong to the section they were made on.
+  useEffect(() => {
+    setForming(false);
+    setFormed(null);
+  }, [course.id]);
   /** The import preview, scrolled to when a list arrives from the assistant. */
   const preview = useRef<HTMLDivElement | null>(null);
   /** Which arrival is on screen, and which one has been scrolled to. */
@@ -430,6 +452,7 @@ export function TeamsScreen(props: {
   useEffect(() => {
     if (!incoming || !data.can.manageRoster) return;
     setBuilder(false);
+    setForming(false);
     setPanel("import");
     setArrived(incoming.key);
     propose(incoming.text, incoming.source);
@@ -1049,13 +1072,13 @@ export function TeamsScreen(props: {
           <button
             type="button"
             className="fv-back"
-            aria-label="Back to roster & teams"
+            aria-label="Back to roster and teams"
             onClick={() => setBuilder(false)}
           >
             <FIcon name="chevronLeft" size={18} />
           </button>
           <span className="fv-sub">
-            Roster &amp; teams · forming teams from {plural(roster.length, "student", "students")}
+            Roster and teams · editing teams for {plural(roster.length, "student", "students")}
           </span>
         </div>
         <div className="fv-scroll">
@@ -1088,160 +1111,65 @@ export function TeamsScreen(props: {
   // produce an error.
   const canEdit = data.can.manageRoster;
 
-  return (
-    <div className="fv-panel">
-      <div className="fv-head">
-        <h1 className="fv-h1">Roster &amp; teams</h1>
-        <span className="fv-sub">
-          {course.code ?? course.name} · {plural(roster.length, "student", "students")} — teams are
-          assigned by faculty; self-selection is not offered.
-        </span>
-      </div>
+  /** Teams students are on now, and anyone on none of them. */
+  const inUseSizes = teams.map((t) => t.members.length).filter((n) => n > 0);
+  const unseated = roster.filter((s) => !teamOf.has(s.id));
+  /** The import opens as its own card at the top; on an empty roster it is the roster. */
+  const importOnTop = canEdit && importOpen && roster.length > 0;
 
-      <FacultyError error={error} onClear={() => setError(null)} />
+  // One thing open at the top of the page at a time: the importer, or a draft.
+  const toggleImport = () => {
+    if (importOpen) {
+      closePanel();
+      setPending(null);
+      return;
+    }
+    setForming(false);
+    setPanel("import");
+  };
 
-      <div className="fv-scroll">
-        {/* One row, above the roster, holding everything this page can do that
-            is not the roster itself. Each button opens its panel underneath and
-            closes whichever was open, so the distance from the heading to the
-            first student stays one line no matter what is going on. */}
-        <div className="fv-toolrow">
-          {data.can.isOwner ? (
-            <button
-              type="button"
-              className={`fv-btn ${panel === "code" ? "line" : "outline"} sm`}
-              aria-expanded={panel === "code"}
-              onClick={() => setPanel(panel === "code" ? null : "code")}
-            >
-              <FIcon name="copy" size={15} />
-              Class code
-              {/* The one number worth carrying on the button: rows that were
-                  typed in and that nobody has claimed by joining. */}
-              {notJoined > 0 ? <span className="fv-toolcount">{notJoined}</span> : null}
-            </button>
-          ) : null}
+  const toggleForming = () => {
+    if (forming) {
+      setForming(false);
+      return;
+    }
+    if (importOpen) {
+      closePanel();
+      setPending(null);
+    }
+    setFormed(null);
+    setForming(true);
+  };
 
-          {data.can.grade && gradeWeek != null ? (
-            <button
-              type="button"
-              className={`fv-btn ${panel === "grades" ? "line" : "outline"} sm`}
-              aria-expanded={panel === "grades"}
-              onClick={() => setPanel(panel === "grades" ? null : "grades")}
-            >
-              <FIcon name="fileUpload" size={15} />
-              Grades out
-            </button>
-          ) : null}
+  /** Put the class back on the teams it had before Apply. See undoNewSet. */
+  async function undoForm() {
+    const record = formed?.record;
+    if (!record) return;
+    setUndoingForm(true);
+    setError(null);
+    try {
+      const out = await undoNewSet(record);
+      setFormed({
+        record: null,
+        text:
+          [
+            out.switchedBack ? "The class is back on the teams it had." : "",
+            out.removed ? `Removed the ${plural(out.removed, "team", "teams")} Apply made.` : "",
+            ...out.notes,
+          ]
+            .filter(Boolean)
+            .join(" ") || "Nothing was left to undo.",
+      });
+      onChanged();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setUndoingForm(false);
+    }
+  }
 
-          {/* Not while the roster is empty: the dropzone shows itself then, and
-              a button claiming to open what is already open — and appearing to
-              close what will not close — is worse than no button. */}
-          {canEdit && roster.length > 0 ? (
-            <button
-              type="button"
-              className={`fv-btn ${importOpen ? "line" : "outline"} sm`}
-              aria-expanded={importOpen}
-              onClick={() => setPanel(importOpen ? null : "import")}
-            >
-              <FIcon name="add" size={15} />
-              Add students
-            </button>
-          ) : null}
-
-          <span style={{ flex: 1 }} />
-
-          {canEdit ? (
-            <button
-              type="button"
-              className="fv-btn outline sm"
-              onClick={() => setBuilder(true)}
-              disabled={roster.length === 0}
-              title={
-                roster.length === 0
-                  ? "Nobody has joined yet — teams are formed from the roster, and the roster fills as students enter the code."
-                  : undefined
-              }
-            >
-              <FIcon name="groups" size={15} />
-              Form teams
-            </button>
-          ) : null}
-
-          {/* Last on the row and destructive-coloured, because it is the one
-              control here that can take a term of work with it — and it sits a
-              few pixels from the button she presses every week. Hidden while
-              there is nobody to remove. */}
-          {canEdit && roster.length > 0 ? (
-            <button
-              type="button"
-              className="fv-btn outline sm"
-              style={{ color: "var(--fv-destructive)" }}
-              onClick={askToWipe}
-            >
-              <FIcon name="close" size={15} />
-              Clear roster
-            </button>
-          ) : null}
-        </div>
-
-        {canEdit && lastImport ? (
-          <ImportUndoBar
-            last={lastImport}
-            roster={roster}
-            teams={teams}
-            stale={importedOn.current === roster}
-            onUndone={(result) => {
-              setLastImport(null);
-              setUndoNote(result);
-              // The import's own "Added 4 students…" no longer describes the roster.
-              setNote(null);
-              onChanged();
-            }}
-            onRefresh={onChanged}
-            onDismiss={() => setLastImport(null)}
-          />
-        ) : undoNote ? (
-          <div
-            role="status"
-            style={{
-              display: "flex",
-              gap: 10,
-              alignItems: "flex-start",
-              padding: "9px 12px",
-              marginBottom: 14,
-              border: "1px solid var(--fv-neutral-200)",
-              borderRadius: "var(--fv-r-md)",
-              background: "var(--fv-cream-300)",
-              fontSize: "var(--fv-xs)",
-              lineHeight: 1.5,
-            }}
-          >
-            <span style={{ flex: 1 }}>{undoNote}</span>
-            <button
-              type="button"
-              className="fv-iconbtn"
-              style={{ width: 22, height: 22 }}
-              aria-label="Hide"
-              onClick={() => setUndoNote(null)}
-            >
-              <FIcon name="close" size={14} />
-            </button>
-          </div>
-        ) : null}
-
-        {/* A TF gets this screen too and must not see the code — and would not
-            anyway, since course_invites has no read policy but the owner's. */}
-        {data.can.isOwner && panel === "code" ? (
-          <InviteCodeCard
-            courseId={course.id}
-            courseName={course.name}
-            section={course.code}
-            kind="student"
-            waiting={notJoined}
-          />
-        ) : null}
-
-        {data.can.grade && gradeWeek != null && panel === "grades" ? (
+  const gradesPanel =
+    data.can.grade && gradeWeek != null ? (
           <div className="fv-card" style={{ padding: 16, marginBottom: 14 }}>
             <div className="fv-eyebrow">Grades out</div>
 
@@ -1355,9 +1283,500 @@ export function TeamsScreen(props: {
               </div>
             ) : null}
           </div>
+    ) : null;
+
+  const importUi = (
+    <>
+          <input
+            ref={file}
+            type="file"
+            accept=".csv,.tsv,.txt"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              void takeFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className={`fv-dz${over ? " over" : ""}`}
+            style={{ width: "100%", font: "inherit", color: "inherit", gap: 9 }}
+            disabled={busy}
+            onClick={() => file.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              void takeFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <span style={{ color: "var(--fv-muted)" }}>
+              <FIcon name="fileUpload" size={30} />
+            </span>
+            <span
+              style={{
+                fontFamily: "var(--fv-serif)",
+                fontSize: "var(--fv-lg)",
+                fontWeight: 700,
+                color: "var(--fv-navy)",
+              }}
+            >
+              {roster.length === 0 ? "Add students in advance" : "Add students, or upload teams"}
+            </span>
+            <span
+              style={{
+                fontSize: "var(--fv-xs)",
+                color: "var(--fv-muted)",
+                maxWidth: "46ch",
+                lineHeight: 1.5,
+              }}
+            >
+              Drop a <strong>.csv</strong>, <strong>.tsv</strong> or <strong>.txt</strong> here, or
+              click to choose. Names, optionally with emails, and a <strong>team number</strong> if
+              you already have your teams in a spreadsheet — other columns are ignored.
+            </span>
+          </button>
+
+          <div className="fv-divider" style={{ margin: "16px 0 12px" }}>
+            <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
+            <span className="fv-eyebrow">or paste them</span>
+            <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
+          </div>
+
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+            <span style={{ flex: 1, minWidth: 240 }}>
+              <textarea
+                className="fv-ta"
+                rows={2}
+                placeholder="…or paste names — one per line"
+                aria-label="Paste students"
+                value={paste}
+                disabled={busy}
+                onChange={(e) => setPaste(e.target.value)}
+              />
+            </span>
+            <button
+              type="button"
+              className="fv-btn primary sm"
+              disabled={busy || !paste.trim()}
+              onClick={() => propose(paste, "what you pasted")}
+            >
+              Add to roster
+            </button>
+          </div>
+
+          {pending ? (
+            <div
+              ref={preview}
+              style={{
+                marginTop: 12,
+                padding: "11px 12px",
+                border: "1px solid var(--fv-neutral-200)",
+                borderRadius: "var(--fv-r-md)",
+                background: "var(--fv-cream-300)",
+              }}
+            >
+              <div className="fv-eyebrow">From {pending.source}</div>
+              <div style={{ fontSize: "var(--fv-xs)", marginTop: 6, lineHeight: 1.6 }}>
+                {plural(pending.fresh.length, "new student", "new students")} ·{" "}
+                {plural(pending.emailFills.length, "row gains", "rows gain")} an email ·{" "}
+                {pending.nameFixes.length
+                  ? `${plural(pending.nameFixes.length, "name is", "names are")} spelled differently · `
+                  : ""}
+                {pending.unchanged} already correct
+              </div>
+
+              {/* Named one by one, old → new. This is the only thing an import
+                  overwrites, so it is never a count on its own: the reason it
+                  exists is a name nothing else can repair, and the reason it
+                  can be turned off is a name the instructor fixed by hand that
+                  the registrar's file still has wrong. */}
+              {pending.nameFixes.length ? (
+                <div style={{ marginTop: 8 }}>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      fontSize: "var(--fv-xs)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={fixNames}
+                      disabled={busy}
+                      onChange={(e) => setFixNames(e.target.checked)}
+                    />
+                    Correct {plural(pending.nameFixes.length, "name", "names")} on the roster
+                  </label>
+                  <ul
+                    style={{
+                      margin: "4px 0 0",
+                      paddingLeft: 18,
+                      fontSize: "var(--fv-2xs)",
+                      color: fixNames ? "var(--fv-ink)" : "var(--fv-muted)",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {pending.nameFixes.slice(0, SHOW_MISSES).map((f) => (
+                      <li key={f.student.id}>
+                        {f.from} → <strong>{f.to}</strong>
+                      </li>
+                    ))}
+                    {pending.nameFixes.length > SHOW_MISSES ? (
+                      <li>{pending.nameFixes.length - SHOW_MISSES} more.</li>
+                    ) : null}
+                  </ul>
+                </div>
+              ) : null}
+              {pending.warnings.length ? (
+                <ul
+                  style={{
+                    margin: "6px 0 0",
+                    paddingLeft: 18,
+                    fontSize: "var(--fv-2xs)",
+                    color: "var(--fv-muted)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {pending.warnings.map((w, i) => (
+                    <li key={`${i}-${w}`}>{w}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {pending.plan ? <TeamPlanPreview plan={pending.plan} /> : null}
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                {/* ONE button for what the file says, not one per table it
+                    writes. A name/email/team file adds the students and seats
+                    them together — offering "Add to roster" first and "Set
+                    teams" after left the second one dead on an empty roster,
+                    which read as a file the app could only half understand. */}
+                {pending.fresh.length || pending.emailFills.length ||
+                (pending.nameFixes.length && fixNames) ? (
+                  <button
+                    type="button"
+                    className="fv-btn primary sm"
+                    disabled={busy}
+                    onClick={() => void applyImport()}
+                  >
+                    {busy
+                      ? pending.plan
+                        ? "Adding and seating…"
+                        : "Saving…"
+                      : pending.fresh.length
+                        ? pending.plan
+                          ? "Add to roster and set teams"
+                          : "Add to roster"
+                        : pending.plan
+                          ? "Update the roster and set teams"
+                          : "Update the roster"}
+                  </button>
+                ) : pending.plan ? (
+                  // Nobody to add: the file is a re-seating of the roster that
+                  // is already here.
+                  <button
+                    type="button"
+                    className="fv-btn primary sm"
+                    disabled={busy || pending.plan.placements.length === 0}
+                    title={
+                      pending.plan.placements.length === 0
+                        ? "Nobody in the file matches a student on the roster, so there is no team to set."
+                        : undefined
+                    }
+                    onClick={() => void applyTeams()}
+                  >
+                    {busy ? "Setting teams…" : "Set teams"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="fv-btn outline sm"
+                  disabled={busy}
+                  onClick={() => setPending(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+    </>
+  );
+
+  const teamsSection =
+    roster.length === 0 ? null : (
+      <section className="fv-tm-section" aria-labelledby="fv-teams-h">
+        <div className="fv-sechead">
+          <div>
+            <h2 className="fv-h2" id="fv-teams-h">
+              Teams
+            </h2>
+            <div className="fv-sub">
+              {teams.length
+                ? `${layoutText(inUseSizes)}. These are the teams students see now.`
+                : "No teams yet."}
+            </div>
+          </div>
+          <div style={{ flex: 1 }} />
+          {/* The builder: renames, moves, deletes and the earlier sets. Form
+              teams draws a whole new arrangement; this edits the one there. */}
+          {canEdit ? (
+            <button type="button" className="fv-btn outline sm" onClick={() => setBuilder(true)}>
+              <FIcon name="edit" size={15} />
+              Edit teams
+            </button>
+          ) : null}
+        </div>
+        {teams.length ? (
+          <div className="fv-tcards wide">
+            {teams.map((t) => (
+              <TeamCard key={t.id} name={t.name} members={t.members} />
+            ))}
+          </div>
+        ) : (
+          <div className="fv-emptybox">
+            {canEdit
+              ? `Press Form teams to draw teams from the ${plural(roster.length, "student", "students")} on the roster. Nothing changes for students until you press Apply.`
+              : "No teams have been formed yet."}
+          </div>
+        )}
+        {teams.length && unseated.length ? (
+          <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
+            {plural(unseated.length, "student is", "students are")} on no team:{" "}
+            {unseated
+              .slice(0, 8)
+              .map((s) => s.name)
+              .join(", ")}
+            {unseated.length > 8 ? `, and ${unseated.length - 8} more` : ""}.
+          </div>
+        ) : null}
+      </section>
+    );
+
+  return (
+    <div className="fv-panel">
+      <div className="fv-head">
+        <div>
+          <h1 className="fv-h1">Roster and teams</h1>
+          <div className="fv-sub">
+            {course.code ?? course.name} · {plural(roster.length, "student", "students")}. Teams are
+            assigned by faculty; self-selection is not offered.
+          </div>
+        </div>
+        <div style={{ flex: 1 }} />
+        {canEdit ? (
+          <div className="fv-headbtns">
+            {/* Not while the roster is empty: the dropzone shows itself then,
+                and a button claiming to open what is already open is worse
+                than no button. */}
+            {roster.length > 0 ? (
+              <button
+                type="button"
+                className="fv-btn outline"
+                aria-expanded={importOpen}
+                onClick={toggleImport}
+              >
+                Add students
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="fv-btn primary"
+              aria-expanded={forming}
+              disabled={roster.length === 0}
+              title={
+                roster.length === 0
+                  ? "Nobody has joined yet — teams are formed from the roster, and the roster fills as students enter the code."
+                  : undefined
+              }
+              onClick={toggleForming}
+            >
+              Form teams
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <FacultyError error={error} onClear={() => setError(null)} />
+
+      <div className="fv-scroll">
+        {formed ? (
+          <div role="status" className="fv-statusbar">
+            <span style={{ flex: 1 }}>{formed.text}</span>
+            {formed.record ? (
+              <button
+                type="button"
+                className="fv-btn outline sm"
+                disabled={undoingForm}
+                onClick={() => void undoForm()}
+              >
+                {undoingForm ? "Undoing…" : "Undo"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="fv-iconbtn"
+              style={{ width: 22, height: 22 }}
+              aria-label="Hide"
+              onClick={() => setFormed(null)}
+            >
+              <FIcon name="close" size={14} />
+            </button>
+          </div>
         ) : null}
 
-        <div className="fv-card" style={{ padding: 16 }}>
+        {canEdit && lastImport ? (
+          <ImportUndoBar
+            last={lastImport}
+            roster={roster}
+            teams={teams}
+            stale={importedOn.current === roster}
+            onUndone={(result) => {
+              setLastImport(null);
+              setUndoNote(result);
+              // The import's own "Added 4 students…" no longer describes the roster.
+              setNote(null);
+              onChanged();
+            }}
+            onRefresh={onChanged}
+            onDismiss={() => setLastImport(null)}
+          />
+        ) : undoNote ? (
+          <div role="status" className="fv-statusbar">
+            <span style={{ flex: 1 }}>{undoNote}</span>
+            <button
+              type="button"
+              className="fv-iconbtn"
+              style={{ width: 22, height: 22 }}
+              aria-label="Hide"
+              onClick={() => setUndoNote(null)}
+            >
+              <FIcon name="close" size={14} />
+            </button>
+          </div>
+        ) : null}
+
+        {importOnTop ? (
+          <section className="fv-card fv-cardpad fv-stack" aria-labelledby="fv-import-h">
+            <div className="fv-sechead">
+              <div>
+                <h2 className="fv-h2" id="fv-import-h">
+                  Add students
+                </h2>
+                <div className="fv-sub">
+                  A class list, or names pasted one per line. Nothing is written until you confirm.
+                </div>
+              </div>
+              <div style={{ flex: 1 }} />
+              <button type="button" className="fv-btn ghost sm" onClick={toggleImport}>
+                Done
+              </button>
+            </div>
+            {importUi}
+            {note ? <div className="fv-sub fv-note">{note}</div> : null}
+          </section>
+        ) : null}
+
+        {forming && canEdit && roster.length > 0 ? (
+          <FormTeams
+            key={course.id}
+            course={course}
+            roster={roster}
+            activities={activities}
+            tfs={tfs}
+            currentSetId={data.teamSetId ?? null}
+            sections={props.sections ?? []}
+            onSection={props.onSection}
+            onApplied={(text, record) => {
+              setForming(false);
+              setFormed({ text, record });
+              onChanged();
+            }}
+            onDiscard={() => setForming(false)}
+            onError={onError}
+          />
+        ) : (
+          teamsSection
+        )}
+
+        <section className="fv-card fv-cardpad" aria-labelledby="fv-roster-h">
+          <div className="fv-sechead">
+            <div>
+              <h2 className="fv-h2" id="fv-roster-h">
+                Roster
+              </h2>
+              <div className="fv-sub">
+                {plural(roster.length, "student", "students")}
+                {notJoined > 0 ? ` · ${notJoined} not joined yet` : ""}
+              </div>
+            </div>
+            <div style={{ flex: 1 }} />
+            {/* Everything this page can do to the class list that is not the
+                list itself. Each opens its panel under this line and closes
+                whichever was open, so the first student stays near the top. */}
+            <div className="fv-headbtns">
+              {data.can.isOwner ? (
+                <button
+                  type="button"
+                  className={`fv-btn ${panel === "code" ? "line" : "outline"} sm`}
+                  aria-expanded={panel === "code"}
+                  onClick={() => setPanel(panel === "code" ? null : "code")}
+                >
+                  <FIcon name="copy" size={15} />
+                  Class code
+                  {/* The one number worth carrying on the button: rows that were
+                      typed in and that nobody has claimed by joining. */}
+                  {notJoined > 0 ? <span className="fv-toolcount">{notJoined}</span> : null}
+                </button>
+              ) : null}
+
+              {gradesPanel ? (
+                <button
+                  type="button"
+                  className={`fv-btn ${panel === "grades" ? "line" : "outline"} sm`}
+                  aria-expanded={panel === "grades"}
+                  onClick={() => setPanel(panel === "grades" ? null : "grades")}
+                >
+                  <FIcon name="fileUpload" size={15} />
+                  Grades out
+                </button>
+              ) : null}
+
+              {/* Last on the row and destructive-coloured, because it is the one
+                  control here that can take a term of work with it. Hidden
+                  while there is nobody to remove. */}
+              {canEdit && roster.length > 0 ? (
+                <button
+                  type="button"
+                  className="fv-btn outline sm"
+                  style={{ color: "var(--fv-destructive)" }}
+                  onClick={askToWipe}
+                >
+                  <FIcon name="close" size={15} />
+                  Clear roster
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* A TF gets this screen too and must not see the code — and would not
+              anyway, since course_invites has no read policy but the owner's. */}
+          {data.can.isOwner && panel === "code" ? (
+            <InviteCodeCard
+              courseId={course.id}
+              courseName={course.name}
+              section={course.code}
+              kind="student"
+              waiting={notJoined}
+            />
+          ) : null}
+
+          {panel === "grades" ? gradesPanel : null}
+
           <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 14 }}>
             {roster.map((s) => {
               const changed = rowDirty(s);
@@ -1614,257 +2033,17 @@ export function TeamsScreen(props: {
             </div>
           ) : null}
 
-          {/* "Add more students" used to live here, at the bottom of the
-              roster, which is the far end of the list you have just scrolled
-              past. It is on the toolbar now, where the other two are. */}
-          {canEdit && (roster.length === 0 || importOpen) ? (
-            <>
-          {importOpen ? (
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
-              <button
-                type="button"
-                className="fv-btn ghost sm"
-                onClick={() => {
-                  closePanel();
-                  setPending(null);
-                }}
-              >
-                Done
-              </button>
-            </div>
-          ) : null}
-          <input
-            ref={file}
-            type="file"
-            accept=".csv,.tsv,.txt"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              void takeFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            className={`fv-dz${over ? " over" : ""}`}
-            style={{ width: "100%", font: "inherit", color: "inherit", gap: 9 }}
-            disabled={busy}
-            onClick={() => file.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOver(false);
-              void takeFile(e.dataTransfer.files?.[0]);
-            }}
-          >
-            <span style={{ color: "var(--fv-muted)" }}>
-              <FIcon name="fileUpload" size={30} />
-            </span>
-            <span
-              style={{
-                fontFamily: "var(--fv-serif)",
-                fontSize: "var(--fv-lg)",
-                fontWeight: 700,
-                color: "var(--fv-navy)",
-              }}
-            >
-              {roster.length === 0 ? "Add students in advance" : "Add students, or upload teams"}
-            </span>
-            <span
-              style={{
-                fontSize: "var(--fv-xs)",
-                color: "var(--fv-muted)",
-                maxWidth: "46ch",
-                lineHeight: 1.5,
-              }}
-            >
-              Drop a <strong>.csv</strong>, <strong>.tsv</strong> or <strong>.txt</strong> here, or
-              click to choose. Names, optionally with emails, and a <strong>team number</strong> if
-              you already have your teams in a spreadsheet — other columns are ignored.
-            </span>
-          </button>
-
-          <div className="fv-divider" style={{ margin: "16px 0 12px" }}>
-            <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
-            <span className="fv-eyebrow">or paste them</span>
-            <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
-          </div>
-
-          <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
-            <span style={{ flex: 1, minWidth: 240 }}>
-              <textarea
-                className="fv-ta"
-                rows={2}
-                placeholder="…or paste names — one per line"
-                aria-label="Paste students"
-                value={paste}
-                disabled={busy}
-                onChange={(e) => setPaste(e.target.value)}
-              />
-            </span>
-            <button
-              type="button"
-              className="fv-btn primary sm"
-              disabled={busy || !paste.trim()}
-              onClick={() => propose(paste, "what you pasted")}
-            >
-              Add to roster
-            </button>
-          </div>
-
-          {pending ? (
-            <div
-              ref={preview}
-              style={{
-                marginTop: 12,
-                padding: "11px 12px",
-                border: "1px solid var(--fv-neutral-200)",
-                borderRadius: "var(--fv-r-md)",
-                background: "var(--fv-cream-300)",
-              }}
-            >
-              <div className="fv-eyebrow">From {pending.source}</div>
-              <div style={{ fontSize: "var(--fv-xs)", marginTop: 6, lineHeight: 1.6 }}>
-                {plural(pending.fresh.length, "new student", "new students")} ·{" "}
-                {plural(pending.emailFills.length, "row gains", "rows gain")} an email ·{" "}
-                {pending.nameFixes.length
-                  ? `${plural(pending.nameFixes.length, "name is", "names are")} spelled differently · `
-                  : ""}
-                {pending.unchanged} already correct
-              </div>
-
-              {/* Named one by one, old → new. This is the only thing an import
-                  overwrites, so it is never a count on its own: the reason it
-                  exists is a name nothing else can repair, and the reason it
-                  can be turned off is a name the instructor fixed by hand that
-                  the registrar's file still has wrong. */}
-              {pending.nameFixes.length ? (
-                <div style={{ marginTop: 8 }}>
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 7,
-                      fontSize: "var(--fv-xs)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={fixNames}
-                      disabled={busy}
-                      onChange={(e) => setFixNames(e.target.checked)}
-                    />
-                    Correct {plural(pending.nameFixes.length, "name", "names")} on the roster
-                  </label>
-                  <ul
-                    style={{
-                      margin: "4px 0 0",
-                      paddingLeft: 18,
-                      fontSize: "var(--fv-2xs)",
-                      color: fixNames ? "var(--fv-ink)" : "var(--fv-muted)",
-                      lineHeight: 1.6,
-                    }}
-                  >
-                    {pending.nameFixes.slice(0, SHOW_MISSES).map((f) => (
-                      <li key={f.student.id}>
-                        {f.from} → <strong>{f.to}</strong>
-                      </li>
-                    ))}
-                    {pending.nameFixes.length > SHOW_MISSES ? (
-                      <li>{pending.nameFixes.length - SHOW_MISSES} more.</li>
-                    ) : null}
-                  </ul>
-                </div>
-              ) : null}
-              {pending.warnings.length ? (
-                <ul
-                  style={{
-                    margin: "6px 0 0",
-                    paddingLeft: 18,
-                    fontSize: "var(--fv-2xs)",
-                    color: "var(--fv-muted)",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  {pending.warnings.map((w, i) => (
-                    <li key={`${i}-${w}`}>{w}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {pending.plan ? <TeamPlanPreview plan={pending.plan} /> : null}
-              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                {/* ONE button for what the file says, not one per table it
-                    writes. A name/email/team file adds the students and seats
-                    them together — offering "Add to roster" first and "Set
-                    teams" after left the second one dead on an empty roster,
-                    which read as a file the app could only half understand. */}
-                {pending.fresh.length || pending.emailFills.length ||
-                (pending.nameFixes.length && fixNames) ? (
-                  <button
-                    type="button"
-                    className="fv-btn primary sm"
-                    disabled={busy}
-                    onClick={() => void applyImport()}
-                  >
-                    {busy
-                      ? pending.plan
-                        ? "Adding and seating…"
-                        : "Saving…"
-                      : pending.fresh.length
-                        ? pending.plan
-                          ? "Add to roster and set teams"
-                          : "Add to roster"
-                        : pending.plan
-                          ? "Update the roster and set teams"
-                          : "Update the roster"}
-                  </button>
-                ) : pending.plan ? (
-                  // Nobody to add: the file is a re-seating of the roster that
-                  // is already here.
-                  <button
-                    type="button"
-                    className="fv-btn primary sm"
-                    disabled={busy || pending.plan.placements.length === 0}
-                    title={
-                      pending.plan.placements.length === 0
-                        ? "Nobody in the file matches a student on the roster, so there is no team to set."
-                        : undefined
-                    }
-                    onClick={() => void applyTeams()}
-                  >
-                    {busy ? "Setting teams…" : "Set teams"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="fv-btn outline sm"
-                  disabled={busy}
-                  onClick={() => setPending(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-            </>
-          ) : null}
+          {/* An empty roster IS the importer: the names are what this page is
+              waiting for, so the drop zone is where the list would be. */}
+          {canEdit && roster.length === 0 ? importUi : null}
 
           {/* Outside the import panel, not inside it: notes come from the email
               field too, and every refusal from commitRow — a malformed
               address, one already on another row, a TF's — used to be set into
               state and then never rendered, so pressing Enter looked like it
               had simply done nothing. */}
-          {note ? (
-            <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
-              {note}
-            </div>
-          ) : null}
-        </div>
+          {note && !importOnTop ? <div className="fv-sub fv-note">{note}</div> : null}
+        </section>
       </div>
 
       {/* ASKED TWICE, and the two questions are not the same question. The

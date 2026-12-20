@@ -139,7 +139,7 @@ export function planForm(
       notes.push(`${preview(j.missing.map((s) => s.name))} ${j.missing.length === 1 ? "is" : "are"} on the roster but not in the file — placed without their details.`);
     }
     if (j.unmatched.length) {
-      notes.push(`${preview(j.unmatched)} ${j.unmatched.length === 1 ? "is" : "are"} in the file but on nobody's roster row — left out. Add them on Roster & teams first.`);
+      notes.push(`${preview(j.unmatched)} ${j.unmatched.length === 1 ? "is" : "are"} in the file but on nobody's roster row — left out. Add them on Roster and teams first.`);
     }
     if (j.ambiguous.length) {
       notes.push(`${preview(j.ambiguous)} could be more than one student — left without details. Add their emails to the file.`);

@@ -55,7 +55,7 @@ const NOTE: Record<DraftStatus, string> = {
   dismissed: "The instructor discarded this draft.",
   "handed-off":
     "Opened in the Teams importer for the instructor to review. Once imported, it is undone with " +
-    '"Undo this import" at the top of Roster & teams.',
+    '"Undo this import" at the top of Roster and teams.',
 };
 
 /** A team evaluation draft goes into the form, not the database — so its outcome reads differently. */

@@ -1,4 +1,4 @@
-// Undoing a class-list import on Roster & teams.
+// Undoing a class-list import on Roster and teams.
 //
 // An import does four things — adds students, fills in addresses, corrects
 // names, seats everyone — and Undo puts back each one only while it is still

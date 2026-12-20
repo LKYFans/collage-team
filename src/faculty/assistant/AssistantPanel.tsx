@@ -114,7 +114,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     const text = draft.trim();
     if (!text || busy) return;
     if (text.length > MAX_MESSAGE) {
-      setNote("That is too long to send. For a whole term's roster, use Add students on Roster & teams.");
+      setNote("That is too long to send. For a whole term's roster, use Add students on Roster and teams.");
       return;
     }
     const { snapshot, refs } = buildSnapshot({ course: data.course, roster: data.roster, teams: data.teams });

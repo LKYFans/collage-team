@@ -53,9 +53,9 @@ export function ImportCard(props: {
       ) : (
         <div style={{ marginTop: 6 }}>
           {status === "handed-off"
-            ? "Opened in the importer on Roster & teams. Check its preview there — nobody is added or moved " +
+            ? "Opened in the importer on Roster and teams. Check its preview there — nobody is added or moved " +
               "until you press its button, and \u201CUndo this import\u201D at the top of that page takes it back."
-            : "Ready for the importer on Roster & teams."}
+            : "Ready for the importer on Roster and teams."}
         </div>
       )}
 
@@ -96,9 +96,9 @@ export function FileImportCard(props: { table: Table; status: DraftStatus; onOpe
       </span>
       <div style={{ marginTop: 6 }}>
         {props.status === "handed-off"
-          ? "Opened in the importer on Roster & teams. Check its preview there — nobody is added or moved " +
+          ? "Opened in the importer on Roster and teams. Check its preview there — nobody is added or moved " +
             "until you press its button, and \u201CUndo this import\u201D at the top of that page takes it back."
-          : "Ready for the importer on Roster & teams."}
+          : "Ready for the importer on Roster and teams."}
       </div>
       <div className="fv-as-btns">
         <button type="button" className="fv-btn outline sm" onClick={props.onOpen}>

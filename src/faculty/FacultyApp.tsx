@@ -917,6 +917,13 @@ export function FacultyApp({
             onError={fail}
             incoming={handoff}
             onIncomingTaken={() => setHandoff(null)}
+            sections={courses}
+            // The sidebar's switch, minus the trip to Activities: choosing a
+            // section on Form teams means forming that section's teams.
+            onSection={(id) => {
+              setCourseId(id);
+              setSelId(null);
+            }}
           />
         );
       case "tfs":
