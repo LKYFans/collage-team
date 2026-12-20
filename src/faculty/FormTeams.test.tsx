@@ -1,18 +1,16 @@
 // Form teams on Roster and teams: a draft that writes nothing until Apply.
 //
 // Pinned here: the draft's sizes read the way the page says them, "avoid
-// repeat teammates" really keeps earlier teammates apart, a student can be
-// moved without a mouse, and Apply hands the whole draft — every student, the
-// activity it is for — to the one write that makes a new set.
+// repeat teammates" keeps apart everyone the team log says has worked
+// together and says who it could not, a student can be moved without a mouse,
+// and Apply hands the whole draft — every student, the activity it is for — to
+// the one write that makes a new set.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Activity, Course, Student, TeamSet, TeamWithMembers } from "@/checkins/types";
-
-const listTeamSets = vi.fn(async (): Promise<TeamSet[]> => []);
-const listTeams = vi.fn(async (_setId: string, _roster: Student[]): Promise<TeamWithMembers[]> => []);
-vi.mock("@/checkins/data", () => ({ listTeamSets, listTeams }));
+import type { TeamStint } from "@/checkins/teammateHistory";
+import type { Activity, Course, Student } from "@/checkins/types";
 
 const applyNewSet = vi.fn(async () => ({
   moved: 0,
@@ -50,24 +48,20 @@ const student = (i: number): Student => ({
   created_at: "",
 });
 
-const set = (id: string, size: number | null = null): TeamSet => ({
-  id,
-  course_id: "c1",
-  activity_id: null,
-  name: id,
-  team_size: size,
-  locked: false,
-  created_at: "",
-});
+/** Everyone in `members` on one team, from Oct 1 to Oct 3. */
+const together = (teamId: string, members: Student[]): TeamStint[] =>
+  members.map((m) => ({
+    studentId: m.id,
+    teamId,
+    teamName: teamId,
+    setId: "old",
+    setName: "Week 1 teams",
+    joinedAt: new Date("2026-10-01T12:00:00Z"),
+    leftAt: new Date("2026-10-03T12:00:00Z"),
+  }));
 
-const team = (id: string, members: Student[]): TeamWithMembers => ({
-  id,
-  team_set_id: "old",
-  name: id,
-  position: 0,
-  created_at: "",
-  members,
-});
+/** Oct 3, the way the app writes a day. */
+const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 const challenge = { id: "a2", course_id: "c1", week: 2, title: "Challenge 2" } as Activity;
 
@@ -75,8 +69,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  listTeamSets.mockReset().mockResolvedValue([]);
-  listTeams.mockReset().mockResolvedValue([]);
   applyNewSet.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -98,6 +90,8 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
         activities={[challenge]}
         tfs={[]}
         currentSetId="old"
+        inUseSize={null}
+        stints={[]}
         sections={[course]}
         onApplied={onApplied}
         onDiscard={() => undefined}
@@ -106,8 +100,6 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
       />,
     );
   });
-  // The earlier sets are read, then the draft is drawn.
-  await act(async () => undefined);
   return { onApplied };
 }
 
@@ -140,18 +132,18 @@ describe("the draft", () => {
     expect(new Set(placed).size).toBe(14);
   });
 
-  it("keeps apart everyone who was on a team together in any earlier set", async () => {
+  it("keeps apart everyone the team log says has worked together", async () => {
     const roster = Array.from({ length: 12 }, (_, i) => student(i + 1));
-    listTeamSets.mockResolvedValue([set("old", 4)]);
-    listTeams.mockResolvedValue([
-      team("t1", roster.slice(0, 4)),
-      team("t2", roster.slice(4, 8)),
-      team("t3", roster.slice(8, 12)),
-    ]);
-    await mount(roster);
+    const stints = [
+      ...together("t1", roster.slice(0, 4)),
+      ...together("t2", roster.slice(4, 8)),
+      ...together("t3", roster.slice(8, 12)),
+    ];
+    await mount(roster, { stints });
     await act(async () => button("3").click());
 
-    expect(host.textContent).toContain("Teams have been formed 1 time");
+    // Three teams of 4 is 18 of the class's 66 pairs.
+    expect(host.textContent).toContain("18 of 66 pairs have worked together so far. New teammates where possible.");
     expect(host.textContent).toContain("Everyone has new teammates.");
     const before = (name: string) => Math.floor((roster.findIndex((s) => s.name === name)) / 4);
     for (const card of cards()) {
@@ -160,9 +152,37 @@ describe("the draft", () => {
     }
   });
 
+  it("names the pairs no arrangement keeps apart, with when they were last together", async () => {
+    const roster = Array.from({ length: 3 }, (_, i) => student(i + 1));
+    await mount(roster, { stints: together("t1", roster) });
+    await act(async () => button("3").click());
+
+    expect(host.textContent).toContain(
+      `3 pairs have worked together before: Student A and Student B (last ${oct3}); ` +
+        `Student A and Student C (last ${oct3}); Student B and Student C (last ${oct3}). ` +
+        "No arrangement at this size avoids them all.",
+    );
+  });
+
+  it("says so when nobody has been on a team together yet", async () => {
+    await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)));
+
+    expect(host.textContent).toContain("Nobody has been on a team together yet.");
+    expect(host.textContent).not.toContain("new teammates");
+  });
+
+  it("draws without the log when it cannot be read, and says so", async () => {
+    await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)), { stints: null });
+
+    expect(host.textContent).toContain(
+      "Earlier teams could not be read just now, so this draft does not know who has worked together.",
+    );
+    expect(host.querySelector('[role="switch"]')?.hasAttribute("disabled")).toBe(true);
+    expect(cards().flatMap(namesOn)).toHaveLength(6);
+  });
+
   it("opens at the size of the set in use", async () => {
-    listTeamSets.mockResolvedValue([set("old", 5)]);
-    await mount(Array.from({ length: 10 }, (_, i) => student(i + 1)));
+    await mount(Array.from({ length: 10 }, (_, i) => student(i + 1)), { inUseSize: 5 });
     expect(button("5").getAttribute("aria-checked")).toBe("true");
     expect(cards()).toHaveLength(2);
   });

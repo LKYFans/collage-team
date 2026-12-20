@@ -1675,6 +1675,8 @@ export function TeamsScreen(props: {
             activities={activities}
             tfs={tfs}
             currentSetId={data.teamSetId ?? null}
+            inUseSize={data.teamSetSize ?? null}
+            stints={data.stints ?? null}
             sections={props.sections ?? []}
             onSection={props.onSection}
             onApplied={(text, record) => {

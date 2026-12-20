@@ -16,16 +16,18 @@
 // file on them. Undo moves the class back, and takes the new set away while
 // nothing has been recorded on it.
 //
-// AVOID REPEAT TEAMMATES reads every set the course has had, not just the one
-// in use: "new teammates each time" means anyone you have ever been teamed
-// with. Each earlier set is handed to the team-former as one column of team
-// ids, which is exactly its "keep apart anyone sharing a value" rule.
+// AVOID REPEAT TEAMMATES reads the course's team log (0065,
+// teammateHistory.ts): everyone a student has worked with this term, on any
+// team, including teams since edited or deleted. The team-former keeps those
+// pairs apart, and when it cannot, it keeps the pair who worked together least
+// often and longest ago.
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
-import { listTeamSets, listTeams } from "@/checkins/data";
-import type { Activity, Course, CourseTF, Student, TeamWithMembers } from "@/checkins/types";
-import { formTeams, type Person } from "./assistant/formTeams";
+import { pairWeights, teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
+import type { Activity, Course, CourseTF, Student } from "@/checkins/types";
+import { formTeams } from "./assistant/formTeams";
 import { applyNewSet, type SeatRecord } from "./assistant/seating";
+import { pairsSoFarText, repeatsIn, repeatsText } from "./teammateLog";
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -44,36 +46,6 @@ export function layoutText(sizes: number[]): string {
 /** The sizes on offer. The one in use joins them when it is not among them. */
 const SIZES = [2, 3, 4, 5];
 const DEFAULT_SIZE = 4;
-
-/** What each earlier set says about who was with whom. */
-interface History {
-  /** Sets that ever had anyone on a team — "formed N times". */
-  formed: number;
-  /** Set id → student id → the team they were on in it. */
-  teamOf: Map<string, Map<string, string>>;
-  /** The size the set in use was made at, when it says. */
-  inUseSize: number | null;
-}
-
-/** Pairs on one team who have been on one before, by name. */
-function repeatsIn(draft: string[][], history: History | null): [string, string][] {
-  if (!history) return [];
-  const out: [string, string][] = [];
-  for (const team of draft) {
-    for (let i = 0; i < team.length; i++) {
-      for (let j = i + 1; j < team.length; j++) {
-        for (const of of history.teamOf.values()) {
-          const a = of.get(team[i]);
-          if (a && a === of.get(team[j])) {
-            out.push([team[i], team[j]]);
-            break;
-          }
-        }
-      }
-    }
-  }
-  return out;
-}
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -184,6 +156,10 @@ export interface FormTeamsProps {
   tfs: CourseTF[];
   /** The set in use now — what Undo goes back to. */
   currentSetId: string | null;
+  /** The size it was made at, when it says: the size a draft starts at. */
+  inUseSize: number | null;
+  /** The course's team log. Null when it could not be read. */
+  stints: TeamStint[] | null;
   /** Every section this account can switch between, for the Section field. */
   sections: Course[];
   onSection?: (courseId: string) => void;
@@ -199,72 +175,37 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const [size, setSize] = useState<number | null>(null);
   const [avoid, setAvoid] = useState(true);
   const [seed, setSeed] = useState(1);
-  const [history, setHistory] = useState<History | null>(null);
-  /** The earlier teams could not be read: the draft is drawn without them. */
-  const [historyFailed, setHistoryFailed] = useState(false);
   const [draft, setDraft] = useState<string[][]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Every set the course has had, with who was on which team in each.
-  useEffect(() => {
-    let alive = true;
-    setHistory(null);
-    setHistoryFailed(false);
-    (async () => {
-      const sets = await listTeamSets(course.id);
-      const lists = await Promise.all(sets.map((s) => listTeams(s.id, roster)));
-      const teamOf = new Map<string, Map<string, string>>();
-      let formed = 0;
-      sets.forEach((s, i) => {
-        const of = new Map<string, string>();
-        for (const t of lists[i] as TeamWithMembers[]) for (const m of t.members) of.set(m.id, t.id);
-        if (of.size) {
-          formed++;
-          teamOf.set(s.id, of);
-        }
-      });
-      const inUse = sets.find((s) => s.id === props.currentSetId);
-      return { formed, teamOf, inUseSize: inUse?.team_size ?? null };
-    })()
-      .then((h) => {
-        if (alive) setHistory(h);
-      })
-      .catch(() => {
-        if (alive) setHistoryFailed(true);
-      });
-    return () => {
-      alive = false;
-    };
-    // The set in use is read once with the rest; a change of it re-reads.
-  }, [course.id, roster, props.currentSetId]);
-
-  const ready = history !== null || historyFailed;
-  const teamSize = size ?? history?.inUseSize ?? DEFAULT_SIZE;
+  const log = useMemo(() => {
+    if (!props.stints) return null;
+    const now = new Date();
+    const history = teammateHistory(props.stints, now);
+    return { history, weights: pairWeights(history, now) };
+  }, [props.stints]);
+  const teamSize = size ?? props.inUseSize ?? DEFAULT_SIZE;
   const sizes = SIZES.includes(teamSize) ? SIZES : [...SIZES, teamSize].sort((a, b) => a - b);
 
   // The draft, drawn again whenever what it is drawn from changes. Seeded, so
   // the same settings give the same teams and "Draw teams again" is a new seed.
   const drawn = useMemo(() => {
-    if (!ready || !roster.length) return null;
-    const cols = history && avoid ? [...history.teamOf.keys()] : [];
-    const people: Person[] = roster.map((s) => ({
-      id: s.id,
-      values: Object.fromEntries(
-        cols.flatMap((c) => {
-          const t = history?.teamOf.get(c)?.get(s.id);
-          return t ? [[c, t]] : [];
-        }),
-      ),
-    }));
+    if (!roster.length) return null;
     return formTeams({
-      people,
+      people: roster.map((s) => ({ id: s.id, values: {} })),
       currentTeam: new Map(),
-      spec: { teamSize, avoidCurrent: false, avoidColumns: cols, balance: [] },
+      spec: {
+        teamSize,
+        avoidCurrent: false,
+        avoidColumns: [],
+        balance: [],
+        pastPairs: avoid && log ? log.weights : undefined,
+      },
       seed,
     }).teams.map((t) => t.members);
-  }, [ready, roster, history, avoid, teamSize, seed]);
+  }, [roster, log, avoid, teamSize, seed]);
 
   useEffect(() => {
     setDraft(drawn ?? []);
@@ -272,7 +213,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   }, [drawn]);
 
   const byId = useMemo(() => new Map(roster.map((s) => [s.id, s])), [roster]);
-  const repeats = useMemo(() => repeatsIn(draft, history), [draft, history]);
+  const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
+  const repeats = useMemo(() => (log ? repeatsIn(draft, log.history) : []), [draft, log]);
   const filled = draft.filter((t) => t.length);
   const edited = drawn !== null && draft !== drawn;
 
@@ -323,13 +265,9 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     }
   }
 
-  const formedLine = historyFailed
-    ? "Earlier teams could not be read just now, so this draft does not know who has worked together."
-    : !history
-      ? "Reading earlier teams…"
-      : history.formed === 0
-        ? "No teams have been formed yet, so nobody has been teammates."
-        : `Teams have been formed ${plural(history.formed, "time", "times")}. New teammates each time where possible.`;
+  const formedLine = log
+    ? pairsSoFarText(log.history, roster.map((s) => s.id))
+    : "Earlier teams could not be read just now, so this draft does not know who has worked together.";
 
   return (
     <div className="fv-tm-grid">
@@ -413,7 +351,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
             aria-checked={avoid}
             aria-labelledby="fv-ft-avoid"
             className={`fv-switch${avoid ? " on" : ""}`}
-            disabled={busy || historyFailed}
+            disabled={busy || !log}
             onClick={() => setAvoid(!avoid)}
           />
         </div>
@@ -421,7 +359,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         <button
           type="button"
           className="fv-btn primary full fv-draw"
-          disabled={busy || !ready}
+          disabled={busy}
           onClick={() => setSeed((s) => s + 1)}
         >
           Draw teams again
@@ -456,45 +394,32 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           </div>
         ) : null}
 
-        {!ready ? (
-          <div className="fv-sub">Drawing teams…</div>
-        ) : (
-          <>
-            {avoid && history && history.formed > 0 ? (
-              <div className="fv-sub fv-draftcheck">
-                {repeats.length === 0
-                  ? "Everyone has new teammates."
-                  : `${plural(repeats.length, "pair has", "pairs have")} been teammates before: ` +
-                    repeats
-                      .slice(0, 3)
-                      .map(([a, b]) => `${byId.get(a)?.name ?? "?"} and ${byId.get(b)?.name ?? "?"}`)
-                      .join("; ") +
-                    (repeats.length > 3 ? `; and ${repeats.length - 3} more` : "") +
-                    (edited ? "." : ". No arrangement at this size avoids them all.")}
-              </div>
-            ) : null}
-            <div className="fv-tcards">
-              {draft.map((ids, i) => (
-                <TeamCard
-                  key={i}
-                  name={`Team ${i + 1}`}
-                  members={ids.map((id) => byId.get(id)).filter((s): s is Student => Boolean(s))}
-                  note={ids.length ? undefined : "Nobody on it — left out on Apply."}
-                  move={{
-                    picked,
-                    holdsPicked: picked !== null && ids.includes(picked),
-                    onPick: setPicked,
-                    onDrop: (id) => moveTo(id, i),
-                    disabled: busy,
-                  }}
-                />
-              ))}
-            </div>
-            <div className="fv-sub fv-drafthint">
-              Drag a student to another team to move them, or press a name and then Move here.
-            </div>
-          </>
-        )}
+        {avoid && log && log.history.pairs.size > 0 ? (
+          <div className="fv-sub fv-draftcheck">
+            {repeatsText(repeats, nameOf)}
+            {repeats.length > 0 && !edited ? " No arrangement at this size avoids them all." : ""}
+          </div>
+        ) : null}
+        <div className="fv-tcards">
+          {draft.map((ids, i) => (
+            <TeamCard
+              key={i}
+              name={`Team ${i + 1}`}
+              members={ids.map((id) => byId.get(id)).filter((s): s is Student => Boolean(s))}
+              note={ids.length ? undefined : "Nobody on it — left out on Apply."}
+              move={{
+                picked,
+                holdsPicked: picked !== null && ids.includes(picked),
+                onPick: setPicked,
+                onDrop: (id) => moveTo(id, i),
+                disabled: busy,
+              }}
+            />
+          ))}
+        </div>
+        <div className="fv-sub fv-drafthint">
+          Drag a student to another team to move them, or press a name and then Move here.
+        </div>
       </div>
     </div>
   );
