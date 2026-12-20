@@ -32,7 +32,7 @@ export type { TraceIdentity } from "./fixtureAdapter";
 export * from "./capture";
 export * from "./record";
 export * from "./captureLink";
-export { callExtension, detectExtension, takeArrivedFromCapture, ExtensionError, type ExtensionStatus, type WaitingChats } from "./captureBridge";
+export { callExtension, detectExtension, takeArrivedFromCapture, ExtensionError, type ExtensionStatus, type ProjectMatch, type WaitingChats } from "./captureBridge";
 
 /** Demo identities and course for fixture mode (the design's Bilal A., the teaching team, MG486). */
 export const FIXTURE_STUDENT: TraceIdentity = { role: "student", personId: "ba" };

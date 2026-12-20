@@ -20,6 +20,11 @@
 // the student side: a student reads their course's projects and rubrics
 // straight from the tables, and their own team's results only through
 // project_results(), which says nothing until the project is released.
+//
+// 0073 adds projects.description: what the project is about, which Collage
+// Capture matches a student's chats against. Like 0062's columns it's written
+// only when there is, or was, one, so a project without one saves on a
+// database without 0073; writing one there says to run it.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "@/checkins/data";
@@ -75,6 +80,17 @@ export class PanelNotInstalledError extends Error {
   }
 }
 
+/** A database without 0073: a project can't say what it's about. */
+export class DescriptionNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database can't keep what a project is about yet — run supabase/migrations/0073_capture_project_text.sql " +
+        "in the Supabase SQL editor.",
+    );
+    this.name = "DescriptionNotInstalledError";
+  }
+}
+
 /** A database with 0062 and not 0063: no releasing, nothing for students. */
 export class ReleaseNotInstalledError extends Error {
   constructor() {
@@ -95,6 +111,7 @@ const RELEASE_THING = /\breleased_at\b|\bproject_results\b/i;
 /** A column 0067 adds — or, written with every column there, a kind 0067 allows. */
 const PANEL_COLUMN = /['"](guidance|weight|staff_only|caps_category|cap_score|met)['"] (column|of relation)/i;
 const PANEL_KIND = /project_categories_kind_check/;
+const DESCRIPTION_COLUMN = /['"]description['"] (column|of relation)/i;
 
 function notInstalled(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e);
@@ -111,6 +128,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
     if (PANEL_KIND.test(m)) throw new PanelNotInstalledError();
     if (MEASURE_COLUMN.test(m) && MISSING.test(m)) throw new MeasurementsNotInstalledError();
     if (RELEASE_THING.test(m) && MISSING.test(m)) throw new ReleaseNotInstalledError();
+    if (DESCRIPTION_COLUMN.test(m) && MISSING.test(m)) throw new DescriptionNotInstalledError();
     if (notInstalled(e)) throw new ProjectsNotInstalledError();
     throw e;
   }
@@ -121,11 +139,15 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   return res.data as T;
 }
 
-/** Without 0063 there's no released_at: nothing is released. */
+/** Without 0063 there's no released_at: nothing is released. Without 0073, no description. */
 const asProject = (row: Record<string, unknown>): Project => ({
   ...(row as unknown as Project),
+  description: typeof row.description === "string" ? row.description : "",
   released_at: typeof row.released_at === "string" ? row.released_at : null,
 });
+
+/** The column's value: null for nothing, so a blank never stands in for a description. */
+const descriptionColumn = (text: string): string | null => (text.trim() ? text.trim() : null);
 
 /** A number however PostgREST sends a numeric, or null — never NaN. */
 const asValue = (v: unknown): number | null => {
@@ -397,10 +419,11 @@ export function categoryRows(
 }
 
 export function createProject(
-  input: { courseId: string; title: string; gradersPerTeam: number; position: number },
+  input: { courseId: string; title: string; description?: string; gradersPerTeam: number; position: number },
   categories: CategoryDraft[],
 ): Promise<Project> {
   return guarded(async () => {
+    const description = descriptionColumn(input.description ?? "");
     const project = asProject(
       unwrap(
         await db()
@@ -410,6 +433,8 @@ export function createProject(
             title: input.title.trim(),
             graders_per_team: input.gradersPerTeam,
             position: input.position,
+            // Only when there is one: a database without 0073 has no column for it.
+            ...(description ? { description } : {}),
           })
           .select()
           .single(),
@@ -429,10 +454,12 @@ export function createProject(
 
 export function updateProject(
   projectId: string,
-  patch: Partial<Pick<Project, "title" | "graders_per_team">>,
+  patch: Partial<Pick<Project, "title" | "graders_per_team" | "description">>,
 ): Promise<void> {
   return guarded(async () => {
-    const { error } = await db().from("projects").update(patch).eq("id", projectId);
+    const { description, ...rest } = patch;
+    const row = description === undefined ? rest : { ...rest, description: descriptionColumn(description) };
+    const { error } = await db().from("projects").update(row).eq("id", projectId);
     if (error) throw dbError(error);
   });
 }

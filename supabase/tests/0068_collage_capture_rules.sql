@@ -11,7 +11,7 @@
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0068_collage_capture_rules.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0072. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0074. Everything runs in
 -- one transaction that is rolled back. Student and staff checks run as the
 -- `authenticated` role with that person's JWT claims; the extension's run as
 -- `anon`, as the API routes call them.
@@ -363,8 +363,8 @@ begin
   perform pg_temp.refused(s1, format($q$select capture_request_scan(%L)$q$, sid1), 'and nobody can ask it to scan', 'isn''t linked');
   code := pg_temp.val(s1, format($q$select capture_new_link_code(%L)->>'code'$q$, sid1));
   tok := pg_temp.anon_val(format($q$select capture_link(%L)->>'token'$q$, code));
-  perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)#>>'{settings,auto_include_project}'$q$, tok)), 'false',
-    'after an unlink, automatic recording starts off again');
+  perform pg_temp.eq(pg_temp.anon_val(format($q$select capture_device_state(%L)#>>'{settings,auto_include_project}'$q$, tok)), 'true',
+    'after an unlink, linking again keeps the student''s choice (0074; it used to start off again)');
   perform pg_temp.ok(s1, 'select capture_unlink()', 'the student unlinks from Collage');
   perform pg_temp.anon_refused(format($q$select capture_device_record(%L, %L::jsonb)$q$, tok, dossier), 'and the extension can''t record anything', '28000');
   perform pg_temp.eq(pg_temp.val(s1, format($q$select capture_status_of(array[%L]::uuid[])#>>'{0,linked}'$q$, sid1)), 'false', 'the status says unlinked');

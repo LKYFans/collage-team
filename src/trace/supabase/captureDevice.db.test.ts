@@ -215,4 +215,46 @@ describe.skipIf(!db)("Collage Capture API: supabase", () => {
     expect((await mine.statusOf([BA]))[0].linked).toBe(false);
     await expect(mine.requestScan(BA)).rejects.toThrow(/isn't linked/i);
   });
+
+  it("[A7-db] automatic recording is on by default (0074): the extension's pick of the team's project, never over the student's choice", async () => {
+    // A student who has never saved anything in the extension.
+    execFileSync("psql", [db!.dbUrl, "-q", "-v", "ON_ERROR_STOP=1", "-c", `delete from capture_status where student_id = '${BA}'`], { stdio: ["ignore", "ignore", "pipe"] });
+    let token = await link();
+    type Settings = { auto_include_project: boolean; claude_project_id: string | null; claude_project_name: string | null; chosen?: boolean };
+    const save = async (body: Record<string, unknown>) =>
+      ((await (await handleSettings(req("/api/capture/settings", token, body), rpc())).json()) as { settings: Settings }).settings;
+    const team = { claude_project_id: "proj-alpha", claude_project_name: "MG486 Team Alpha" };
+    const other = { claude_project_id: "proj-other", claude_project_name: "MG486 notes" };
+
+    // The extension's pick is taken, with automatic recording on, and a new chat in that project is recorded at once.
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toEqual({ ...team, auto_include_project: true, chosen: false });
+    const pricing = conv("c0ffee00-0000-4000-8000-000000000101", "Pricing tiers for Zendesk", ["Compare Zendesk's pricing tiers.", "Here are the three tiers."], "proj-alpha");
+    let res = await handleCommit(req("/api/capture/commit", token, { conversation: pricing, auto: true }), rpc());
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ outcome: "auto_record", recorded: "new" });
+
+    // A later pick doesn't replace it.
+    expect(await save({ ...other, auto_include_project: true, guess: true })).toMatchObject(team);
+
+    // Unlinking and linking again keeps it on.
+    expect((await handleUnlink(req("/api/capture/unlink", token, {}), rpc())).status).toBe(200);
+    token = await link();
+    let state = (await (await handleState(req("/api/capture/state", token), rpc())).json()) as { settings: Settings };
+    expect(state.settings).toEqual({ ...team, auto_include_project: true });
+
+    // The student switches it off: a pick never switches it back on.
+    expect(await save({ ...team, auto_include_project: false })).toEqual({ ...team, auto_include_project: false, chosen: true });
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toMatchObject({ auto_include_project: false });
+    const later = conv("c0ffee00-0000-4000-8000-000000000102", "Churn interview notes", ["Summarise the churn interviews."], "proj-alpha");
+    res = await handleCommit(req("/api/capture/commit", token, { conversation: later, auto: true }), rpc());
+    expect(((await res.json()) as { outcome: string }).outcome).toBe("wait");
+
+    // "Not chosen" is a choice too: a pick doesn't fill it in.
+    expect(await save({ claude_project_id: null, claude_project_name: null, auto_include_project: true })).toEqual({
+      claude_project_id: null, claude_project_name: null, auto_include_project: false, chosen: true,
+    });
+    expect(await save({ ...team, auto_include_project: true, guess: true })).toMatchObject({ claude_project_id: null, auto_include_project: false });
+    state = (await (await handleState(req("/api/capture/state", token), rpc())).json()) as { settings: Settings };
+    expect(state.settings.claude_project_id).toBeNull();
+  });
 });

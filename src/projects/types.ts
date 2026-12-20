@@ -25,6 +25,8 @@ export const MAX_SLOTS = 20;
 export const UNIT_MAX = 40;
 /** The longest "what to look for" the database keeps (0067). */
 export const GUIDANCE_MAX = 2000;
+/** What 0073 keeps of a project's description. */
+export const DESCRIPTION_MAX = 4000;
 
 /**
  * A scale is scored 1–5 with a reason. A measured category is scored 1–5 too,
@@ -39,6 +41,12 @@ export interface Project {
   id: string;
   course_id: string;
   title: string;
+  /**
+   * What the project is about, in the instructor's words (0073). Collage
+   * Capture compares a student's chats with it, in their browser, to tell
+   * project chats from the rest. "" for none, and on a database without 0073.
+   */
+  description: string;
   /** How many grader slots each team shows to begin with. */
   graders_per_team: number;
   /**

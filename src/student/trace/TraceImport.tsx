@@ -12,6 +12,11 @@
 // leave the browser. A student who doesn't want a chat that was added deletes
 // it from Your chats.
 //
+// Collage Capture also compares each chat with what the instructor wrote about
+// the project (0073), in this browser; where it did, its match decides. The
+// chats left out are listed behind "Show the chats left out", each with an Add
+// button, so the student can still put one on the record.
+//
 // The record is append-only: a chat already on it gets only its new messages,
 // and text that reads differently on claude.ai now never overwrites what was
 // saved first.
@@ -31,13 +36,25 @@ import {
   type ExtensionStatus,
   type ExportProject,
   type NormalizedConversation,
+  type ProjectMatch,
   type StudentCapture,
   type WaitingChats,
 } from "@/trace";
 import { SIcon } from "../icons";
 import { CaptureCard, useCaptureExtension } from "./CaptureCard";
 import { plural } from "./format";
-import { addedSummary, addedTitles, guessTeamProject, needsLook, refusedText, reviewExport, savePlan, type ReviewRow } from "./importModel";
+import {
+  addedSummary,
+  addedTitles,
+  guessTeamProject,
+  leftOut,
+  leftOutWhy,
+  needsLook,
+  refusedText,
+  reviewExport,
+  savePlan,
+  type ReviewRow,
+} from "./importModel";
 import "./trace.css";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; record: CaptureState };
@@ -53,6 +70,8 @@ interface Added {
   /** Titles of the chats put on the record, newest first. */
   titles: string[];
   needsLook: ReviewRow[];
+  /** New chats left out: shown only when the student asks, each with a way to add it. */
+  leftOut: ReviewRow[];
   warnings: string[];
 }
 
@@ -104,6 +123,8 @@ export function TraceImport({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [capLoading, setCapLoading] = useState(false);
   const [capError, setCapError] = useState<string | null>(null);
+  const [showLeftOut, setShowLeftOut] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
   const fileId = useId();
   const cap = useCaptureExtension(link, studentId);
 
@@ -138,18 +159,35 @@ export function TraceImport({
    * the rest are left out (their ids only, so they aren't offered again). Nothing to tick.
    */
   const addAutomatically = useCallback(
-    async (via: Via, from: string, conversations: NormalizedConversation[], projects: ExportProject[], teamProjectId: string | null, warnings: string[]) => {
+    async (
+      via: Via,
+      from: string,
+      conversations: NormalizedConversation[],
+      projects: ExportProject[],
+      teamProjectId: string | null,
+      warnings: string[],
+      about?: ReadonlyMap<string, ProjectMatch | null>,
+    ) => {
       if (load.state !== "ready") return;
       setPhase("saving");
       setSaveError(null);
-      const rows = await reviewExport(conversations, load.record, teamProjectId ?? guessTeamProject(projects));
+      setShowLeftOut(false);
+      const rows = await reviewExport(conversations, load.record, teamProjectId ?? guessTeamProject(projects), about);
       const plan = savePlan(rows);
       try {
         const results = plan.include.length ? await capture.includeChats(via, plan.include) : [];
         if (plan.exclude.length) await capture.excludeChats(plan.exclude);
         // Every chat is decided except one that needs a look: nothing was saved for it, so it stays with the extension.
         if (via === "capture_extension") await decided(rows.filter((r) => !needsLook(r)).map((r) => r.id));
-        setAdded({ via, from, summary: addedSummary(results, rows, via), titles: addedTitles(results, rows), needsLook: rows.filter(needsLook), warnings });
+        setAdded({
+          via,
+          from,
+          summary: addedSummary(results, rows, via),
+          titles: addedTitles(results, rows),
+          needsLook: rows.filter(needsLook),
+          leftOut: leftOut(rows),
+          warnings,
+        });
         await readRecord();
         setPhase("done");
       } catch (e) {
@@ -160,6 +198,27 @@ export function TraceImport({
     },
     [load, capture, decided, readRecord],
   );
+
+  /** A chat Collage left out, put on the record after all. */
+  const addBack = async (r: ReviewRow) => {
+    if (!added || adding) return;
+    setAdding(r.id);
+    setSaveError(null);
+    try {
+      await capture.includeChats(added.via, [r.chat]);
+      setAdded({
+        ...added,
+        summary: `${added.summary} You added “${r.chat.title || "Untitled chat"}” after all.`,
+        titles: [r.chat.title, ...added.titles],
+        leftOut: added.leftOut.filter((x) => x.id !== r.id),
+      });
+      await readRecord();
+    } catch (e) {
+      setSaveError(sayError(e, "That chat wasn't added. Check your connection and try again."));
+    } finally {
+      setAdding(null);
+    }
+  };
 
   const onFile = async (file: File | undefined) => {
     if (!file || load.state !== "ready") return;
@@ -205,7 +264,8 @@ export function TraceImport({
         setCapError("Collage Capture has no new chats for you. Press “Scan now” to look for some.");
         return;
       }
-      await addAutomatically("capture_extension", "Collage Capture", conversations, waiting.projects, waiting.claude_project_id, []);
+      const about = new Map(waiting.conversations.map((w) => [w.conversation.claude_conversation_id, w.about_project ?? null]));
+      await addAutomatically("capture_extension", "Collage Capture", conversations, waiting.projects, waiting.claude_project_id, [], about);
     } catch (e) {
       setCapLoading(false);
       setPhase("pick");
@@ -275,9 +335,9 @@ export function TraceImport({
 
       <div className="sv-im-body">
         <p className="sv-im-note" data-testid="import-how">
-          Collage knows your course brief and your team&rsquo;s Claude Project, so it adds only the chats about your group
-          project. Chats that look personal, or are about something else, stay off your record. Don&rsquo;t want a chat it
-          added? Delete it from Your chats.
+          Collage knows your course brief, what your instructor wrote about the project and your team&rsquo;s Claude
+          Project, so it adds only the chats about your group project. Chats that look personal, or are about something
+          else, stay off your record unless you add them. Don&rsquo;t want a chat it added? Delete it from Your chats.
         </p>
 
         {link && studentId && (
@@ -392,6 +452,39 @@ export function TraceImport({
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {added.leftOut.length > 0 && (
+              <section className="sv-im-group" aria-labelledby="tr-im-left" data-testid="import-left-out">
+                <h2 id="tr-im-left">Left out</h2>
+                {showLeftOut ? (
+                  <ul className="sv-im-list">
+                    {added.leftOut.map((r) => (
+                      <li key={r.id} className="sv-im-row">
+                        <span className="txt">
+                          <span className="t">{r.chat.title || "Untitled chat"}</span>
+                          <span className="why">{leftOutWhy(r)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="sv-btn outline sm"
+                          disabled={adding !== null}
+                          aria-label={`Add “${r.chat.title || "Untitled chat"}” to your record`}
+                          onClick={() => void addBack(r)}
+                        >
+                          {adding === r.id ? "Adding…" : "Add"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div>
+                    <button type="button" className="sv-btn outline sm" onClick={() => setShowLeftOut(true)}>
+                      Show the chats left out ({added.leftOut.length})
+                    </button>
+                  </div>
+                )}
               </section>
             )}
 

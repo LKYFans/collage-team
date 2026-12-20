@@ -85,12 +85,12 @@ describe("[A7] Collage Capture API: who is calling", () => {
     expect(res.status).toBe(401);
   });
 
-  it("passes state through, uncached", async () => {
+  it("passes state through, uncached, saying it takes the extension's pick of the team's project (0074)", async () => {
     const state = { user: { id: "u" }, team: null, settings: {}, conversations: [] };
     const { rpc, calls } = fakeDb({ capture_device_state: state });
     const res = await handleState(get("/api/capture/state"), rpc);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual(state);
+    expect(await res.json()).toEqual({ ...state, accepts_project_guess: true });
     expect(calls).toEqual([{ fn: "capture_device_state", args: { token: TOKEN } }]);
   });
 });
@@ -125,8 +125,15 @@ describe("[A7] Collage Capture API: reports and settings", () => {
     const res = await handleReport(post("/api/capture/report", { version: "0.1.0", counts: { chats_seen: 4, waiting: 1 }, problem: null }, AUTH), rpc);
     expect(res.status).toBe(200);
     expect(calls[0].args.counts).toEqual({
-      chats_seen: 4, fetched: 0, recorded_chats: 0, new_events: 0, auto_recorded: 0, waiting: 1, held_personal: 0, needs_check: 0, errors: 0,
+      chats_seen: 4, fetched: 0, recorded_chats: 0, new_events: 0, auto_recorded: 0, waiting: 1, held_personal: 0, needs_check: 0, about_project: 0, errors: 0,
     });
+  });
+
+  it("takes how many waiting chats match the project text (0073)", async () => {
+    const { rpc, calls } = fakeDb({ capture_device_report: "2027-01-20T10:00:00Z" });
+    const res = await handleReport(post("/api/capture/report", { version: "0.2.0", counts: { waiting: 5, about_project: 2 }, problem: null }, AUTH), rpc);
+    expect(res.status).toBe(200);
+    expect(calls[0].args.counts).toMatchObject({ waiting: 5, about_project: 2 });
   });
 
   it("refuses anything in a report that isn't a known count", async () => {
@@ -146,6 +153,26 @@ describe("[A7] Collage Capture API: reports and settings", () => {
     );
     expect(await res.json()).toEqual({ settings });
     expect(calls[0].args).toEqual({ token: TOKEN, project_id: "proj-team", project_name: "Team Alpha", auto: true, version: null });
+  });
+
+  it("passes on the extension's guess at the team's project (0074), and sends nothing extra when there is none", async () => {
+    const settings = { auto_include_project: true, claude_project_id: "proj-team", claude_project_name: "MG486 Team Alpha", chosen: false };
+    const { rpc, calls } = fakeDb({ capture_device_settings: settings });
+    const guessed = await handleSettings(
+      post("/api/capture/settings", { claude_project_id: "proj-team", claude_project_name: "MG486 Team Alpha", auto_include_project: true, guess: true }, AUTH),
+      rpc,
+    );
+    expect(await guessed.json()).toEqual({ settings });
+    expect(calls[0].args).toEqual({ token: TOKEN, project_id: "proj-team", project_name: "MG486 Team Alpha", auto: true, version: null, guess: true });
+    await handleSettings(post("/api/capture/settings", { claude_project_id: null, auto_include_project: false, guess: false }, AUTH), rpc);
+    expect(calls[1].args).not.toHaveProperty("guess");
+  });
+
+  it("refuses a guess that isn't true or false", async () => {
+    const { rpc, calls } = fakeDb({});
+    const res = await handleSettings(post("/api/capture/settings", { claude_project_id: "p", auto_include_project: true, guess: "yes" }, AUTH), rpc);
+    expect(res.status).toBe(422);
+    expect(calls).toEqual([]);
   });
 });
 

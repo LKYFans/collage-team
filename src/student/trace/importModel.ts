@@ -8,6 +8,12 @@
 // something else is left out, and only its claude.ai id is sent, so it isn't
 // offered again. Everything else here runs in the browser: a chat that is left
 // out never leaves it.
+//
+// Collage Capture can say which chats are about the project: it compares each
+// chat with what the instructor wrote about it (0073), in the browser. Where it
+// did, that decides, except that a chat in the team's Claude Project still
+// counts and one that looks personal never does. Chats left out are listed
+// apart, each with a way to add it after all.
 
 import {
   classifyByRules,
@@ -21,6 +27,7 @@ import {
   type ImportResult,
   type ImportedChat,
   type NormalizedConversation,
+  type ProjectMatch,
 } from "@/trace";
 import { plural } from "./format";
 
@@ -43,6 +50,10 @@ export interface ReviewRow {
   saidNoBefore: boolean;
   /** Collage's suggestion, for chats not on the record yet. */
   suggestion: Classification | null;
+  /** Collage Capture's match with the project text. Null: none made (an export, or no project text). */
+  aboutProject: ProjectMatch | null;
+  /** In the team's Claude Project. */
+  inTeamProject: boolean;
   ticked: boolean;
 }
 
@@ -68,16 +79,28 @@ export function suggest(c: NormalizedConversation, teamProjectId: string | null)
   return classifyByRules({ title: c.title, messages: c.messages, inTeamProject: teamProjectId !== null && c.claude_project_id === teamProjectId });
 }
 
-/** What Collage adds: updates to chats already on the record, and new chats about the group project (never one said no to, or deleted, before). */
-export function defaultTick(r: Pick<ReviewRow, "outcome" | "onRecord" | "saidNoBefore" | "suggestion">): boolean {
+/**
+ * What Collage adds: updates to chats already on the record, and new chats about the group project (never one said
+ * no to, or deleted, before). About the project: Collage Capture's match with the project text where it made one (a
+ * chat in the team's Claude Project counts either way, by Collage's own check), otherwise Collage's own check.
+ */
+export function defaultTick(
+  r: Pick<ReviewRow, "outcome" | "onRecord" | "saidNoBefore" | "suggestion"> & { aboutProject?: ProjectMatch | null; inTeamProject?: boolean },
+): boolean {
   if (r.outcome === "refused" || r.outcome === "unchanged") return false;
   if (r.onRecord) return true;
   if (r.saidNoBefore) return false;
+  if (r.aboutProject && !r.inTeamProject) return r.aboutProject.about && r.suggestion?.label !== "personal";
   return r.suggestion?.label === "on_task";
 }
 
-/** Each chat in the export against the record. */
-export async function reviewExport(conversations: NormalizedConversation[], state: CaptureState, teamProjectId: string | null): Promise<ReviewRow[]> {
+/** Each chat in the export against the record. `about`: Collage Capture's match with the project text, by claude.ai id. */
+export async function reviewExport(
+  conversations: NormalizedConversation[],
+  state: CaptureState,
+  teamProjectId: string | null,
+  about?: ReadonlyMap<string, ProjectMatch | null>,
+): Promise<ReviewRow[]> {
   const recorded = new Map(state.recorded.map((r) => [r.claudeConversationId, r]));
   const saidNo = new Set(state.excluded);
   const seen = new Set<string>();
@@ -101,6 +124,8 @@ export async function reviewExport(conversations: NormalizedConversation[], stat
       onRecord,
       saidNoBefore: !onRecord && saidNo.has(chat.claudeConversationId),
       suggestion: onRecord || cmp.outcome === "refused" ? null : suggest(conv, teamProjectId),
+      aboutProject: about?.get(chat.claudeConversationId) ?? null,
+      inTeamProject: teamProjectId !== null && conv.claude_project_id === teamProjectId,
       ticked: false,
     };
     row.ticked = defaultTick(row);
@@ -122,6 +147,18 @@ export function grouped(rows: ReviewRow[]): Review {
     unchanged: rows.filter((r) => r.outcome === "unchanged").length,
     empty: rows.filter(isEmptyNew).length,
   };
+}
+
+/** New chats Collage left out (not ones said no to before), newest first: the student can still add any of them. */
+export function leftOut(rows: ReviewRow[]): ReviewRow[] {
+  return rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new" && !r.saidNoBefore).sort(newestFirst);
+}
+
+/** Why a chat was left out, in a few words. */
+export function leftOutWhy(r: Pick<ReviewRow, "suggestion" | "aboutProject">): string {
+  if (r.suggestion?.label === "personal") return "Looks personal.";
+  if (r.aboutProject && !r.aboutProject.about) return "Doesn’t match what your instructor wrote about the project.";
+  return "Doesn’t look like group project work.";
 }
 
 /** What adding sends: the chats to add, and the new chats left out (ids only). */
@@ -170,7 +207,7 @@ export function addedSummary(results: ImportResult[], rows: ReviewRow[], via: "e
   const messages = results.reduce((n, r) => n + (r.outcome === "new" ? 0 : r.added), 0);
   const changed = results.filter((r) => r.outcome === "changed").length;
   const refused = results.filter((r) => r.outcome === "refused").length;
-  const left = rows.filter((r) => !r.ticked && !r.onRecord && r.outcome === "new" && !r.saidNoBefore);
+  const left = leftOut(rows);
   const personal = left.filter((r) => r.suggestion?.label === "personal").length;
   const other = left.length - personal;
   const why = [

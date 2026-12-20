@@ -80,6 +80,12 @@ function when(at: string): string {
   return `${formatDay(at)} at ${formatTime(at)}`;
 }
 
+/** Where students install Collage Capture (its Chrome Web Store page), if this deployment has one. */
+export function captureInstallUrl(): string | null {
+  const url = process.env.NEXT_PUBLIC_CAPTURE_INSTALL_URL;
+  return url && /^https:\/\//.test(url) ? url : null;
+}
+
 export function CaptureCard({
   link,
   studentId,
@@ -111,6 +117,7 @@ export function CaptureCard({
   // Linked in another browser, and the student wants it here instead (a new laptop, say): linking here replaces it.
   const [linkHere, setLinkHere] = useState(false);
   const { refresh } = cap;
+  const installUrl = captureInstallUrl();
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -218,17 +225,24 @@ export function CaptureCard({
                 : "It hasn't scanned yet."}
           </p>
           {lastScan?.problem && <p className="sv-pg-error">{lastScan.problem}</p>}
-          {autoProject && (
+          {autoProject ? (
             <p className="sv-pg-scan">
               Chats in &ldquo;{autoProject}&rdquo; are recorded on their own, unless they look personal. Change this in the extension.
             </p>
-          )}
+          ) : !cap.ext.settings.claude_project_id ? (
+            <p className="sv-pg-scan" data-testid="capture-no-project">
+              No team Claude Project is chosen, so new chats wait for this screen. Choose it in Collage Capture&rsquo;s settings to
+              record its chats on their own.
+            </p>
+          ) : null}
           <div className="sv-im-pick">
-            {cap.ext.waitingCount > 0 ? (
+            {cap.ext.waitingCount > 0 && (
               <button type="button" className="sv-btn primary" disabled={disabled} onClick={onReview} data-testid="capture-review">
                 Add the {plural(cap.ext.waitingCount, "chat")} it found
               </button>
-            ) : (
+            )}
+            {/* While the screen adds the chats, the extension has already let go of them: "nothing new" would read as if nothing was found. */}
+            {cap.ext.waitingCount === 0 && !busy && (
               <span className="sv-pg-scan" data-testid="capture-none-waiting">
                 Nothing new to add.
               </span>
@@ -275,8 +289,9 @@ export function CaptureCard({
       ) : (
         <>
           <p className="sv-pg-scan">
-            A Chrome extension that finds your claude.ai chats for you, so you don&rsquo;t have to download an export. Nothing it finds
-            goes on your record until you tick it here.
+            A Chrome extension that finds your claude.ai chats for you, so you don&rsquo;t have to download an export. Chats in your
+            team&rsquo;s Claude Project go on your record on their own, unless they look personal. Other chats wait in your browser
+            until you open this screen.
           </p>
           {linkHere && cap.status?.linked && (
             <p className="sv-pg-scan" data-testid="capture-link-here">
@@ -290,9 +305,20 @@ export function CaptureCard({
             </p>
           )}
           <ol className="sv-im-steps">
-            <li>Add Collage Capture to Chrome (your teaching team has it), and sign in to claude.ai in the same browser.</li>
             <li>
-              Open Collage Capture and enter this Collage address: <b data-testid="capture-origin">{origin}</b>
+              {installUrl ? (
+                <>
+                  <a href={installUrl} target="_blank" rel="noreferrer" data-testid="capture-install">
+                    Add Collage Capture to your browser
+                  </a>{" "}
+                  (Chrome, Edge or Brave), and sign in to claude.ai in the same browser.
+                </>
+              ) : (
+                "Add Collage Capture to Chrome (your teaching team has it), and sign in to claude.ai in the same browser."
+              )}
+            </li>
+            <li>
+              Open Collage Capture and check that its Server is this Collage address: <b data-testid="capture-origin">{origin}</b>
             </li>
             <li>Enter the link code below. It works once, for 10 minutes.</li>
           </ol>

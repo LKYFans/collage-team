@@ -316,6 +316,7 @@ describe("the results spreadsheet", () => {
         id: "p",
         course_id: "c",
         title: "Fair",
+        description: "",
         graders_per_team: 2,
         team_set_id: null,
         position: 0,
@@ -375,6 +376,7 @@ describe("the results spreadsheet with a measured category", () => {
         id: "p",
         course_id: "c",
         title: "Fair",
+        description: "",
         graders_per_team: 2,
         team_set_id: null,
         position: 0,
@@ -658,7 +660,7 @@ describe("a panel's rubric", () => {
 
   it("puts a requirement's verdicts and the notes in the spreadsheet, and the percentage", () => {
     const snap: ProjectSnapshot = {
-      project: { id: "p", course_id: "c", title: "Demo Day", graders_per_team: 1, team_set_id: null, position: 0, released_at: null, created_at: "", updated_at: "" },
+      project: { id: "p", course_id: "c", title: "Demo Day", description: "", graders_per_team: 1, team_set_id: null, position: 0, released_at: null, created_at: "", updated_at: "" },
       categories: [g, d, cite, qs],
       gradings: [grading("t", 1, { done_at: "x", grader_name: "Will" })],
       scores: [
