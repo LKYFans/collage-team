@@ -1258,7 +1258,14 @@ export function FacultyApp({
               >
                 <span className="fv-coursetitle">{data?.course.name ?? known?.name ?? ""}</span>
                 <span className="fv-meta">
-                  <span>{data ? `${data.roster.length} students` : "—"}</span>
+                  {/* The section/code, which tells two runs of one course apart
+                      (CHEM 101-A, CHEM 101-B). */}
+                  {data?.course.code ? <span>{data.course.code} ·</span> : null}
+                  <span>
+                    {data
+                      ? `${data.roster.length} ${data.roster.length === 1 ? "student" : "students"}`
+                      : "—"}
+                  </span>
                   {data?.course.term ? <span>· {data.course.term}</span> : null}
                   {/* Rename lives inside the meta line rather than beside the
                       title: the title is the way home, and a second control on it

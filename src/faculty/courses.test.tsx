@@ -159,6 +159,8 @@ describe("the Courses page", () => {
     await click(card("History"));
     expect(host.textContent).toContain("ACTIVITIES");
     expect(host.querySelector(".fv-coursetitle")?.textContent).toBe("History");
+    // No section/code: the sidebar's line starts at the headcount.
+    expect(host.querySelector(".fv-coursehome .fv-meta")?.textContent).toMatch(/^0 students/);
     expect(query().get("c")).toBe("hist");
     expect(button("Activities")).toBeDefined();
 
@@ -168,6 +170,8 @@ describe("the Courses page", () => {
 
     await click(card("Chemistry"));
     expect(host.querySelector(".fv-coursetitle")?.textContent).toBe("Chemistry");
+    // The section/code says which run of the course this is.
+    expect(host.querySelector(".fv-coursehome .fv-meta")?.textContent).toMatch(/^CHEM 1 ·\s*0 students/);
     expect(query().get("c")).toBe("chem");
   });
 
