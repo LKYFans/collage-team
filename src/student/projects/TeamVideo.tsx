@@ -25,7 +25,7 @@ import {
   mayReplaceVideo,
   myProjectTeam,
   problemWithVideo,
-  removeTeamVideo,
+  replaceTeamVideo,
   uploadTeamVideo,
   videoUrl,
 } from "@/projects/videoData";
@@ -145,43 +145,18 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
 
   if (team.kind === "loading" || (teamId && load.kind === "loading")) return null;
 
-  const add = async (file: File) => {
+  // One video per team (0065). A replacement takes the old one's place only
+  // once it is up (0066): until then, and if it fails, the old one stays handed in.
+  const send = async (file: File) => {
     if (!teamId) return;
-    setBusy("upload");
+    setBusy(video ? "replace" : "upload");
     try {
-      setLoad({ kind: "ready", video: await uploadTeamVideo({ projectId: project.id, teamId, file }) });
+      const sent = video
+        ? await replaceTeamVideo(video, file)
+        : await uploadTeamVideo({ projectId: project.id, teamId, file });
+      setLoad({ kind: "ready", video: sent });
     } catch (e) {
       setProblem(messageOf(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  // One video per team, and none replaced in place (0065): the old one goes, then the new one.
-  const replace = async (file: File, old: ProjectVideo) => {
-    if (!teamId) return;
-    setBusy("replace");
-    try {
-      await removeTeamVideo(old);
-    } catch (e) {
-      // The row may have gone even so (its file is what failed): what's there now decides.
-      const now = await loadTeamVideo(project.id, teamId).catch(() => old);
-      if (now) {
-        setLoad({ kind: "ready", video: now });
-        setProblem(messageOf(e));
-        setBusy(null);
-        return;
-      }
-    }
-    setLoad({ kind: "ready", video: null });
-    setBusy("upload");
-    try {
-      setLoad({ kind: "ready", video: await uploadTeamVideo({ projectId: project.id, teamId, file }) });
-    } catch (e) {
-      setProblem(
-        `Your old video was removed, but the new one didn’t upload: ${messageOf(e).replace(/[.\s]+$/, "")}. ` +
-          "Your team has no video handed in now, so upload it again.",
-      );
     } finally {
       setBusy(null);
     }
@@ -191,7 +166,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
     const why = problemWithVideo(file);
     setProblem(why);
     if (why) return;
-    void (video ? replace(file, video) : add(file));
+    void send(file);
   };
 
   const failed = team.kind === "failed" ? team.message : load.kind === "failed" ? load.message : null;
@@ -226,6 +201,11 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
               </button>
             ) : null}
           </div>
+          {busy === "replace" ? (
+            <p className="sv-pjvideoline" role="status">
+              Uploading the new video… keep this page open. This one stays handed in until it&rsquo;s done.
+            </p>
+          ) : null}
           {mayReplace === false ? (
             <p className="sv-pjvideoline">
               Grading has started, so this video can&rsquo;t be replaced. Ask your instructor if something is wrong.

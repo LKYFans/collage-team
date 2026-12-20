@@ -19,9 +19,9 @@ const loadTeamVideo = vi.fn(async (_p: string, _t: string) => video);
 const uploadTeamVideo = vi.fn(async (o: { projectId: string; teamId: string; file: File }) =>
   theVideo({ path: `p1/t1/2-${o.file.name}`, created_at: new Date().toISOString() }),
 );
-const removeTeamVideo = vi.fn(async (_v: unknown) => {
-  video = null;
-});
+const replaceTeamVideo = vi.fn(async (_old: ProjectVideo, file: File) =>
+  theVideo({ path: `p1/t1/2-${file.name}`, created_at: new Date().toISOString() }),
+);
 const mayReplaceVideo = vi.fn(async (_p: string, _t: string) => mayReplace);
 
 vi.mock("@/projects/videoData", async (importOriginal) => {
@@ -33,7 +33,7 @@ vi.mock("@/projects/videoData", async (importOriginal) => {
     }),
     loadTeamVideo,
     uploadTeamVideo,
-    removeTeamVideo,
+    replaceTeamVideo,
     mayReplaceVideo,
     videoUrl: vi.fn(async (path: string) => `https://signed.example/${path}`),
   };
@@ -211,55 +211,61 @@ describe("handing in a team's video", () => {
 });
 
 describe("replacing it", () => {
-  it("removes the old video, then uploads the new one", async () => {
+  it("hands the new one in in the old one's place, and says to keep the page open meanwhile", async () => {
+    let finish: (v: ProjectVideo) => void = () => {};
+    replaceTeamVideo.mockImplementationOnce(() => new Promise((r) => (finish = r)));
     video = theVideo();
     await mount();
     expect(mayReplaceVideo).toHaveBeenCalledWith("p1", "t1");
     expect(await opensPicker(button("Replace"))).toBe(true);
-    expect(removeTeamVideo).not.toHaveBeenCalled();
     const old = video;
     const file = mp4();
     await choose(file);
-    expect(removeTeamVideo).toHaveBeenCalledWith(old);
-    expect(uploadTeamVideo).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", file });
-    expect(removeTeamVideo.mock.invocationCallOrder[0]).toBeLessThan(uploadTeamVideo.mock.invocationCallOrder[0]);
+    expect(replaceTeamVideo).toHaveBeenCalledWith(old, file);
+    expect(uploadTeamVideo).not.toHaveBeenCalled();
+    // Still handed in, still playing, while the new one goes up.
+    expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/1-demo.mp4");
+    expect(button("Replacing…").disabled).toBe(true);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "Uploading the new video… keep this page open. This one stays handed in until it\u2019s done.",
+    );
+
+    await act(async () => finish(theVideo({ path: "p1/t1/2-take2.mp4", created_at: new Date().toISOString() })));
+    await settle();
     expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/2-take2.mp4");
     expect(host.textContent).toContain("uploaded by you just now");
+    expect(host.querySelector('[role="status"]')).toBeNull();
     expect(alert()).toBe("");
   });
 
-  it("checks the new file before taking the old one away", async () => {
+  it("checks the new file before sending anything", async () => {
     video = theVideo();
     await mount();
     await choose(new File(["x"], "slides.pdf", { type: "application/pdf" }));
-    expect(removeTeamVideo).not.toHaveBeenCalled();
+    expect(replaceTeamVideo).not.toHaveBeenCalled();
     expect(host.querySelector("video")).not.toBeNull();
     expect(alert()).toContain("isn't a video this takes");
   });
 
-  it("says plainly when the old one is gone and the new one didn't upload", async () => {
+  it("keeps the old video handed in when the new one doesn't upload", async () => {
     video = theVideo();
-    uploadTeamVideo.mockRejectedValueOnce(new Error("The video could not be uploaded: network error"));
+    replaceTeamVideo.mockRejectedValueOnce(new Error("The video could not be uploaded: network error"));
     await mount();
     await choose(mp4());
-    expect(removeTeamVideo).toHaveBeenCalled();
-    expect(alert()).toBe(
-      "Your old video was removed, but the new one didn’t upload: The video could not be uploaded: network error. " +
-        "Your team has no video handed in now, so upload it again.",
-    );
-    expect(host.querySelector("video")).toBeNull();
-    expect(button(/Upload your team's video/)).toBeTruthy();
+    expect(alert()).toBe("The video could not be uploaded: network error");
+    expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/1-demo.mp4");
+    expect(host.textContent).toContain("Handed in");
+    expect(button("Replace").disabled).toBe(false);
   });
 
-  it("keeps the old video, and says why, when it can't be removed", async () => {
+  it("keeps the old video, and says why, when grading has started", async () => {
     video = theVideo();
-    removeTeamVideo.mockRejectedValueOnce(
-      new Error("This video can't be removed now: grading has started on it. Ask your instructor."),
+    replaceTeamVideo.mockRejectedValueOnce(
+      new Error("This video can't be replaced now: grading has started on it. Ask your instructor."),
     );
     await mount();
     await choose(mp4());
-    expect(uploadTeamVideo).not.toHaveBeenCalled();
-    expect(host.querySelector("video")).not.toBeNull();
+    expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/1-demo.mp4");
     expect(alert()).toContain("grading has started");
   });
 

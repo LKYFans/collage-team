@@ -39,6 +39,9 @@
 --     released. Off: both are taken back.
 --   - While released, the gradebook follows the grading: a score changed,
 --     a grading marked done or reopened, a category added or removed.
+--   - Replacing a team's video keeps the old one handed in until the new one
+--     is in its place, and a team's folder in the bucket holds two files at
+--     most: its video and one on its way in.
 --
 -- Deleting: the activity takes its project and everything under it with it.
 -- The video files are storage objects, which a cascade can't reach: the
@@ -671,4 +674,111 @@ revoke all on function
   from public, anon, authenticated;
 grant execute on function
   release_video(uuid, boolean), video_activity_open(uuid), can_add_project_video(uuid, uuid)
+  to authenticated;
+
+-- ------------------------------------------------ replacing a team's video
+-- 0065 replaced a video by removing it and adding another. If the new upload
+-- then failed (the network, the size limit, the activity hidden again), the
+-- team had nothing handed in. Now the new file goes up beside the old one,
+-- and replace_project_video moves the row onto it in one statement: until it
+-- runs, the old video is what's handed in. The old file goes last.
+--
+-- The row is still never edited in place: there is no UPDATE grant on
+-- project_videos, so this function is the only way a row moves, and it moves
+-- only to a new object. No object is ever overwritten: there is no UPDATE
+-- policy on the bucket.
+--
+-- That needs room for two files in a team's folder: the video and one on its
+-- way in. And no more: 0065 checked only that a file went into the caller's
+-- team folder, so a team member could fill the bucket with files no row
+-- names. The folder now holds two objects at most, for everyone. A file left
+-- behind by a replace that stopped halfway is a stray: project_video_strays
+-- names them, and the app clears them before the next upload and when a
+-- project is deleted.
+
+/**
+ * How many objects a team's folder holds. For the bucket's insert policy:
+ * a policy on storage.objects that read storage.objects itself would recurse,
+ * so this reads it as its owner. 0 for anyone who can't watch the team's videos.
+ */
+create or replace function project_video_count(pid uuid, tid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from storage.objects o
+   where o.bucket_id = 'project-videos'
+     and o.name like pid::text || '/' || tid::text || '%'
+     and can_read_project_video(pid, tid);
+$$;
+
+/**
+ * The objects in a project's folders (one team's, given tid) that no row
+ * names: what an upload or a replace that stopped halfway left behind. Only
+ * the ones the caller may remove.
+ */
+create or replace function project_video_strays(pid uuid, tid uuid default null) returns setof text
+language sql stable security definer set search_path = public as $$
+  select o.name from storage.objects o
+   where o.bucket_id = 'project-videos'
+     and o.name like pid::text || '/' || coalesce(tid::text, '') || '%'
+     and can_remove_project_video(pid, project_video_id(o.name, 2))
+     and not exists (select 1 from project_videos v where v.path = o.name);
+$$;
+
+/**
+ * Move a team's row from the video it names to one the caller has already
+ * uploaded into the team's folder, and return it. Whoever could take the old
+ * one back and hand a new one in may: a team member until grading starts and
+ * while they could hand one in at all, the staff always. Only while the row
+ * still names old_path, so two teammates replacing at once can't both win.
+ * Removing the old file is the caller's job, after this.
+ */
+create or replace function replace_project_video(
+  pid uuid, tid uuid, old_path text, new_path text,
+  new_mime text, new_size bigint, new_duration numeric
+) returns project_videos
+language plpgsql security definer set search_path = public as $$
+declare v project_videos;
+begin
+  -- First, so a stranger learns nothing about the project from what follows.
+  if not can_read_project_video(pid, tid) then
+    raise exception 'You can''t add a video for that team';
+  end if;
+  if not can_remove_project_video(pid, tid) then
+    raise exception 'This video can''t be replaced now: grading has started on it. Ask your instructor.';
+  end if;
+  if not can_add_project_video(pid, tid) then
+    raise exception 'You can''t add a video for that team';
+  end if;
+  if new_path is not distinct from old_path then
+    raise exception 'That is the video already handed in';
+  end if;
+  if not exists (select 1 from storage.objects o
+                  where o.bucket_id = 'project-videos' and o.name = new_path) then
+    raise exception 'The new video didn''t finish uploading. Try again.';
+  end if;
+
+  update project_videos
+     set path = new_path, mime = new_mime, size_bytes = new_size, duration_s = new_duration,
+         uploaded_by = coalesce(auth.uid(), uploaded_by), created_at = now()
+   where project_id = pid and team_id = tid and path = old_path
+  returning * into v;
+  if not found then
+    raise exception 'Your team''s video changed while this one was uploading. Reload to see it.';
+  end if;
+  return v;
+end $$;
+
+drop policy if exists "add project video objects" on storage.objects;
+create policy "add project video objects" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'project-videos'
+     and can_add_project_video(project_video_id(name, 1), project_video_id(name, 2))
+     and project_video_count(project_video_id(name, 1), project_video_id(name, 2)) < 2);
+
+revoke all on function
+  project_video_count(uuid, uuid), project_video_strays(uuid, uuid),
+  replace_project_video(uuid, uuid, text, text, text, bigint, numeric)
+  from public, anon, authenticated;
+grant execute on function
+  project_video_count(uuid, uuid), project_video_strays(uuid, uuid),
+  replace_project_video(uuid, uuid, text, text, text, bigint, numeric)
   to authenticated;

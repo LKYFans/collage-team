@@ -421,5 +421,75 @@ begin
   perform pg_temp.eq((select count(*)::text from projects where id = pid2), '0', 'its project goes with it');
 end $$;
 
+-- -------------------------------------- replacing a video, and the folder cap
+do $$
+declare
+  o    uuid := '00000000-0000-4000-8000-0000000000a1';
+  t    uuid := '00000000-0000-4000-8000-0000000000a2';
+  s1   uuid := '00000000-0000-4000-8000-0000000000a5';
+  s2   uuid := '00000000-0000-4000-8000-0000000000a6';
+  aid3 text := '50000000-0000-4000-8000-0000000000a3';
+  t1   text := '40000000-0000-4000-8000-0000000000e1';
+  t2   text := '40000000-0000-4000-8000-0000000000e2';
+  pid  text;
+  f    text;  -- Team 1's folder
+  obj  text := $q$insert into storage.objects (bucket_id, name) values ('project-videos', %L)$q$;
+  add  text := $q$insert into project_videos (project_id, team_id, path, mime, size_bytes)
+                  values (%L, %L, %L, 'video/mp4', 1000)$q$;
+  swap text := $q$select replace_project_video(%L, %L, %L, %L, 'video/webm', 2000, 12.5)$q$;
+  gone text := $q$delete from storage.objects where bucket_id = 'project-videos' and name = %L$q$;
+begin
+  -- The Storage API deletes with this set; a bare SQL delete is refused.
+  perform set_config('storage.allow_delete_query', 'true', true);
+  perform pg_temp.ok(o, format($q$insert into activities (id, course_id, title, week, type)
+    values (%L, '20000000-0000-4000-8000-0000000000c1', 'Retake', 6, 'video')$q$, aid3), '(an open video activity)');
+  pid := (select id::text from projects where activity_id = aid3::uuid);
+  f := pid || '/' || t1 || '/';
+
+  perform pg_temp.ok(s1, format(obj, f || '1.mp4'), '(S1 uploads Team 1''s video)');
+  perform pg_temp.ok(s1, format(add, pid, t1, f || '1.mp4'), '(and hands it in)');
+  perform pg_temp.refused(s2, format(obj, f || 'x.mp4'), 'a student can''t write in another team''s folder',
+    'row-level security');
+  perform pg_temp.refused(s1, format(obj, pid || '/' || t2 || '/x.mp4'), 'nor S1 in Team 2''s',
+    'row-level security');
+  perform pg_temp.ok(s1, format(obj, f || '2.mp4'), 'a replacement goes up beside the video');
+  perform pg_temp.refused(s1, format(obj, f || '3.mp4'), 'but not a third file: the folder holds two',
+    'row-level security');
+  perform pg_temp.refused(t, format(obj, f || '3.mp4'), 'for the staff too', 'row-level security');
+  perform pg_temp.sees(s1, format('select * from project_video_strays(%L, %L)', pid, t1), 1,
+    'the file no row names is a stray to its team');
+  perform pg_temp.sees(s2, format('select * from project_video_strays(%L, %L)', pid, t1), 0,
+    'and to nobody else');
+
+  perform pg_temp.refused(s2, format(swap, pid, t1, f || '1.mp4', f || '2.mp4'),
+    'another team can''t move Team 1''s video', 'can''t add a video for that team');
+  perform pg_temp.refused(s1, format(swap, pid, t1, f || '1.mp4', f || '9.mp4'),
+    'nor can S1 move it onto a file that isn''t there', 'didn''t finish uploading');
+  perform pg_temp.ok(s1, format(swap, pid, t1, f || '1.mp4', f || '2.mp4'),
+    'the student swaps the row onto the new file, under their own rights');
+  perform pg_temp.eq((select path || '|' || mime || '|' || size_bytes || '|' || trim_scale(duration_s) || '|' || uploaded_by
+                        from project_videos where project_id = pid::uuid and team_id = t1::uuid),
+    f || '2.mp4|video/webm|2000|12.5|' || s1, 'the row names the new video, sent by S1');
+  perform pg_temp.ok(s1, format(gone, f || '1.mp4'), 'and the old file goes after');
+  perform pg_temp.eq((select string_agg(name, ',') from storage.objects where name like f || '%'), f || '2.mp4',
+    'one file left: the video');
+  perform pg_temp.refused(s1, format($q$update project_videos set size_bytes = 1 where project_id = %L$q$, pid),
+    'the row is still never edited directly', 'permission denied');
+
+  perform pg_temp.ok(s1, format(obj, f || '3.mp4'), '(S1 uploads another)');
+  perform pg_temp.refused(s1, format(swap, pid, t1, f || '1.mp4', f || '3.mp4'),
+    'a swap from a video the row no longer names is refused', 'changed while');
+
+  perform pg_temp.ok(o, format($q$insert into project_categories (id, project_id, position, name)
+    values ('70000000-0000-4000-8000-000000000009', %L, 0, 'Story')$q$, pid), '(a category)');
+  perform pg_temp.ok(t, format($q$insert into project_scores (project_id, team_id, slot, category_id, score, reason)
+    values (%L, %L, 1, '70000000-0000-4000-8000-000000000009', 4, 'Clear')$q$, pid, t1), '(a grader starts on Team 1)');
+  perform pg_temp.refused(s1, format(swap, pid, t1, f || '2.mp4', f || '3.mp4'),
+    'once grading has started the team can''t replace it', 'grading has started');
+  perform pg_temp.eq((select path from project_videos where project_id = pid::uuid and team_id = t1::uuid), f || '2.mp4',
+    'and the graded video stays');
+  perform pg_temp.ok(t, format(swap, pid, t1, f || '2.mp4', f || '3.mp4'), 'the staff still can');
+end $$;
+
 \echo 'All 0066 checks passed.'
 rollback;

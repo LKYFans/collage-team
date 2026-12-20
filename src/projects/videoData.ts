@@ -10,7 +10,9 @@
 // The row and the object are two things, kept in step by hand, the way audio
 // is (src/checkins/audio.ts): the object goes up first and the row second, so
 // a row never names a file that isn't there; on the way out the row goes
-// first, so nothing lists a video while it is being deleted.
+// first, so nothing lists a video while it is being deleted. A replacement
+// goes up beside the old file and the row moves onto it in one step (0066),
+// so the team always has one handed in; the old file goes last.
 
 import { dbError } from "@/checkins/data";
 import { put, remove, signedUrl } from "@/checkins/storage";
@@ -220,6 +222,44 @@ export function problemWithVideo(file: { type: string; name: string; size: numbe
   return null;
 }
 
+/** A video file uploaded into a team's folder, not yet named by its row. */
+interface SentFile {
+  path: string;
+  mime: VideoMime;
+  size_bytes: number;
+  duration_s: number | null;
+}
+
+/**
+ * Put a video file into the team's folder, under a path of its own. A folder
+ * holds two files at most (0066), so anything a hand-in that stopped halfway
+ * left there goes first; if that can't, the upload's refusal says so.
+ */
+async function sendFile(projectId: string, teamId: string, file: File): Promise<SentFile> {
+  const problem = problemWithVideo(file);
+  if (problem) throw new Error(problem);
+  const mime = videoMimeOf(file) as VideoMime;
+  const duration = await readDuration(file);
+  const path = videoPath(projectId, teamId, file.name, mime, Date.now());
+
+  const strays = await db().rpc("project_video_strays", { pid: projectId, tid: teamId });
+  if (!strays.error && Array.isArray(strays.data) && strays.data.length) {
+    await remove(BUCKET, strays.data as string[]);
+  }
+
+  const failure = await put(BUCKET, path, file, mime);
+  if (failure) {
+    throw new Error(
+      /row-level security|not authorized|unauthorized/i.test(failure.message)
+        ? "You can't add a video for this team."
+        : /exceeded the maximum allowed size|too large|413/i.test(failure.message)
+          ? "That video is bigger than this site accepts. Export it at a lower quality, or trim it."
+          : `The video could not be uploaded: ${failure.message}`,
+    );
+  }
+  return { path, mime, size_bytes: file.size, duration_s: duration };
+}
+
 /**
  * Hand a team's video in. The file goes up first; if the row that names it is
  * then refused — another teammate got there first, the project stopped taking
@@ -228,35 +268,52 @@ export function problemWithVideo(file: { type: string; name: string; size: numbe
 export function uploadTeamVideo(opts: { projectId: string; teamId: string; file: File }): Promise<ProjectVideo> {
   return guarded(async () => {
     const { projectId, teamId, file } = opts;
-    const problem = problemWithVideo(file);
-    if (problem) throw new Error(problem);
-    const mime = videoMimeOf(file) as VideoMime;
-    const duration = await readDuration(file);
-    const path = videoPath(projectId, teamId, file.name, mime, Date.now());
-
-    const failure = await put(BUCKET, path, file, mime);
-    if (failure) {
-      throw new Error(
-        /row-level security|not authorized|unauthorized/i.test(failure.message)
-          ? "You can't add a video for this team."
-          : /exceeded the maximum allowed size|too large|413/i.test(failure.message)
-            ? "That video is bigger than this site accepts. Export it at a lower quality, or trim it."
-            : `The video could not be uploaded: ${failure.message}`,
-      );
-    }
+    const sent = await sendFile(projectId, teamId, file);
 
     const { data, error } = await db()
       .from("project_videos")
-      .insert({ project_id: projectId, team_id: teamId, path, mime, size_bytes: file.size, duration_s: duration })
+      .insert({ project_id: projectId, team_id: teamId, ...sent })
       .select()
       .single();
     if (error || !data) {
-      await remove(BUCKET, [path]);
+      await remove(BUCKET, [sent.path]);
       if (error && /duplicate key|23505/i.test(error.message)) {
         throw new Error("Your team already has a video handed in. Reload to see it, and replace it if you need to.");
       }
       throw error ? dbError(error) : new Error("The video was uploaded but could not be recorded. Try again.");
     }
+    return asVideo(data as Record<string, unknown>);
+  });
+}
+
+/**
+ * Replace a team's video without ever leaving them with none. The new file
+ * goes up beside the old one, then the row moves onto it in one step
+ * (replace_project_video, 0066), then the old file goes. Refused before the
+ * move — the upload failed, grading has started, the activity was hidden —
+ * the old video stays handed in and the new file is taken back. An old file
+ * that won't go after the move is a stray the next upload clears.
+ */
+export function replaceTeamVideo(
+  old: Pick<ProjectVideo, "project_id" | "team_id" | "path">,
+  file: File,
+): Promise<ProjectVideo> {
+  return guarded(async () => {
+    const sent = await sendFile(old.project_id, old.team_id, file);
+    const { data, error } = await db().rpc("replace_project_video", {
+      pid: old.project_id,
+      tid: old.team_id,
+      old_path: old.path,
+      new_path: sent.path,
+      new_mime: sent.mime,
+      new_size: sent.size_bytes,
+      new_duration: sent.duration_s,
+    });
+    if (error || !data) {
+      await remove(BUCKET, [sent.path]);
+      throw error ? dbError(error) : new Error("The new video was uploaded but could not be handed in. Try again.");
+    }
+    await remove(BUCKET, [old.path]);
     return asVideo(data as Record<string, unknown>);
   });
 }
@@ -286,16 +343,19 @@ export function removeTeamVideo(video: Pick<ProjectVideo, "project_id" | "team_i
 /**
  * Every video file on a project, removed from the bucket — for just before the
  * project itself is deleted, when the rows cascade away and would leave the
- * files behind with nothing to find them by. Best effort: a file that won't go
- * doesn't stop the project being deleted.
+ * files behind with nothing to find them by. The strays too: files no row
+ * names (0066). Best effort: a file that won't go doesn't stop the project
+ * being deleted.
  */
 export async function purgeProjectVideos(projectId: string): Promise<void> {
   const { data, error } = await db().from("project_videos").select("path").eq("project_id", projectId);
-  if (error || !data?.length) return;
-  await remove(
-    BUCKET,
-    (data as { path: string }[]).map((r) => r.path),
-  );
+  if (error) return;
+  const strays = await db().rpc("project_video_strays", { pid: projectId });
+  const paths = [
+    ...((data ?? []) as { path: string }[]).map((r) => r.path),
+    ...(!strays.error && Array.isArray(strays.data) ? (strays.data as string[]) : []),
+  ];
+  if (paths.length) await remove(BUCKET, paths);
 }
 
 /** Drop a team's AI draft. */

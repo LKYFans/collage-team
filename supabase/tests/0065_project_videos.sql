@@ -144,6 +144,9 @@ declare
   rev text := $q$insert into project_ai_reviews (project_id, team_id, video_path, model, transcript, moments, suggestions)
                  values (%L, %L, %L, 'a-model', '[]', '[]', '[]')$q$;
 begin
+  -- Newer storage refuses a DELETE on its tables unless this is set: the app
+  -- goes through the Storage API, which runs the same policy.
+  perform set_config('storage.allow_delete_query', 'true', true);
   v1 := pj || '/' || t1 || '/1-demo.mp4';
   v2 := pj || '/' || t2 || '/1-demo.mp4';
 
@@ -225,7 +228,7 @@ begin
     'isn''t one of the teams');
   perform pg_temp.ok(o, format($q$update projects set released_at = now() where id = %L$q$, pj), '(results released)');
   perform pg_temp.sees(s1, 'select 1 from project_ai_reviews', 0, 'released or not, a student never reads the draft');
-  perform pg_temp.eq((select count(*)::text from project_scores), '0', 'and a draft is not a grade: nothing was scored');
+  perform pg_temp.eq((select count(*)::text from project_scores where project_id::text = pj), '0', 'and a draft is not a grade: nothing was scored');
 
   -- ------------------------------------------------------ taking it back
   perform pg_temp.ok(s2, format($q$delete from project_videos where project_id = %L and team_id = %L$q$, pj, t1),
@@ -257,7 +260,7 @@ begin
 
   perform pg_temp.ok(t, format($q$delete from project_videos where project_id = %L and team_id = %L$q$, pj, t1),
     'the staff can always remove one');
-  perform pg_temp.eq((select count(*)::text from project_videos), '0', '(gone)');
+  perform pg_temp.eq((select count(*)::text from project_videos where project_id::text = pj), '0', '(gone)');
 
   -- Switched off again: nothing new comes in.
   perform pg_temp.ok(o, format($q$update projects set takes_video = false where id = %L$q$, pj), '(videos switched off)');

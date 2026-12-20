@@ -1,7 +1,8 @@
 // Videos (0065) against the database and the bucket. The row and the object
 // are two things kept in step by hand, so what's pinned is the order — the
-// file up before the row, the row gone before the file — and that a refusal
-// halfway leaves nothing behind. Also that a database without 0065 reads as
+// file up before the row, the row gone before the file, a replacement's row
+// moved before the old file goes — and that a refusal halfway leaves nothing
+// behind and takes nothing the team had. Also that a database without 0065 reads as
 // "no videos", not as an error on every project page. The Supabase client and
 // the storage seam are fakes that record what was asked.
 
@@ -65,6 +66,7 @@ const {
   problemWithVideo,
   purgeProjectVideos,
   removeTeamVideo,
+  replaceTeamVideo,
   requestReview,
   uploadTeamVideo,
 } = await import("./videoData");
@@ -83,6 +85,10 @@ const row = (path: string) => ({
   created_at: "2026-12-12T15:00:00Z",
 });
 const missing = { data: null, error: { message: 'relation "public.project_videos" does not exist' } };
+/** What was asked, in order, with each RPC by name. */
+const steps = () => log.map(([k, v]) => (k === "rpc" ? `rpc:${(v as { fn: string }).fn}` : k));
+const sentPath = () => (log.find((l) => l[0] === "put")?.[1] as { path: string }).path;
+const removed = () => log.filter((l) => l[0] === "remove").map((l) => (l[1] as { paths: string[] }).paths);
 
 beforeEach(() => {
   answers = {};
@@ -105,12 +111,12 @@ describe("handing a video in", () => {
   it("sends the file first, then the row that names it", async () => {
     answers.project_videos = { data: row("x"), error: null };
     const v = await uploadTeamVideo({ projectId, teamId, file: file("Our demo.mp4") });
-    expect(log.map((l) => l[0])).toEqual(["put", "insert"]);
-    const put = log[0][1] as { bucket: string; path: string; type: string };
+    expect(steps()).toEqual(["rpc:project_video_strays", "put", "insert"]);
+    const put = log[1][1] as { bucket: string; path: string; type: string };
     expect(put.bucket).toBe("project-videos");
     expect(put.type).toBe("video/mp4");
     expect(put.path).toMatch(new RegExp(`^${projectId}/${teamId}/\\d+-Our-demo\\.mp4$`));
-    const insert = log[1][1] as { table: string; payload: Record<string, unknown> };
+    const insert = log[2][1] as { table: string; payload: Record<string, unknown> };
     expect(insert.table).toBe("project_videos");
     expect(insert.payload).toMatchObject({ project_id: projectId, team_id: teamId, path: put.path, mime: "video/mp4", size_bytes: 16 });
     // Numbers, however PostgREST sent them.
@@ -126,8 +132,18 @@ describe("handing a video in", () => {
   it("takes the file back when the row is refused, so nothing sits in the bucket unnamed", async () => {
     answers.project_videos = { data: null, error: { message: 'duplicate key value violates unique constraint "project_videos_pkey"' } };
     await expect(uploadTeamVideo({ projectId, teamId, file: file() })).rejects.toThrow(/already has a video/);
-    expect(log.map((l) => l[0])).toEqual(["put", "insert", "remove"]);
-    expect((log[2][1] as { paths: string[] }).paths).toEqual([(log[0][1] as { path: string }).path]);
+    expect(steps()).toEqual(["rpc:project_video_strays", "put", "insert", "remove"]);
+    expect(removed()).toEqual([[sentPath()]]);
+  });
+
+  it("first clears what a hand-in that stopped halfway left in the team's folder, which holds two files at most", async () => {
+    const stray = `${projectId}/${teamId}/1-left.mp4`;
+    answers.project_video_strays = { data: [stray], error: null };
+    answers.project_videos = { data: row("x"), error: null };
+    await uploadTeamVideo({ projectId, teamId, file: file() });
+    expect(log[0]).toEqual(["rpc", { fn: "project_video_strays", args: { pid: projectId, tid: teamId } }]);
+    expect(steps()).toEqual(["rpc:project_video_strays", "remove", "put", "insert"]);
+    expect(removed()).toEqual([[stray]]);
   });
 
   it("passes on what the database said in its own words", async () => {
@@ -140,7 +156,59 @@ describe("handing a video in", () => {
     await expect(uploadTeamVideo({ projectId, teamId, file: file() })).rejects.toThrow("You can't add a video for this team.");
     putFails = "The object exceeded the maximum allowed size";
     await expect(uploadTeamVideo({ projectId, teamId, file: file() })).rejects.toThrow(/bigger than this site accepts/);
-    expect(log.map((l) => l[0])).toEqual(["put", "put"]);
+    expect(steps().filter((k) => k !== "rpc:project_video_strays")).toEqual(["put", "put"]);
+  });
+});
+
+describe("replacing a video", () => {
+  const old = { project_id: projectId, team_id: teamId, path: `${projectId}/${teamId}/1-demo.mp4` };
+  const grading = "This video can't be replaced now: grading has started on it. Ask your instructor.";
+
+  it("sends the new file beside the old, moves the row onto it, and only then removes the old file", async () => {
+    answers.replace_project_video = { data: row(`${projectId}/${teamId}/2-take2.mp4`), error: null };
+    const v = await replaceTeamVideo(old, file("take2.mp4"));
+    expect(steps()).toEqual(["rpc:project_video_strays", "put", "rpc:replace_project_video", "remove"]);
+    expect(sentPath()).not.toBe(old.path);
+    expect(log[2][1]).toEqual({
+      fn: "replace_project_video",
+      args: {
+        pid: projectId,
+        tid: teamId,
+        old_path: old.path,
+        new_path: sentPath(),
+        new_mime: "video/mp4",
+        new_size: 16,
+        new_duration: null,
+      },
+    });
+    expect(removed()).toEqual([[old.path]]);
+    expect(v.path).toBe(`${projectId}/${teamId}/2-take2.mp4`);
+  });
+
+  it("keeps the old video when the new one doesn't upload", async () => {
+    putFails = "The object exceeded the maximum allowed size";
+    await expect(replaceTeamVideo(old, file())).rejects.toThrow(/bigger than this site accepts/);
+    expect(steps()).toEqual(["rpc:project_video_strays", "put"]);
+    expect(removed()).toEqual([]);
+  });
+
+  it("keeps the old video and takes the new file back when the move is refused", async () => {
+    answers.replace_project_video = { data: null, error: { message: grading } };
+    await expect(replaceTeamVideo(old, file())).rejects.toThrow(grading);
+    expect(steps()).toEqual(["rpc:project_video_strays", "put", "rpc:replace_project_video", "remove"]);
+    expect(removed()).toEqual([[sentPath()]]);
+  });
+
+  it("is done once the row has moved, even if the old file won't go", async () => {
+    answers.replace_project_video = { data: row(`${projectId}/${teamId}/2-take2.mp4`), error: null };
+    removeFails = "storage is down";
+    const v = await replaceTeamVideo(old, file());
+    expect(v.path).toBe(`${projectId}/${teamId}/2-take2.mp4`);
+  });
+
+  it("checks the new file before anything is sent", async () => {
+    await expect(replaceTeamVideo(old, file("a.pdf", "application/pdf"))).rejects.toThrow(/isn't a video/);
+    expect(log).toEqual([]);
   });
 });
 
@@ -166,10 +234,14 @@ describe("taking a video back", () => {
     await expect(removeTeamVideo(video)).rejects.toThrow(/its file could not be deleted: storage is down/);
   });
 
-  it("clears a project's files before the project is deleted, and never stops that from happening", async () => {
+  it("clears a project's files, strays too, before the project is deleted, and never stops that from happening", async () => {
     answers.project_videos = { data: [{ path: "a" }, { path: "b" }], error: null };
+    answers.project_video_strays = { data: ["s"], error: null };
     await purgeProjectVideos(projectId);
-    expect(log).toEqual([["remove", { bucket: "project-videos", paths: ["a", "b"] }]]);
+    expect(log).toEqual([
+      ["rpc", { fn: "project_video_strays", args: { pid: projectId } }],
+      ["remove", { bucket: "project-videos", paths: ["a", "b", "s"] }],
+    ]);
 
     log = [];
     answers.project_videos = missing;
