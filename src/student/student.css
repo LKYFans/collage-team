@@ -31,6 +31,8 @@
   --lavender-300: #e5cbfa;
   --emerald-600: #059669;
   --emerald-500: #10b981;
+  /* Green as text: emerald-600 is 3.5:1 on cream, this passes 4.5:1. */
+  --emerald-700: #047857;
   --amber-700: #b45309;
 
   /* type */
@@ -852,19 +854,35 @@
   font-size: var(--text-sm); line-height: 1.55; max-width: 68ch;
 }
 .sv-pjtotal { margin-top: 16px; }
-/* The team's video (0065): handed in here, watched back here. */
-.sv-pjvideo { margin-top: 16px; }
+/* The team's video (0065): handed in here, watched back here. Under the
+   title, the team it is judged with. */
+.sv-pjteam { margin-top: 4px; font-size: var(--text-sm); color: var(--muted-foreground); }
+.sv-pjvideo { margin-top: 20px; display: flex; flex-direction: column; gap: 20px; }
+.sv-pjvideoline { margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--muted-foreground); max-width: 62ch; }
+.sv-pjvideoproblem { margin: 0; font-size: var(--text-sm); color: #b91c1c; }
+.sv-pjupload {
+  width: 100%; height: 200px; padding: 0 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  font: inherit; color: var(--navy); text-align: center; cursor: pointer;
+  background: var(--cream-100); border: 2px dashed var(--muted-foreground); border-radius: var(--radius-xl);
+  transition: border-color 140ms ease;
+}
+.sv-pjupload:hover:not(:disabled) { border-color: var(--navy); }
+.sv-pjupload:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; }
+.sv-pjupload:disabled { cursor: progress; }
+.sv-pjuploadtitle { font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.sv-pjhandedin { display: flex; flex-direction: column; gap: 10px; }
 .sv-pjplayer {
-  display: block; width: 100%; max-height: 60vh; margin-top: 10px;
-  border-radius: var(--radius-md); background: #0b1220;
+  width: 100%; aspect-ratio: 16 / 9; max-height: 60vh; overflow: hidden;
+  border-radius: var(--radius-xl); background: var(--navy);
 }
-.sv-pjvideometa {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 12px; margin-top: 10px;
+.sv-pjplayer video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sv-pjvideometa { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sv-pjdone { font-weight: var(--weight-semibold); color: var(--emerald-700); }
+.sv-btn.sv-pjreplace {
+  flex: none; height: 44px; padding: 0 16px; border-radius: var(--radius-lg);
+  border-color: var(--neutral-300); background: var(--cream-100);
 }
-.sv-pjvideohow { margin: 8px 0 12px; font-size: var(--text-sm); line-height: 1.55; max-width: 62ch; }
-.sv-pjvideoproblem { margin: 10px 0 0; font-size: var(--text-sm); color: #b91c1c; }
-.sv-pjvideonote { margin: 12px 0 0; max-width: 62ch; line-height: 1.5; }
 .sv-pjbig {
   font-family: var(--font-serif); font-size: var(--text-3xl, 32px);
   font-weight: var(--weight-bold); line-height: 1.1; margin: 4px 0 2px;

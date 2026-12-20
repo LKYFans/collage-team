@@ -12,7 +12,9 @@
 // numbered, never named; the database never sends a name (project_results).
 //
 // A project that takes a video (0065) has one more thing on its page, before
-// and after release: the team's video, to hand in and watch back (TeamVideo).
+// and after release: the team's video, to hand in and watch back (TeamVideo),
+// and under its title the team it is judged with, when that is the team the
+// student is on now.
 
 import { useCallback, useEffect, useState } from "react";
 import type { Enrolment } from "@/checkins/studentData";
@@ -20,7 +22,7 @@ import { listStudentProjects, myProjectResults } from "@/projects/data";
 import { fmt, fmtMeasure, isMeasured, outOf, releasedResult } from "@/projects/model";
 import { POINTS_PER_CATEGORY, type ProjectCategory, type ProjectResults, type StudentProject } from "@/projects/types";
 import { SIcon } from "../icons";
-import { TeamVideo } from "./TeamVideo";
+import { TeamVideo, teamLine, useProjectTeam } from "./TeamVideo";
 
 /** Best first: people read down from what a 5 looks like. */
 const SCORES = [5, 4, 3, 2, 1] as const;
@@ -128,7 +130,12 @@ export function StudentProjects({
             <Note>That project isn&rsquo;t available. It may have been deleted, or belong to another class.</Note>
           ) : null}
           {p ? (
-            <ProjectDetail p={p} results={results.get(p.project.id)} failed={failed.get(p.project.id) ?? null} />
+            <ProjectDetail
+              p={p}
+              enrolment={enrolment}
+              results={results.get(p.project.id)}
+              failed={failed.get(p.project.id) ?? null}
+            />
           ) : null}
         </div>
       </section>
@@ -201,10 +208,12 @@ export function StudentProjects({
 
 function ProjectDetail({
   p,
+  enrolment,
   results,
   failed,
 }: {
   p: StudentProject;
+  enrolment: Enrolment;
   results: ProjectResults | undefined;
   /** Why the results didn't load, when they didn't. */
   failed: string | null;
@@ -212,22 +221,26 @@ function ProjectDetail({
   const { project, categories } = p;
   const released = Boolean(project.released_at);
   const team = results?.released ? results.team : null;
+  // Only a project that takes a video asks which team it is judged with.
+  const myTeam = useProjectTeam(project.id, project.takes_video);
+  const members = myTeam.kind === "ready" ? teamLine(enrolment, myTeam.teamId) : null;
 
   return (
     <div className="sv-pj">
       <h1 className="sv-h1">{project.title}</h1>
+      {members ? <div className="sv-pjteam">{members}</div> : null}
       <div className="sv-sub" style={{ marginTop: 5 }}>
         {[
           // Nothing of the rubric before release, not even its size.
           released && categories.length ? `Out of ${outOf(categories)}` : null,
-          team ? team.name : null,
+          team && !members ? team.name : null,
           released ? `Results released ${fmtDay(project.released_at)}`.trim() : null,
         ]
           .filter(Boolean)
           .join(" · ")}
       </div>
 
-      {project.takes_video ? <TeamVideo project={project} /> : null}
+      {project.takes_video ? <TeamVideo project={project} team={myTeam} enrolment={enrolment} /> : null}
 
       {!released ? (
         <Note>
