@@ -13,21 +13,19 @@
 // that gave it a number and no reason (0062). The editor says so before it
 // saves.
 //
-// Two things a project fair never needed (0065). "Teams hand in a video":
-// each team uploads one, and the staff grade from it. And a rubric that
-// already exists as a PDF can be started from that PDF rather than retyped —
-// the assistant lays it out as categories, in the document's own words, for
-// the instructor to check here before anything is saved.
+// A rubric that already exists as a PDF can be started from that PDF rather
+// than retyped (0065): the assistant lays it out as categories, in the
+// document's own words, for the instructor to check here before anything is
+// saved.
 //
-// A project that takes a video keeps its rubric on a page of its own
-// (RubricPage), so here it is one line and a way there. A new one is made
-// with no categories and goes straight to that page.
+// Videos are handed in on a video activity now (0066), so a project made here
+// never takes one. A project that took one before keeps its rubric on a page
+// of its own (RubricPage), so here it is one line and a way there.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { createProject, deleteProject, saveCategories, updateProject } from "@/projects/data";
 import { blankCategory, defaultCategories, problemWith, type CategoryDraft } from "@/projects/defaults";
-import { useAiOn } from "@/projects/drafts";
 import { isMeasured, outOf } from "@/projects/model";
 import { toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
@@ -62,7 +60,7 @@ export function ProjectEditor({
   snap: ProjectSnapshot | null;
   nextPosition: number;
   onCancel: () => void;
-  /** Saved. "rubric": go on to the project's Rubric page (a new project that takes a video). */
+  /** Saved. "rubric": go on to the project's Rubric page (a project that takes a video). */
   onSaved: (projectId: string, then?: "rubric") => void;
   onDeleted: () => void;
   onError: (e: unknown) => void;
@@ -75,11 +73,8 @@ export function ProjectEditor({
       ? snap.categories.map((c) => ({ id: c.id, name: c.name, levels: [...c.levels], kind: c.kind, unit: c.unit }))
       : defaultCategories(),
   );
-  const [takesVideo, setTakesVideo] = useState(snap?.project.takes_video ?? false);
-  // Asked only once the box is ticked, so a project without a video asks nothing.
-  const aiOn = useAiOn(takesVideo);
-  /** Edited here, or on the project's Rubric page: a saved project that takes a video, or a new one ticked to. */
-  const rubricHere = !(snap ? snap.project.takes_video : takesVideo);
+  /** Edited here, or on the project's Rubric page: a project that took a video before 0066. */
+  const rubricHere = !snap?.project.takes_video;
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"save" | "delete" | null>(null);
 
@@ -132,21 +127,14 @@ export function ProjectEditor({
     setBusy(true);
     try {
       if (fresh) {
-        // A project that takes a video gets its rubric on the page it goes to next.
         const p = await createProject(
-          { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition, takesVideo },
-          rubricHere ? categories : [],
+          { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition },
+          categories,
         );
-        onSaved(p.id, rubricHere ? undefined : "rubric");
+        onSaved(p.id);
         return;
       }
-      await updateProject(snap.project.id, {
-        title: title.trim(),
-        graders_per_team: n,
-        // Only when it changed: a project that never took a video saves on a
-        // database without 0065 as before.
-        ...(takesVideo !== snap.project.takes_video ? { takes_video: takesVideo } : {}),
-      });
+      await updateProject(snap.project.id, { title: title.trim(), graders_per_team: n });
       if (rubricHere) await saveCategories(snap.project.id, categories, snap.categories);
       onSaved(snap.project.id, then);
     } catch (e) {
@@ -171,11 +159,9 @@ export function ProjectEditor({
   const given = snap ? snap.scores.filter((s) => s.score !== null).length : 0;
   const count = categories.length;
   /** The rubric section, when the rubric is kept on its own page. */
-  const rubricElsewhere = !snap
-    ? "Once the project is made, you add its rubric on a page of its own: upload a PDF of it or write it there."
-    : count
-      ? `${count} ${count === 1 ? "category" : "categories"} · ${outOf(categories)} points in all, kept on a page of its own.`
-      : "No rubric yet. Upload a PDF of it or write it on its own page.";
+  const rubricElsewhere = count
+    ? `${count} ${count === 1 ? "category" : "categories"} · ${outOf(categories)} points in all, kept on a page of its own.`
+    : "No rubric yet. Upload a PDF of it or write it on its own page.";
 
   return (
     <div className="fv-panel te-fac pj">
@@ -183,7 +169,7 @@ export function ProjectEditor({
         onBack={onCancel}
         label={fresh ? "Back to projects" : "Back to the project"}
         title={fresh ? "New project" : "Edit project"}
-        sub={snap || rubricHere ? `Out of ${outOf(categories)}` : undefined}
+        sub={`Out of ${outOf(categories)}`}
       >
         <span className="te-problem">{problem}</span>
         <button type="button" className="fv-btn ghost sm" onClick={onCancel}>
@@ -234,22 +220,6 @@ export function ProjectEditor({
             <span>Teams have been graded. Removing a category deletes its scores.</span>
           </div>
         ) : null}
-
-        <label className="pj-videoopt">
-          <input
-            type="checkbox"
-            checked={takesVideo}
-            disabled={!canEdit}
-            onChange={(e) => setTakesVideo(e.target.checked)}
-          />
-          <span>
-            <strong>Teams hand in a video</strong>
-            <span className="fv-sub" style={{ display: "block" }}>
-              Each team uploads one video on their Projects tab, and graders watch it here.
-              {aiOn ? " An AI watches each video first and suggests a score for each category; a grader still gives every score." : null}
-            </span>
-          </span>
-        </label>
 
         <div className="pj-rubrichead">
           <h2 className="te-h2 pj-h2">Rubric</h2>

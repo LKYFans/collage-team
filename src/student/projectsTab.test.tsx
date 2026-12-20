@@ -35,6 +35,7 @@ const project: StudentProject = {
     position: 0,
     released_at: null,
     takes_video: false,
+    activity_id: null,
     created_at: "",
     updated_at: "",
   },

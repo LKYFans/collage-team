@@ -1,7 +1,8 @@
-// The project editor's part in videos (0065): the setting that makes a
-// project take one, the rubric of a project that does (kept on its own
-// Rubric page, RubricPage.test.tsx), and, for one that doesn't, a rubric
-// started from a PDF. The data layer and the rubric import are mocked; what's
+// The project editor's part in videos. Since 0066 a video is handed in on a
+// video activity, so the editor has no setting for one and a project made
+// here never takes one. A project that took one before keeps its rubric on
+// its own Rubric page (RubricPage.test.tsx); a project fair can start its
+// rubric from a PDF. The data layer and the rubric import are mocked; what's
 // pinned is what's saved, where the editor goes next, and that an import
 // saves nothing by itself.
 
@@ -13,7 +14,6 @@ import type { CategoryDraft } from "@/projects/defaults";
 import type { RubricDraft } from "@/projects/rubricDraft";
 import type { ProjectSnapshot } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
-import { resetDraftsForTests } from "@/projects/drafts";
 
 let snapshot: ProjectSnapshot;
 
@@ -21,7 +21,7 @@ const loadProject = vi.fn(async (): Promise<ProjectSnapshot | null> => structure
 const updateProject = vi.fn(async (_id: string, _patch: Record<string, unknown>) => undefined);
 const saveCategories = vi.fn(async (_p: string, _drafts: CategoryDraft[], _existing: unknown[]) => undefined);
 const createProject = vi.fn(
-  async (_input: { title: string; takesVideo?: boolean }, _categories: CategoryDraft[]) => snapshot.project,
+  async (_input: Record<string, unknown>, _categories: CategoryDraft[]) => snapshot.project,
 );
 
 vi.mock("@/projects/data", async (importOriginal) => {
@@ -68,6 +68,7 @@ function freshSnapshot(takesVideo = true, withCategories = true): ProjectSnapsho
       position: 0,
       released_at: null,
       takes_video: takesVideo,
+      activity_id: null,
       created_at: "",
       updated_at: "",
     },
@@ -151,40 +152,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const box = () => host.querySelector('.pj-videoopt input[type="checkbox"]') as HTMLInputElement;
+/** Anything in the editor that offers a video: the old checkbox, or words about one. */
+const videoSetting = () =>
+  host.querySelector('input[type="checkbox"]') ?? (/hand in a video/i.test(host.textContent ?? "") ? host : null);
 
-describe("the editor, for a project that takes a video", () => {
-  it("switches videos on with the project's other settings, and says what that means", async () => {
-    const fetchAiOn = vi.fn(async () => new Response(JSON.stringify({ on: true })));
-    vi.stubGlobal("fetch", fetchAiOn);
-    resetDraftsForTests();
+describe("the editor has no video setting", () => {
+  it("for a project fair: nothing to tick, nothing asked of the AI, and a save of its own settings", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ on: true })));
+    vi.stubGlobal("fetch", fetchSpy);
     snapshot = freshSnapshot(false);
     await mount("edit=edit");
-    expect(box().checked).toBe(false);
-    // Unticked, the editor asks nothing about the AI.
-    expect(fetchAiOn).not.toHaveBeenCalled();
-    await click(box());
-    expect(host.querySelector(".pj-videoopt")?.textContent).toContain("a grader still gives every score");
-    await click(button("Save"));
-    expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project", graders_per_team: 2, takes_video: true });
-  });
-
-  it("says nothing about the AI when it is off", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ on: false }))));
-    resetDraftsForTests();
-    snapshot = freshSnapshot(false);
-    await mount("edit=edit");
-    await click(box());
-    expect(host.querySelector(".pj-videoopt")?.textContent).not.toMatch(/\bAI\b/);
-  });
-
-  it("leaves the setting out of a save that didn't change it, so a project fair saves as it always did", async () => {
-    snapshot = freshSnapshot(false);
-    await mount("edit=edit");
+    expect(videoSetting()).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
     await click(button("Save"));
     expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project", graders_per_team: 2 });
   });
 
+  it("for a new project, which is made without one and keeps its rubric here", async () => {
+    snapshot = freshSnapshot(false);
+    await mount("edit=new");
+    expect(videoSetting()).toBeNull();
+    await type(titleBox(), "Project fair");
+    await click(button("Create"));
+    const [input] = createProject.mock.calls[0];
+    expect(input).not.toHaveProperty("takesVideo");
+    expect(input).not.toHaveProperty("takes_video");
+    expect(window.location.search).not.toContain("edit=rubric");
+  });
+
+  it("for a project that took a video before, which can't be switched off here either", async () => {
+    await mount("edit=edit");
+    expect(videoSetting()).toBeNull();
+    await click(button("Save"));
+    expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project", graders_per_team: 2 });
+  });
+});
+
+describe("the editor, for a project that took a video before video activities", () => {
   it("keeps the rubric on its own page: one line here, and a way there", async () => {
     await mount("edit=edit");
     expect(categoryNames()).toEqual([]);
@@ -217,25 +221,6 @@ describe("the editor, for a project that takes a video", () => {
     expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project, spring", graders_per_team: 2 });
     expect(saveCategories).not.toHaveBeenCalled();
   });
-
-  it("makes a new one with no categories and goes on to its Rubric page", async () => {
-    snapshot = freshSnapshot(true, false);
-    await mount("edit=new");
-    await type(titleBox(), "Final project");
-    await click(box());
-    expect(categoryNames()).toEqual([]);
-    expect(host.textContent).toContain("Once the project is made, you add its rubric on a page of its own");
-    expect(button("Create").disabled).toBe(false);
-
-    await click(button("Create"));
-    expect(createProject).toHaveBeenCalledTimes(1);
-    const [input, categories] = createProject.mock.calls[0];
-    expect([input.title, input.takesVideo]).toEqual(["Final project", true]);
-    expect(categories).toEqual([]);
-    expect(window.location.search).toContain("proj=p1");
-    expect(window.location.search).toContain("edit=rubric");
-    expect(host.textContent).toContain("Upload your rubric");
-  });
 });
 
 describe("the editor, for a project without a video", () => {
@@ -246,7 +231,7 @@ describe("the editor, for a project without a video", () => {
     expect(categoryNames()).toEqual(["Robustness", "Design", "Physics", "Presentation"]);
     await click(button("Create"));
     const [input, categories] = createProject.mock.calls[0];
-    expect(input.takesVideo).toBe(false);
+    expect(input.title).toBe("Project fair");
     expect(categories.map((c) => c.name)).toEqual(["Robustness", "Design", "Physics", "Presentation"]);
     expect(window.location.search).not.toContain("edit=");
   });

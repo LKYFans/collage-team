@@ -111,6 +111,7 @@ function freshSnapshot(takesVideo = true): ProjectSnapshot {
       position: 0,
       released_at: null,
       takes_video: takesVideo,
+      activity_id: null,
       created_at: "",
       updated_at: "",
     },

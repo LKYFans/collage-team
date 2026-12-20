@@ -16,9 +16,14 @@
 // straight from the tables, and their own team's results only through
 // project_results(), which says nothing until the project is released.
 //
-// Videos (0065) add projects.takes_video, written only when a project takes
-// one or did, so a project that doesn't saves on a database without 0065 as
-// before. The videos themselves and their AI drafts are in ./videoData.ts.
+// Videos (0065) add projects.takes_video. The videos themselves and their AI
+// drafts are in ./videoData.ts.
+//
+// Video activities (0066) move videos onto activities: the database makes a
+// project for each one and links it (projects.activity_id). That project is
+// read by the activity, through loadVideoProject, and released through
+// releaseVideo; the Projects lists leave it out. A project made here never
+// takes a video.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "@/checkins/data";
@@ -109,11 +114,15 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   return res.data as T;
 }
 
-/** Without 0063 there's no released_at: nothing is released. Without 0065 no project takes a video. */
+/**
+ * Without 0063 there's no released_at: nothing is released. Without 0065 no
+ * project takes a video. Without 0066 none belongs to an activity.
+ */
 const asProject = (row: Record<string, unknown>): Project => ({
   ...(row as unknown as Project),
   released_at: typeof row.released_at === "string" ? row.released_at : null,
   takes_video: row.takes_video === true,
+  activity_id: typeof row.activity_id === "string" ? row.activity_id : null,
 });
 
 const asCategory = (row: Record<string, unknown>): ProjectCategory => {
@@ -152,9 +161,14 @@ function byProject<Row>(table: string, projectId: string, order: string[]): Prom
 
 // ------------------------------------------------------------------ reads
 
-/** A course's project rows, in the order the list shows them. */
-function courseProjects(courseId: string): Promise<Record<string, unknown>[]> {
-  return selectAll<Record<string, unknown>>(
+/**
+ * A course's projects on their own, in the order the list shows them: a video
+ * activity's project (0066) is the activity's, and shows with it. Filtered
+ * here rather than in the query, so the lists still load on a database
+ * without 0066, which has no activity_id to filter on.
+ */
+async function courseProjects(courseId: string): Promise<Project[]> {
+  const rows = await selectAll<Record<string, unknown>>(
     (from, to) =>
       db()
         .from("projects")
@@ -165,12 +179,13 @@ function courseProjects(courseId: string): Promise<Record<string, unknown>[]> {
         .order("id")
         .range(from, to) as unknown as Paged<Record<string, unknown>>,
   );
+  return rows.map(asProject).filter((p) => p.activity_id === null);
 }
 
 /** A course's projects, with what the list shows about each. */
 export function listProjects(courseId: string): Promise<ProjectsOverview> {
   return guarded(async () => {
-    const projects = (await courseProjects(courseId)).map(asProject);
+    const projects = await courseProjects(courseId);
     const ids = projects.map((p) => p.id);
     const [cats, gradings] = ids.length
       ? await Promise.all([
@@ -205,25 +220,43 @@ export function listProjects(courseId: string): Promise<ProjectsOverview> {
   });
 }
 
+/** Everything graded on a project, given its row. */
+async function snapshotOf(row: Record<string, unknown>): Promise<ProjectSnapshot> {
+  const project = asProject(row);
+  const [categories, gradings, scores] = await Promise.all([
+    byProject<Record<string, unknown>>("project_categories", project.id, ["position", "id"]),
+    byProject<ProjectGrading>("project_gradings", project.id, ["team_id", "slot"]),
+    byProject<Record<string, unknown>>("project_scores", project.id, ["team_id", "slot", "category_id"]),
+  ]);
+  return {
+    project,
+    categories: categories
+      .map(asCategory)
+      .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
+    gradings,
+    scores: scores.map(asScore),
+  };
+}
+
 /** One project and everything graded on it. Null when it's gone. */
 export function loadProject(projectId: string): Promise<ProjectSnapshot | null> {
   return guarded(async () => {
     const { data, error } = await db().from("projects").select("*").eq("id", projectId).maybeSingle();
     if (error) throw dbError(error);
-    if (!data) return null;
-    const [categories, gradings, scores] = await Promise.all([
-      byProject<Record<string, unknown>>("project_categories", projectId, ["position", "id"]),
-      byProject<ProjectGrading>("project_gradings", projectId, ["team_id", "slot"]),
-      byProject<Record<string, unknown>>("project_scores", projectId, ["team_id", "slot", "category_id"]),
-    ]);
-    return {
-      project: asProject(data as Record<string, unknown>),
-      categories: categories
-        .map(asCategory)
-        .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
-      gradings,
-      scores: scores.map(asScore),
-    };
+    return data ? snapshotOf(data as Record<string, unknown>) : null;
+  });
+}
+
+/**
+ * A video activity's grading (0066): the project the database linked to it,
+ * with its rubric, gradings and scores. Null when there's none to read — the
+ * activity is gone, or, for a student, not open yet.
+ */
+export function loadVideoProject(activityId: string): Promise<ProjectSnapshot | null> {
+  return guarded(async () => {
+    const { data, error } = await db().from("projects").select("*").eq("activity_id", activityId).maybeSingle();
+    if (error) throw dbError(error);
+    return data ? snapshotOf(data as Record<string, unknown>) : null;
   });
 }
 
@@ -255,7 +288,7 @@ export async function myTFName(courseId: string): Promise<string> {
  */
 export function listStudentProjects(courseId: string): Promise<StudentProject[]> {
   return guarded(async () => {
-    const projects = (await courseProjects(courseId)).map(asProject);
+    const projects = await courseProjects(courseId);
     const ids = projects.map((p) => p.id);
     const cats = ids.length
       ? await selectAllIn<Record<string, unknown>>(
@@ -337,8 +370,9 @@ export function categoryRows(
   }));
 }
 
+/** A project fair. Never one that takes a video: that is a video activity (0066). */
 export function createProject(
-  input: { courseId: string; title: string; gradersPerTeam: number; position: number; takesVideo?: boolean },
+  input: { courseId: string; title: string; gradersPerTeam: number; position: number },
   categories: CategoryDraft[],
 ): Promise<Project> {
   return guarded(async () => {
@@ -351,8 +385,6 @@ export function createProject(
             title: input.title.trim(),
             graders_per_team: input.gradersPerTeam,
             position: input.position,
-            // Only when it's on: a project that takes none saves without 0065.
-            ...(input.takesVideo ? { takes_video: true } : {}),
           })
           .select()
           .single(),
@@ -372,7 +404,7 @@ export function createProject(
 
 export function updateProject(
   projectId: string,
-  patch: Partial<Pick<Project, "title" | "graders_per_team" | "takes_video">>,
+  patch: Partial<Pick<Project, "title" | "graders_per_team">>,
 ): Promise<void> {
   return guarded(async () => {
     const { error } = await db().from("projects").update(patch).eq("id", projectId);
@@ -396,6 +428,20 @@ export function setProjectReleased(projectId: string, released: boolean): Promis
     // RLS turns somebody else's update into no rows rather than an error.
     if (!rows.length) throw new Error("Only the instructor can release a project's results.");
     return asProject(rows[0]);
+  });
+}
+
+/**
+ * A video activity's one switch (0066). On: students see their team's scores
+ * and the graders' reasons, and each member of a graded team gets the team's
+ * total in the gradebook, released. Off: both are taken back. The owner's, or
+ * a TF's when the course lets TFs release; the database says no to anyone
+ * else, in words.
+ */
+export function releaseVideo(activityId: string, on: boolean): Promise<void> {
+  return guarded(async () => {
+    const { error } = await db().rpc("release_video", { aid: activityId, released: on });
+    if (error) throw dbError(error);
   });
 }
 

@@ -68,6 +68,7 @@ function fair(released_at: string | null, takes_video = false): StudentProject {
       position: 0,
       released_at,
       takes_video,
+      activity_id: null,
       created_at: "",
       updated_at: "",
     },

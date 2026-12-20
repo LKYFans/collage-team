@@ -12,7 +12,9 @@
 // A project can also take a video from each team (0065). Then a grader can
 // ask for an AI draft of the team's grading — see ./video.ts. The draft is
 // the staff's alone and is never a grade: what counts is still what a grader
-// saved on their own sheet.
+// saved on their own sheet. Since 0066 a video is handed in on a video
+// activity, whose grading is a project linked to it (activity_id); a project
+// on its own no longer takes one.
 
 /** Each category is out of this many points. */
 export const POINTS_PER_CATEGORY = 5;
@@ -52,6 +54,13 @@ export interface Project {
    * database without 0065.
    */
   takes_video: boolean;
+  /**
+   * The video activity this project holds the grading of (0066), or null for
+   * a project on its own. The database makes and links it when an activity
+   * becomes a video; the activity owns the title, week and visibility, and
+   * the Projects lists leave it out. Null on a database without 0066.
+   */
+  activity_id: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -166,8 +166,10 @@ begin
   perform pg_temp.ok(s1, format($q$update projects set takes_video = true where id = %L$q$, pj),
     '(so does a student)');
   perform pg_temp.eq((select takes_video::text from projects where id = pj::uuid), 'false', 'still off');
-  perform pg_temp.ok(o, format($q$update projects set takes_video = true where id = %L$q$, pj),
-    'the instructor switches videos on');
+  -- Since 0066 an instructor can't switch a project on its own to videos (a
+  -- video activity is how): this stands in for one switched on before 0066,
+  -- which keeps every promise below.
+  update projects set takes_video = true where id = pj::uuid;
 
   -- -------------------------------------------------- whose video it is
   perform pg_temp.ok(s1, format(obj, v1), 'a student puts their own team''s file in the bucket');

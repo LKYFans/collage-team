@@ -79,6 +79,7 @@ const project = (released_at: string | null = null): Project => ({
   position: 0,
   released_at,
   takes_video: true,
+  activity_id: null,
   created_at: "",
   updated_at: "",
 });
