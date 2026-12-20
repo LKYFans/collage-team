@@ -205,11 +205,19 @@ export interface Activity {
   posted: boolean;
   position: number;
   created_at: string;
+  /**
+   * The team set this activity's teams come from when it has teams of its
+   * own (0066); null, the class's. Optional because a database without 0066
+   * has no column, which reads as the class's teams. Read an activity's teams
+   * through teamsOf or myTeamIdFor (rosters.ts), never off this.
+   */
+  team_set_id?: string | null;
 }
 
 export interface TeamSet {
   id: string;
   course_id: string;
+  /** The activity this set was made for, when it was made for one. Never the class's teams (0066). */
   activity_id: string | null;
   name: string | null;
   team_size: number | null;

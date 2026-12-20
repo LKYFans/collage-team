@@ -83,6 +83,7 @@ function assignment(opts: {
     teamCheckIn: null,
     myResult,
     teamResult: null,
+    teamId: null,
     status: inNow ? "Turned in" : "Not started",
     grade: "—",
     teamGrade: "—",
@@ -96,6 +97,7 @@ const enrolment = {
   course: { id: "c1", name: "AP 50" },
   team: null,
   teammates: [],
+  teams: [],
 } as unknown as Enrolment;
 
 let host: HTMLDivElement;

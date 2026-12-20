@@ -548,3 +548,58 @@ describe("CheckInScreen · teams as they were", () => {
     expect(textOf()).not.toContain("Teams have changed");
   });
 });
+
+describe("CheckInScreen · an activity's own teams", () => {
+  const roster = [student("s1", "Ada Lovelace"), student("s2", "Grace Hopper")];
+  /** The class: Ada on Team 1. Week 8 was given its own teams: Grace on Pair 1. */
+  const withOwn = (): FacultyData =>
+    ({
+      ...facultyData(),
+      roster,
+      teams: [{ id: "t1", team_set_id: "set1", name: "Team 1", position: 0, members: [roster[0]] }],
+      ownTeams: new Map([
+        ["a1", [{ id: "p1", team_set_id: "lab", name: "Pair 1", position: 0, members: [roster[1]] }]],
+      ]),
+    }) as unknown as FacultyData;
+  const frozenOn = (studentId: string, at: string) => ({
+    marks: [],
+    absences: [],
+    graders: [],
+    rosters: [{ activity_id: "a1", team_id: "p1", student_id: studentId, frozen_at: at }],
+  });
+  const absentNames = () =>
+    Array.from(host.querySelectorAll(".fv-ckabs .fv-ellip")).map((e) => e.textContent);
+
+  beforeEach(() => refreezeRoster.mockReset());
+
+  it("runs with its own teams", async () => {
+    await mount(withOwn(), { start: "a1" });
+    expect(absentNames()).toEqual(["Grace Hopper"]);
+  });
+
+  it("while another activity runs with the class's", async () => {
+    await mount(withOwn(), { start: "a2" });
+    expect(absentNames()).toEqual(["Ada Lovelace"]);
+  });
+
+  it("once marked, says nothing has changed while its own teams are as frozen", async () => {
+    getTutorialSheet.mockResolvedValue(frozenOn("s2", "2026-09-01T10:00:00Z"));
+    await mount(withOwn(), { start: "a1" });
+    expect(absentNames()).toEqual(["Grace Hopper"]);
+    expect(textOf()).not.toContain("as they were");
+    expect(textOf()).not.toContain("Teams have changed");
+  });
+
+  it("during the session, offers its own teams as they are now, re-frozen from its own set", async () => {
+    getTutorialSheet.mockResolvedValue(frozenOn("s1", new Date(Date.now() - 30 * 60 * 1000).toISOString()));
+    await mount(withOwn(), { start: "a1" });
+    expect(textOf()).toContain("Teams have changed since this sheet was started");
+    const button = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "Use today's teams on this sheet",
+    )!;
+    await act(async () => {
+      button.click();
+    });
+    expect(refreezeRoster).toHaveBeenCalledWith("a1", "lab");
+  });
+});

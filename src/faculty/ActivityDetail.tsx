@@ -878,7 +878,7 @@ export function ActivityDetail(props: {
       missing: outList,
       pileKind: kind,
     };
-  }, [data.checkIns, data.results, data.roster, data.teams, data.frozenTeams, activity, scope]);
+  }, [data.checkIns, data.results, data.roster, data.teams, data.ownTeams, data.frozenTeams, activity, scope]);
 
   const [releasedOpen, setReleasedOpen] = useState(true);
   const [reviewOpen, setReviewOpen] = useState(true);

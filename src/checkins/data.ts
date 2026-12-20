@@ -502,8 +502,9 @@ export async function deleteTeamSet(id: string): Promise<void> {
  * The set the class is using now.
  *
  * The course says, once 0045 is in. Before it — or when the set it named has
- * been deleted — the pick the faculty app has always made: the first
- * whole-session set, else the newest. Faculty and student both go through
+ * been deleted — the first whole-session set, the database's own pick
+ * (default_team_set). Never a set made for one activity (0066): those are
+ * that activity's teams, not the class's. Faculty and student both go through
  * here, so the two can never be looking at different sets.
  */
 export function currentSetOf(
@@ -513,7 +514,7 @@ export function currentSetOf(
   const chosen = course.current_team_set_id
     ? sets.find((s) => s.id === course.current_team_set_id)
     : undefined;
-  return chosen ?? sets.find((s) => s.activity_id == null) ?? sets[sets.length - 1] ?? null;
+  return chosen ?? sets.find((s) => s.activity_id == null) ?? null;
 }
 
 /**

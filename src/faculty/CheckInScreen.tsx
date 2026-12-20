@@ -62,6 +62,7 @@ import {
   frozenAt,
   frozenTeams,
   offerResync,
+  plannedTeamsOf,
   refreezeRoster,
   rosterDrift,
   teamsOf,
@@ -325,6 +326,13 @@ export function CheckInScreen({
   const canEdit = data.can.runCheckIns;
 
   /**
+   * Today's teams for this activity: its own, when it was given teams of its
+   * own (0066), else the class's. What it runs with until the first mark, and
+   * what the frozen teams are compared with after.
+   */
+  const today = useMemo(() => (selId ? plannedTeamsOf(data, selId) : data.teams), [selId, data]);
+
+  /**
    * The teams on this sheet. Until the sheet has been read, what the app last
    * loaded for this activity; once read, the sheet's own answer — frozen teams
    * when it has them, today's when nothing has been recorded yet.
@@ -332,14 +340,14 @@ export function CheckInScreen({
   const teams = useMemo(() => {
     if (!selId) return data.teams;
     if (rosters === null) return teamsOf(data, selId);
-    if (!rosters.length) return data.teams;
-    return frozenTeams(rosters, allTeamsOf(data), data.roster).get(selId) ?? data.teams;
-  }, [selId, rosters, data]);
+    if (!rosters.length) return today;
+    return frozenTeams(rosters, allTeamsOf(data), data.roster).get(selId) ?? today;
+  }, [selId, rosters, data, today]);
 
   /** How the frozen teams differ from today's — null when nothing is frozen. */
   const drift = useMemo(
-    () => (rosters?.length ? rosterDrift(teams, data.teams) : null),
-    [rosters, teams, data.teams],
+    () => (rosters?.length ? rosterDrift(teams, today) : null),
+    [rosters, teams, today],
   );
   const frozenSince = rosters?.length && selId ? frozenAt(rosters, selId) : null;
   const canResync =
@@ -347,7 +355,7 @@ export function CheckInScreen({
     drift !== null &&
     drift.sameTeams &&
     drift.moved.length > 0 &&
-    data.teams.length > 0 &&
+    today.length > 0 &&
     offerResync(frozenSince);
 
   const resync = async () => {
@@ -356,7 +364,7 @@ export function CheckInScreen({
     setResyncing(true);
     setError(null);
     try {
-      await refreezeRoster(activityId, data.teams[0].team_set_id);
+      await refreezeRoster(activityId, today[0].team_set_id);
       if (!stillOpen(activityId)) return;
       await reread();
       onChanged?.();

@@ -110,6 +110,7 @@ const enrolment = {
   course: { id: "c" },
   team: { id: "t1", name: "Team 1" },
   teammates: [{ id: "s2", name: "Bo Ng", avatar_tint: null }],
+  teams: [{ id: "t1", name: "Team 1", members: [{ id: "s2", name: "Bo Ng", avatar_tint: null }] }],
 } as unknown as Enrolment;
 
 interface Seen {

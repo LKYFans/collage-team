@@ -1222,7 +1222,7 @@ export function StudentApp({
             // attribute to a team.
             // The activity's team: the one it was recorded against, once
             // anything was (0045), so a resubmit lands on the same row.
-            const teamId = selected.teamId ?? enrolment.team?.id ?? null;
+            const teamId = selected.teamId;
             if (!selected.teamCheckIn || !teamId) return;
             await submitTeamWork(
               selected.teamCheckIn.id,

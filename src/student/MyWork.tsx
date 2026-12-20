@@ -191,9 +191,7 @@ export function MyWork(props: {
   const result = isTeam ? assignment.teamResult : assignment.myResult;
   const seeded = result?.text ?? "";
   const serverStamp = result?.updated_at ?? null;
-  const subjectId = isTeam
-    ? (assignment.teamId ?? enrolment.team?.id ?? null)
-    : enrolment.student.id;
+  const subjectId = isTeam ? assignment.teamId : enrolment.student.id;
   const key = checkIn && subjectId ? draftKey(mode, checkIn.id, subjectId) : null;
 
   // The box and the last known stored version move together. Every question

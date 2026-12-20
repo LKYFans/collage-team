@@ -42,7 +42,7 @@ function fmtDue(iso: string | null): string | null {
 export function LiveAssignment({ assignment, enrolment, onBack }: Props) {
   const { activity } = assignment;
   const me = enrolment.student.id;
-  const { snap, model: m, team, loading, failed, reload } = useLiveSession(activity.id, enrolment, assignment.teamId ?? null);
+  const { snap, model: m, team, loading, failed, reload } = useLiveSession(activity.id, enrolment, assignment.teamId);
   const [cursor, setCursor] = useState<number | null>(null);
   const [intro, setIntro] = useState(() => seenIntro(activity.id));
   const [error, setError] = useState<string | null>(null);

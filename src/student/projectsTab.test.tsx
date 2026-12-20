@@ -14,6 +14,7 @@ const enrolment = {
   course: { id: "c1", name: "AP 50", code: "AP50", term: "Fall" },
   team: { id: "t1", name: "Team 1" },
   teammates: [],
+  teams: [{ id: "t1", name: "Team 1", members: [] }],
 } as unknown as Enrolment;
 
 vi.mock("@/checkins/studentData", async (importOriginal) => {

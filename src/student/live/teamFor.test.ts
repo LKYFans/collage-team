@@ -11,11 +11,16 @@ const student = (id: string, name: string): Student =>
   ({ id, name, course_id: "c", email: null, avatar_tint: null, position: 0, created_at: "" }) as Student;
 
 // A is now on T with C; B was moved off after team mode froze T as {A, B}.
+// A is also on P with D, teams made for one activity.
 const enrolment = {
   student: student("A", "Ana"),
   course: { id: "c" },
   team: { id: "T", name: "Team T" },
-  teammates: [student("C", "Cy")],
+  teammates: [student("A", "Ana"), student("C", "Cy")],
+  teams: [
+    { id: "T", name: "Team T", members: [student("A", "Ana"), student("C", "Cy")] },
+    { id: "P", name: "Pair 1", members: [student("A", "Ana"), student("D", "Di")] },
+  ],
 } as unknown as Enrolment;
 
 const member = (student_id: string, name: string | null = null): LiveRosterMember => ({
@@ -73,6 +78,11 @@ describe("teamFor", () => {
       ["A", "Ana"],
       ["C", "Cy"],
     ]);
+  });
+
+  it("is the activity's own team when it has one, named and peopled from it", () => {
+    const own = teamFor(enrolment, "P", snap("individual", []));
+    expect([own?.name, own?.members.map((m) => m.name)]).toEqual(["Pair 1", ["Ana", "Di"]]);
   });
 
   it("is no team at all without one", () => {

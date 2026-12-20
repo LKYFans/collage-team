@@ -65,6 +65,7 @@ const enrolment = {
   course: { id: "c1", name: "AP 50" },
   team: { id: "t1", name: "Team 1" },
   teammates: [],
+  teams: [{ id: "t1", name: "Team 1", members: [] }],
 } as unknown as Enrolment;
 
 let host: HTMLDivElement;

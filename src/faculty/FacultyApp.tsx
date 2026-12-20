@@ -23,7 +23,7 @@ import {
   listTeams,
   loadTeamStints,
 } from "@/checkins/data";
-import { frozenTeams, listRosters, listTeamsByIds, teamsForActivity, teamsOf } from "@/checkins/rosters";
+import { frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
 import type {
   Activity,
   CheckIn,
@@ -199,10 +199,16 @@ export interface FacultyData {
   teamSetSize?: number | null;
   stints?: TeamStint[] | null;
   /**
+   * Each activity's own teams (0066), for the activities that have a set of
+   * their own. Read through teamsOf(), never directly. Optional so a
+   * hand-built FacultyData without it means "none has".
+   */
+  ownTeams?: Map<string, TeamWithMembers[]>;
+  /**
    * Each activity's teams as they were when its work was recorded (0045), for
    * the activities that have any. Read through teamsOf(), never directly: an
-   * activity missing from here follows `teams`. Optional so a hand-built
-   * FacultyData without it means "nothing frozen".
+   * activity missing from here follows its own teams, else `teams`. Optional
+   * so a hand-built FacultyData without it means "nothing frozen".
    */
   frozenTeams?: Map<string, TeamWithMembers[]>;
   tfs: CourseTF[];
@@ -617,14 +623,18 @@ export function FacultyApp({
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
       // The set the class is using now. The course names it (0045); before
-      // that, the first whole-session set, else the newest — see currentSetOf.
+      // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
+      // The sets activities have of their own (0066), each read once.
+      const ownSetIds = [
+        ...new Set(activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : []))),
+      ];
 
       // Only results genuinely waits on check-ins, so that pair stays chained
       // inside its own branch; questions and teams need nothing the first wave
       // did not already return. These used to run one after another, four round
       // trips deep, and every write in the app paid for all four.
-      const [[checkIns, results], questions, teams, rosters] = await Promise.all([
+      const [[checkIns, results], questions, teams, rosters, ownSets] = await Promise.all([
         (async (): Promise<[CheckIn[], ResultRow[]]> => {
           const cs = activities.length ? await listCheckIns(activities.map((a) => a.id)) : [];
           const rs = cs.length ? await listResults(cs.map((c) => c.id)) : [];
@@ -639,18 +649,24 @@ export function FacultyApp({
         set ? listTeams(set.id, roster) : Promise.resolve([] as TeamWithMembers[]),
         // Who was on which team for each activity that has anything recorded.
         listRosters(activities.map((a) => a.id)),
+        Promise.all(ownSetIds.map(async (id) => [id, await listTeams(id, roster)] as const)),
       ]);
-      // A frozen team from an earlier set is not among today's rows; its name
-      // and position are one more read, only when there is such a team.
-      const todays = new Set(teams.map((t) => t.id));
-      const older = await listTeamsByIds(
-        [...new Set(rosters.map((r) => r.team_id))].filter((id) => !todays.has(id)),
+      const bySet = new Map([...ownSets, ...(set ? [[set.id, teams] as const] : [])]);
+      const ownTeams = new Map(
+        activities.flatMap((a) => (a.team_set_id ? [[a.id, bySet.get(a.team_set_id) ?? []] as const] : [])),
       );
-      const frozen = frozenTeams(rosters, [...teams, ...older], roster);
+      // A frozen team from an earlier set is not among the rows read so far;
+      // its name and position are one more read, only when there is such a team.
+      const loaded = [...teams, ...ownSets.flatMap(([, ts]) => ts)];
+      const read = new Set(loaded.map((t) => t.id));
+      const older = await listTeamsByIds(
+        [...new Set(rosters.map((r) => r.team_id))].filter((id) => !read.has(id)),
+      );
+      const frozen = frozenTeams(rosters, [...loaded, ...older], roster);
 
       const stats = new Map<string, ActivityStat>();
       for (const a of activities) {
-        stats.set(a.id, statFor(a, checkIns, results, roster, teamsForActivity(frozen, a.id, teams)));
+        stats.set(a.id, statFor(a, checkIns, results, roster, teamsOf({ teams, ownTeams, frozenTeams: frozen }, a.id)));
       }
 
       setData({
@@ -665,6 +681,7 @@ export function FacultyApp({
         teamSetId: set?.id ?? null,
         teamSetSize: set?.team_size ?? null,
         stints,
+        ownTeams,
         frozenTeams: frozen,
         tfs,
         instructor,

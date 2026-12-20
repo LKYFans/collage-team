@@ -408,8 +408,8 @@ export function planTeamImport(input: {
 /**
  * The set to write into, when the screen is not already showing one.
  *
- * Deliberately the same choice FacultyApp makes when it loads `teams` — a
- * course-wide set, else the newest. The roster screen prints each student's
+ * Deliberately the same choice FacultyApp makes when it loads `teams` — the
+ * set in use, else the first course-wide set. The roster screen prints each student's
  * team from THAT set, so an import that wrote anywhere else would look like it
  * had silently done nothing.
  *
