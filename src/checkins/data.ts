@@ -4,11 +4,8 @@ import { requireSupabase } from "@/lib/supabaseClient";
 import type {
   Activity,
   CheckIn,
-  CheckInKind,
   CheckInResult,
-  CheckInScale,
   Course,
-  ResultStatus,
   Student,
   Team,
   TeamSet,
@@ -720,29 +717,8 @@ export async function listCheckIns(activityIds: string[]): Promise<CheckIn[]> {
   // within a chunk. Callers were handed one list ordered by position; keep that.
   return rows.sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
-export async function createCheckIn(input: {
-  activityId: string; label: string; kind: CheckInKind; phase?: string;
-  scale?: CheckInScale; maxPoints?: number | null; position?: number;
-}): Promise<CheckIn> {
-  return unwrap(
-    await db().from("check_ins").insert({
-      activity_id: input.activityId,
-      label: input.label,
-      kind: input.kind,
-      phase: input.phase || "Readiness",
-      scale: input.scale || "points",
-      max_points: input.scale === "ci" ? null : (input.maxPoints ?? 10),
-      position: input.position ?? 0,
-    }).select().single(),
-  );
-}
 export async function deleteCheckIn(id: string): Promise<void> {
   const { error } = await db().from("check_ins").delete().eq("id", id);
-  if (error) throw dbError(error);
-}
-export async function setCheckInsPosted(ids: string[], posted: boolean): Promise<void> {
-  if (!ids.length) return;
-  const { error } = await db().from("check_ins").update({ posted }).in("id", ids);
   if (error) throw dbError(error);
 }
 
@@ -781,87 +757,6 @@ export async function listResults(checkInIds: string[]): Promise<ResultRow[]> {
   );
 }
 
-/** The full row, text and all, for the one caller that renders a person's words. */
-export async function listResultsFull(checkInIds: string[]): Promise<CheckInResult[]> {
-  if (!checkInIds.length) return [];
-  return selectAllIn<CheckInResult>(checkInIds, (chunk, from, to) =>
-    db().from("check_in_results").select("*").in("check_in_id", chunk).order("id").range(from, to),
-  );
-}
-/**
- * Save one cell, keyed by (check_in, subject).
- *
- * Deliberately find-then-write rather than upsert: the uniqueness of a cell is
- * enforced by PARTIAL indexes (…where subject_type = 'student'), and Postgres
- * cannot infer a partial index as an ON CONFLICT arbiter without its predicate,
- * which PostgREST cannot express. Two round trips, but correct.
- */
-export async function saveResult(input: {
-  checkInId: string;
-  subject: { type: "student"; id: string } | { type: "team"; id: string };
-  status: ResultStatus;
-  score?: number | null;
-  isCi?: boolean;
-  text?: string | null;
-  transcription?: string | null;
-  transcriptionState?: "none" | "auto" | "confirmed";
-  flagged?: boolean;
-}): Promise<CheckInResult> {
-  const sb = db();
-  const isStudent = input.subject.type === "student";
-
-  // An UPDATE must carry ONLY what the caller supplied. This used to send a
-  // full row with `?? null` defaults for everything omitted, so any caller that
-  // did not mention `score` silently erased a released grade — and the same for
-  // flagged, transcription and is_ci. Two live callers pass an incomplete set,
-  // which made re-saving a submission wipe the mark on it.
-  const patch: Record<string, unknown> = {
-    status: input.status,
-    updated_at: new Date().toISOString(),
-  };
-  if (input.score !== undefined) patch.score = input.score;
-  if (input.isCi !== undefined) patch.is_ci = input.isCi;
-  if (input.text !== undefined) patch.text = input.text;
-  if (input.transcription !== undefined) patch.transcription = input.transcription;
-  if (input.transcriptionState !== undefined) patch.transcription_state = input.transcriptionState;
-  if (input.flagged !== undefined) patch.flagged = input.flagged;
-
-  // A new row still wants the full shape, so the columns land at their defaults
-  // rather than as nulls the readers would have to cope with.
-  const fields = {
-    status: input.status,
-    score: input.score ?? null,
-    is_ci: input.isCi ?? false,
-    text: input.text ?? null,
-    transcription: input.transcription ?? null,
-    transcription_state: input.transcriptionState ?? "none",
-    flagged: input.flagged ?? false,
-    updated_at: new Date().toISOString(),
-  };
-
-  const existing = unwrap(
-    await sb.from("check_in_results").select("id")
-      .eq("check_in_id", input.checkInId)
-      .eq(isStudent ? "student_id" : "team_id", input.subject.id)
-      .limit(1),
-  ) as { id: string }[] ?? [];
-
-  if (existing.length) {
-    return unwrap(
-      await sb.from("check_in_results").update(patch).eq("id", existing[0].id)
-        .select().single(),
-    );
-  }
-  return unwrap(
-    await sb.from("check_in_results").insert({
-      check_in_id: input.checkInId,
-      subject_type: input.subject.type,
-      student_id: isStudent ? input.subject.id : null,
-      team_id: isStudent ? null : input.subject.id,
-      ...fields,
-    }).select().single(),
-  );
-}
 /**
  * Give every named student a row on this check-in, for a half that is answered
  * on another platform.
