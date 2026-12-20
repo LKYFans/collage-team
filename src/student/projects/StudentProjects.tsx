@@ -10,13 +10,23 @@
 // averaged over the graders who finished, the total, every grader's score and
 // reason, and what a 5 down to a 1 means in each category. Graders are
 // numbered, never named; the database never sends a name (project_results).
+//
+// A project that takes a video (0065) has one more thing on its page, before
+// and after release: the team's video, to hand in and watch back (TeamVideo),
+// and under its title the team it is judged with, when that is the team the
+// student is on now. Since 0066 that is a video activity's page: it opens
+// from Assignments (VideoAssignment), on the project the database links to
+// it, which this list leaves out. Only a video project made before 0066 still
+// shows its video here.
 
 import { useCallback, useEffect, useState } from "react";
+import { BriefText } from "@/checkins/BriefText";
 import type { Enrolment } from "@/checkins/studentData";
 import { listStudentProjects, myProjectResults } from "@/projects/data";
 import { fmt, fmtMeasure, isMeasured, outOf, releasedResult } from "@/projects/model";
 import { POINTS_PER_CATEGORY, type ProjectCategory, type ProjectResults, type StudentProject } from "@/projects/types";
 import { SIcon } from "../icons";
+import { TeamVideo, teamLine, useProjectTeam } from "./TeamVideo";
 
 /** Best first: people read down from what a 5 looks like. */
 const SCORES = [5, 4, 3, 2, 1] as const;
@@ -39,7 +49,7 @@ function scoreLine(p: StudentProject, r: ProjectResults | undefined): string | n
 }
 
 /** Re-read when the tab comes back to the front: a release is a moment to be told about. */
-function useOnFocus(again: () => void) {
+export function useOnFocus(again: () => void) {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") again();
@@ -124,7 +134,12 @@ export function StudentProjects({
             <Note>That project isn&rsquo;t available. It may have been deleted, or belong to another class.</Note>
           ) : null}
           {p ? (
-            <ProjectDetail p={p} results={results.get(p.project.id)} failed={failed.get(p.project.id) ?? null} />
+            <ProjectDetail
+              p={p}
+              enrolment={enrolment}
+              results={results.get(p.project.id)}
+              failed={failed.get(p.project.id) ?? null}
+            />
           ) : null}
         </div>
       </section>
@@ -195,38 +210,63 @@ export function StudentProjects({
 
 // ------------------------------------------------------------ one project
 
-function ProjectDetail({
+export function ProjectDetail({
   p,
+  enrolment,
   results,
   failed,
+  due = null,
+  brief = null,
 }: {
   p: StudentProject;
+  enrolment: Enrolment;
   results: ProjectResults | undefined;
   /** Why the results didn't load, when they didn't. */
   failed: string | null;
+  /** When it's due, ready to print. A video activity's; a project fair has none. */
+  due?: string | null;
+  /** The instructions, above the video. A video activity's; a project fair has none. */
+  brief?: string | null;
 }) {
   const { project, categories } = p;
   const released = Boolean(project.released_at);
   const team = results?.released ? results.team : null;
+  // Only a project that takes a video asks which team it is judged with.
+  const myTeam = useProjectTeam(project.id, project.takes_video);
+  const members = myTeam.kind === "ready" ? teamLine(enrolment, myTeam.teamId) : null;
+  const instructions = brief?.trim();
 
   return (
     <div className="sv-pj">
       <h1 className="sv-h1">{project.title}</h1>
+      {members ? <div className="sv-pjteam">{members}</div> : null}
       <div className="sv-sub" style={{ marginTop: 5 }}>
         {[
+          due ? `Due ${due}` : null,
           // Nothing of the rubric before release, not even its size.
           released && categories.length ? `Out of ${outOf(categories)}` : null,
-          team ? team.name : null,
+          team && !members ? team.name : null,
           released ? `Results released ${fmtDay(project.released_at)}`.trim() : null,
         ]
           .filter(Boolean)
           .join(" · ")}
       </div>
 
+      {instructions ? (
+        <div className="sv-card sv-pjbrief">
+          <div className="sv-eyebrow">Instructions</div>
+          <p>
+            <BriefText text={instructions} />
+          </p>
+        </div>
+      ) : null}
+
+      {project.takes_video ? <TeamVideo project={project} team={myTeam} enrolment={enrolment} /> : null}
+
       {!released ? (
         <Note>
-          Your instructor hasn&rsquo;t released this project&rsquo;s results yet. When they do, your team&rsquo;s
-          scores, the graders&rsquo; comments and the rubric will appear here.
+          Your instructor hasn&rsquo;t released the results yet. When they do, your team&rsquo;s scores, the
+          graders&rsquo; comments and the rubric will appear here.
         </Note>
       ) : !results && failed !== null ? (
         <Note>Your results didn&rsquo;t load{failed ? `: ${failed}` : ""}. Try again in a moment.</Note>
@@ -236,10 +276,10 @@ function ProjectDetail({
         </p>
       ) : !results.released ? (
         // Released on the list, not by the time we asked: hidden again since.
-        <Note>Your instructor hasn&rsquo;t released this project&rsquo;s results yet.</Note>
+        <Note>Your instructor hasn&rsquo;t released the results yet.</Note>
       ) : !results.team ? (
         <>
-          <Note>You weren&rsquo;t on any of the teams graded for this project, so there are no results for you.</Note>
+          <Note>You weren&rsquo;t on any of the teams graded, so there are no results for you.</Note>
           <Rubric categories={categories} />
         </>
       ) : results.graders === 0 ? (
@@ -370,7 +410,7 @@ function Levels({ category }: { category: ProjectCategory }) {
   );
 }
 
-function Note({ children }: { children: React.ReactNode }) {
+export function Note({ children }: { children: React.ReactNode }) {
   return (
     <div className="sv-pjnote" role="status">
       {children}

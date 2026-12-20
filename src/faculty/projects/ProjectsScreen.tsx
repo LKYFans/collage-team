@@ -5,34 +5,25 @@
 // Four levels, each a page: the course's projects; one project's teams, with a
 // dot per grader saying how far they've got; one team's graders; and one
 // grader's sheet, where every category gets a score from 5 down to 1 and a
-// reason. Plus the editor for a project's title and rubric.
+// reason. Plus the editor for a project's title and rubric, and the Rubric
+// page a project that takes a video sends its instructor to. Everything below
+// the list is one project's view (ProjectView), which a video activity opens
+// too.
 //
 // Nothing here is an activity. What reaches students is only what the
 // instructor releases (0063): each team's own scores and reasons, on the
-// students' Projects tab. Like the check-in
-// sheet it's filled in standing up, often by several people at once, so the
-// open project follows what the others write (0059's realtime) and every
-// level is on the URL — see where.ts.
+// students' Projects tab. Every level is on the URL — see where.ts.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { listTeams } from "@/checkins/data";
-import type { TeamWithMembers } from "@/checkins/types";
-import { listProjects, loadProject, myTFName, watchProject, ProjectsNotInstalledError } from "@/projects/data";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { listProjects, ProjectsNotInstalledError } from "@/projects/data";
 import { progressOf } from "@/projects/model";
-import type { Project, ProjectGrading, ProjectScore, ProjectSnapshot, ProjectsOverview } from "@/projects/types";
+import type { ProjectsOverview } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
-import { ProjectPage } from "./ProjectPage";
-import { TeamPage } from "./TeamPage";
-import { GradingSheet } from "./GradingSheet";
-import { TopBar } from "./TopBar";
-import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectWhere } from "./where";
-import "@/teameval/teameval.css";
+import { ProjectView } from "./ProjectView";
+import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectPlace, type ProjectWhere } from "./where";
 import "@/projects/projects.css";
-
-/** How long a burst of live events settles before one re-read. */
-const LIVE_COALESCE_MS = 300;
 
 export function ProjectsScreen({
   data,
@@ -50,7 +41,7 @@ export function ProjectsScreen({
   const [where, setWhere] = useState<ProjectWhere>(AT_LIST);
   const [ready, setReady] = useState(false);
   // FacultyApp hands a fresh onError every render. Held here so the loaders
-  // below don't re-run — and re-subscribe — each time the app re-renders.
+  // below don't re-run each time the app re-renders.
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const fail = useCallback((e: unknown) => errorRef.current(e), []);
@@ -81,40 +72,8 @@ export function ProjectsScreen({
     if (w.project || w.edit) go(AT_LIST);
   }, [home, go]);
 
-  /**
-   * The editor was opened from the page under it in this tab, so leaving it is
-   * going back — not a second copy of that page on top of the first, which
-   * made the next Back look like it did nothing.
-   */
-  const editOpened = useRef(false);
-  const openEditor = (w: ProjectWhere) => {
-    editOpened.current = true;
-    go(w);
-  };
-  const leaveEditor = (fallback: ProjectWhere) => {
-    if (editOpened.current) {
-      editOpened.current = false;
-      window.history.back();
-    } else {
-      go(fallback, "replace");
-    }
-  };
-
-  // Who the signed-in person is, for a grading they start. FacultyApp knows
-  // the instructor's name, and a TF's when it loaded the TF list; a TF it
-  // didn't load the list for asks for their own row.
-  const [myName, setMyName] = useState(me);
-  useEffect(() => {
-    setMyName(me);
-    if (me || data.can.isOwner) return;
-    let alive = true;
-    myTFName(data.course.id)
-      .then((n) => alive && n && setMyName(n))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [me, data.can.isOwner, data.course.id]);
+  /** The new-project editor was opened from the list in this tab, so leaving it is going back. */
+  const newOpened = useRef(false);
 
   // ---------------------------------------------------------- the list
   const [overview, setOverview] = useState<ProjectsOverview | null>(null);
@@ -134,154 +93,22 @@ export function ProjectsScreen({
   }, [atList, loadList]);
 
   // ------------------------------------------------------- one project
-  const [snap, setSnap] = useState<ProjectSnapshot | null>(null);
-  const [snapError, setSnapError] = useState<string | null>(null);
-  const openRef = useRef<string | null>(null);
-  openRef.current = where.project;
-
-  /**
-   * Which read, or local change, is newest. Reads overlap on a slow network,
-   * and an older one landing last would put a done dot back to amber with
-   * nothing to correct it — or undo a change this copy just made. Anything
-   * older than the newest is dropped; the write behind it brings another read.
-   */
-  const version = useRef(0);
-
-  const reread = useCallback(async (projectId: string) => {
-    const v = ++version.current;
-    try {
-      const found = await loadProject(projectId);
-      if (openRef.current !== projectId || v !== version.current) return;
-      // A link to another course's project is not one to open on this course:
-      // its teams, permissions and names would all be this course's.
-      const s = found && found.project.course_id === courseId ? found : null;
-      if (!s) {
-        // Deleted, or a link to another course's project: say so, go home.
-        setSnap(null);
-        fail(new Error("That project isn't on this course any more. It may have been deleted."));
-        go(AT_LIST, "replace");
-        return;
-      }
-      setSnap(s);
-      setSnapError(null);
-    } catch (e) {
-      if (openRef.current !== projectId || v !== version.current) return;
-      setSnapError(e instanceof Error ? e.message : String(e));
-    }
-  }, [go, fail, courseId]);
-
-  useEffect(() => {
-    if (!where.project) {
-      setSnap(null);
-      return;
-    }
-    setSnap((s) => (s?.project.id === where.project ? s : null));
-    void reread(where.project);
-  }, [where.project, reread]);
-
-  // Every grader's phone writes to the same project; this copy re-reads when
-  // any of them does, once a burst settles.
-  useEffect(() => {
-    const id = where.project;
-    if (!id) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = watchProject(id, () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void reread(id), LIVE_COALESCE_MS);
-    });
-    return () => {
-      stop();
-      if (timer) clearTimeout(timer);
-    };
-  }, [where.project, reread]);
-
-  // A grading this copy just wrote goes straight into the snapshot, so the
-  // dots and averages move without waiting for the round trip back.
-  const patchGrading = useCallback((row: ProjectGrading | null, key?: { team_id: string; slot: number }) => {
-    version.current += 1;
-    setSnap((s) => {
-      if (!s) return s;
-      const k = row ?? key;
-      if (!k) return s;
-      const rest = s.gradings.filter((g) => !(g.team_id === k.team_id && g.slot === k.slot));
-      const scores = row ? s.scores : s.scores.filter((x) => !(x.team_id === k.team_id && x.slot === k.slot));
-      return { ...s, gradings: row ? [...rest, row] : rest, scores };
-    });
-  }, []);
-  const patchProject = useCallback((row: Project) => {
-    version.current += 1;
-    setSnap((s) => (s && s.project.id === row.id ? { ...s, project: row } : s));
-  }, []);
-  const patchScore = useCallback((row: ProjectScore) => {
-    version.current += 1;
-    setSnap((s) => {
-      if (!s) return s;
-      const rest = s.scores.filter(
-        (x) => !(x.team_id === row.team_id && x.slot === row.slot && x.category_id === row.category_id),
-      );
-      const opened = s.gradings.some((g) => g.team_id === row.team_id && g.slot === row.slot);
-      const gradings = opened
-        ? s.gradings
-        : [
-            ...s.gradings,
-            {
-              project_id: row.project_id,
-              team_id: row.team_id,
-              slot: row.slot,
-              grader_name: "",
-              done_at: null,
-              updated_by: null,
-              updated_at: row.updated_at,
-            },
-          ];
-      return { ...s, scores: [...rest, row], gradings };
-    });
-  }, []);
-
-  // --------------------------------------------------------- the teams
-  // A project grades the teams of one set: the course's current set until the
-  // first grade, then whichever set that was (0059).
-  const setId = snap?.project.team_set_id ?? null;
-  const [otherTeams, setOtherTeams] = useState<{ setId: string; teams: TeamWithMembers[] } | null>(null);
-  const needsOther = Boolean(setId && setId !== data.teamSetId);
-  useEffect(() => {
-    if (!needsOther || !setId || otherTeams?.setId === setId) return;
-    let alive = true;
-    listTeams(setId, data.roster)
-      .then((teams) => alive && setOtherTeams({ setId, teams }))
-      .catch((e) => alive && fail(e));
-    return () => {
-      alive = false;
-    };
-  }, [needsOther, setId, otherTeams, data.roster, fail]);
-  const teams: TeamWithMembers[] | null = needsOther
-    ? otherTeams?.setId === setId
-      ? otherTeams.teams
-      : null
-    : data.teams;
-
-  // A team that isn't on the project (a stale link, a team deleted since)
-  // falls back to the project rather than an empty page.
-  const team = useMemo(
-    () => (where.team && teams ? (teams.find((t) => t.id === where.team) ?? null) : null),
-    [where.team, teams],
+  const project = where.project;
+  const goPlace = useCallback(
+    (p: ProjectPlace, mode: "push" | "replace" = "push") => {
+      if (project) go({ ...p, project }, mode);
+    },
+    [project, go],
   );
+
+  // Only the instructor makes a project. A TF arriving on the editor's URL —
+  // a pasted link — goes to the list instead.
+  const noMaking = where.edit === "new" && !data.can.author;
   useEffect(() => {
-    if (where.project && where.team && teams && snap && !team) {
-      go({ ...AT_LIST, project: where.project }, "replace");
-    }
-  }, [where, teams, snap, team, go]);
+    if (noMaking) go(AT_LIST, "replace");
+  }, [noMaking, go]);
 
-  const can = data.can;
-
-  // Only the instructor edits a project. A TF arriving on the editor's URL —
-  // a pasted link — goes to what it was about instead.
-  const noEditing = Boolean(where.edit) && !can.author;
-  useEffect(() => {
-    if (noEditing) go({ ...AT_LIST, project: where.project }, "replace");
-  }, [noEditing, where.project, go]);
-
-  if (!ready || noEditing) return <div className="fv-panel te-fac pj" />;
+  if (!ready || noMaking) return <div className="fv-panel te-fac pj" />;
 
   // ------------------------------------------------------------ render
   if (where.edit === "new") {
@@ -290,10 +117,17 @@ export function ProjectsScreen({
         data={data}
         snap={null}
         nextPosition={overview ? overview.projects.length : 0}
-        onCancel={() => leaveEditor(AT_LIST)}
-        onSaved={(id) => {
-          editOpened.current = false;
-          go({ ...AT_LIST, project: id }, "replace");
+        onCancel={() => {
+          if (newOpened.current) {
+            newOpened.current = false;
+            window.history.back();
+          } else {
+            go(AT_LIST, "replace");
+          }
+        }}
+        onSaved={(id, then) => {
+          newOpened.current = false;
+          go({ ...AT_LIST, project: id, edit: then === "rubric" ? "rubric" : null }, "replace");
         }}
         onDeleted={() => go(AT_LIST, "replace")}
         onError={fail}
@@ -301,94 +135,30 @@ export function ProjectsScreen({
     );
   }
 
-  if (where.project) {
-    if (!snap || snap.project.id !== where.project) {
-      return (
-        <div className="fv-panel te-fac pj">
-          <TopBar onBack={() => go(AT_LIST)} label="Back to projects" title="Project" />
-          <div className="fv-sub">{snapError ?? "Loading…"}</div>
-        </div>
-      );
-    }
-
-    if (where.edit === "edit") {
-      return (
-        <ProjectEditor
-          data={data}
-          snap={snap}
-          nextPosition={0}
-          onCancel={() => leaveEditor({ ...AT_LIST, project: snap.project.id })}
-          onSaved={() => {
-            void reread(snap.project.id);
-            leaveEditor({ ...AT_LIST, project: snap.project.id });
-          }}
-          onDeleted={() => {
-            editOpened.current = false;
-            go(AT_LIST, "replace");
-          }}
-          onError={fail}
-        />
-      );
-    }
-
-    if (!teams) {
-      return (
-        <div className="fv-panel te-fac pj">
-          <TopBar onBack={() => go(AT_LIST)} label="Back to projects" title={snap.project.title} />
-          <div className="fv-sub">Loading teams…</div>
-        </div>
-      );
-    }
-
-    if (team && where.slot) {
-      return (
-        <GradingSheet
-          key={`${snap.project.id}:${team.id}:${where.slot}`}
-          data={data}
-          snap={snap}
-          team={team}
-          slot={where.slot}
-          me={myName}
-          canGrade={can.grade}
-          onBack={() => go({ ...AT_LIST, project: snap.project.id, team: team.id })}
-          onTeams={() => go({ ...AT_LIST, project: snap.project.id })}
-          onSlot={(n) => go({ ...AT_LIST, project: snap.project.id, team: team.id, slot: n }, "replace")}
-          onGrading={patchGrading}
-          onScore={patchScore}
-          onError={fail}
-        />
-      );
-    }
-
-    if (team) {
-      return (
-        <TeamPage
-          snap={snap}
-          team={team}
-          canGrade={can.grade}
-          onBack={() => go({ ...AT_LIST, project: snap.project.id })}
-          onOpen={(slot) => go({ ...AT_LIST, project: snap.project.id, team: team.id, slot })}
-          onGrading={patchGrading}
-          onError={fail}
-        />
-      );
-    }
-
+  if (project) {
     return (
-      <ProjectPage
-        snap={snap}
-        teams={teams}
-        canEdit={can.author}
-        canRelease={can.author}
-        fixedToOtherSet={needsOther}
-        board={where.board}
-        // A tab, not a page: Back from either goes to the list.
-        onBoard={(open) => go({ ...AT_LIST, project: snap.project.id, board: open }, "replace")}
-        onBack={() => go(AT_LIST)}
-        onEdit={() => openEditor({ ...AT_LIST, project: snap.project.id, edit: "edit" })}
-        onTeam={(teamId) => go({ ...AT_LIST, project: snap.project.id, team: teamId })}
-        onGrade={(teamId, slot) => go({ ...AT_LIST, project: snap.project.id, team: teamId, slot })}
-        onReleased={patchProject}
+      <ProjectView
+        data={data}
+        me={me}
+        of={{ project }}
+        place={{ team: where.team, slot: where.slot, edit: where.edit, board: where.board }}
+        go={goPlace}
+        back={{ label: "Back to projects", go: (mode) => go(AT_LIST, mode) }}
+        editor={(snap, exits) => (
+          <ProjectEditor
+            data={data}
+            snap={snap}
+            nextPosition={0}
+            onCancel={exits.leave}
+            onSaved={(_id, then) => {
+              exits.reread();
+              if (then === "rubric") exits.rubric();
+              else exits.leave();
+            }}
+            onDeleted={() => go(AT_LIST, "replace")}
+            onError={fail}
+          />
+        )}
         onError={fail}
       />
     );
@@ -399,7 +169,10 @@ export function ProjectsScreen({
       data={data}
       overview={overview}
       error={listError}
-      onNew={() => openEditor({ ...AT_LIST, edit: "new" })}
+      onNew={() => {
+        newOpened.current = true;
+        go({ ...AT_LIST, edit: "new" });
+      }}
       onOpen={(id) => go({ ...AT_LIST, project: id })}
     />
   );

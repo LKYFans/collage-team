@@ -1,0 +1,182 @@
+/* The team list of a project that takes a video (0065): who is ready to grade.
+
+   One table, from the signed-in grader's side: each team, its video's length,
+   its status in words and its score. Everything here is prefixed pj-tt-. A
+   project without a video keeps the list of dots in projects.css. */
+
+/* Under the title: what the project asks for, then whether results are out. */
+.pj-tt-line {
+  display: block;
+}
+
+/* The top bar's buttons: today's type size, as touch targets (the list is
+   used standing up). */
+.fv-btn.pj-tt-act {
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--fv-r-lg);
+  font-size: var(--fv-xs);
+}
+
+/* "3 of 19 graded", "12 ready · 4 waiting for a video", and the bar. */
+.pj-tt-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex: none;
+}
+.pj-tt-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.pj-tt-counts b {
+  color: var(--fv-navy);
+}
+.pj-tt-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fv-cream-400);
+  overflow: hidden;
+}
+.pj-tt-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--te-s5);
+  transition: width 200ms ease;
+}
+
+.pj-tt-card {
+  overflow-x: auto;
+  background: var(--fv-cream-100);
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-xl);
+}
+.pj-tt {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+}
+.pj-tt th,
+.pj-tt td {
+  padding: 9px 20px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--fv-neutral-200);
+}
+.pj-tt tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.pj-tt thead th {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: var(--fv-2xs);
+  font-weight: 500;
+  color: var(--fv-muted);
+}
+.pj-tt-teamcol {
+  width: 44%;
+}
+.pj-tt-lencol {
+  width: 14%;
+}
+.pj-tt-statuscol {
+  width: 26%;
+}
+.pj-tt .pj-tt-scorecol,
+.pj-tt .pj-tt-score {
+  width: 16%;
+  text-align: right;
+}
+.pj-tt tbody th {
+  font-weight: 400;
+}
+
+/* The team the "Grade next" button opens. Light enough that the muted members
+   line under its name keeps 4.5:1. */
+.pj-tt tbody tr.next > * {
+  background: var(--fv-cream-300);
+  background: color-mix(in srgb, var(--fv-cream-400) 25%, var(--fv-cream-100));
+}
+
+/* The team's name and members: one button, to the team's page. */
+.pj-tt-team {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--fv-r-md);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.pj-tt-team:hover .pj-tt-name {
+  text-decoration: underline;
+}
+.pj-tt-name {
+  font-weight: 600;
+}
+.pj-tt-members {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+
+.pj-tt-len,
+.pj-tt-score {
+  font-variant-numeric: tabular-nums;
+}
+.pj-tt-score {
+  font-weight: 600;
+}
+
+.pj-tt-graded {
+  color: var(--te-s5);
+  font-weight: 600;
+}
+.pj-tt-quiet {
+  color: var(--fv-muted);
+}
+/* "Ready to grade": a link to the sheet, as big a target as a button. */
+.pj-tt-ready {
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fv-r-md);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fv-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pj-tt-team:focus-visible,
+.pj-tt-ready:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 0;
+}
+
+.pj-tt-foot {
+  margin: 14px 0 0;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}

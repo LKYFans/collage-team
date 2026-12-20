@@ -5,8 +5,10 @@
 // draft is. Nothing here is written anywhere: a draft is a suggestion the
 // builder shows, and the instructor edits and saves it as she would questions
 // she typed herself. That is also why the keys in it are only ever SUGGESTED —
-// the PDF usually has no answer key, so the model works them out, and grading
-// is never done by AI anywhere in this app.
+// the PDF usually has no answer key, so the model works them out, and no grade
+// is ever GIVEN by AI anywhere in this app. (The one place a model looks at
+// student work is a project video, src/projects/video.ts: it drafts, a grader
+// decides, and nothing it says is a score until a person puts it on a sheet.)
 
 /** What a question becomes in the activity. Free response stays free response. */
 export type LiveKind = "mc" | "number" | "expression" | "multi";

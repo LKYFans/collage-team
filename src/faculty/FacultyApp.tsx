@@ -56,6 +56,7 @@ import { TFsScreen } from "./TFsScreen";
 import { CoursesScreen } from "./CoursesScreen";
 import { LiveDetail } from "./live/LiveDetail";
 import { TeamEvalDetail } from "./teameval/TeamEvalDetail";
+import { VideoActivity } from "./video/VideoActivity";
 import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { PROJECT_PARAMS } from "./projects/where";
 import { AssistantLauncher } from "./assistant/AssistantLauncher";
@@ -272,6 +273,14 @@ export function writeWhere(
 ) {
   const q = new URLSearchParams(window.location.search);
   const home = at.screen === "courses";
+  // The Projects tab and a video activity's page (0066) keep their own place
+  // (which project, team and grader) on the URL. Those keys belong to the page
+  // that wrote them: any other page, or another activity's, drops them.
+  const samePage =
+    (at.screen === "projects" || at.screen === "detail") &&
+    (q.get("s") ?? "activities") === at.screen &&
+    q.get("a") === (WITH_ACTIVITY.includes(at.screen) ? at.selId : null);
+  if (!samePage) for (const k of PROJECT_PARAMS) q.delete(k);
   // Neither home screen spells itself out, so the common URLs stay short and
   // the one somebody copies off a deep screen is visibly about that screen:
   // the Courses page is a bare /ck, and a course's Activities is just ?c=.
@@ -282,9 +291,6 @@ export function writeWhere(
   // person copying it was not looking at.
   if (at.selId && WITH_ACTIVITY.includes(at.screen)) q.set("a", at.selId);
   else q.delete("a");
-  // The Projects tab keeps its own place (which project, team and grader) on
-  // the URL. Those keys mean nothing on any other screen.
-  if (at.screen !== "projects") for (const k of PROJECT_PARAMS) q.delete(k);
   // The Courses page is not in any course, whichever one was open last.
   if (at.courseId && !home) q.set("c", at.courseId);
   else q.delete("c");
@@ -779,6 +785,15 @@ export function FacultyApp({
     [data, selId],
   );
 
+  // A video activity's rubric and grading are on its own page (0066), not the
+  // rubric builder's or the grading screen's: a link to either lands there.
+  const videoLink = selected?.type === "video" && (screen === "rubric" || screen === "grade");
+  useEffect(() => {
+    if (!videoLink) return;
+    replaceNext.current = true;
+    setScreen("detail");
+  }, [videoLink]);
+
   // The activity vanished (deleted elsewhere) — do not strand the user on a
   // full-screen view with nothing behind it.
   //
@@ -840,7 +855,7 @@ export function FacultyApp({
     for (const s of data.stats.values()) n += s.waiting;
     return n;
   }, [data]);
-  const toReview = useMemo(() => (data ? reviewCount(data.results) : 0), [data]);
+  const toReview = useMemo(() => (data ? reviewCount(data) : 0), [data]);
   /**
    * Who is signed in, by name, for the grader on a project grading they start.
    * The instructor's name when she owns the course; a TF's from the roster
@@ -969,7 +984,7 @@ export function FacultyApp({
         </div>
       );
     }
-    switch (screen) {
+    switch (videoLink ? "detail" : screen) {
       case "checkin":
         return data.can.runCheckIns ? (
           <CheckInScreen
@@ -1028,6 +1043,25 @@ export function FacultyApp({
               key={selected.id}
               data={data}
               activity={selected}
+              fresh={fresh === selected.id}
+              onBack={() => {
+                setFresh(null);
+                setScreen("activities");
+              }}
+              onChanged={() => refresh().catch(fail)}
+              onError={fail}
+            />
+          );
+        }
+        // A video activity: its teams' videos and their grading, on the pages
+        // the Projects tab grades a project fair on.
+        if (selected?.type === "video") {
+          return (
+            <VideoActivity
+              key={selected.id}
+              data={data}
+              activity={selected}
+              me={me}
               fresh={fresh === selected.id}
               onBack={() => {
                 setFresh(null);

@@ -8,6 +8,10 @@
 // them, which puts the slot back to not started. A measured category (0062)
 // shows its number too: the average under the score, and each done grader's
 // on their row.
+//
+// On a project that takes a video (0065) the team's video is here too, to
+// watch, and for whoever may grade to add or remove. The AI's marks and
+// suggestions are on the grading screen, beside the sheet they're for.
 
 import { useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
@@ -28,6 +32,7 @@ import { type ProjectGrading, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
 import { TopBar } from "./TopBar";
+import { VideoPanel } from "./VideoPanel";
 
 export function TeamPage({
   snap,
@@ -117,6 +122,11 @@ export function TeamPage({
             </dl>
           ) : null}
         </div>
+
+        {/* Only on a project that takes one: a project fair asks the database nothing about videos. */}
+        {project.takes_video ? (
+          <VideoPanel mode="team" project={project} team={team} canGrade={canGrade} onError={onError} />
+        ) : null}
 
         <ul className="pj-graders" aria-label="Graders">
           {slots.map((slot) => {

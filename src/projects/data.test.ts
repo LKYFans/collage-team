@@ -1,7 +1,9 @@
 // Measured categories (0062) against the database: kind, unit and value are
 // written only when a measurement is involved, so a database without 0062
 // keeps saving rubrics of scales; and when one is involved there, the error
-// says which file to run. The Supabase client is a fake that records writes.
+// says which file to run. Video activities (0066): their projects stay off
+// the Projects lists, are read by activity, and are released through one
+// call. The Supabase client is a fake that records writes, filters and calls.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CategoryDraft } from "./defaults";
@@ -13,10 +15,19 @@ let answers: Record<string, Answer>;
 let writes: [string, string, unknown][];
 /** Paged reads already answered, per table: the next page is empty, which ends the read (selectAll). */
 let paged: Set<string>;
+/** Every equality filter, as [table, column, value]. */
+let filters: [string, string, unknown][];
+/** Every database function called, as [name, args], and what each answers. */
+let calls: [string, unknown][];
+let rpcAnswers: Record<string, Answer>;
 
 vi.mock("@/lib/supabaseClient", () => ({
   isSupabaseConfigured: true,
   requireSupabase: () => ({
+    rpc: (fn: string, args: unknown) => {
+      calls.push([fn, args]);
+      return Promise.resolve(rpcAnswers[fn] ?? { data: null, error: null });
+    },
     from: (table: string) => {
       let ranged = false;
       const answer = (): Answer => {
@@ -25,7 +36,11 @@ vi.mock("@/lib/supabaseClient", () => ({
         return answers[table] ?? { data: [], error: null };
       };
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "in", "order", "is", "limit", "delete"]) chain[m] = () => chain;
+      for (const m of ["select", "in", "order", "is", "limit", "delete"]) chain[m] = () => chain;
+      chain.eq = (column: string, value: unknown) => {
+        filters.push([table, column, value]);
+        return chain;
+      };
       chain.range = () => {
         ranged = true;
         return chain;
@@ -45,8 +60,19 @@ vi.mock("@/lib/supabaseClient", () => ({
   }),
 }));
 
-const { categoryRows, loadProject, saveCategories, saveScore, MeasurementsNotInstalledError, ProjectsNotInstalledError } =
-  await import("./data");
+const {
+  categoryRows,
+  createProject,
+  listProjects,
+  listStudentProjects,
+  loadProject,
+  loadVideoProject,
+  releaseVideo,
+  saveCategories,
+  saveScore,
+  MeasurementsNotInstalledError,
+  ProjectsNotInstalledError,
+} = await import("./data");
 
 const draft = (id: string, kind: "scale" | "measured" = "scale", unit = ""): CategoryDraft => ({
   id,
@@ -61,6 +87,9 @@ beforeEach(() => {
   answers = {};
   writes = [];
   paged = new Set();
+  filters = [];
+  calls = [];
+  rpcAnswers = {};
 });
 
 describe("the rubric's rows", () => {
@@ -146,5 +175,73 @@ describe("a database without 0062", () => {
       error: { message: 'relation "public.project_scores" does not exist' },
     };
     await expect(saveScore(key, "rob", { score: 4, reason: "" })).rejects.toBeInstanceOf(ProjectsNotInstalledError);
+  });
+});
+
+describe("video activities (0066)", () => {
+  const row = (id: string, activity_id?: string | null) => ({
+    id,
+    course_id: "c1",
+    title: id,
+    ...(activity_id === undefined ? {} : { activity_id }),
+  });
+
+  it("leave their projects off the staff's Projects list", async () => {
+    answers.projects = { data: [row("fair", null), row("video", "a1"), row("old")], error: null };
+    const { projects } = await listProjects("c1");
+    // "old" comes from a database without 0066: a project on its own.
+    expect(projects.map((p) => [p.id, p.activity_id])).toEqual([
+      ["fair", null],
+      ["old", null],
+    ]);
+  });
+
+  it("and off a student's", async () => {
+    answers.projects = { data: [row("fair", null), row("video", "a1")], error: null };
+    const listed = await listStudentProjects("c1");
+    expect(listed.map((p) => p.project.id)).toEqual(["fair"]);
+  });
+
+  it("read their project by the activity, with everything graded on it", async () => {
+    answers.projects = { data: { ...row("p9", "a1"), takes_video: true }, error: null };
+    answers.project_categories = {
+      data: [{ id: "c1", project_id: "p9", position: 0, name: "Story", levels: ["", "", "", "", ""], created_at: "" }],
+      error: null,
+    };
+    answers.project_scores = { data: [{ project_id: "p9", category_id: "c1", score: 4, reason: "Clear" }], error: null };
+    const snap = await loadVideoProject("a1");
+    expect(filters).toContainEqual(["projects", "activity_id", "a1"]);
+    expect(snap?.project).toMatchObject({ id: "p9", activity_id: "a1", takes_video: true });
+    expect(snap?.categories.map((c) => c.name)).toEqual(["Story"]);
+    expect(snap?.scores).toMatchObject([{ score: 4, reason: "Clear" }]);
+    // Its rows are read by the project's id, not the activity's.
+    expect(filters).toContainEqual(["project_scores", "project_id", "p9"]);
+  });
+
+  it("read nothing when the activity has no project to show", async () => {
+    answers.projects = { data: null, error: null };
+    expect(await loadVideoProject("a1")).toBeNull();
+  });
+
+  it("release, and hide, through the one database call", async () => {
+    await releaseVideo("a1", true);
+    await releaseVideo("a1", false);
+    expect(calls).toEqual([
+      ["release_video", { aid: "a1", released: true }],
+      ["release_video", { aid: "a1", released: false }],
+    ]);
+  });
+
+  it("pass on the database's refusal in its own words", async () => {
+    rpcAnswers.release_video = { data: null, error: { message: "Add a category to the rubric before you release results" } };
+    await expect(releaseVideo("a1", true)).rejects.toThrow("Add a category to the rubric before you release results");
+  });
+
+  it("leave a project made on the Projects tab without a video", async () => {
+    answers.projects = { data: row("fair", null), error: null };
+    await createProject({ courseId: "c1", title: " Fair ", gradersPerTeam: 2, position: 0 }, []);
+    const [, method, payload] = writes.find(([t]) => t === "projects")!;
+    expect(method).toBe("insert");
+    expect(payload).toEqual({ course_id: "c1", title: "Fair", graders_per_team: 2, position: 0 });
   });
 });

@@ -84,7 +84,8 @@ export function readGeminiResponse(body: unknown): ModelResult {
   return { text, toolCalls, truncated: candidate.finishReason === "MAX_TOKENS" };
 }
 
-function classify(status: number, message: string): ModelError {
+/** A refused request, sorted by what the person asking can do about it. Shared with geminiVideo.ts. */
+export function classify(status: number, message: string): ModelError {
   if (status === 401 || status === 403 || /api key/i.test(message)) return new ModelError("auth", message);
   if (status === 429 || status >= 500) return new ModelError("busy", message);
   return new ModelError("other", message);

@@ -1486,8 +1486,8 @@
      class reads. Also what lets a stored "\n" render without a <br>. */
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  /* An empty box is invisible and unclickable without this. */
-  min-height: 1.65em;
+  /* Eight lines to write in before it grows, and somewhere to click when empty. */
+  min-height: calc(1.65em * 8);
 }
 /* A div has no placeholder attribute, so it gets drawn. Not focusable, not
    selectable — it must never end up in what gets read back out. */
@@ -1544,11 +1544,19 @@
 /* ---- the description editor ------------------------------------------ */
 
 /* Positioned, so the link bar and the link dialog can sit beside the words
-   they are about instead of at the bottom of the page. */
+   they are about instead of at the bottom of the page. A box the width of the
+   column beside the settings, with room to write in: on an edit page the
+   description is the main thing being written. */
 .fv-descwrap {
   position: relative;
   margin-top: 20px;
-  max-width: 64ch;
+  padding: 10px 16px 16px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-lg);
+  background: var(--fv-cream-100);
+}
+.fv-descwrap:focus-within {
+  border-color: var(--fv-neutral-300);
 }
 
 /* The toolbar. It is the whole instruction sheet: two marks everyone already
@@ -1749,6 +1757,38 @@
   padding-top: 16px;
   border-top: 1px solid var(--fv-neutral-200);
 }
+/* The buttons that save an activity's settings, under them in the side
+   column. They wrap rather than squeeze when the column is narrow. */
+.fv-sideactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+/* An activity's settings while it is being written: beside the writing, in
+   the column that lists submissions once it is saved. One field to a row,
+   except Out of, which keeps its "pts" beside it. */
+.fv-editside {
+  overflow-y: auto;
+}
+.fv-editside .fv-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px 8px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.fv-editside .fv-field {
+  grid-column: 1 / -1;
+}
+.fv-editside .fv-field.fv-pointsfield {
+  grid-column: 1;
+}
+.fv-editside .fv-sideactions {
+  margin-top: 20px;
+}
 
 /* --------------------------------------------------------- rubric builder */
 
@@ -1881,6 +1921,13 @@
     border-top: 1px solid var(--fv-neutral-200);
     padding-top: 16px;
     min-width: 0;
+  }
+  /* Stacked, the two columns take the height they need and the page scrolls
+     as one. Sharing the height squeezed the editor's attachments to a line
+     once its settings moved into the second column. */
+  .fv-split > .fv-left23,
+  .fv-split > .fv-right13 {
+    flex: none;
   }
   .fv-gradeside {
     min-width: 0;

@@ -38,6 +38,8 @@ import { COMBO_TEMPLATE, type RubricTemplate } from "./comboRubric";
 import { shareInFlight } from "./inFlight";
 import { copyLive } from "@/live/data";
 import { copyTeamEval } from "@/teameval/data";
+import { loadVideoProject, saveCategories } from "@/projects/data";
+import { listVideoTeams, purgeProjectVideos } from "@/projects/videoData";
 
 const db = () => requireSupabase();
 
@@ -775,10 +777,12 @@ export async function duplicateActivity(
 
   // createActivity takes what a new activity needs; the rest of the shape is a
   // patch, the same two-step the New activity button makes. question_count 0 is
-  // what stops anything seeding questions over the ones being copied in.
+  // what stops anything seeding questions over the ones being copied in. A
+  // video activity's points are the database's to keep: 5 per category of the
+  // rubric copied below (0066).
   const patch: Partial<Activity> = {
     type: source.type,
-    points_total: source.points_total,
+    ...(source.type === "video" ? {} : { points_total: source.points_total }),
     question_count: 0,
   };
   // Only when the column answered: a client reading a database without 0019
@@ -827,12 +831,51 @@ export async function duplicateActivity(
   // Live questions keep theirs in their own tables (0047).
   const liveQuestions = source.type === "live" ? await copyLive(source.id, created.id) : 0;
   const evalItems = source.type === "teameval" ? await copyTeamEval(source.id, created.id) : 0;
+  const videoCategories = source.type === "video" ? await copyVideoRubric(source.id, created.id) : 0;
 
   return {
     activity: { ...created, ...patch },
     questions: questionRows.length + liveQuestions + evalItems,
-    criteria: rubricRows.length,
+    criteria: rubricRows.length + videoCategories,
   };
+}
+
+/**
+ * A video activity's rubric, into a copy's (0066). The database made the copy's
+ * project when its type was set; the categories go in as new rows, never the
+ * source's ids, which would move them off the source's project.
+ */
+async function copyVideoRubric(fromId: string, toId: string): Promise<number> {
+  const [source, copy] = await Promise.all([loadVideoProject(fromId), loadVideoProject(toId)]);
+  if (!source?.categories.length) return 0;
+  if (!copy) throw new Error("The copy has no rubric to fill. Run supabase/migrations/0066_video_activities.sql.");
+  await saveCategories(
+    copy.project.id,
+    source.categories.map((c) => ({ id: crypto.randomUUID(), name: c.name, levels: [...c.levels], kind: c.kind, unit: c.unit })),
+    [],
+  );
+  return source.categories.length;
+}
+
+/**
+ * A video activity's team videos, out of storage (0066): for just before the
+ * activity is deleted. The cascade takes the rows, and the bucket's policy
+ * finds a file's project through its row, so afterwards nobody could remove
+ * them. Nothing for any other type.
+ */
+export async function purgeVideos(activity: Pick<Activity, "id" | "type">): Promise<void> {
+  if (activity.type !== "video") return;
+  const snap = await loadVideoProject(activity.id);
+  if (snap) await purgeProjectVideos(snap.project.id);
+}
+
+/** What deleting a video activity takes with it: its teams' videos, and how many teams are graded. */
+export async function countVideoWork(activityId: string): Promise<{ videos: number; graded: number }> {
+  const snap = await loadVideoProject(activityId);
+  if (!snap) return { videos: 0, graded: 0 };
+  const videos = await listVideoTeams(snap.project.id);
+  const graded = new Set(snap.gradings.filter((g) => g.done_at).map((g) => g.team_id)).size;
+  return { videos: videos.size, graded };
 }
 
 // -------------------------------------------------- the activity's attachments

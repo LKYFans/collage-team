@@ -385,6 +385,29 @@ select '0063 project results released to students',
                             and qual ilike '%released_at%')
             then 'applied'
             else 'NOT APPLIED — run 0063_project_release.sql' end
+union all
+select '0065 project videos and AI drafts',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'projects'
+                            and column_name = 'takes_video')
+             and to_regclass('public.project_videos') is not null
+             and to_regclass('public.project_ai_reviews') is not null
+             and to_regprocedure('public.on_project_team(uuid, uuid)') is not null
+             and exists (select 1 from storage.buckets where id = 'project-videos' and not public)
+            then 'applied'
+            else 'NOT APPLIED — run 0065_project_videos.sql' end
+union all
+select '0066 video submission activities',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'projects'
+                            and column_name = 'activity_id')
+             and exists (select 1 from pg_constraint
+                          where conrelid = 'public.activities'::regclass and contype = 'c'
+                            and pg_get_constraintdef(oid) ilike '%''video''%')
+             and to_regprocedure('public.release_video(uuid, boolean)') is not null
+             and to_regprocedure('public.can_add_project_video(uuid, uuid)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0066_video_activities.sql (after 0065)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
