@@ -25,6 +25,7 @@ import {
   deleteTeamSet,
   moveStudents,
   renameTeam,
+  setActivityTeamSet,
   setCurrentTeamSet,
 } from "./data";
 import { countResourcesForTeams } from "./resources";
@@ -39,13 +40,18 @@ export interface TeamChangeRecord {
   /** Teams it renamed: the name before, and the name it gave. */
   renamed: { teamId: string; from: string; to: string }[];
   /**
-   * The change was a whole new team SET that the class was moved onto — the
-   * assistant's "make new teams" — rather than moves within the current one.
-   * Undo is then: put the class back on the set it was on, and remove the new
-   * one while nothing has been recorded on it.
+   * The change was a whole new team SET — the assistant's "make new teams", or
+   * Form teams — rather than moves within the current one, for the class or
+   * for one activity (0068). Undo is then: put back the set it replaced, and
+   * remove the new one while nothing has been recorded on it.
    */
-  newSet?: { courseId: string; setId: string; name: string; previousSetId: string | null };
+  newSet?: { setId: string; name: string; replaced: ReplacedSet };
 }
+
+/** What a new set replaced: the class's set in use, or one activity's own (null: the class's teams). */
+export type ReplacedSet =
+  | { kind: "class"; courseId: string; previousSetId: string | null }
+  | { kind: "activity"; activityId: string; previousSetId: string | null };
 
 export interface TeamUndoPlan {
   /** Students to put back, and the teams they were on (empty: no team). */
@@ -145,7 +151,8 @@ async function bare(teamId: string): Promise<boolean> {
 }
 
 /**
- * Undo a new set: switch the class back, then delete the set if it is bare.
+ * Undo a new set: switch the class (or the activity) back, then delete the set
+ * if it is bare.
  *
  * Switching back comes first and always happens — that is the undo she asked
  * for. The delete is the part that could cost something, so it is checked team
@@ -155,7 +162,10 @@ async function bare(teamId: string): Promise<boolean> {
 export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutcome & { switchedBack: boolean }> {
   const ns = record.newSet;
   if (!ns) throw new Error("This change did not make a new team set.");
-  if (ns.previousSetId) await setCurrentTeamSet(ns.courseId, ns.previousSetId);
+  const { replaced } = ns;
+  if (replaced.kind === "activity") await setActivityTeamSet(replaced.activityId, replaced.previousSetId);
+  else if (replaced.previousSetId) await setCurrentTeamSet(replaced.courseId, replaced.previousSetId);
+  const switchedBack = replaced.kind === "activity" || Boolean(replaced.previousSetId);
   const recorded: string[] = [];
   for (const t of record.created) if (!(await bare(t.teamId))) recorded.push(t.name);
   if (recorded.length) {
@@ -163,7 +173,7 @@ export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutc
       restored: 0,
       renamedBack: 0,
       removed: 0,
-      switchedBack: Boolean(ns.previousSetId),
+      switchedBack,
       notes: [
         `Something has been recorded on ${recorded.join(", ")} since, so "${ns.name}" was kept — ` +
           "no longer in use. Delete it on Teams if you do not need it.",
@@ -171,7 +181,7 @@ export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutc
     };
   }
   await deleteTeamSet(ns.setId);
-  return { restored: 0, renamedBack: 0, removed: record.created.length, switchedBack: Boolean(ns.previousSetId), notes: [] };
+  return { restored: 0, renamedBack: 0, removed: record.created.length, switchedBack, notes: [] };
 }
 
 /** Put students back, then names, then remove the new teams that are empty and bare. */

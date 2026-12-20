@@ -142,6 +142,14 @@ is safe. `supabase/check_migrations.sql` reports both as applied once they have 
 menu offers "Video submission" as soon as the code is deployed, and until `0066` has run
 the database refuses to make one, so run it first.
 
+**Team log and teams for one activity** (migrations `0067_team_stints.sql` and
+`0068_activity_teams.sql`). The first keeps a log of who was on which team, so **Form
+teams** and the assistant can avoid repeat teammates. The second lets **Form teams** make
+teams for one activity without changing the class's. Run `0067`, then `0068`. Running
+either again is safe, and `supabase/check_migrations.sql` reports both. The live project
+already has both: they ran on Dec 20, numbered 0065 and 0066 before the video migrations
+took those numbers.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

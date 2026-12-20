@@ -226,11 +226,19 @@ export interface Activity {
   posted: boolean;
   position: number;
   created_at: string;
+  /**
+   * The team set this activity's teams come from when it has teams of its
+   * own (0068); null, the class's. Optional because a database without 0068
+   * has no column, which reads as the class's teams. Read an activity's teams
+   * through teamsOf or myTeamIdFor (rosters.ts), never off this.
+   */
+  team_set_id?: string | null;
 }
 
 export interface TeamSet {
   id: string;
   course_id: string;
+  /** The activity this set was made for, when it was made for one. Never the class's teams (0068). */
   activity_id: string | null;
   name: string | null;
   team_size: number | null;
@@ -452,6 +460,11 @@ export const TYPE_ACCENT: Record<ActivityType, string> = {
  * The column wins when it is there. Falsy-vs-nullish matters: `false` is a real
  * answer an instructor chose, so only null/undefined falls back to the type.
  */
+/** "Week 3 · Lab", or the title alone for an activity in no week. */
+export function activityLabel(a: Pick<Activity, "week" | "title">): string {
+  return a.week != null ? `Week ${a.week} · ${a.title}` : a.title;
+}
+
 export function isCompletion(a: Pick<Activity, "type" | "completion">): boolean {
   return a.completion ?? IS_COMPLETION[a.type];
 }

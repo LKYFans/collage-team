@@ -3,12 +3,15 @@ import { currentSetOf } from "./data";
 import {
   allTeamsOf,
   frozenAt,
+  frozenLog,
   frozenTeams,
   offerResync,
   RESYNC_WINDOW_MS,
   rosterDrift,
+  myTeamIdFor,
+  plannedTeamsOf,
   teamIdsOf,
-  teamsForActivity,
+  teamsOf,
   type ActivityRoster,
 } from "./rosters";
 import type { Student, Team, TeamSet, TeamWithMembers } from "./types";
@@ -70,30 +73,87 @@ describe("frozenTeams", () => {
   });
 });
 
-describe("teamsForActivity", () => {
-  const today = [withMembers(t1, [5, 6])];
-  it("is the frozen teams when there are any", () => {
-    const frozen = new Map([["w1", [withMembers(t1, [1, 2])]]]);
-    expect(teamsForActivity(frozen, "w1", today)[0].members.map((m) => m.id)).toEqual(["s1", "s2"]);
+describe("frozenLog", () => {
+  const activities = [
+    { id: "w1", week: 1, title: "Lab" },
+    { id: "w2", week: null, title: "Reading" },
+  ];
+
+  it("makes one entry per activity and team, named by both, frozen when its first row was", () => {
+    const rows = [
+      row("w1", "t1", 1, "2026-09-01T10:05:00Z"), row("w1", "t1", 2, "2026-09-01T10:00:00Z"), row("w1", "t2", 3),
+      row("w2", "t1", 1),
+    ];
+    const out = frozenLog(rows, [t1, t2], activities);
+    expect(out.map((f) => [f.activityName, f.teamName, f.studentIds, f.frozenAt.toISOString()])).toEqual([
+      ["Week 1 · Lab", "Team 1", ["s1", "s2"], "2026-09-01T10:00:00.000Z"],
+      ["Week 1 · Lab", "Team 2", ["s3"], "2026-09-01T10:00:00.000Z"],
+      ["Reading", "Team 1", ["s1"], "2026-09-01T10:00:00.000Z"],
+    ]);
   });
-  it("is today's teams for an activity nothing has been recorded on", () => {
-    const frozen = new Map([["w1", [withMembers(t1, [1, 2])]]]);
-    expect(teamsForActivity(frozen, "w9", today)).toBe(today);
-    expect(teamsForActivity(undefined, "w1", today)).toBe(today);
+
+  it("keeps a student since removed from the roster: they still worked with the rest", () => {
+    const out = frozenLog([row("w1", "t1", 99), row("w1", "t1", 1)], [t1], activities);
+    expect(out[0].studentIds).toEqual(["s99", "s1"]);
+  });
+});
+
+describe("teamsOf", () => {
+  const today = [withMembers(t1, [5, 6])];
+  const own = [withMembers(team("p1", 0, "lab"), [1, 5])];
+  const frozen = new Map([["w1", [withMembers(t1, [1, 2])]]]);
+  const data = { teams: today, ownTeams: new Map([["w1", own], ["lab", own]]), frozenTeams: frozen };
+  const ids = (ts: TeamWithMembers[]) => ts.map((t) => [t.id, t.members.map((m) => m.id)]);
+
+  it("is the frozen teams when there are any, own teams or not", () => {
+    expect(ids(teamsOf(data, "w1"))).toEqual([["t1", ["s1", "s2"]]]);
+  });
+  it("is the activity's own teams until it is frozen", () => {
+    expect(ids(teamsOf(data, "lab"))).toEqual([["p1", ["s1", "s5"]]]);
+  });
+  it("is the class's teams for an activity with neither", () => {
+    expect(ids(teamsOf(data, "w9"))).toEqual([["t1", ["s5", "s6"]]]);
+    expect(ids(teamsOf({ teams: today }, "w1"))).toEqual([["t1", ["s5", "s6"]]]);
+  });
+  it("plans an activity with its own teams, else the class's, whatever is frozen", () => {
+    expect(ids(plannedTeamsOf(data, "w1"))).toEqual([["p1", ["s1", "s5"]]]);
+    expect(ids(plannedTeamsOf(data, "w9"))).toEqual([["t1", ["s5", "s6"]]]);
+  });
+});
+
+describe("myTeamIdFor", () => {
+  const mine = {
+    classTeamId: "t1",
+    teams: [team("t1", 0, "class"), team("p2", 1, "lab"), team("old", 0, "set0")],
+  };
+  it("is the team they were frozen on", () => {
+    expect(myTeamIdFor({ team_set_id: "lab" }, "old", mine)).toBe("old");
+    expect(myTeamIdFor({ team_set_id: null }, "old", mine)).toBe("old");
+  });
+  it("is their team in the activity's own set", () => {
+    expect(myTeamIdFor({ team_set_id: "lab" }, undefined, mine)).toBe("p2");
+  });
+  it("is no team when the activity has its own and they are on none, not their class team", () => {
+    expect(myTeamIdFor({ team_set_id: "other" }, undefined, mine)).toBeNull();
+  });
+  it("is their class team otherwise, and on a database without the column", () => {
+    expect(myTeamIdFor({ team_set_id: null }, undefined, mine)).toBe("t1");
+    expect(myTeamIdFor({}, undefined, mine)).toBe("t1");
   });
 });
 
 describe("allTeamsOf", () => {
-  it("is today's teams, then each earlier team once", () => {
+  it("is the class's teams, then each activity's own, then each earlier team, each once", () => {
     const old = team("old", 0, "set0");
+    const pair = team("p1", 0, "lab");
     const frozen = new Map([
       ["w1", [withMembers(old, [1])]],
-      ["w2", [withMembers(old, [1]), withMembers(t1, [2])]],
+      ["w2", [withMembers(old, [1]), withMembers(t1, [2]), withMembers(pair, [3])]],
     ]);
-    expect(allTeamsOf({ frozenTeams: frozen, teams: [withMembers(t1, [5])] }).map((t) => t.id)).toEqual([
-      "t1",
-      "old",
-    ]);
+    const own = new Map([["w3", [withMembers(pair, [1])]]]);
+    expect(
+      allTeamsOf({ frozenTeams: frozen, ownTeams: own, teams: [withMembers(t1, [5])] }).map((t) => t.id),
+    ).toEqual(["t1", "p1", "old"]);
   });
 });
 
@@ -174,8 +234,8 @@ describe("currentSetOf", () => {
   it("falls back when the named set has been deleted", () => {
     expect(currentSetOf({ current_team_set_id: "deleted" }, sets)?.id).toBe("first");
   });
-  it("is the newest set when none is whole-session, and null when there are none", () => {
-    expect(currentSetOf({}, [set("a", "x"), set("b", "y")])?.id).toBe("b");
+  it("is never a set made for one activity, and null when there are none", () => {
+    expect(currentSetOf({}, [set("a", "x"), set("b", "y")])).toBeNull();
     expect(currentSetOf({}, [])).toBeNull();
   });
 });

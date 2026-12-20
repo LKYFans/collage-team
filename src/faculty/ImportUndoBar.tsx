@@ -1,6 +1,6 @@
 "use client";
 
-// "Undo this import", on Roster & teams, for the last class-list import.
+// "Undo this import", on Roster and teams, for the last class-list import.
 //
 // At the TOP of the page, not beside the importer's own note: that note sits
 // under the roster, a class-length scroll away, and an undo nobody can find is

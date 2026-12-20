@@ -340,7 +340,7 @@ export function GradingScreen({
       }
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
-  }, [checkIn, data.results, data.roster, data.teams, data.frozenTeams, kind, elsewhere]);
+  }, [checkIn, data.results, data.roster, data.teams, data.ownTeams, data.frozenTeams, kind, elsewhere]);
 
   const subject = subjects[stIdx] ?? null;
 

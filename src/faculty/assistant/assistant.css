@@ -292,6 +292,10 @@
 .fv-assisted .fv-panebody {
   padding-bottom: 72px;
 }
+/* The Rows / Columns switch sits in the same corner: keep it clear too. */
+.fv-assisted .fv-toggle {
+  padding-right: 112px;
+}
 
 /* Narrower than a laptop: a sheet over the right of the screen, so the screen
    behind keeps its full width when the panel is closed. */

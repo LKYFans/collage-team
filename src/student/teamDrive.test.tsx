@@ -81,6 +81,7 @@ const enrolment = {
   course: { id: "c1", name: "AP 50" },
   team: { id: "t1", name: "Team 4" },
   teammates: [],
+  teams: [{ id: "t1", name: "Team 4", members: [] }],
 } as unknown as Enrolment;
 
 const file = (over: Partial<TeamResource>): TeamResource =>

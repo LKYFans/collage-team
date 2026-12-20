@@ -41,6 +41,6 @@ Keep implementation details out unless they change what a driver must do.
 - [Accounts](./accounts.md): sign up on either side, sign in, wrong password, sign out, the "which side" fork.
 - [Join a course with a code](./join-with-code.md): instructor creates the student code, student signs up with it, both sides and the database agree. Journey: `ck drive join-with-code`.
 - [Activities](./activities.md): instructor adds a week and a hand-in activity, makes it visible, and a student sees it under Assignments.
-- [Roster & teams](./roster-and-teams.md): instructor pastes a class list with team numbers, previews, confirms, and can undo.
+- [Roster and teams](./roster-and-teams.md): instructor pastes a class list with team numbers, previews, confirms, and can undo; forms teams for the class or for one activity alone, which locks once a mark is recorded on it. Journey: `ck drive one-activity-teams`.
 
 Not mapped yet (add a file when you first verify one): Check-in sheet, Review, TFs and the TF code, Projects, Live questions (team mode), Team evaluation, Team files, grading and release, the Assistant.

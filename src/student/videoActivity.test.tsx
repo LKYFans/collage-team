@@ -44,6 +44,7 @@ const assignment: Assignment = {
   teamCheckIn: null,
   myResult: null,
   teamResult: null,
+  teamId: "t1",
   status: "Not started",
   grade: "—",
   teamGrade: "—",

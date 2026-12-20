@@ -1,7 +1,10 @@
 "use client";
 
-// The TFs tab: a roster of teaching fellows on the left, course-wide
-// permissions on the right.
+// TFs and sections: the section's teaching staff as a table on the left,
+// course-wide permissions on the right — the faculty mockup's layout.
+//
+// A section is its own course here, so the table is this section's: one row
+// per TF, with the section's headcount and what is waiting to be graded.
 //
 // The permissions are course-wide, never per person — they live on the course
 // row, so every TF on AP50 gets the same two answers.
@@ -68,6 +71,9 @@ export function TFsScreen(props: {
   const [email, setEmail] = useState("");
   /** Two clicks to remove: window.confirm is suppressed in this app. */
   const [armed, setArmed] = useState<string | null>(null);
+  /** The add-one row, opened from the header; always open while nobody is listed. */
+  const [adding, setAdding] = useState(false);
+  const addBox = useRef<HTMLInputElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
 
   // The course row in FacultyData is read once when the app loads, so a
@@ -150,7 +156,7 @@ export function TFsScreen(props: {
    * check_in_results cascades from it and takes their PDFs and audio. An empty
    * row is a mistyped name and goes quietly; a row with submissions is somebody
    * doing the course, so that one is named and left for the instructor, who can
-   * remove it on Roster & teams where the cost is shown before the click.
+   * remove it on Roster and teams where the cost is shown before the click.
    *
    * Matched on email only. That is the join key the claim functions use, and a
    * shared name is not evidence of anything.
@@ -168,7 +174,7 @@ export function TFsScreen(props: {
       if (work > 0) {
         said.push(
           `${s.name} is on the student roster too, with ${plural(work, "submission", "submissions")} — ` +
-            `left alone. Remove that row on Roster & teams if it should go.`,
+            `left alone. Remove that row on Roster and teams if it should go.`,
         );
         continue;
       }
@@ -292,36 +298,11 @@ export function TFsScreen(props: {
     }
   }
 
-  const permRow = (
-    label: string,
-    description: string,
-    on: boolean,
-    toggle: () => void,
-    first: boolean,
-  ) => (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "flex-start",
-        gap: 12,
-        marginTop: first ? 14 : 13,
-        paddingTop: 13,
-        borderTop: "1px solid var(--fv-neutral-200)",
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "var(--fv-sm)", fontWeight: 600 }}>{label}</span>
-        <span
-          style={{
-            display: "block",
-            fontSize: "var(--fv-2xs)",
-            color: "var(--fv-muted)",
-            marginTop: 3,
-            lineHeight: 1.5,
-          }}
-        >
-          {description}
-        </span>
+  const permRow = (label: string, description: string, on: boolean, toggle: () => void) => (
+    <div className="fv-permrow">
+      <span className="fv-opttext">
+        <span className="fv-opttitle">{label}</span>
+        <span className="fv-optdesc">{description}</span>
       </span>
       <button
         type="button"
@@ -334,243 +315,292 @@ export function TFsScreen(props: {
     </div>
   );
 
+  const section = course.code ?? course.name;
+  // The same number the sidebar puts beside Activities: hand-ins waiting for a
+  // mark, across every activity in this section.
+  let toGrade = 0;
+  for (const s of data.stats.values()) toGrade += s.waiting;
+  /** The add-one row is open: asked for, or there is nobody yet to list. */
+  const addOpen = adding || tfs.length === 0;
+
+  const statusOf = (tf: CourseTF): { label: string; title: string; tone?: string } => {
+    if (tf.user_id) return { label: "Joined", title: "Signed in and accepted.", tone: "var(--fv-emerald)" };
+    if (!tf.email) {
+      return {
+        label: "No address",
+        title: "There is no address here to invite. Remove this row and add them by email.",
+        tone: "var(--fv-amber)",
+      };
+    }
+    if (declined.has(tf.id)) {
+      return {
+        label: "Declined",
+        title: `${tf.email} turned this down. Remove the row and add them again to ask a second time, or send them the code.`,
+        tone: "var(--fv-amber)",
+      };
+    }
+    return {
+      label: "Invited",
+      title: `Invited. ${tf.email} sees it the next time they sign in, and joins when they accept — they do not need the code.`,
+    };
+  };
+
   return (
     <div className="fv-panel">
       <div className="fv-head">
-        <h1 className="fv-h1">TFs</h1>
-        <span className="fv-sub">Add your teaching fellows, then set what each one can do.</span>
+        <div>
+          <h1 className="fv-h1">TFs and sections</h1>
+          <div className="fv-sub">
+            Add the teaching staff for each section, then set what they can do.
+          </div>
+        </div>
+        <div style={{ flex: 1 }} />
+        <div className="fv-headbtns">
+          <button
+            type="button"
+            className="fv-btn outline"
+            disabled={busy}
+            onClick={() => file.current?.click()}
+          >
+            Upload a TF roster
+          </button>
+          <button
+            type="button"
+            className="fv-btn primary"
+            aria-expanded={addOpen}
+            onClick={() => {
+              setAdding(true);
+              // After the row is drawn: the box is the point of the press.
+              requestAnimationFrame(() => addBox.current?.focus());
+            }}
+          >
+            <FIcon name="add" size={15} />
+            Add TF
+          </button>
+        </div>
       </div>
 
       <FacultyError error={error} onClear={() => setError(null)} />
 
+      <input
+        ref={file}
+        type="file"
+        accept=".csv,.tsv,.txt"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          void takeFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+
       <div className="fv-scroll">
-        {/* The TF roster and the TF permissions are both on this screen, which
-            is what the card has to point at: the code admits somebody already on
-            that list, to exactly what those two switches allow. This whole
-            screen is owner-only (FacultyApp gates it on can.manageTFs), so there
-            is no second audience to hide it from here. */}
-        <InviteCodeCard
-          courseId={course.id}
-          courseName={course.name}
-          section={course.code}
-          kind="tf"
-          waiting={tfs.filter((t) => !t.user_id).length}
-        />
+        <div className="fv-tf-grid">
+          {/* The whole card takes a dropped roster, the way the drop zone it
+              replaced did — the header button is the same file picker. */}
+          <section
+            className={`fv-card fv-tablecard${over ? " over" : ""}`}
+            aria-label={`Teaching staff for ${section}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              void takeFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <table className="fv-list">
+              <thead>
+                <tr>
+                  <th scope="col">Section</th>
+                  <th scope="col">Led by</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Students</th>
+                  <th scope="col">To grade</th>
+                  <th scope="col">
+                    <span className="fv-vh">Remove</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tfs.map((tf) => {
+                  const st = statusOf(tf);
+                  return (
+                    <tr key={tf.id}>
+                      <td className="strong">{section}</td>
+                      <td>
+                        <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                          <FAvatar name={tf.name} tint={tf.avatar_tint} size={26} />
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ display: "block", fontWeight: 600 }}>{tf.name}</span>
+                            <span
+                              style={{
+                                display: "block",
+                                fontSize: "var(--fv-2xs)",
+                                color: "var(--fv-muted)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                maxWidth: 240,
+                              }}
+                            >
+                              {tf.email ?? "No address — they cannot sign in"}
+                            </span>
+                          </span>
+                        </span>
+                      </td>
+                      {/* Adding them does not let them in; accepting does.
+                          Without saying so there is no telling "has not got
+                          round to it" from "said no" — the same silence, and
+                          opposite problems. */}
+                      <td>
+                        <span className="fv-badge" style={{ color: st.tone }} title={st.title}>
+                          {st.label.toLowerCase()}
+                        </span>
+                      </td>
+                      <td className="num">{roster.length}</td>
+                      <td className="num">{toGrade}</td>
+                      <td className="end">
+                        {armed === tf.id ? (
+                          <button
+                            type="button"
+                            className="fv-btn sm"
+                            style={{ height: 24, padding: "0 8px", color: "var(--fv-destructive)" }}
+                            disabled={busy}
+                            onClick={() => void drop(tf)}
+                            onBlur={() => setArmed(null)}
+                          >
+                            Remove?
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="fv-iconbtn"
+                            style={{ width: 24, height: 24 }}
+                            aria-label={`Remove ${tf.name}`}
+                            disabled={busy}
+                            onClick={() => setArmed(tf.id)}
+                          >
+                            <FIcon name="close" size={15} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {tfs.length === 0 ? (
+                  <tr>
+                    <td className="strong">{section}</td>
+                    <td colSpan={2} style={{ color: "var(--fv-muted)" }}>
+                      No teaching fellows yet
+                    </td>
+                    <td className="num">{roster.length}</td>
+                    <td className="num">{toGrade}</td>
+                    <td />
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
 
-        <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div className="fv-card" style={{ flex: 1, minWidth: 340, padding: 14 }}>
-            <div className="fv-eyebrow" style={{ padding: "0 4px 9px" }}>
-              Roster
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {tfs.map((tf, i) => (
-                <div
-                  key={tf.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: "var(--fv-r-md)",
-                    borderTop: i === 0 ? "none" : "1px solid var(--fv-neutral-200)",
-                  }}
-                >
-                  <FAvatar name={tf.name} tint={tf.avatar_tint} size={32} />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "var(--fv-sm)",
-                        fontWeight: 600,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+            <div className="fv-tfadd">
+              {addOpen ? (
+                <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+                  <span style={{ flex: 1, minWidth: 200 }}>
+                    <input
+                      ref={addBox}
+                      className="fv-in"
+                      placeholder="Add one by email"
+                      aria-label="Add one TF by email"
+                      value={email}
+                      disabled={busy}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void addOne();
+                        if (e.key === "Escape" && tfs.length) {
+                          setAdding(false);
+                          setEmail("");
+                        }
                       }}
-                    >
-                      {tf.name}
-                    </span>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "var(--fv-2xs)",
-                        color: "var(--fv-muted)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {tf.email ?? "No address — they cannot sign in"}
-                    </span>
+                    />
                   </span>
-
-                  {/* Adding them does not let them in; accepting does. Without
-                      saying so, an instructor has no way to tell why a TF sees
-                      nothing — and no way to tell "has not got round to it" from
-                      "said no", which are the same silence and opposite
-                      problems. */}
-                  {tf.user_id ? null : (
-                    <span
-                      className="fv-badge"
-                      title={
-                        !tf.email
-                          ? "There is no address here to invite. Remove this row and add them by email."
-                          : declined.has(tf.id)
-                            ? `${tf.email} turned this down. Remove the row and add them again to ask a second time, or send them the code above.`
-                            : `Invited. ${tf.email} sees it the next time they sign in, and joins when they accept — they do not need the code above.`
-                      }
-                    >
-                      {!tf.email ? "no address" : declined.has(tf.id) ? "declined" : "invited"}
-                    </span>
-                  )}
-
-                  {armed === tf.id ? (
+                  <button
+                    type="button"
+                    className="fv-btn primary sm"
+                    disabled={busy || !email.trim()}
+                    onClick={() => void addOne()}
+                  >
+                    Add
+                  </button>
+                  {tfs.length ? (
                     <button
                       type="button"
-                      className="fv-btn sm"
-                      style={{ height: 22, padding: "0 8px", color: "var(--fv-destructive)" }}
+                      className="fv-btn ghost sm"
                       disabled={busy}
-                      onClick={() => void drop(tf)}
-                      onBlur={() => setArmed(null)}
+                      onClick={() => {
+                        setAdding(false);
+                        setEmail("");
+                      }}
                     >
-                      Remove?
+                      Cancel
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="fv-iconbtn"
-                      style={{ width: 22, height: 22 }}
-                      aria-label={`Remove ${tf.name}`}
-                      disabled={busy}
-                      onClick={() => setArmed(tf.id)}
-                    >
-                      <FIcon name="close" size={15} />
-                    </button>
-                  )}
+                  ) : null}
                 </div>
-              ))}
-              {tfs.length === 0 ? (
-                <div className="fv-sub" style={{ padding: "10px 12px" }}>
-                  No teaching fellows yet.
+              ) : null}
+              <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
+                Drop a <strong>.csv</strong> of names and emails on this card to invite several at
+                once. Each joins when they accept.
+              </div>
+              {note ? (
+                <div className="fv-sub fv-note" role="status">
+                  {note}
                 </div>
               ) : null}
             </div>
+          </section>
 
-            <input
-              ref={file}
-              type="file"
-              accept=".csv,.tsv,.txt"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                void takeFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className={`fv-dz sm${over ? " over" : ""}`}
-              style={{ width: "100%", marginTop: 12, font: "inherit", color: "inherit" }}
-              disabled={busy}
-              onClick={() => file.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setOver(true);
-              }}
-              onDragLeave={() => setOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(false);
-                void takeFile(e.dataTransfer.files?.[0]);
-              }}
-            >
-              <span style={{ color: "var(--fv-muted)" }}>
-                <FIcon name="fileUpload" size={24} />
-              </span>
-              <span style={{ fontSize: "var(--fv-sm)", fontWeight: 600, color: "var(--fv-navy)" }}>
-                Upload a TF roster
-              </span>
-              <span
-                style={{
-                  fontSize: "var(--fv-xs)",
-                  color: "var(--fv-muted)",
-                  maxWidth: "40ch",
-                  lineHeight: 1.5,
-                }}
-              >
-                Drop a <strong>.csv</strong> of names and emails, or click to choose.
-              </span>
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                gap: 10,
-                alignItems: "flex-start",
-                flexWrap: "wrap",
-                marginTop: 12,
-              }}
-            >
-              <span style={{ flex: 1, minWidth: 200 }}>
-                <input
-                  className="fv-in"
-                  placeholder="Add one by email"
-                  aria-label="Add one TF by email"
-                  value={email}
-                  disabled={busy}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void addOne();
-                  }}
-                />
-              </span>
-              <button
-                type="button"
-                className="fv-btn outline sm"
-                disabled={busy || !email.trim()}
-                onClick={() => void addOne()}
-              >
-                <FIcon name="add" size={15} />
-                Add
-              </button>
-            </div>
-
-            {note ? (
-              <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
-                {note}
+          <div className="fv-tf-side">
+            <section className="fv-card fv-cardpad" aria-labelledby="fv-perm-h">
+              <div className="fv-eyebrow" id="fv-perm-h">
+                Permissions
               </div>
-            ) : null}
-          </div>
+              <div className="fv-sub" style={{ marginTop: 6, marginBottom: 6, lineHeight: 1.5 }}>
+                Applies to every TF on this section. You can always do all of these.
+              </div>
 
-          <div className="fv-card" style={{ width: 320, flex: "none", padding: "16px 18px" }}>
-            <div className="fv-eyebrow">Permissions</div>
-            <div className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
-              Applies to every TF on this course.
-            </div>
+              {permRow(
+                "Grading",
+                "Can score submissions and edit rubric criteria and questions.",
+                grading,
+                () => void setPerm("tf_can_grade", !grading),
+              )}
+              {grading
+                ? permRow(
+                    "Release grades",
+                    "Off: grades go to your Review tab, and you release them.",
+                    releasing,
+                    () => void setPerm("tf_can_release", !releasing),
+                  )
+                : null}
+              {permRow(
+                "Check-in",
+                "Can post and unpost check-ins and set which week is live. Not grading — that is the switch above.",
+                checkin,
+                () => void setPerm("tf_can_checkin", !checkin),
+              )}
+            </section>
 
-            {permRow(
-              "Grading",
-              "Can score submissions and edit rubric criteria and questions.",
-              grading,
-              () => void setPerm("tf_can_grade", !grading),
-              true,
-            )}
-            {grading
-              ? permRow(
-                  "Release grades",
-                  "Off: grades go to your Review tab, and you release them.",
-                  releasing,
-                  () => void setPerm("tf_can_release", !releasing),
-                  false,
-                )
-              : null}
-            {permRow(
-              "Check-in",
-              "Can post and unpost check-ins to students, and set which week is live. Not grading — that is the switch above.",
-              checkin,
-              () => void setPerm("tf_can_checkin", !checkin),
-              false,
-            )}
+            {/* The code admits somebody already on the list beside it, to
+                exactly what the switches above allow. This whole screen is
+                owner-only (FacultyApp gates it on can.manageTFs). */}
+            <InviteCodeCard
+              courseId={course.id}
+              courseName={course.name}
+              section={course.code}
+              kind="tf"
+              waiting={tfs.filter((t) => !t.user_id).length}
+            />
           </div>
         </div>
       </div>

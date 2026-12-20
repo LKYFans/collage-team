@@ -36,6 +36,8 @@
 // improving swap left. Seeded, so the draft on screen is reproducible and
 // "try another arrangement" is just another seed.
 
+import { pairKey, type PairKey } from "@/checkins/teammateHistory";
+
 export interface Person {
   id: string;
   /** Column → the raw cell from the instructor's file. */
@@ -61,6 +63,7 @@ export interface FormSpec {
   avoidCurrent: boolean;
   /** Keep apart anyone sharing a non-blank value in any of these columns. */
   avoidColumns: string[];
+  pastPairs?: Map<PairKey, number>;
   /** In priority order. */
   balance: BalanceRule[];
   /** Columns where nobody may be the only one of their value on a team. */
@@ -86,7 +89,10 @@ export interface Check {
 
 export interface FormResult {
   teams: FormedTeam[];
-  /** Pairs on one team that a hard rule wanted apart. Empty whenever that was possible. */
+  /**
+   * Pairs on one team that avoidCurrent or avoidColumns wanted apart. Empty
+   * whenever that was possible. Repeats from pastPairs are the caller's to name.
+   */
   conflicts: { a: string; b: string }[];
   /** One line per rule, for the preview. */
   checks: Check[];
@@ -141,8 +147,9 @@ const HARD = 1000;
 
 interface Prepared {
   n: number;
-  /** n×n: 1 where the pair must be apart. */
+  /** n×n: 1 where avoidCurrent or avoidColumns wants the pair apart. */
   apart: Uint8Array;
+  pairCost: Float64Array;
   lone: { column: string; values: string[]; of: Int16Array }[];
   caps: { column: string; values: string[]; flag: Uint8Array; max: number }[];
   cats: { weight: number; column: string; values: string[]; of: Int16Array; totals: number[] }[];
@@ -156,9 +163,12 @@ function prepare(people: Person[], currentTeam: Map<string, string>, spec: FormS
     ...(spec.avoidCurrent && currentTeam.get(p.id) ? [`current:${currentTeam.get(p.id)}`] : []),
     ...spec.avoidColumns.flatMap((c) => (present(p.values[c]) ? [`${c}:${present(p.values[c])}`] : [])),
   ]);
+  const pairCost = new Float64Array(n * n);
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       if (keys[i].some((k) => keys[j].includes(k))) apart[i * n + j] = apart[j * n + i] = 1;
+      const past = spec.pastPairs?.get(pairKey(people[i].id, people[j].id)) ?? 0;
+      pairCost[i * n + j] = pairCost[j * n + i] = Math.max(apart[i * n + j], past);
     }
   }
 
@@ -198,7 +208,7 @@ function prepare(people: Person[], currentTeam: Map<string, string>, spec: FormS
       flag: Uint8Array.from(people, (p) => (wanted.includes(fold(p.values[c.column])) ? 1 : 0)),
     };
   });
-  return { n, apart, cats, nums, lone, caps };
+  return { n, apart, pairCost, cats, nums, lone, caps };
 }
 
 /** Teams in which someone is the only one of their value in this column. */
@@ -221,10 +231,10 @@ function overCap(c: Prepared["caps"][number], members: number[]): number {
 }
 
 function teamCost(p: Prepared, members: number[]): number {
-  const { n, apart } = p;
+  const { n, pairCost } = p;
   let cost = 0;
   for (let i = 0; i < members.length; i++) {
-    for (let j = i + 1; j < members.length; j++) if (apart[members[i] * n + members[j]]) cost += HARD;
+    for (let j = i + 1; j < members.length; j++) cost += HARD * pairCost[members[i] * n + members[j]];
   }
   for (const l of p.lone) cost += HARD * loneIn(l, members);
   for (const c of p.caps) cost += HARD * overCap(c, members);

@@ -114,7 +114,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     const text = draft.trim();
     if (!text || busy) return;
     if (text.length > MAX_MESSAGE) {
-      setNote("That is too long to send. For a whole term's roster, use Add students on Roster & teams.");
+      setNote("That is too long to send. For a whole term's roster, use Add students on Roster and teams.");
       return;
     }
     const { snapshot, refs } = buildSnapshot({ course: data.course, roster: data.roster, teams: data.teams });
@@ -344,6 +344,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     table={e.table ?? null}
                     roster={data.roster}
                     teams={data.teams}
+                    log={data.teamLog ?? null}
                     currentSetId={data.teamSetId ?? data.teams[0]?.team_set_id ?? null}
                     // The column is there — even when null — once 0045 is in.
                     canMakeSet={"current_team_set_id" in data.course}

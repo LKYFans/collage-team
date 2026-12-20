@@ -132,10 +132,12 @@ function Harness({
   data,
   start,
   onOpen,
+  onChanged,
 }: {
   data: FacultyData;
   start: string | null;
   onOpen?: OnOpen;
+  onChanged?: () => void;
 }) {
   const [selId, setSelId] = useState<string | null>(start);
   return (
@@ -146,16 +148,17 @@ function Harness({
         onOpen?.(...args);
         setSelId(args[0]);
       }}
+      onChanged={onChanged}
     />
   );
 }
 
 async function mount(
   data: FacultyData = facultyData(),
-  opts: { start?: string | null; onOpen?: OnOpen } = {},
+  opts: { start?: string | null; onOpen?: OnOpen; onChanged?: () => void } = {},
 ) {
   await act(async () => {
-    root.render(<Harness data={data} start={opts.start ?? null} onOpen={opts.onOpen} />);
+    root.render(<Harness data={data} start={opts.start ?? null} onOpen={opts.onOpen} onChanged={opts.onChanged} />);
   });
 }
 
@@ -167,6 +170,42 @@ const score = (n: number) =>
 const tiles = () =>
   Array.from(host.querySelectorAll<HTMLButtonElement>(".fv-cktile"));
 const textOf = () => host.textContent ?? "";
+
+describe("the first mark on an activity", () => {
+  // It freezes the activity's teams (0045); the app learns that from a re-read,
+  // and Teams and Form teams then show the activity locked.
+  beforeEach(() => {
+    setTutorialMark.mockImplementation((async (
+      key: { activityId: string; teamId: string; slot: number },
+      fields: Partial<TutorialMark>,
+    ) => ({ id: `m:${key.teamId}:${key.slot}`, activity_id: key.activityId, team_id: key.teamId, slot: key.slot, ...fields })) as never);
+  });
+
+  it("tells the app once, and not again for the next mark", async () => {
+    const onChanged = vi.fn();
+    await mount(facultyData(), { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    await act(async () => score(4).click());
+    expect(setTutorialMark).toHaveBeenCalledTimes(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when the app already knows the activity is frozen", async () => {
+    const onChanged = vi.fn();
+    const data = { ...facultyData(), frozenTeams: new Map([["a1", facultyData().teams]]) };
+    await mount(data, { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the mark did not save", async () => {
+    const onChanged = vi.fn();
+    setTutorialMark.mockRejectedValueOnce(new Error("offline"));
+    await mount(facultyData(), { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
 
 describe("CheckInScreen", () => {
   it("opens on a grid of activity tiles, one per team-capable activity, and no sheet", async () => {
@@ -546,5 +585,60 @@ describe("CheckInScreen · teams as they were", () => {
     expect(refreezeRoster).toHaveBeenCalledWith("a1", "set1");
     expect(absentNames()).toEqual(["Ada Lovelace"]);
     expect(textOf()).not.toContain("Teams have changed");
+  });
+});
+
+describe("CheckInScreen · an activity's own teams", () => {
+  const roster = [student("s1", "Ada Lovelace"), student("s2", "Grace Hopper")];
+  /** The class: Ada on Team 1. Week 8 was given its own teams: Grace on Pair 1. */
+  const withOwn = (): FacultyData =>
+    ({
+      ...facultyData(),
+      roster,
+      teams: [{ id: "t1", team_set_id: "set1", name: "Team 1", position: 0, members: [roster[0]] }],
+      ownTeams: new Map([
+        ["a1", [{ id: "p1", team_set_id: "lab", name: "Pair 1", position: 0, members: [roster[1]] }]],
+      ]),
+    }) as unknown as FacultyData;
+  const frozenOn = (studentId: string, at: string) => ({
+    marks: [],
+    absences: [],
+    graders: [],
+    rosters: [{ activity_id: "a1", team_id: "p1", student_id: studentId, frozen_at: at }],
+  });
+  const absentNames = () =>
+    Array.from(host.querySelectorAll(".fv-ckabs .fv-ellip")).map((e) => e.textContent);
+
+  beforeEach(() => refreezeRoster.mockReset());
+
+  it("runs with its own teams", async () => {
+    await mount(withOwn(), { start: "a1" });
+    expect(absentNames()).toEqual(["Grace Hopper"]);
+  });
+
+  it("while another activity runs with the class's", async () => {
+    await mount(withOwn(), { start: "a2" });
+    expect(absentNames()).toEqual(["Ada Lovelace"]);
+  });
+
+  it("once marked, says nothing has changed while its own teams are as frozen", async () => {
+    getTutorialSheet.mockResolvedValue(frozenOn("s2", "2026-09-01T10:00:00Z"));
+    await mount(withOwn(), { start: "a1" });
+    expect(absentNames()).toEqual(["Grace Hopper"]);
+    expect(textOf()).not.toContain("as they were");
+    expect(textOf()).not.toContain("Teams have changed");
+  });
+
+  it("during the session, offers its own teams as they are now, re-frozen from its own set", async () => {
+    getTutorialSheet.mockResolvedValue(frozenOn("s1", new Date(Date.now() - 30 * 60 * 1000).toISOString()));
+    await mount(withOwn(), { start: "a1" });
+    expect(textOf()).toContain("Teams have changed since this sheet was started");
+    const button = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "Use today's teams on this sheet",
+    )!;
+    await act(async () => {
+      button.click();
+    });
+    expect(refreezeRoster).toHaveBeenCalledWith("a1", "lab");
   });
 });

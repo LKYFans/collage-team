@@ -1,7 +1,14 @@
-/* Global reset for Collage-Team.
-   The app's own design system lives in src/checkins/checkins.css; this only
-   clears browser defaults. No webfonts — the UI uses system fonts and inline
-   SVG icons, so the page renders with no network requests. */
+:root {
+  --ct-page: rgb(245, 239, 222);
+  --ct-panel: rgb(255, 250, 236);
+  --ct-card: rgb(255, 252, 242);
+  --ct-inset: rgb(252, 248, 236);
+  --ct-active: rgb(239, 223, 173);
+  --ct-hover: rgba(239, 223, 173, 0.45);
+  --ct-navy: rgb(0, 35, 65);
+  --ct-muted: rgb(93, 114, 136);
+  --ct-line: rgb(229, 229, 229);
+}
 
 *,
 *::before,
