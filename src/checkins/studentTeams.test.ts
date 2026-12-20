@@ -6,7 +6,7 @@
 // against today's team, which had none of it. These pin both: today's team is
 // the one in the class's current set, and each activity's team half is the
 // team the student was on when it was recorded — or, for an activity given
-// teams of its own (0066), their team in that set.
+// teams of its own (0068), their team in that set.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

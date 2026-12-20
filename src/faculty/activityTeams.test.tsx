@@ -1,4 +1,4 @@
-// Roster and teams, for activities with teams of their own (0066).
+// Roster and teams, for activities with teams of their own (0068).
 //
 // Pinned here: the page lists the activities running with their own teams
 // under the class's, a locked one cannot be handed back, handing one back is a

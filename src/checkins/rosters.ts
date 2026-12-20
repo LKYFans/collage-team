@@ -7,7 +7,7 @@
 // them, and every screen that says who a mark or a hand-in belongs to asks here
 // first.
 //
-// ONE RULE (0066): an activity's teams are its frozen roster, else its own set
+// ONE RULE (0068): an activity's teams are its frozen roster, else its own set
 // (activities.team_set_id, teams formed for that activity alone), else the
 // class's set in use. teamsOf and myTeamIdFor are that rule; the database's
 // activity_team_set is the same one.
@@ -187,7 +187,7 @@ export interface CourseTeams {
   /** The class's teams: the set in use. */
   teams: TeamWithMembers[];
   /**
-   * Each activity's own teams (0066), for the activities that have a set of
+   * Each activity's own teams (0068), for the activities that have a set of
    * their own. Optional so hand-built data without it means "none has".
    */
   ownTeams?: Map<string, TeamWithMembers[]>;

@@ -327,7 +327,7 @@ export function CheckInScreen({
 
   /**
    * Today's teams for this activity: its own, when it was given teams of its
-   * own (0066), else the class's. What it runs with until the first mark, and
+   * own (0068), else the class's. What it runs with until the first mark, and
    * what the frozen teams are compared with after.
    */
   const today = useMemo(() => (selId ? plannedTeamsOf(data, selId) : data.teams), [selId, data]);

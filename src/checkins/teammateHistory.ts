@@ -23,7 +23,7 @@ export interface FrozenTeam {
   frozenAt: Date;
 }
 
-/** Everything the log reads: time on teams (0065), and the teams activities were recorded with. */
+/** Everything the log reads: time on teams (0067), and the teams activities were recorded with. */
 export interface TeamLog {
   stints: TeamStint[];
   frozen: FrozenTeam[];

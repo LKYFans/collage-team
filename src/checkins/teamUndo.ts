@@ -42,7 +42,7 @@ export interface TeamChangeRecord {
   /**
    * The change was a whole new team SET — the assistant's "make new teams", or
    * Form teams — rather than moves within the current one, for the class or
-   * for one activity (0066). Undo is then: put back the set it replaced, and
+   * for one activity (0068). Undo is then: put back the set it replaced, and
    * remove the new one while nothing has been recorded on it.
    */
   newSet?: { setId: string; name: string; replaced: ReplacedSet };

@@ -1,6 +1,6 @@
---   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0065_team_stints.sql
+--   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0067_team_stints.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0065. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0067. Everything runs in
 -- one transaction that is rolled back, and each check runs as the
 -- `authenticated` role with that person's JWT claims. now() is one instant in a
 -- transaction, so this checks which stints are open and closed, not how long.
@@ -126,7 +126,7 @@ begin
   insert into team_sets (id, course_id, activity_id, name, created_at) values
     ('30000000-0000-4000-8000-0000000065d8', c2, '50000000-0000-4000-8000-0000000065f1', 'Older', now() - interval '2 days'),
     ('30000000-0000-4000-8000-0000000065d9', c2, '50000000-0000-4000-8000-0000000065f1', 'Newer', now() - interval '1 day');
-  -- 0066: a set made for an activity is never the class's, so none is in use.
+  -- 0068: a set made for an activity is never the class's, so none is in use.
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2),
     null, 'with no whole-session set, none is in use');
 

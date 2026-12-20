@@ -16,12 +16,12 @@
 // file on them. Undo moves the class back, and takes the new set away while
 // nothing has been recorded on it.
 //
-// JUST FOR ONE ACTIVITY makes the set that activity's own (0066) instead: it
+// JUST FOR ONE ACTIVITY makes the set that activity's own (0068) instead: it
 // runs with these teams and the class keeps the ones it has. An activity with
 // something recorded on it is locked — it keeps the teams it was recorded
 // with (0045) whatever it is pointed at — so it cannot be picked.
 //
-// AVOID REPEAT TEAMMATES reads the course's team log (0065,
+// AVOID REPEAT TEAMMATES reads the course's team log (0067,
 // teammateHistory.ts): everyone a student has worked with this term, on any
 // team, including teams since edited or deleted, and every team an activity
 // was recorded with — one made for that activity alone included. The
@@ -281,7 +281,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const sortedActivities = useMemo(() => [...activities].sort(byWeek), [activities]);
   const locked = props.locked ?? NONE;
   const sectionName = course.code ?? course.name;
-  // A database without 0066 reads activities with no team_set_id at all.
+  // A database without 0068 reads activities with no team_set_id at all.
   const oneOffered = activities.some((a) => a.team_set_id !== undefined);
   const picked1 = activities.find((a) => a.id === pickId && !locked.has(a.id)) ?? null;
   const target: TeamsFor | null = !one
@@ -364,7 +364,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
             title={
               !oneOffered
                 ? activities.length
-                  ? "Needs supabase/migrations/0066_activity_teams.sql on the database."
+                  ? "Needs supabase/migrations/0068_activity_teams.sql on the database."
                   : "No activities yet."
                 : undefined
             }

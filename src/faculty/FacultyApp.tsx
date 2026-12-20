@@ -199,13 +199,13 @@ export interface FacultyData {
   teamSetId?: string | null;
   teamSetSize?: number | null;
   /**
-   * Who has worked with whom (teammateHistory): time on teams (0065) and the
+   * Who has worked with whom (teammateHistory): time on teams (0067) and the
    * teams activities were recorded with (0045). Null when the stints could
    * not be read.
    */
   teamLog?: TeamLog | null;
   /**
-   * Each activity's own teams (0066), for the activities that have a set of
+   * Each activity's own teams (0068), for the activities that have a set of
    * their own. Read through teamsOf(), never directly. Optional so a
    * hand-built FacultyData without it means "none has".
    */
@@ -636,7 +636,7 @@ export function FacultyApp({
       // The set the class is using now. The course names it (0045); before
       // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
-      // The sets activities have of their own (0066), each read once.
+      // The sets activities have of their own (0068), each read once.
       const ownSetIds = [
         ...new Set(activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : []))),
       ];

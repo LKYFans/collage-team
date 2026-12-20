@@ -503,7 +503,7 @@ export async function deleteTeamSet(id: string): Promise<void> {
  *
  * The course says, once 0045 is in. Before it — or when the set it named has
  * been deleted — the first whole-session set, the database's own pick
- * (default_team_set). Never a set made for one activity (0066): those are
+ * (default_team_set). Never a set made for one activity (0068): those are
  * that activity's teams, not the class's. Faculty and student both go through
  * here, so the two can never be looking at different sets.
  */
@@ -554,7 +554,7 @@ export async function setCurrentTeamSet(courseId: string, setId: string): Promis
 }
 
 /**
- * Give an activity teams of its own (0066), or hand it back to the class's
+ * Give an activity teams of its own (0068), or hand it back to the class's
  * with null. Once something is recorded on it, its frozen teams win whatever
  * this says.
  */
@@ -563,7 +563,7 @@ export async function setActivityTeamSet(activityId: string, setId: string | nul
   if (error) {
     if (/team_set_id/.test(error.message)) {
       throw new Error(
-        "Teams for one activity need supabase/migrations/0066_activity_teams.sql — " +
+        "Teams for one activity need supabase/migrations/0068_activity_teams.sql — " +
           "run it in the Supabase SQL editor.",
       );
     }

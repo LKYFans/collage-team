@@ -1,4 +1,4 @@
--- 0065: a log of who was on which team, and when.
+-- 0067: a log of who was on which team, and when.
 --
 -- Run in Supabase → SQL Editor, after 0064. Safe to re-run.
 --

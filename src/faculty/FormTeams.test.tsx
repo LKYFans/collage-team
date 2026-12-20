@@ -392,12 +392,12 @@ describe("Just for one activity", () => {
     expect(input.target).toEqual({ kind: "class", currentSetId: "old" });
   });
 
-  it("cannot be switched on before the database has activity teams (0066)", async () => {
+  it("cannot be switched on before the database has activity teams (0068)", async () => {
     const before = { ...challenge } as Partial<Activity>;
     delete before.team_set_id;
     await mount(roster, { activities: [before as Activity] });
 
     expect(oneSwitch().disabled).toBe(true);
-    expect(oneSwitch().title).toContain("0066");
+    expect(oneSwitch().title).toContain("0068");
   });
 });

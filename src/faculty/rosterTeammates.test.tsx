@@ -141,7 +141,7 @@ describe("Teammates so far", () => {
   });
 
   it("lists a team an activity was recorded with, by activity and team, where they had no stretch on it", async () => {
-    // Made for Week 3 · Lab alone (0066), so nobody has a stretch on it; a
+    // Made for Week 3 · Lab alone (0068), so nobody has a stretch on it; a
     // mark recorded on it froze it 20 days ago.
     const lab: FrozenTeam = {
       activityId: "lab",

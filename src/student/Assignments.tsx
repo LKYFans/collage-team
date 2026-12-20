@@ -1281,7 +1281,7 @@ function AssignmentDetail({
   const teamCheckInId = a.teamCheckIn?.id ?? null;
   // The team this activity's team half belongs to — the one they were on when
   // it was marked, which after a re-form is not their team today (0045), or
-  // the one it was given of its own (0066).
+  // the one it was given of its own (0068).
   const teamId = a.teamId;
   const teammates = enrolment.teams.find((t) => t.id === teamId)?.members ?? [];
   const teamResultId =

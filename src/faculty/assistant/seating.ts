@@ -263,7 +263,7 @@ function describe(
 
 /**
  * Who new teams are for: the class, from now on, or one activity alone
- * (0066), whose own teams they become while the class's stay as they are.
+ * (0068), whose own teams they become while the class's stay as they are.
  */
 export type TeamsFor =
   | { kind: "class"; currentSetId: string | null }

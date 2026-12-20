@@ -1,6 +1,6 @@
---   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0066_activity_teams.sql
+--   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0068_activity_teams.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0066. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0068. Everything runs in
 -- one transaction that is rolled back, and each check runs as the
 -- `authenticated` role with that person's JWT claims.
 --

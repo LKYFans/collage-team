@@ -1,6 +1,6 @@
--- 0066: teams for one activity.
+-- 0068: teams for one activity.
 --
--- Run in Supabase → SQL Editor, after 0065. Safe to re-run.
+-- Run in Supabase → SQL Editor, after 0067. Safe to re-run.
 --
 -- THE NEED. Form teams always made the class's teams: the new set became
 -- courses.current_team_set_id and stayed until the next one. An instructor
@@ -29,13 +29,13 @@
 -- is its own set.
 --
 -- A set made for an activity (team_sets.activity_id) is never the class's
--- teams. default_team_set (0065) fell back to the newest set when a course had
+-- teams. default_team_set (0067) fell back to the newest set when a course had
 -- no whole-session one, so the first set made for an activity on a course
 -- without class teams became the class's teams. It now picks only from
 -- whole-session sets. No live course has a set labelled for an activity, so no
 -- class changes teams when this runs.
 --
--- The team log (0065) is unchanged: an activity's own set is never the set in
+-- The team log (0067) is unchanged: an activity's own set is never the set in
 -- use, so nothing is logged for it there. The app counts an activity's teams
 -- as worked together once they are frozen, from activity_rosters.
 
@@ -43,14 +43,14 @@ do $$
 begin
   if to_regprocedure('public.default_team_set(uuid)') is null
      or to_regclass('public.team_stints') is null then
-    raise exception 'Missing default_team_set or team_stints -- run 0065 before this file.';
+    raise exception 'Missing default_team_set or team_stints -- run 0067 before this file.';
   end if;
   if to_regprocedure('public.te_team_of(uuid, uuid)') is null
      or to_regprocedure('public.start_live_team(uuid)') is null
      or not exists (select 1 from information_schema.columns
                      where table_schema = 'public' and table_name = 'te_settings'
                        and column_name = 'late_on') then
-    raise exception 'Missing team evaluations or live questions -- run every migration through 0065 before this file.';
+    raise exception 'Missing team evaluations or live questions -- run every migration through 0067 before this file.';
   end if;
 end $$;
 

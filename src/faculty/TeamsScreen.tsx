@@ -426,7 +426,7 @@ export function TeamsScreen(props: {
   // Activities with something recorded on them keep the teams it was recorded
   // with (0045), so their teams are not anyone's to change any more.
   const locked = useMemo(() => new Set(data.frozenTeams?.keys() ?? []), [data.frozenTeams]);
-  // Activities running with teams of their own (0066), in week order.
+  // Activities running with teams of their own (0068), in week order.
   const ownActivities = useMemo(
     () =>
       activities.filter((a) => a.team_set_id && a.team_set_id !== data.teamSetId).sort(byWeek),

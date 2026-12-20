@@ -81,7 +81,7 @@ export interface Enrolment {
   teammates: Student[];
   /**
    * Every team they are on, in any set, with its members: the class's team,
-   * one an activity has of its own (0066), and earlier ones. Find an
+   * one an activity has of its own (0068), and earlier ones. Find an
    * activity's team with myTeamIdFor, then its people here.
    */
   teams: TeamWithMembers[];
@@ -186,7 +186,7 @@ export interface Assignment {
   teamResult: CheckInResult | null;
   /**
    * The team this activity's team half belongs to: the one they were on when
-   * it was recorded (0045), else theirs on the activity's own teams (0066),
+   * it was recorded (0045), else theirs on the activity's own teams (0068),
    * else their class team. Null when they are on none of those.
    */
   teamId: string | null;
