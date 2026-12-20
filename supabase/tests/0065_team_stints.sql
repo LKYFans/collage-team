@@ -1,11 +1,3 @@
--- What 0065 promises: a student put on a team of the set in use starts a stint
--- on it, and nothing is logged for any other set; taking them off ends it;
--- moving the class to another set ends the old set's stints and starts the
--- new set's; deleting a team or a set ends its stints and keeps them;
--- deleting a student deletes theirs. A course with sets always has one in
--- use, picked the way the app's currentSetOf picks it. Staff read the log,
--- students and strangers read none of it, and nobody writes it directly.
---
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0065_team_stints.sql
 --
 -- LOCAL DATABASE ONLY, after every migration through 0065. Everything runs in
@@ -16,7 +8,6 @@
 \set ON_ERROR_STOP 1
 begin;
 
--- --------------------------------------------------------------- harness
 create function pg_temp.as_user(uid uuid) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -82,16 +73,12 @@ begin
   raise notice 'ok    % (%)', label, coalesce(got, 'null');
 end $$;
 
-/** "<team name>:<student name>" for each stint of the course, open or closed, sorted. */
 create function pg_temp.stints(cid uuid, open boolean) returns text language sql as $$
   select coalesce(string_agg(st.team_name || ':' || s.name, ' ' order by st.team_name, s.name), '')
     from team_stints st join students s on s.id = st.student_id
    where st.course_id = cid and (st.left_at is null) = open;
 $$;
 
--- ------------------------------------------------------------- fixtures
--- O owns C and has T as a TF. A, B and D are on C's roster; A signed in as S.
--- Z is nobody here.
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000065a1', 'o@ts.test'),
   ('00000000-0000-4000-8000-0000000065a2', 't@ts.test'),
@@ -111,7 +98,6 @@ insert into students (id, course_id, name, email, user_id, position) values
 insert into activities (id, course_id, title) values
   ('50000000-0000-4000-8000-0000000065f1', '20000000-0000-4000-8000-0000000065c2', 'Week 1');
 
--- ------------------------------------------------------------ the checks
 do $$
 declare
   o  uuid := '00000000-0000-4000-8000-0000000065a1';
@@ -129,7 +115,6 @@ declare
   l1 text := '40000000-0000-4000-8000-0000000065e2';
   l2 text := '40000000-0000-4000-8000-0000000065e3';
 begin
-  -- Which set is in use.
   perform pg_temp.ok(o, format($q$insert into team_sets (id, course_id, name) values (%L, %L, 'Now')$q$,
     now_set, c), 'the owner makes the course''s first set');
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c), now_set,
@@ -148,7 +133,6 @@ begin
     (%L, %L, 'Team 1', 0), (%L, %L, 'Team A', 0), (%L, %L, 'Team B', 1)$q$,
     n1, now_set, l1, later_set, l2, later_set), '(a team in each set, two in the second)');
 
-  -- On a team of the set in use, and off it.
   perform pg_temp.ok(o, format($q$insert into team_members (team_id, student_id) values (%L, %L), (%L, %L)$q$,
     n1, a, n1, b), 'the owner puts A and B on a team of the set in use');
   perform pg_temp.eq(pg_temp.stints(c, true), 'Team 1:A Team 1:B', 'each starts a stint on it');
@@ -162,7 +146,6 @@ begin
   perform pg_temp.eq(pg_temp.stints(c, false), 'Team 1:B', 'B''s stint ends');
   perform pg_temp.eq(pg_temp.stints(c, true), 'Team 1:A', 'A''s goes on');
 
-  -- Moving the class to another set.
   perform pg_temp.ok(o, format('update courses set current_team_set_id = %L where id = %L', later_set, c),
     'the owner moves the class onto the other set');
   perform pg_temp.eq(pg_temp.stints(c, false), 'Team 1:A Team 1:B', 'every stint on the old set ends');
@@ -171,7 +154,6 @@ begin
     'the owner puts D on a team of the set no longer in use');
   perform pg_temp.eq(pg_temp.stints(c, true), 'Team A:A Team A:D', 'which logs nothing');
 
-  -- A team deleted.
   perform pg_temp.ok(o, format('delete from teams where id = %L', l1), 'the owner deletes Team A');
   perform pg_temp.eq(pg_temp.stints(c, true), '', 'its stints end');
   perform pg_temp.eq((select count(*)::text from team_stints where team_id = l1::uuid), '2', 'and are kept');
@@ -181,7 +163,6 @@ begin
   perform pg_temp.ok(o, format($q$update teams set name = 'Renamed' where id = %L$q$, l2), 'and renames it');
   perform pg_temp.eq(pg_temp.stints(c, true), 'Team B:A Team B:B', 'the stints keep the name they joined under');
 
-  -- Back to the first set, then that set deleted while in use.
   perform pg_temp.ok(o, format('update courses set current_team_set_id = %L where id = %L', now_set, c),
     'the owner moves the class back');
   perform pg_temp.eq(pg_temp.stints(c, true), 'Team 1:A Team 1:D', 'the first set''s members start again');
@@ -195,18 +176,15 @@ begin
   perform pg_temp.eq(pg_temp.stints(c, true), 'Renamed:A Renamed:B',
     'and the set now in use starts its members'' stints, under the team''s name now');
 
-  -- A student deleted.
   perform pg_temp.ok(o, format('delete from students where id = %L', b), 'the owner removes B from the roster');
   perform pg_temp.eq((select count(*)::text from team_stints where student_id = b::uuid), '0', 'B''s stints go');
   perform pg_temp.eq((select count(*)::text from team_stints where course_id = c), '7', 'nobody else''s');
 
-  -- Who reads it.
   perform pg_temp.sees(o, 'select * from team_stints', 7, 'the owner reads the course''s log');
   perform pg_temp.sees(t, 'select * from team_stints', 7, 'so does the TF');
   perform pg_temp.sees(s, 'select * from team_stints', 0, 'a student reads none of it, their own included');
   perform pg_temp.sees(z, 'select * from team_stints', 0, 'nor does a stranger');
 
-  -- Nobody writes it.
   perform pg_temp.refused(o, format($q$insert into team_stints (course_id, student_id, team_id, team_name, set_id)
     values (%L, %L, %L, 'Fake', %L)$q$, c, a, l2, later_set), 'the owner can''t add a stint');
   perform pg_temp.refused(o, 'update team_stints set left_at = now()', 'or end one');

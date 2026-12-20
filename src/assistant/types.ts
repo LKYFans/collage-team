@@ -172,7 +172,6 @@ export interface FormProposal {
   layout: { size: number; count: number }[];
   /** Keep apart anyone on the same team now. */
   avoidCurrent: boolean;
-  /** Keep apart anyone who has been on a team together this term, from the app's own log. */
   avoidPast: boolean;
   /** Keep apart anyone sharing a value in these columns (earlier teams in the file). */
   avoidColumns: string[];

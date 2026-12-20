@@ -3023,7 +3023,6 @@ button.fv-person-open:focus-visible {
   line-height: 1.5;
 }
 
-/* Roster: a student's teams so far, opened under their row. */
 .fv-teamlog-btn {
   flex: none;
   border: 0;
@@ -3047,7 +3046,6 @@ button.fv-person-open:focus-visible {
   outline: 2px solid var(--fv-navy-700);
   outline-offset: 2px;
 }
-/* Indented past the avatar, so it reads as the row's own. */
 .fv-teamlog {
   flex: 1 0 100%;
   margin: 0 0 4px 30px;

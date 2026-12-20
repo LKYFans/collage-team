@@ -50,7 +50,6 @@
 --     later moves rewrote their set.
 -- A course that already has stints is skipped, so a re-run adds nothing.
 
--- ---------------------------------------------------------------- prereqs
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -65,33 +64,23 @@ begin
   end if;
 end $$;
 
--- ------------------------------------------------------------------- table
 create table if not exists team_stints (
   id          uuid primary key default gen_random_uuid(),
   course_id   uuid not null references courses(id) on delete cascade,
   student_id  uuid not null references students(id) on delete cascade,
-  -- No foreign key on the team or the set: the log outlives both.
   team_id     uuid not null,
-  /** As it was when they joined. */
   team_name   text not null,
   set_id      uuid not null,
   set_name    text,
   joined_at   timestamptz not null default now(),
-  /** Null while they are still on the team. */
   left_at     timestamptz
 );
 
 create index if not exists idx_team_stints_course on team_stints (course_id);
 create index if not exists idx_team_stints_student on team_stints (student_id);
--- One open stint per student per team, so starting one twice starts one.
 create unique index if not exists uq_team_stints_open
   on team_stints (student_id, team_id) where left_at is null;
 
--- -------------------------------------------------------- the set in use
-/**
- * The set a course uses when none is chosen, picked the way currentSetOf
- * picks it: the first whole-session set, else the newest.
- */
 create or replace function default_team_set(cid uuid) returns uuid
 language sql stable set search_path = public as $$
   select coalesce(
@@ -103,14 +92,11 @@ $$;
 
 revoke all on function default_team_set(uuid) from public, anon, authenticated;
 
--- Before the triggers below exist, so the backfill further down starts these
--- courses' stints from their sets, not from now.
 update courses c
    set current_team_set_id = default_team_set(c.id)
  where c.current_team_set_id is null
    and default_team_set(c.id) is not null;
 
-/** A course with sets always has one in use. */
 create or replace function fill_current_team_set() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -120,7 +106,6 @@ begin
   return new;
 end $$;
 
-/** A course's first set is the one in use, as currentSetOf already said. */
 create or replace function adopt_first_team_set() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -142,7 +127,6 @@ create trigger trg_adopt_first_team_set
   after insert on team_sets
   for each row execute function adopt_first_team_set();
 
--- ---------------------------------------------------------------- backfill
 -- One statement, so every course is judged "has no stints yet" before any of
 -- its rows go in.
 with todo as (
@@ -172,12 +156,9 @@ select ts.course_id, r.student_id, t.id, t.name, ts.id, ts.name,
   join todo on todo.id = ts.course_id
 on conflict do nothing;
 
--- ---------------------------------------------------------------- triggers
--- Definer: the people whose moves are logged cannot write the log.
-
 /**
- * On or off a team. Ending a stint reads only the log, because when a team or
- * set is deleted its rows may already be gone.
+ * Ending a stint reads only the log, because when a team or set is deleted its
+ * rows may already be gone.
  */
 create or replace function log_team_member() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -199,7 +180,6 @@ begin
   return null;
 end $$;
 
-/** The class moves to another set: the old set's stints end, the new set's start. */
 create or replace function switch_team_stints() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -228,11 +208,8 @@ create trigger trg_switch_team_stints
   when (old.current_team_set_id is distinct from new.current_team_set_id)
   execute function switch_team_stints();
 
--- --------------------------------------------------------------------- RLS
 alter table team_stints enable row level security;
 
--- The course's staff, by the same tests as the roster and its teams: the owner
--- (0004) and any TF on the course (0007). Students read none of it.
 drop policy if exists "own team_stints" on team_stints;
 create policy "own team_stints" on team_stints
   for select to authenticated
@@ -243,6 +220,5 @@ create policy "tf reads team_stints" on team_stints
   for select to authenticated
   using (course_id in (select my_tf_course_ids()));
 
--- Read-only to every client: the triggers above are its only writers.
 revoke all on team_stints from anon, authenticated;
 grant select on team_stints to authenticated;

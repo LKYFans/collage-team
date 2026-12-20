@@ -147,7 +147,6 @@ describe("formTeams — keeping people apart", () => {
 describe("formTeams — teammates from the log", () => {
   const DAY = 24 * 60 * 60_000;
   const now = new Date("2026-12-01T12:00:00Z");
-  /** Everyone in `ids` on one team from `daysAgo` for a day. */
   const team = (teamId: string, ids: string[], daysAgo: number): TeamStint[] =>
     ids.map((studentId) => ({
       studentId,
@@ -187,8 +186,6 @@ describe("formTeams — teammates from the log", () => {
   });
 
   it("when a repeat cannot be avoided, repeats the pairs last together longest ago", () => {
-    // Four people in pairs, and every pair has worked together once: 1+2 and
-    // 3+4 sixty days ago, every other pair yesterday.
     const people: Person[] = ["p1", "p2", "p3", "p4"].map((id) => ({ id, values: {} }));
     const stints = [
       ...team("old12", ["p1", "p2"], 60),
@@ -198,7 +195,6 @@ describe("formTeams — teammates from the log", () => {
       ...team("new14", ["p1", "p4"], 2),
       ...team("new23", ["p2", "p3"], 2),
     ];
-    // Every seed: a tie broken by luck would show up on some of them.
     for (let seed = 1; seed <= 8; seed++) {
       const teams = form(people, stints, 2, seed);
       expect(together(teams, "p1", "p2")).toBe(true);

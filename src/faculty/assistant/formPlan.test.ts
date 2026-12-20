@@ -176,7 +176,6 @@ describe("planForm", () => {
 
 describe("planForm — no repeat teammates, from the team log", () => {
   const now = new Date("2026-12-01T12:00:00Z");
-  /** Everyone in `ids` on one team from Oct 1 to Oct 3. */
   const together = (teamId: string, ids: string[]): TeamStint[] =>
     ids.map((studentId) => ({
       studentId,

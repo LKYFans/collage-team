@@ -1,10 +1,3 @@
-// Who counts as whose teammate, from the team log.
-//
-// Pinned here: two people are teammates on a team once they were on it at the
-// same time for ten minutes in all, an open stint runs until now, each team
-// shared counts once however it was split, and a team deleted since still
-// counts. The weights rank repeats: more teams together, then more recent.
-
 import { describe, expect, it } from "vitest";
 import { MIN_TOGETHER_MS, pairKey, pairWeights, teammateHistory, type TeamStint } from "./teammateHistory";
 
@@ -32,7 +25,7 @@ describe("teammateHistory — the ten-minute rule", () => {
   it("counts a pair together for exactly ten minutes", () => {
     expect(MIN_TOGETHER_MS).toBe(10 * MIN);
     const r = record([stint("ana", "t1", 0, 10 * MIN), stint("ben", "t1", 0, 10 * MIN)], "ana", "ben");
-    expect(r).toEqual({ times: 1, lastTogether: at(10 * MIN) });
+    expect(r).toEqual({ teamsShared: 1, lastTogether: at(10 * MIN) });
   });
 
   it("does not count 9 minutes 59 seconds", () => {
@@ -41,7 +34,6 @@ describe("teammateHistory — the ten-minute rule", () => {
   });
 
   it("counts only the time they overlapped, not the time each was on the team", () => {
-    // Ana on the team an hour, Ben arriving for the last 5 minutes of it.
     expect(record([stint("ana", "t1", 0, 60 * MIN), stint("ben", "t1", 55 * MIN, 2 * 60 * MIN)], "ana", "ben"))
       .toBeUndefined();
   });
@@ -50,7 +42,7 @@ describe("teammateHistory — the ten-minute rule", () => {
     const stints = [stint("ana", "t1", 0, null), stint("ben", "t1", 0, null)];
     expect(teammateHistory(stints, at(9 * MIN)).pairs.size).toBe(0);
     expect(teammateHistory(stints, at(10 * MIN)).pairs.get(pairKey("ana", "ben"))).toEqual({
-      times: 1,
+      teamsShared: 1,
       lastTogether: at(10 * MIN),
     });
   });
@@ -61,11 +53,10 @@ describe("teammateHistory — the ten-minute rule", () => {
       stint("ana", "t1", 30 * MIN, 36 * MIN),
       stint("ben", "t1", 0, null),
     ];
-    expect(record(stints, "ana", "ben")).toEqual({ times: 1, lastTogether: at(36 * MIN) });
+    expect(record(stints, "ana", "ben")).toEqual({ teamsShared: 1, lastTogether: at(36 * MIN) });
   });
 
   it("does not count the same time twice when two stints of one student overlap", () => {
-    // The backfill can log an activity's hour inside a set's stretch on the same team.
     const stints = [
       stint("ana", "t1", 0, 6 * MIN),
       stint("ana", "t1", 0, 6 * MIN),
@@ -83,13 +74,12 @@ describe("teammateHistory — teams", () => {
       stint("ana", "t2", 7 * DAY, 9 * DAY),
       stint("ben", "t2", 7 * DAY, 8 * DAY),
     ];
-    expect(record(stints, "ben", "ana")).toEqual({ times: 2, lastTogether: at(8 * DAY) });
+    expect(record(stints, "ben", "ana")).toEqual({ teamsShared: 2, lastTogether: at(8 * DAY) });
   });
 
   it("keeps a team that has since been deleted: its stints end, and still count", () => {
-    // What the log holds after the owner deletes team t1: both stints ended at the delete.
     const stints = [stint("ana", "gone", 0, 3 * DAY), stint("ben", "gone", 0, 3 * DAY)];
-    expect(record(stints, "ana", "ben")).toEqual({ times: 1, lastTogether: at(3 * DAY) });
+    expect(record(stints, "ana", "ben")).toEqual({ teamsShared: 1, lastTogether: at(3 * DAY) });
   });
 
   it("does not pair people on different teams at the same time", () => {
@@ -106,7 +96,6 @@ describe("teammateHistory — a student's teams", () => {
       stint("cat", "t1", DAY, 2 * DAY),
       stint("ana", "t2", 3 * DAY, null),
       stint("dev", "t2", 3 * DAY, null),
-      // A minute on a third team makes nobody a teammate.
       stint("ana", "t3", 2 * DAY, 2 * DAY + MIN),
       stint("eve", "t3", 2 * DAY, 2 * DAY + MIN),
     ];

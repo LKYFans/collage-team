@@ -326,7 +326,6 @@ export function TeamsScreen(props: {
   const [undoingForm, setUndoingForm] = useState(false);
   /** window.confirm is suppressed here, so removals take two clicks. */
   const [armedRemove, setArmedRemove] = useState<string | null>(null);
-  /** Students whose teams so far are open under their row. */
   const [logOpen, setLogOpen] = useState<Set<string>>(new Set());
   // Removing a student cascades away every submission and mark of theirs. Say
   // how much before the confirming click, not after it.
@@ -419,7 +418,6 @@ export function TeamsScreen(props: {
     [roster],
   );
 
-  // Null when the log could not be read: the rows then offer nothing to open.
   const history = useMemo(() => (data.stints ? teammateHistory(data.stints, new Date()) : null), [data.stints]);
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
   const toggleLog = (id: string) =>

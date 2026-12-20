@@ -100,7 +100,7 @@ function resolve(p: FormProposal, table: Table | null) {
 function repeatsCheck(formed: FormResult, history: TeammateHistory, roster: Student[]): FormResult["checks"][number] {
   const repeats = repeatsIn(formed.teams.map((t) => t.members), history);
   const nameOf = new Map(roster.map((s) => [s.id, s.name]));
-  return { ok: repeats.length === 0, text: repeatsText(repeats, nameOf, true) };
+  return { ok: repeats.length === 0, text: repeatsText(repeats, nameOf, { unavoidable: true }) };
 }
 
 /** Existing rows first, in screen order; then "Team N" names nothing else has. */
@@ -128,7 +128,6 @@ export function planForm(
    * move the class onto it, and the teams would land somewhere nobody looks.
    */
   canMakeSet = false,
-  /** The course's team log as read at `now`, for avoidPast. Null when it could not be read. */
   log: { history: TeammateHistory; now: Date } | null = null,
 ): FormPlan {
   const intoNewSet = canMakeSet && teams.some((t) => t.members.length > 0);
@@ -207,7 +206,6 @@ export function planForm(
       balance: cols.balance,
     },
   });
-  // The team-former knows pairs only by weight; the check names them, as Form teams does.
   const result: FormResult =
     p.avoidPast && log
       ? { ...formed, checks: [formed.checks[0], repeatsCheck(formed, log.history, roster), ...formed.checks.slice(1)] }

@@ -196,12 +196,7 @@ export interface FacultyData {
   teams: TeamWithMembers[];
   /** Which set `teams` is. Null when the course has none. Optional for hand-built data. */
   teamSetId?: string | null;
-  /** The size that set was made at, when it says. */
   teamSetSize?: number | null;
-  /**
-   * Who was on which team this term, and when (0065). Null when it could not
-   * be read, as on a database without 0065. Optional for hand-built data.
-   */
   stints?: TeamStint[] | null;
   /**
    * Each activity's teams as they were when its work was recorded (0045), for
@@ -617,8 +612,6 @@ export function FacultyApp({
         // lookup — a database before 0042 — is a dropdown that says the role
         // instead of the name, never a load that fails.
         getInstructorName(known.owner_id).catch(() => null),
-        // Who has worked with whom, for forming new teams. Without it a draft
-        // says it cannot tell, so a refused read is not a failed load.
         loadTeamStints(courseId).catch(() => null),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;

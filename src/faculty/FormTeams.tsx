@@ -156,9 +156,7 @@ export interface FormTeamsProps {
   tfs: CourseTF[];
   /** The set in use now — what Undo goes back to. */
   currentSetId: string | null;
-  /** The size it was made at, when it says: the size a draft starts at. */
   inUseSize: number | null;
-  /** The course's team log. Null when it could not be read. */
   stints: TeamStint[] | null;
   /** Every section this account can switch between, for the Section field. */
   sections: Course[];
@@ -396,7 +394,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
 
         {avoid && log && log.history.pairs.size > 0 ? (
           <div className="fv-sub fv-draftcheck">
-            {repeatsText(repeats, nameOf, !edited)}
+            {repeatsText(repeats, nameOf, { unavoidable: !edited })}
           </div>
         ) : null}
         <div className="fv-tcards">

@@ -48,7 +48,6 @@ const student = (i: number): Student => ({
   created_at: "",
 });
 
-/** Everyone in `members` on one team, from Oct 1 to Oct 3. */
 const together = (teamId: string, members: Student[]): TeamStint[] =>
   members.map((m) => ({
     studentId: m.id,
@@ -60,7 +59,6 @@ const together = (teamId: string, members: Student[]): TeamStint[] =>
     leftAt: new Date("2026-10-03T12:00:00Z"),
   }));
 
-/** Oct 3, the way the app writes a day. */
 const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 const challenge = { id: "a2", course_id: "c1", week: 2, title: "Challenge 2" } as Activity;
@@ -142,7 +140,6 @@ describe("the draft", () => {
     await mount(roster, { stints });
     await act(async () => button("3").click());
 
-    // Three teams of 4 is 18 of the class's 66 pairs.
     expect(host.textContent).toContain("18 of 66 pairs have worked together so far. New teammates where possible.");
     expect(host.textContent).toContain("Everyone has new teammates.");
     const before = (name: string) => Math.floor((roster.findIndex((s) => s.name === name)) / 4);

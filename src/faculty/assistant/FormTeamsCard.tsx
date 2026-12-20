@@ -30,7 +30,6 @@ interface FormTeamsCardProps {
   table: Table | null;
   roster: Student[];
   teams: TeamWithMembers[];
-  /** The course's team log, read with the class. Null when it could not be read. */
   stints: TeamStint[] | null;
   /** The set `teams` is — what the class goes back to on Undo. */
   currentSetId: string | null;

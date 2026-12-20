@@ -1,10 +1,3 @@
-// Each student's teams so far, opened under their roster row.
-//
-// Pinned here: the list is newest first, one line per stretch on a team that
-// made them anyone's teammate, saying the team, its set, when, and with whom;
-// a student with none says so; and a log that could not be read offers
-// nothing to open.
-
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,15 +56,12 @@ const ROSTER = [
 
 const DAY = 24 * 60 * 60_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
-/** A day the way the app writes one. */
 const day = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 function stint(studentId: string, teamName: string, setName: string, from: Date, to: Date | null): TeamStint {
   return { studentId, teamId: teamName, teamName, setId: setName, setName, joinedAt: from, leftAt: to };
 }
 
-// Ada and Ben for a week, then Ada and Cat since. Ada and Dee for a minute,
-// which makes nobody a teammate.
 const STINTS: TeamStint[] = [
   stint("ada", "Team 1", "Week 1 teams", daysAgo(40), daysAgo(33)),
   stint("ben", "Team 1", "Week 1 teams", daysAgo(40), daysAgo(33)),

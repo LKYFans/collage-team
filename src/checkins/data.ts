@@ -709,7 +709,6 @@ export async function autoFormTeams(
   }
 }
 
-// ---------------- team log ----------------
 interface TeamStintRow {
   student_id: string;
   team_id: string;
@@ -720,7 +719,6 @@ interface TeamStintRow {
   left_at: string | null;
 }
 
-/** Every stretch anyone on this course spent on a team of the set in use (0065), oldest first. */
 export async function loadTeamStints(courseId: string): Promise<TeamStint[]> {
   const rows = await selectAll<TeamStintRow>((from, to) =>
     db().from("team_stints").select("student_id,team_id,team_name,set_id,set_name,joined_at,left_at")
