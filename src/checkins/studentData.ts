@@ -9,7 +9,7 @@
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { currentSetOf, dbError } from "./data";
-import { listMyRosters } from "./rosters";
+import { listMyRosters, myTeamIdFor } from "./rosters";
 import { INDIV_ELSEWHERE, SCOPE_OF } from "./types";
 import type {
   Activity,
@@ -24,6 +24,7 @@ import type {
   SubmissionMark,
   Team,
   TeamSet,
+  TeamWithMembers,
 } from "./types";
 import { listLiveProgress } from "@/live/data";
 import { liveStatus, type LiveProgress } from "@/live/status";
@@ -74,8 +75,16 @@ export async function claimStudentRows(): Promise<number> {
 export interface Enrolment {
   student: Student;
   course: Course;
+  /** Their team in the set the class is using now. */
   team: Team | null;
+  /** Everyone on `team`, them included. */
   teammates: Student[];
+  /**
+   * Every team they are on, in any set, with its members: the class's team,
+   * one an activity has of its own (0068), and earlier ones. Find an
+   * activity's team with myTeamIdFor, then its people here.
+   */
+  teams: TeamWithMembers[];
 }
 
 /**
@@ -152,36 +161,36 @@ export async function getEnrolment(courseId?: string | null): Promise<Enrolment 
   const myTeamIds = [...new Set(links.filter((l) => l.student_id === me.id).map((l) => l.team_id))];
 
   let team: Team | null = null;
-  let teammates: Student[] = [];
+  let teams: TeamWithMembers[] = [];
   if (myTeamIds.length) {
     // The team in the set the class is using now. A student is on one team
     // per set, and once a class has been re-formed they are on several — this
     // used to take whichever membership row Postgres happened to return first,
     // so the same student could land on last month's team on one load and
     // today's on the next. currentSetOf is the faculty app's own answer.
-    const [rows, sets] = await Promise.all([
-      db().from("teams").select("*").in("id", myTeamIds)
+    const memberIds = [...new Set(links.map((l) => l.student_id))];
+    const [rows, sets, people] = await Promise.all([
+      db().from("teams").select("*").in("id", myTeamIds).order("position").order("id")
         .then((res) => unwrap(res) as Team[] ?? []),
       db().from("team_sets").select("*").eq("course_id", course.id).order("created_at").order("id")
         .then((res) => unwrap(res) as TeamSet[] ?? []),
+      db().from("students").select("*").in("id", memberIds).order("position")
+        .then((res) => unwrap(res) as Student[] ?? []),
     ]);
     const current = currentSetOf(course, sets);
     team = current
       ? rows.find((t) => t.team_set_id === current.id) ?? null
-      // No set this student can see at all: whatever team they are on.
-      : rows[0] ?? null;
+      // No whole-class set this student can see: whatever team they are on
+      // that was not made for one activity.
+      : rows.find((t) => !sets.some((s) => s.id === t.team_set_id && s.activity_id)) ?? null;
+    teams = rows.map((t) => {
+      const on = new Set(links.filter((l) => l.team_id === t.id).map((l) => l.student_id));
+      return { ...t, members: people.filter((s) => on.has(s.id)) };
+    });
   }
-  if (team) {
-    const teamId = team.id;
-    const memberIds = links.filter((l) => l.team_id === teamId).map((l) => l.student_id);
-    if (memberIds.length) {
-      teammates = (unwrap(
-        await db().from("students").select("*").in("id", memberIds).order("position"),
-      ) as Student[] ?? []);
-    }
-  }
+  const teammates = teams.find((t) => t.id === team?.id)?.members ?? [];
 
-  return { student: me, course, team, teammates };
+  return { student: me, course, team, teammates, teams };
 }
 
 // ------------------------------------------------------------ assignments
@@ -212,10 +221,10 @@ export interface Assignment {
   teamResult: CheckInResult | null;
   /**
    * The team this activity's team half belongs to: the one they were on when
-   * it was recorded (0045), else their team now. Optional so a hand-built
-   * Assignment without it means "their team now".
+   * it was recorded (0045), else theirs on the activity's own teams (0068),
+   * else their class team. Null when they are on none of those.
    */
-  teamId?: string | null;
+  teamId: string | null;
   status: AssignmentStatus;
   /** The headline grade — the individual one, except for team-only work. */
   grade: string;
@@ -401,7 +410,8 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
     // those rows on their gradebook status.
     videoIds.length ? listVideoProgress(videoIds).catch(() => null) : null,
   ]);
-  const teamFor = new Map(rosters.map((r) => [r.activity_id, r.team_id]));
+  const frozenOn = new Map(rosters.map((r) => [r.activity_id, r.team_id]));
+  const onTeams = { classTeamId: enrolment.team?.id ?? null, teams: enrolment.teams };
 
   const results = checkIns.length
     ? (unwrap(
@@ -450,7 +460,7 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
       results.find(
         (r) => r.check_in_id === indivCheckIn?.id && r.student_id === enrolment.student.id,
       ) ?? null;
-    const teamId = teamFor.get(activity.id) ?? enrolment.team?.id ?? null;
+    const teamId = myTeamIdFor(activity, frozenOn.get(activity.id), onTeams);
     const teamResult =
       results.find(
         (r) => r.check_in_id === teamCheckIn?.id && r.team_id === teamId,

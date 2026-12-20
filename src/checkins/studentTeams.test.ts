@@ -5,7 +5,8 @@
 // land on last month's team. And an earlier week's team work was looked up
 // against today's team, which had none of it. These pin both: today's team is
 // the one in the class's current set, and each activity's team half is the
-// team the student was on when it was recorded.
+// team the student was on when it was recorded — or, for an activity given
+// teams of its own (0068), their team in that set.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -77,14 +78,33 @@ describe("the student's team", () => {
     tables.teams = [team("tOld", "setOld")];
     expect((await getEnrolment())?.team).toBeNull();
   });
+
+  it("is never a team made for one activity, though that team is among theirs", async () => {
+    tables.courses = [{ ...course, current_team_set_id: null }];
+    tables.team_members = [{ team_id: "tLab", student_id: "s1" }];
+    tables.teams = [team("tLab", "setLab")];
+    tables.team_sets = [{ id: "setLab", course_id: "c1", activity_id: "a3", created_at: "2026-10-02" }];
+    const enrolment = await getEnrolment();
+    expect(enrolment?.team).toBeNull();
+    expect(enrolment?.teams.map((t) => t.id)).toEqual(["tLab"]);
+  });
 });
 
 describe("each activity's team half", () => {
-  it("reads the team they were on when it was recorded, and today's team otherwise", async () => {
-    const enrolment = { student: me, course, team: team("tNew", "setNew"), teammates: [] } as never;
+  it("reads the team they were on when it was recorded, else theirs on its own teams, else today's", async () => {
+    const enrolment = {
+      student: me,
+      course,
+      team: team("tNew", "setNew"),
+      teammates: [],
+      teams: [team("tOld", "setOld"), team("tNew", "setNew"), team("tLab", "setLab")].map((t) => ({ ...t, members: [] })),
+    } as never;
     tables.activities = [
       { id: "a1", course_id: "c1", week: 1, title: "Week 1", type: "challenge", stage: 4, opens_at: null },
       { id: "a2", course_id: "c1", week: 2, title: "Week 2", type: "challenge", stage: 1, opens_at: null },
+      // Given teams of its own: a lab in pairs, and a review in groups they are not in.
+      { id: "a3", course_id: "c1", week: 3, title: "Lab", type: "challenge", stage: 1, opens_at: null, team_set_id: "setLab" },
+      { id: "a4", course_id: "c1", week: 4, title: "Review", type: "challenge", stage: 1, opens_at: null, team_set_id: "setX" },
     ];
     tables.check_ins = [
       { id: "c1", activity_id: "a1", kind: "team", scale: "points", max_points: 10 },
@@ -104,5 +124,8 @@ describe("each activity's team half", () => {
     expect(week("a1").teamResult?.id).toBe("r1");
     expect(week("a2").teamId).toBe("tNew");
     expect(week("a2").teamResult?.id).toBe("r2");
+    expect(week("a3").teamId).toBe("tLab");
+    expect(week("a3").teamResult).toBeNull();
+    expect(week("a4").teamId).toBeNull();
   });
 });

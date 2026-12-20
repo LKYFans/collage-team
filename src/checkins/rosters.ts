@@ -5,8 +5,12 @@
 // Kelly's earlier weeks to the teams she formed afterwards. The database now
 // freezes an activity's teams the first time anything is recorded against
 // them, and every screen that says who a mark or a hand-in belongs to asks here
-// first, falling back to today's teams only for an activity nothing has been
-// recorded on yet.
+// first.
+//
+// ONE RULE (0068): an activity's teams are its frozen roster, else its own set
+// (activities.team_set_id, teams formed for that activity alone), else the
+// class's set in use. teamsOf and myTeamIdFor are that rule; the database's
+// activity_team_set is the same one.
 //
 // Nothing here writes a roster except refreezeRoster, which is the sheet's
 // explicit "use today's teams" — the freeze itself is the database's, so no
@@ -14,7 +18,8 @@
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "./data";
-import type { Student, Team, TeamWithMembers } from "./types";
+import type { FrozenTeam } from "./teammateHistory";
+import { activityLabel, type Activity, type Student, type Team, type TeamWithMembers } from "./types";
 
 /** One student's team for one activity. */
 export interface ActivityRoster {
@@ -140,42 +145,103 @@ export function frozenTeams(
 }
 
 /**
- * The teams an activity's work belongs to: frozen, or — when nothing has been
- * recorded on it yet — today's.
+ * The frozen rosters as the team log reads them (teammateHistory): one entry
+ * per activity and team, with everyone frozen on it — including anyone since
+ * removed from the roster, who still worked with the rest — and when.
  */
-export function teamsForActivity(
-  frozen: Map<string, TeamWithMembers[]> | undefined,
-  activityId: string,
-  current: TeamWithMembers[],
-): TeamWithMembers[] {
-  return frozen?.get(activityId) ?? current;
-}
-
-/**
- * The same, off the faculty app's data. Every per-activity screen reads teams
- * through this, so an old week keeps showing the teams that did it.
- */
-export function teamsOf(
-  data: { frozenTeams?: Map<string, TeamWithMembers[]>; teams: TeamWithMembers[] },
-  activityId: string,
-): TeamWithMembers[] {
-  return teamsForActivity(data.frozenTeams, activityId, data.teams);
-}
-
-/**
- * Every team any activity's work is filed under — today's, then the frozen
- * ones from earlier sets — each once. For anything that names a team from a
- * bare team id, where a team from last month's set is still a real name.
- */
-export function allTeamsOf(data: {
-  frozenTeams?: Map<string, TeamWithMembers[]>;
-  teams: TeamWithMembers[];
-}): TeamWithMembers[] {
-  const out = new Map(data.teams.map((t) => [t.id, t]));
-  for (const teams of data.frozenTeams?.values() ?? []) {
-    for (const t of teams) if (!out.has(t.id)) out.set(t.id, t);
+export function frozenLog(
+  rows: ActivityRoster[],
+  teamRows: Pick<Team, "id" | "name">[],
+  activities: Pick<Activity, "id" | "week" | "title">[],
+): FrozenTeam[] {
+  const teamName = new Map(teamRows.map((t) => [t.id, t.name]));
+  const activity = new Map(activities.map((a) => [a.id, a]));
+  const out = new Map<string, FrozenTeam>();
+  for (const r of rows) {
+    const key = `${r.activity_id}|${r.team_id}`;
+    const at = new Date(r.frozen_at);
+    const had = out.get(key);
+    if (had) {
+      had.studentIds.push(r.student_id);
+      if (at < had.frozenAt) had.frozenAt = at;
+      continue;
+    }
+    const a = activity.get(r.activity_id);
+    out.set(key, {
+      activityId: r.activity_id,
+      activityName: a ? activityLabel(a) : "An activity",
+      teamId: r.team_id,
+      teamName: teamName.get(r.team_id) ?? "Team",
+      studentIds: [r.student_id],
+      frozenAt: at,
+    });
   }
   return [...out.values()];
+}
+
+/**
+ * A course's teams as the faculty app loads them. Read an activity's through
+ * teamsOf, never off these fields.
+ */
+export interface CourseTeams {
+  /** The class's teams: the set in use. */
+  teams: TeamWithMembers[];
+  /**
+   * Each activity's own teams (0068), for the activities that have a set of
+   * their own. Optional so hand-built data without it means "none has".
+   */
+  ownTeams?: Map<string, TeamWithMembers[]>;
+  /** Each activity's frozen teams (0045). Optional: hand-built data without it means "nothing frozen". */
+  frozenTeams?: Map<string, TeamWithMembers[]>;
+}
+
+/**
+ * The teams an activity's work belongs to: frozen, else its own, else the
+ * class's. Every per-activity screen reads teams through this, so an old week
+ * keeps showing the teams that did it.
+ */
+export function teamsOf(data: CourseTeams, activityId: string): TeamWithMembers[] {
+  return data.frozenTeams?.get(activityId) ?? plannedTeamsOf(data, activityId);
+}
+
+/**
+ * The teams an activity runs with until something is recorded on it: its own,
+ * else the class's. What its frozen teams are compared with, and re-frozen
+ * from, on the check-in sheet.
+ */
+export function plannedTeamsOf(data: CourseTeams, activityId: string): TeamWithMembers[] {
+  return data.ownTeams?.get(activityId) ?? data.teams;
+}
+
+/**
+ * Every team any activity's work is filed under — the class's, then each
+ * activity's own, then the frozen ones from earlier sets — each once. For
+ * anything that names a team from a bare team id, where a team from last
+ * month's set is still a real name.
+ */
+export function allTeamsOf(data: CourseTeams): TeamWithMembers[] {
+  const out = new Map(data.teams.map((t) => [t.id, t]));
+  for (const group of [data.ownTeams, data.frozenTeams]) {
+    for (const teams of group?.values() ?? []) {
+      for (const t of teams) if (!out.has(t.id)) out.set(t.id, t);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * One student's team on an activity, by the same rule: the team they were
+ * frozen on, else theirs in the activity's own set, else their class team.
+ * Null when the activity has its own teams and they are on none of them.
+ */
+export function myTeamIdFor(
+  activity: Pick<Activity, "team_set_id">,
+  frozenTeamId: string | undefined,
+  mine: { classTeamId: string | null; teams: Pick<Team, "id" | "team_set_id">[] },
+): string | null {
+  if (frozenTeamId) return frozenTeamId;
+  if (activity.team_set_id) return mine.teams.find((t) => t.team_set_id === activity.team_set_id)?.id ?? null;
+  return mine.classTeamId;
 }
 
 /** Student id → team id, for one list of teams. The first team wins a tie. */

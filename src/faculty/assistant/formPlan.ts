@@ -18,7 +18,9 @@
 // yet teamed) do they land in it: on its rows, in order, then on new rows.
 
 import type { FormProposal, SeatProposal } from "@/assistant/types";
+import { pairWeights, type TeammateHistory } from "@/checkins/teammateHistory";
 import type { Student, TeamWithMembers } from "@/checkins/types";
+import { repeatsIn, repeatsText } from "../teammateLog";
 import { formTeams, layoutTotal, present, type FormResult, type Person } from "./formTeams";
 import type { Refs } from "./snapshot";
 import { findColumn, findValue, joinRoster, valuesIn, type Table } from "./table";
@@ -95,6 +97,12 @@ function resolve(p: FormProposal, table: Table | null) {
   return { problems, cols };
 }
 
+function repeatsCheck(formed: FormResult, history: TeammateHistory, roster: Student[]): FormResult["checks"][number] {
+  const repeats = repeatsIn(formed.teams.map((t) => t.members), history);
+  const nameOf = new Map(roster.map((s) => [s.id, s.name]));
+  return { ok: repeats.length === 0, text: repeatsText(repeats, nameOf, { unavoidable: true }) };
+}
+
 /** Existing rows first, in screen order; then "Team N" names nothing else has. */
 function targetsFor(count: number, teams: TeamWithMembers[]): FormPlan["targets"] {
   const existing = [...teams].sort(byPosition);
@@ -120,6 +128,7 @@ export function planForm(
    * move the class onto it, and the teams would land somewhere nobody looks.
    */
   canMakeSet = false,
+  log: { history: TeammateHistory; now: Date } | null = null,
 ): FormPlan {
   const intoNewSet = canMakeSet && teams.some((t) => t.members.length > 0);
   const refs: Refs = {
@@ -131,6 +140,9 @@ export function planForm(
   if (problems.length || !cols) return { problems, notes: [], result: null, targets: [], intoNewSet, proposal: empty, refs };
 
   const notes: string[] = [];
+  if (p.avoidPast && !log) {
+    notes.push("Earlier teams could not be read just now, so this draft does not know who has worked together.");
+  }
   let people: Person[] = roster.map((s) => ({ id: s.id, values: {} }));
   if (table && (cols.name.length || cols.email)) {
     const j = joinRoster(table, { email: cols.email, name: cols.name }, roster);
@@ -139,7 +151,7 @@ export function planForm(
       notes.push(`${preview(j.missing.map((s) => s.name))} ${j.missing.length === 1 ? "is" : "are"} on the roster but not in the file — placed without their details.`);
     }
     if (j.unmatched.length) {
-      notes.push(`${preview(j.unmatched)} ${j.unmatched.length === 1 ? "is" : "are"} in the file but on nobody's roster row — left out. Add them on Roster & teams first.`);
+      notes.push(`${preview(j.unmatched)} ${j.unmatched.length === 1 ? "is" : "are"} in the file but on nobody's roster row — left out. Add them on Roster and teams first.`);
     }
     if (j.ambiguous.length) {
       notes.push(`${preview(j.ambiguous)} could be more than one student — left without details. Add their emails to the file.`);
@@ -177,7 +189,7 @@ export function planForm(
 
   const currentTeam = new Map<string, string>();
   for (const t of teams) for (const m of t.members) if (!currentTeam.has(m.id)) currentTeam.set(m.id, t.id);
-  const result = formTeams({
+  const formed = formTeams({
     people,
     currentTeam,
     seed,
@@ -188,11 +200,16 @@ export function planForm(
       layout: p.layout,
       avoidCurrent: p.avoidCurrent,
       avoidColumns: cols.avoid,
+      pastPairs: p.avoidPast && log ? pairWeights(log.history, log.now) : undefined,
       noLone: cols.noLone,
       atMost: cols.atMost,
       balance: cols.balance,
     },
   });
+  const result: FormResult =
+    p.avoidPast && log
+      ? { ...formed, checks: [formed.checks[0], repeatsCheck(formed, log.history, roster), ...formed.checks.slice(1)] }
+      : formed;
   const targets = targetsFor(result.teams.length, intoNewSet ? [] : teams);
   const proposal: SeatProposal = {
     ...empty,

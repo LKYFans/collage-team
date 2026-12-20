@@ -48,7 +48,7 @@ const { listAssignments } = await import("./studentData");
 const me = { id: "s1", course_id: "c1", name: "Ada", user_id: "u1", position: 1, email: null, avatar_tint: null, created_at: "" };
 const course = { id: "c1", name: "AP 50", current_team_set_id: "set1" };
 const team = { id: "t1", team_set_id: "set1", name: "Team 1", position: 0, created_at: "" };
-const enrolment = { student: me, course, team, teammates: [] } as never;
+const enrolment = { student: me, course, team, teammates: [], teams: [{ ...team, members: [] }] } as never;
 
 beforeEach(() => {
   paged = new Set();

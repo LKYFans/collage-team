@@ -4,7 +4,7 @@ An instructor creates a student invite code for a section, a student enters it (
 
 ## Sub-features
 
-- `code-create` creates the section's first student code from the Roster & teams screen.
+- `code-create` creates the section's first student code from the Roster and teams screen.
 - `code-at-signup` joins by typing the code into the sign-up form.
 - `code-after-signup` joins from the "Join your course" screen of an account that had no code.
 - `code-confirmed` shows the student which course and section they joined.

@@ -13,12 +13,14 @@ const countOneTeamResults = vi.fn(async () => 0);
 const countOneTeamMarks = vi.fn(async (_teamId: string) => 0);
 const deleteTeamSet = vi.fn(async () => undefined);
 const setCurrentTeamSet = vi.fn(async () => undefined);
+const setActivityTeamSet = vi.fn(async () => undefined);
 vi.mock("./data", () => ({
   moveStudents,
   renameTeam,
   deleteTeam,
   deleteTeamSet,
   setCurrentTeamSet,
+  setActivityTeamSet,
   countOneTeamResults,
   countOneTeamMarks,
 }));
@@ -140,7 +142,11 @@ describe("undoNewSet", () => {
       { teamId: "n2", name: "Team 2" },
     ],
     renamed: [],
-    newSet: { courseId: "c1", setId: "set-new", name: "New Set", previousSetId: "set-old" },
+    newSet: {
+      setId: "set-new",
+      name: "New Set",
+      replaced: { kind: "class" as const, courseId: "c1", previousSetId: "set-old" },
+    },
   };
 
   it("moves the class back onto its old set, then removes the new one", async () => {
@@ -156,5 +162,21 @@ describe("undoNewSet", () => {
     expect(setCurrentTeamSet).toHaveBeenCalledWith("c1", "set-old");
     expect(deleteTeamSet).not.toHaveBeenCalled();
     expect(out.notes[0]).toMatch(/recorded on Team 2/);
+  });
+
+  it("points one activity back at the teams it had, and leaves the class's alone", async () => {
+    countOneTeamMarks.mockImplementation(async () => 0);
+    setCurrentTeamSet.mockClear();
+    const forLab = (previousSetId: string | null) => ({
+      ...madeSet,
+      newSet: { setId: "set-lab", name: "Lab teams", replaced: { kind: "activity" as const, activityId: "a3", previousSetId } },
+    });
+    const out = await undoNewSet(forLab(null));
+    expect(setActivityTeamSet).toHaveBeenCalledWith("a3", null);
+    expect(deleteTeamSet).toHaveBeenCalledWith("set-lab");
+    expect(out).toMatchObject({ switchedBack: true, removed: 2 });
+    await undoNewSet(forLab("set-before"));
+    expect(setActivityTeamSet).toHaveBeenLastCalledWith("a3", "set-before");
+    expect(setCurrentTeamSet).not.toHaveBeenCalled();
   });
 });

@@ -4,22 +4,22 @@
 
 .sv {
   /* surfaces */
-  --cream-100: rgb(255, 252, 242); /* cards */
-  --cream-200: rgb(255, 250, 236); /* main panel */
-  --cream-300: rgb(252, 248, 236); /* page bg, inset tiles */
-  --cream-400: rgb(239, 223, 173); /* active / selected */
+  --cream-100: var(--ct-card);
+  --cream-200: var(--ct-panel);
+  --cream-300: var(--ct-inset);
+  --cream-400: var(--ct-active);
   --cream-500: rgb(238, 216, 152); /* draft borders */
 
   /* ink */
-  --navy: rgb(0, 35, 65);
+  --navy: var(--ct-navy);
   --navy-700: rgb(31, 102, 163);
   /* Links in a brief — see the same alias in faculty.css. */
   --brief-link: rgb(31, 102, 163);
-  --muted-foreground: rgb(93, 114, 136);
+  --muted-foreground: var(--ct-muted);
 
   /* lines & neutrals */
   --neutral-100: rgb(245, 245, 245);
-  --neutral-200: rgb(229, 229, 229);
+  --neutral-200: var(--ct-line);
   --neutral-300: rgb(212, 212, 212);
   --neutral-400: rgb(163, 163, 163);
 
@@ -63,7 +63,7 @@
   font-size: var(--text-sm);
   line-height: 1.45;
   color: var(--navy);
-  background: var(--cream-300);
+  background: var(--ct-page);
   -webkit-font-smoothing: antialiased;
   text-wrap: pretty;
   /* Locked to the window, like the faculty shell: the page itself never
@@ -143,13 +143,13 @@
   display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 11px;
   font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
   border-radius: var(--radius-md); border: 1px solid transparent;
-  background: transparent; color: var(--muted-foreground); font-weight: var(--weight-regular);
+  background: transparent; color: var(--navy); font-weight: var(--weight-regular);
   transition: background 140ms ease, color 140ms ease;
 }
-.sv-navbtn:hover { background: var(--cream-200); }
+.sv-navbtn:hover { background: var(--ct-hover); }
 .sv-navbtn.on {
   background: var(--cream-400); color: var(--navy);
-  font-weight: var(--weight-semibold); border-color: var(--neutral-200);
+  font-weight: var(--weight-semibold);
 }
 .sv-navbtn .lbl { flex: 1; min-width: 0; }
 .sv-spacer { flex: 1; }

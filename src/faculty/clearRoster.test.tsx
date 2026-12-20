@@ -1,6 +1,6 @@
 // Emptying the whole roster, asked twice.
 //
-// This is the one control on Roster & teams that can destroy a term of work in
+// This is the one control on Roster and teams that can destroy a term of work in
 // a single press, and it sits on the same row as the button an instructor
 // presses every week. What is pinned here is that neither press alone does
 // anything: the first opens the question, the second opens a plainer one, and

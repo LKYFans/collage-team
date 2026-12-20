@@ -14,6 +14,7 @@ import type {
   TeamSet,
   TeamWithMembers,
 } from "./types";
+import type { TeamStint } from "./teammateHistory";
 
 const TINTS = [
   "#0382ed", "#8a3ffc", "#d1449c", "#e8710a", "#1f9d55",
@@ -444,8 +445,9 @@ export async function deleteTeamSet(id: string): Promise<void> {
  * The set the class is using now.
  *
  * The course says, once 0045 is in. Before it — or when the set it named has
- * been deleted — the pick the faculty app has always made: the first
- * whole-session set, else the newest. Faculty and student both go through
+ * been deleted — the first whole-session set, the database's own pick
+ * (default_team_set). Never a set made for one activity (0068): those are
+ * that activity's teams, not the class's. Faculty and student both go through
  * here, so the two can never be looking at different sets.
  */
 export function currentSetOf(
@@ -455,7 +457,7 @@ export function currentSetOf(
   const chosen = course.current_team_set_id
     ? sets.find((s) => s.id === course.current_team_set_id)
     : undefined;
-  return chosen ?? sets.find((s) => s.activity_id == null) ?? sets[sets.length - 1] ?? null;
+  return chosen ?? sets.find((s) => s.activity_id == null) ?? null;
 }
 
 /**
@@ -487,6 +489,24 @@ export async function setCurrentTeamSet(courseId: string, setId: string): Promis
     if (/current_team_set_id/.test(error.message)) {
       throw new Error(
         "Choosing which team set is in use needs supabase/migrations/0045_activity_rosters.sql — " +
+          "run it in the Supabase SQL editor.",
+      );
+    }
+    throw dbError(error);
+  }
+}
+
+/**
+ * Give an activity teams of its own (0068), or hand it back to the class's
+ * with null. Once something is recorded on it, its frozen teams win whatever
+ * this says.
+ */
+export async function setActivityTeamSet(activityId: string, setId: string | null): Promise<void> {
+  const { error } = await db().from("activities").update({ team_set_id: setId }).eq("id", activityId);
+  if (error) {
+    if (/team_set_id/.test(error.message)) {
+      throw new Error(
+        "Teams for one activity need supabase/migrations/0068_activity_teams.sql — " +
           "run it in the Supabase SQL editor.",
       );
     }
@@ -649,6 +669,34 @@ export async function autoFormTeams(
     const team = await createTeam(teamSetId, `Team ${i + 1}`, i);
     await moveStudents(chunks[i].map((s) => s.id), team.id, []);
   }
+}
+
+interface TeamStintRow {
+  student_id: string;
+  team_id: string;
+  team_name: string;
+  set_id: string;
+  set_name: string | null;
+  joined_at: string;
+  left_at: string | null;
+}
+
+export async function loadTeamStints(courseId: string): Promise<TeamStint[]> {
+  const rows = await selectAll<TeamStintRow>((from, to) =>
+    db().from("team_stints").select("student_id,team_id,team_name,set_id,set_name,joined_at,left_at")
+      .eq("course_id", courseId)
+      .order("joined_at").order("id")
+      .range(from, to),
+  );
+  return rows.map((r) => ({
+    studentId: r.student_id,
+    teamId: r.team_id,
+    teamName: r.team_name,
+    setId: r.set_id,
+    setName: r.set_name,
+    joinedAt: new Date(r.joined_at),
+    leftAt: r.left_at ? new Date(r.left_at) : null,
+  }));
 }
 
 // ---------------- check-ins ----------------

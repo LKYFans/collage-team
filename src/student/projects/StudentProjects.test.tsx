@@ -101,6 +101,7 @@ const enrolment = {
     { id: "s2", name: "Bo Chen" },
     { id: "s3", name: "Cy Diaz" },
   ],
+  teams: [{ id: "t1", name: "Team 1", members: [] }],
 } as unknown as Enrolment;
 
 let route: ReturnType<typeof vi.fn>;

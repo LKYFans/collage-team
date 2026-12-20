@@ -1,30 +1,28 @@
 /* Collage AI — faculty view (Activities).
    Tokens transcribed from the handoff README; use the variables, never the
-   literals.
-
-   These are the same tokens as src/student/student.css, deliberately repeated
-   under a different scope rather than hoisted: the two surfaces ship
-   independently and a shared block would make a change to one silently a change
-   to the other. If a third surface appears, hoist then. */
+   literals. */
 
 .fv {
   /* surfaces */
-  --fv-cream-100: rgb(255, 252, 242); /* cards */
-  --fv-cream-200: rgb(255, 250, 236); /* main panel */
-  --fv-cream-300: rgb(252, 248, 236); /* page bg, header strips, inset tiles */
-  --fv-cream-400: rgb(239, 223, 173); /* active nav, selected rows, late cells */
+  --fv-cream-100: var(--ct-card);
+  --fv-cream-200: var(--ct-panel);
+  --fv-cream-300: var(--ct-inset);
+  --fv-cream-400: var(--ct-active);
+  /* Behind the panel and the sidebar. Warmer than the panel so the panel reads
+     as a sheet laid on the page, the way the faculty mockups draw it. */
+  --fv-page: var(--ct-page);
 
   /* ink */
-  --fv-navy: rgb(0, 35, 65);
+  --fv-navy: var(--ct-navy);
   --fv-navy-700: rgb(31, 102, 163);
   /* Links in a brief. Aliased rather than used directly because the renderer is
      shared with the student app, which names the same blue differently. */
   --brief-link: rgb(31, 102, 163);
-  --fv-muted: rgb(93, 114, 136);
+  --fv-muted: var(--ct-muted);
 
   /* lines & neutrals */
   --fv-neutral-100: rgb(245, 245, 245);
-  --fv-neutral-200: rgb(229, 229, 229);
+  --fv-neutral-200: var(--ct-line);
   --fv-neutral-300: rgb(212, 212, 212);
   --fv-neutral-400: rgb(163, 163, 163);
 
@@ -53,7 +51,7 @@
   --fv-wide: 0.02em;
 
   --fv-r-md: 8px;
-  --fv-r-lg: 10px;
+  --fv-r-lg: 12px;
   --fv-r-xl: 14px;
   --fv-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 
@@ -61,7 +59,7 @@
   font-size: var(--fv-sm);
   line-height: 1.45;
   color: var(--fv-navy);
-  background: var(--fv-cream-300);
+  background: var(--fv-page);
   -webkit-font-smoothing: antialiased;
   text-wrap: pretty;
 
@@ -121,6 +119,15 @@
 .fv-btn.ghost:hover:not(:disabled) {
   background: var(--fv-cream-300);
 }
+/* An outline button whose panel is open. It was named on six buttons and
+   never defined, so "open" looked exactly like a borderless ghost. */
+.fv-btn.line {
+  border-color: var(--fv-navy);
+  background: var(--fv-cream-100);
+}
+.fv-btn.primary[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--fv-cream-200), 0 0 0 4px var(--fv-navy-700);
+}
 .fv-btn.full {
   width: 100%;
 }
@@ -155,10 +162,10 @@
 
 .fv-eyebrow {
   font-size: var(--fv-2xs);
-  letter-spacing: var(--fv-wide);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fv-muted);
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .fv-num {
@@ -325,7 +332,7 @@
 .fv-coursetitle {
   display: block;
   font-family: var(--fv-serif);
-  font-size: var(--fv-xl);
+  font-size: var(--fv-2xl);
   line-height: 1.18;
   font-weight: 700;
   letter-spacing: var(--fv-tight);
@@ -552,19 +559,23 @@
   font: inherit;
   font-size: var(--fv-sm);
   font-weight: 400;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
   text-align: left;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .fv-navbtn:hover {
-  background: var(--fv-cream-300);
+  background: var(--ct-hover);
 }
 .fv-navbtn.on {
   background: var(--fv-cream-400);
   color: var(--fv-navy);
   font-weight: 600;
-  border-color: var(--fv-neutral-200);
+}
+/* Words, not icons, while there is room for the words. The rail keeps them:
+   collapsed, an icon is all a destination has. */
+.fv-sidebar:not(.collapsed) .fv-navbtn > svg {
+  display: none;
 }
 .fv-navcount {
   margin-left: auto;
@@ -660,9 +671,9 @@
   flex-direction: column;
   border: 1px solid var(--fv-neutral-200);
   background: var(--fv-cream-200);
-  border-radius: var(--fv-r-xl);
+  border-radius: 18px;
   box-shadow: var(--fv-shadow);
-  padding: 26px 30px 20px;
+  padding: 32px 36px 22px;
 }
 
 /* Only the middle region scrolls; the header and the view toggle stay put.
@@ -672,13 +683,14 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: 0 -30px;
-  padding: 0 30px 6px;
+  margin: 0 -36px;
+  padding: 0 36px 6px;
 }
 
 .fv-h1 {
   font-family: var(--fv-serif);
-  font-size: var(--fv-2xl);
+  font-size: 28px;
+  line-height: 1.15;
   font-weight: 700;
   letter-spacing: var(--fv-tight);
   margin: 0;
@@ -689,15 +701,28 @@
 }
 .fv-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 22px;
+}
+/* The line under a page's title: a sentence, read, not a caption. */
+.fv-head .fv-sub {
+  font-size: 13px;
+  margin-top: 6px;
+  line-height: 1.45;
 }
 .fv-headbtns {
   display: flex;
   gap: 10px;
   flex: none;
+  flex-wrap: wrap;
+}
+/* A page's own actions are full-size, whatever size they are elsewhere. */
+.fv-head .fv-btn.sm {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
 .fv-toggle {
@@ -723,7 +748,7 @@
 }
 .fv-weekname {
   font-family: var(--fv-serif);
-  font-size: var(--fv-base);
+  font-size: var(--fv-lg);
   font-weight: 700;
   letter-spacing: var(--fv-tight);
 }
@@ -3022,4 +3047,600 @@ button.fv-person-open:focus-visible {
 .fv-ccard.dropping {
   outline: 2px dashed var(--fv-navy-700);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------ sections of a page
+   The faculty mockups' language, shared by every screen: a serif heading on
+   each card or section, its sentence under it, its actions on the right. */
+.fv-h2 {
+  font-family: var(--fv-serif);
+  font-size: var(--fv-xl);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: var(--fv-tight);
+  margin: 0;
+}
+.fv-cardpad {
+  padding: 22px 24px;
+}
+.fv-stack {
+  margin-bottom: 22px;
+}
+.fv-sechead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.fv-sechead .fv-sub {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.fv-note {
+  margin-top: 12px;
+  line-height: 1.5;
+}
+/* A card inside a card sits IN it rather than on it. */
+.fv-card .fv-card {
+  background: var(--fv-cream-200);
+  box-shadow: none;
+}
+/* A line saying what just happened, with what can be done about it. */
+.fv-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-300);
+  font-size: var(--fv-xs);
+  line-height: 1.5;
+}
+.fv-emptybox {
+  padding: 22px;
+  border: 1px dashed var(--fv-neutral-300);
+  border-radius: var(--fv-r-lg);
+  background: var(--fv-cream-100);
+  color: var(--fv-muted);
+  font-size: var(--fv-xs);
+  line-height: 1.55;
+}
+
+/* Labelled fields and the controls the mockups draw: a full-width select, a
+   row of round size chips, and a switch with its sentence. */
+.fv-flabel {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 14px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23002341' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 10px 6px;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fv-select:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.fv-select:disabled {
+  cursor: default;
+}
+.fv-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fv-chip {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-navy);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.fv-chip:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+.fv-chip.on,
+.fv-chip.on:hover:not(:disabled) {
+  background: var(--fv-navy);
+  border-color: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fv-chip:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-optrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+.fv-optrow > .fv-switch {
+  margin-left: auto;
+}
+.fv-opttext {
+  flex: 1;
+  min-width: 0;
+}
+.fv-opttitle {
+  display: block;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+}
+.fv-optdesc {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  line-height: 1.5;
+}
+.fv-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Form teams' activity pick, under "Just for one activity": one row each, in
+   week order. A locked one is greyed, with its lock, and cannot be pressed. */
+.fv-actpick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fv-actopt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--fv-r-md) - 3px);
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+}
+.fv-actopt:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+.fv-actopt.on,
+.fv-actopt.on:hover:not(:disabled) {
+  background: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fv-actopt.on .fv-badge {
+  border-color: transparent;
+}
+.fv-actopt:disabled {
+  color: var(--fv-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.fv-actopt:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.fv-actopt-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-actopt-lock {
+  display: inline-flex;
+}
+.fv-switch:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------- roster and teams */
+.fv-tm-section {
+  margin-bottom: 26px;
+}
+/* Form teams: the settings on the left, the draft they make on the right. */
+.fv-tm-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr);
+  gap: 28px;
+  align-items: start;
+  margin-bottom: 26px;
+}
+@media (max-width: 1100px) {
+  .fv-tm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fv-tm-grid .fv-flabel:first-of-type {
+  margin-top: 20px;
+}
+.fv-draw {
+  margin-top: 24px;
+  height: 40px;
+}
+.fv-drafthead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 40px;
+  margin-bottom: 16px;
+}
+.fv-drafttitle {
+  flex: 1;
+  min-width: 0;
+}
+/* Repeats are the one amber thing on the screen: this pill, the edge of a card
+   holding one, and the mark beside each name in it. */
+.fv-badge.fv-repeats {
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-color: transparent;
+  background: var(--fv-cream-400);
+  font-size: var(--fv-xs);
+  color: var(--fv-amber);
+}
+
+.fv-teamlog-btn {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.fv-teamlog-btn:hover,
+.fv-teamlog-btn[aria-expanded="true"] {
+  color: var(--fv-navy);
+  text-decoration-color: currentColor;
+}
+.fv-teamlog-btn:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-teamlog {
+  flex: 1 0 100%;
+  margin: 0 0 4px 30px;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+  line-height: 1.6;
+}
+.fv-teamlog ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Under the class's teams: the activities running with teams of their own,
+   one line each, and the way back to the class's. */
+.fv-ownteams {
+  margin-top: 18px;
+}
+.fv-ownteams ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fv-ownrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 8px 0 14px;
+  font-size: var(--fv-sm);
+}
+.fv-ownrow + .fv-ownrow {
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-ownrow-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-ownrow .fv-actopt-lock {
+  color: var(--fv-muted);
+}
+
+/* A team, as a card: its name, how many, and the names. */
+.fv-tcards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.fv-tcards.wide {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+@media (max-width: 700px) {
+  .fv-tcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fv-tcard {
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-lg);
+  background: var(--fv-cream-100);
+  box-shadow: var(--fv-shadow);
+  padding: 14px 16px 16px;
+  min-width: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.fv-tcard.repeat {
+  border-color: color-mix(in srgb, var(--fv-amber) 45%, var(--fv-neutral-200));
+}
+/* A draft team everyone was moved off: a slot, left out on Apply. */
+.fv-tcard.empty {
+  border-style: dashed;
+  border-color: var(--fv-neutral-300);
+  background: transparent;
+  box-shadow: none;
+}
+/* Somebody is picked up and could be put down here. */
+.fv-tcard.target {
+  border-style: dashed;
+  border-color: var(--fv-neutral-400);
+}
+.fv-tcard.over {
+  border-color: var(--fv-navy-700);
+  background: var(--fv-sky-100);
+}
+.fv-tcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+.fv-tcard-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-tcard-count {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fv-tcard-here {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fv-tcard-here:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-tcard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--fv-sm);
+  line-height: 1.55;
+}
+.fv-tcard-list > li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-tcard-list.draft {
+  gap: 2px;
+}
+.fv-tcard-list.draft > li {
+  overflow: visible;
+}
+/* A draft name is a row you can take hold of: a grip at the left, a grab
+   cursor, a lift while it is held or picked up. */
+.fv-tcard-member {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 2px 8px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--fv-r-md);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: grab;
+  transition: background 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+.fv-tcard-member > svg {
+  color: var(--fv-neutral-300);
+  transition: color 140ms ease;
+}
+.fv-tcard-member:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+.fv-tcard-member:hover:not(:disabled) > svg,
+.fv-tcard-member.picked > svg {
+  color: var(--fv-muted);
+}
+.fv-tcard-member:active:not(:disabled),
+.fv-tcard-member.picked {
+  background: var(--fv-cream-400);
+  border-color: var(--fv-neutral-300);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--fv-navy) 35%, transparent);
+}
+.fv-tcard-member:active:not(:disabled) {
+  cursor: grabbing;
+}
+/* Where the dragged name came from, while it is in the air. */
+.fv-tcard-member.dragging {
+  opacity: 0.4;
+  box-shadow: none;
+  border-style: dashed;
+}
+.fv-tcard-member:disabled {
+  cursor: default;
+}
+.fv-tcard-member:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.fv-tcard-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fv-tcard-repeat {
+  display: inline-flex;
+  flex: none;
+  vertical-align: -2px;
+  color: var(--fv-amber);
+}
+
+/* ------------------------------------------------- a plain list table
+   Uppercase tracked headers, a rule under each row, the first column set in
+   weight: the TFs and sections table, and any list that wants columns. */
+.fv-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fv-xs);
+}
+.fv-list th {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--fv-neutral-200);
+  text-align: left;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fv-muted);
+  white-space: nowrap;
+}
+.fv-list td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--fv-neutral-200);
+  vertical-align: middle;
+}
+.fv-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+.fv-list .strong {
+  font-weight: 600;
+}
+.fv-list .num {
+  font-variant-numeric: tabular-nums;
+}
+.fv-list .end {
+  text-align: right;
+  white-space: nowrap;
+}
+/* A card holding a table: the card's padding is the table's. */
+.fv-tablecard {
+  padding: 16px 12px 6px;
+  overflow-x: auto;
+}
+.fv-tablecard.over {
+  border-color: var(--fv-navy-700);
+  background: var(--fv-sky-100);
+}
+
+/* Settings that apply to everyone, each a switch with its sentence. */
+.fv-permrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-permrow:last-child {
+  padding-bottom: 0;
+}
+
+/* ------------------------------------------------- TFs and sections */
+.fv-tf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .fv-tf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fv-tf-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fv-tf-side .fv-card {
+  margin-bottom: 0 !important;
+}
+.fv-tfadd {
+  padding: 14px 12px 12px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+/* Read by a screen reader, not drawn: a column whose header would be noise. */
+.fv-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

@@ -408,6 +408,22 @@ select '0066 video submission activities',
              and to_regprocedure('public.can_add_project_video(uuid, uuid)') is not null
             then 'applied'
             else 'NOT APPLIED — run 0066_video_activities.sql (after 0065)' end
+union all
+select '0067 team log (who was on which team, and when)',
+       case when to_regclass('public.team_stints') is not null
+             and to_regprocedure('public.default_team_set(uuid)') is not null
+             and exists (select 1 from pg_trigger
+                          where tgname = 'trg_log_team_member' and not tgisinternal)
+            then 'applied'
+            else 'NOT APPLIED — run 0067_team_stints.sql' end
+union all
+select '0068 teams for one activity',
+       case when exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'activities'
+                            and column_name = 'team_set_id')
+             and to_regprocedure('public.activity_team_set(uuid)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0068_activity_teams.sql (after 0067)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

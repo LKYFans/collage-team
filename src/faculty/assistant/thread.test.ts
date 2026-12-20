@@ -24,7 +24,7 @@ describe("historyFor", () => {
         role: "assistant",
         text:
           "Rows ready.\n[Opened in the Teams importer for the instructor to review. Once imported, it is undone " +
-          'with "Undo this import" at the top of Roster & teams.]',
+          'with "Undo this import" at the top of Roster and teams.]',
       },
       { role: "assistant", text: "Moves Grace.\n[The instructor undid this draft; what it changed was put back.]" },
     ]);

@@ -25,11 +25,12 @@ import {
   listTeamSets,
   moveStudents,
   renameTeam,
+  setActivityTeamSet,
   setCurrentTeamSet,
 } from "@/checkins/data";
 import { targetSet } from "@/checkins/teamImport";
-import type { TeamChangeRecord } from "@/checkins/teamUndo";
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import type { ReplacedSet, TeamChangeRecord } from "@/checkins/teamUndo";
+import type { Activity, Student, TeamWithMembers } from "@/checkins/types";
 import type { Refs } from "./snapshot";
 
 export interface SeatChange {
@@ -261,21 +262,41 @@ function describe(
 }
 
 /**
- * A whole new arrangement, written as a NEW team set the class is then moved
- * onto — what "make new teams" means. The set in use stays exactly as it was:
- * its rows, its members, and every check-in, hand-in, photo and recording
- * filed against them. Moving students between those rows instead is what
- * handed Kelly's earlier weeks to her new teams.
+ * Who new teams are for: the class, from now on, or one activity alone
+ * (0068), whose own teams they become while the class's stay as they are.
+ */
+export type TeamsFor =
+  | { kind: "class"; currentSetId: string | null }
+  | { kind: "activity"; activity: Pick<Activity, "id" | "team_set_id"> };
+
+/**
+ * A whole new arrangement, written as a NEW team set the class (or the one
+ * activity) is then moved onto — what "make new teams" means. The set in use
+ * stays exactly as it was: its rows, its members, and every check-in, hand-in,
+ * photo and recording filed against them. Moving students between those rows
+ * instead is what handed Kelly's earlier weeks to her new teams.
  *
- * Created, filled, THEN made current: a set that fails halfway is never the
+ * Created, filled, THEN put in use: a set that fails halfway is never the
  * one students are looking at.
  */
 export async function applyNewSet(
   courseId: string,
-  input: { size: number; previousSetId: string | null; groups: { name: string; studentIds: string[] }[] },
+  input: {
+    size: number;
+    target: TeamsFor;
+    groups: { name: string; studentIds: string[] }[];
+    /** What to call the set, made unique against the sets already there. Default "New Set". */
+    baseName?: string;
+  },
 ): Promise<SeatOutcome & { setName: string }> {
-  const name = freshSetName(await listTeamSets(courseId));
-  const set = await createTeamSet({ courseId, activityId: null, name, teamSize: input.size });
+  const { target } = input;
+  const name = freshSetName(await listTeamSets(courseId), input.baseName?.trim() || undefined);
+  const set = await createTeamSet({
+    courseId,
+    activityId: target.kind === "activity" ? target.activity.id : null,
+    name,
+    teamSize: input.size,
+  });
   const created: SeatRecord["created"] = [];
   let moved = 0;
   for (const [i, g] of input.groups.entries()) {
@@ -285,18 +306,20 @@ export async function applyNewSet(
     created.push({ teamId: team.id, name: g.name });
     moved += g.studentIds.length;
   }
-  await setCurrentTeamSet(courseId, set.id);
+  let replaced: ReplacedSet;
+  if (target.kind === "activity") {
+    await setActivityTeamSet(target.activity.id, set.id);
+    replaced = { kind: "activity", activityId: target.activity.id, previousSetId: target.activity.team_set_id ?? null };
+  } else {
+    await setCurrentTeamSet(courseId, set.id);
+    replaced = { kind: "class", courseId, previousSetId: target.currentSetId };
+  }
   return {
     moved,
     created: created.length,
     renamed: 0,
     setName: name,
-    record: {
-      moved: [],
-      created,
-      renamed: [],
-      newSet: { courseId, setId: set.id, name, previousSetId: input.previousSetId },
-    },
+    record: { moved: [], created, renamed: [], newSet: { setId: set.id, name, replaced } },
   };
 }
 

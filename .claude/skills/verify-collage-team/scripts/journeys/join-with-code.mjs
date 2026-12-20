@@ -25,9 +25,9 @@ try {
   await expectVisible(f, f.getByRole("heading", { name: "Activities", level: 1 }), "the faculty Activities screen");
   await proof(f, "01-faculty-course-ready");
 
-  // 2. Roster & teams → Class code → Create one.
+  // 2. Roster and teams → Class code → Create one.
   await f.getByRole("button", { name: "Teams", exact: true }).click();
-  await expectVisible(f, f.getByRole("heading", { name: "Roster & teams" }), "the Roster & teams screen");
+  await expectVisible(f, f.getByRole("heading", { name: "Roster and teams" }), "the Roster and teams screen");
   await f.getByRole("button", { name: "Class code" }).click();
   const create = f.getByRole("button", { name: "Create one" });
   await expectVisible(f, create.or(f.getByRole("button", { name: "Copy code" })), "the student invite code card");

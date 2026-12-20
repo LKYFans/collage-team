@@ -6,6 +6,7 @@
 // as even as the class divides, and the same inputs give the same teams.
 
 import { describe, expect, it } from "vitest";
+import { pairKey, pairWeights, teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
 import { formTeams, layoutsFor, sizeLayouts, sizesText, teamSizes, type Person } from "./formTeams";
 
 /** A deterministic made-up class: n students, current teams of 4 in order. */
@@ -140,6 +141,84 @@ describe("formTeams — keeping people apart", () => {
       spec: { teamSize: 4, avoidCurrent: false, avoidColumns: ["prev"], balance: [] },
     });
     expect(r.conflicts).toEqual([]);
+  });
+});
+
+describe("formTeams — teammates from the log", () => {
+  const DAY = 24 * 60 * 60_000;
+  const now = new Date("2026-12-01T12:00:00Z");
+  const team = (teamId: string, ids: string[], daysAgo: number): TeamStint[] =>
+    ids.map((studentId) => ({
+      studentId,
+      teamId,
+      teamName: teamId,
+      setId: "s",
+      setName: null,
+      joinedAt: new Date(now.getTime() - daysAgo * DAY),
+      leftAt: new Date(now.getTime() - (daysAgo - 1) * DAY),
+    }));
+  const form = (people: Person[], stints: TeamStint[], teamSize: number, seed = 1) =>
+    formTeams({
+      people,
+      currentTeam: new Map(),
+      seed,
+      spec: {
+        teamSize,
+        avoidCurrent: false,
+        avoidColumns: [],
+        balance: [],
+        pastPairs: pairWeights(teammateHistory({ stints, frozen: [] }, now), now),
+      },
+    }).teams.map((t) => t.members);
+  const together = (teams: string[][], a: string, b: string) => teams.some((t) => t.includes(a) && t.includes(b));
+
+  it("puts nobody with an earlier teammate when an arrangement avoids it", () => {
+    const people: Person[] = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, values: {} }));
+    const ids = people.map((p) => p.id);
+    const stints = [
+      ...team("a", ids.slice(0, 4), 20),
+      ...team("b", ids.slice(4, 8), 20),
+      ...team("c", ids.slice(8, 12), 20),
+    ];
+    const was = teammateHistory({ stints, frozen: [] }, now).pairs;
+    const teams = form(people, stints, 3);
+    expect(pairsTogether(teams, (a, b) => was.has(pairKey(a, b)))).toBe(0);
+  });
+
+  it("when a repeat cannot be avoided, repeats the pairs last together longest ago", () => {
+    const people: Person[] = ["p1", "p2", "p3", "p4"].map((id) => ({ id, values: {} }));
+    const stints = [
+      ...team("old12", ["p1", "p2"], 60),
+      ...team("old34", ["p3", "p4"], 60),
+      ...team("new13", ["p1", "p3"], 2),
+      ...team("new24", ["p2", "p4"], 2),
+      ...team("new14", ["p1", "p4"], 2),
+      ...team("new23", ["p2", "p3"], 2),
+    ];
+    for (let seed = 1; seed <= 8; seed++) {
+      const teams = form(people, stints, 2, seed);
+      expect(together(teams, "p1", "p2")).toBe(true);
+      expect(together(teams, "p3", "p4")).toBe(true);
+    }
+  });
+
+  it("keeps apart a pair together twice before one together once, at the same recency", () => {
+    const people: Person[] = ["p1", "p2", "p3", "p4"].map((id) => ({ id, values: {} }));
+    const stints = [
+      ...team("a", ["p1", "p2"], 10),
+      ...team("b", ["p1", "p2"], 10),
+      ...team("c", ["p3", "p4"], 10),
+      ...team("d", ["p3", "p4"], 10),
+      ...team("e", ["p1", "p3"], 10),
+      ...team("f", ["p2", "p4"], 10),
+      ...team("g", ["p1", "p4"], 10),
+      ...team("h", ["p2", "p3"], 10),
+    ];
+    for (let seed = 1; seed <= 8; seed++) {
+      const teams = form(people, stints, 2, seed);
+      expect(together(teams, "p1", "p2")).toBe(false);
+      expect(together(teams, "p3", "p4")).toBe(false);
+    }
   });
 });
 

@@ -787,7 +787,7 @@ function DescriptionCard({
  * answer, so requiring the answer first meant the recorder was dark on every
  * activity except the ones already finished.
  */
-function whyNoAudio(enrolment: Enrolment, a: Assignment): string | null {
+function whyNoAudio(a: Assignment): string | null {
   if (!a.teamCheckIn) {
     return (
       "This activity has no team check-in, so there is no shared submission for a " +
@@ -795,7 +795,7 @@ function whyNoAudio(enrolment: Enrolment, a: Assignment): string | null {
       "of the work."
     );
   }
-  if (!enrolment.team) {
+  if (!a.teamId) {
     return (
       "You are not on a team yet, and a recording belongs to a team rather than to " +
       "one person. Your instructor assigns teams — once you are on one, the recorder " +
@@ -1280,8 +1280,10 @@ function AssignmentDetail({
   const [made, setMade] = useState<{ checkInId: string; resultId: string } | null>(null);
   const teamCheckInId = a.teamCheckIn?.id ?? null;
   // The team this activity's team half belongs to — the one they were on when
-  // it was marked, which after a re-form is not their team today (0045).
-  const teamId = a.teamId ?? enrolment.team?.id ?? null;
+  // it was marked, which after a re-form is not their team today (0045), or
+  // the one it was given of its own (0068).
+  const teamId = a.teamId;
+  const teammates = enrolment.teams.find((t) => t.id === teamId)?.members ?? [];
   const teamResultId =
     a.teamResult?.id ?? (made && made.checkInId === teamCheckInId ? made.resultId : null);
 
@@ -1387,7 +1389,7 @@ function AssignmentDetail({
   const files = act.files ?? [];
   const signedFiles = useSignedFiles(files);
 
-  const teamSavedLine = !enrolment.team
+  const teamSavedLine = !teamId
     ? "You are not on a team yet"
     : a.teamResult?.status === "scored"
       ? `Graded · ${a.teamGrade}`
@@ -1539,7 +1541,7 @@ function AssignmentDetail({
                 <Attachments refs={files} signed={signedFiles} />
               </div>
 
-              <Recorder resultId={teamResultId} unavailable={whyNoAudio(enrolment, a)} />
+              <Recorder resultId={teamResultId} unavailable={whyNoAudio(a)} />
 
               {a.teamCheckIn ? (
                 <div
@@ -1555,9 +1557,9 @@ function AssignmentDetail({
                     type="button"
                     className="sv-btn primary"
                     onClick={() => onOpenWork(act.id, "team")}
-                    disabled={!enrolment.team}
+                    disabled={!teamId}
                     title={
-                      enrolment.team
+                      teamId
                         ? "Write and submit the answer your team agreed on"
                         : "You are not on a team yet"
                     }
@@ -1585,7 +1587,7 @@ function AssignmentDetail({
         <div className="sv-detailside">
           {onIndiv ? <StatusCard a={a} scope={scope} /> : null}
           {onTeam && showLiveGrading ? (
-            <LiveGrading marks={marks} members={enrolment.teammates} loading={marksLoading} />
+            <LiveGrading marks={marks} members={teammates} loading={marksLoading} />
           ) : null}
         </div>
       </div>
