@@ -382,6 +382,19 @@ export function CheckInScreen({
    * round trip per click makes it feel broken — but the server's row replaces it
    * so an id and updated_at are never invented locally.
    */
+  /**
+   * The first mark or absence on an activity freezes its teams (0045), and
+   * the rest of the app reads that off FacultyData — Teams and Form teams lock
+   * the activity. So the first save it does not know about is reported, once
+   * per activity.
+   */
+  const told = useRef(new Set<string>());
+  const recorded = (activityId: string) => {
+    if (data.frozenTeams?.has(activityId) || told.current.has(activityId)) return;
+    told.current.add(activityId);
+    onChanged?.();
+  };
+
   const writeMark = async (
     teamId: string,
     slot: number,
@@ -426,6 +439,7 @@ export function CheckInScreen({
           ...patch,
         },
       );
+      recorded(activityId);
       if (!stillOpen(activityId)) return;
       setMarks((prev) => [
         ...prev.filter((m) => !(m.team_id === teamId && m.slot === slot)),
@@ -492,6 +506,7 @@ export function CheckInScreen({
     setError(null);
     try {
       await setTutorialAbsences(activityId, teamId, studentIds);
+      recorded(activityId);
     } catch (e) {
       if (!stillOpen(activityId)) return;
       setAbsences(before);

@@ -132,10 +132,12 @@ function Harness({
   data,
   start,
   onOpen,
+  onChanged,
 }: {
   data: FacultyData;
   start: string | null;
   onOpen?: OnOpen;
+  onChanged?: () => void;
 }) {
   const [selId, setSelId] = useState<string | null>(start);
   return (
@@ -146,16 +148,17 @@ function Harness({
         onOpen?.(...args);
         setSelId(args[0]);
       }}
+      onChanged={onChanged}
     />
   );
 }
 
 async function mount(
   data: FacultyData = facultyData(),
-  opts: { start?: string | null; onOpen?: OnOpen } = {},
+  opts: { start?: string | null; onOpen?: OnOpen; onChanged?: () => void } = {},
 ) {
   await act(async () => {
-    root.render(<Harness data={data} start={opts.start ?? null} onOpen={opts.onOpen} />);
+    root.render(<Harness data={data} start={opts.start ?? null} onOpen={opts.onOpen} onChanged={opts.onChanged} />);
   });
 }
 
@@ -167,6 +170,42 @@ const score = (n: number) =>
 const tiles = () =>
   Array.from(host.querySelectorAll<HTMLButtonElement>(".fv-cktile"));
 const textOf = () => host.textContent ?? "";
+
+describe("the first mark on an activity", () => {
+  // It freezes the activity's teams (0045); the app learns that from a re-read,
+  // and Teams and Form teams then show the activity locked.
+  beforeEach(() => {
+    setTutorialMark.mockImplementation((async (
+      key: { activityId: string; teamId: string; slot: number },
+      fields: Partial<TutorialMark>,
+    ) => ({ id: `m:${key.teamId}:${key.slot}`, activity_id: key.activityId, team_id: key.teamId, slot: key.slot, ...fields })) as never);
+  });
+
+  it("tells the app once, and not again for the next mark", async () => {
+    const onChanged = vi.fn();
+    await mount(facultyData(), { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    await act(async () => score(4).click());
+    expect(setTutorialMark).toHaveBeenCalledTimes(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when the app already knows the activity is frozen", async () => {
+    const onChanged = vi.fn();
+    const data = { ...facultyData(), frozenTeams: new Map([["a1", facultyData().teams]]) };
+    await mount(data, { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the mark did not save", async () => {
+    const onChanged = vi.fn();
+    setTutorialMark.mockRejectedValueOnce(new Error("offline"));
+    await mount(facultyData(), { start: "a1", onChanged });
+    await act(async () => score(3).click());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
 
 describe("CheckInScreen", () => {
   it("opens on a grid of activity tiles, one per team-capable activity, and no sheet", async () => {
