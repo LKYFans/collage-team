@@ -27,6 +27,10 @@
     --shadowFloat:0 1px 3px 0 rgba(0,0,0,.35);
   }
 }
+/* The same values as :root, on purpose: TeamsScreen sets data-theme="light"
+   while the team builder is open, and this selector is what outranks the
+   prefers-color-scheme block above, so the builder stays cream inside the
+   cream faculty app on a dark-mode OS. */
 :root[data-theme="light"]{
   --paper:#fffcf2; --paper2:#fffcf2; --paper3:#fcf8ec; --canvas:#fbf9f3; --activeBg:#f5ead0;
   --ink:#002341; --ink2:#41637f; --ink3:#7d94a6;
@@ -36,16 +40,6 @@
   --green:#15803d; --greenBg:#e2f2e8;
   --shadowCard:0 1px 0 0 rgba(0,35,65,.05);
   --shadowFloat:0 1px 2px 0 rgba(0,35,65,.10);
-}
-:root[data-theme="dark"]{
-  --paper:#00182a; --paper2:#063049; --paper3:#0e3354; --canvas:#002341; --activeBg:#0e3354;
-  --ink:#fcf8ec; --ink2:#b7c8d5; --ink3:#88a2b5;
-  --line:#12415f; --line2:#0d3450;
-  --blue:#79c0ff; --blueBg:#0b3a5c;
-  --amber:#e6b53c; --amberBg:#3a2f12;
-  --green:#5cc98e; --greenBg:#0f3a2a;
-  --shadowCard:0 1px 0 0 rgba(0,0,0,.25);
-  --shadowFloat:0 1px 3px 0 rgba(0,0,0,.35);
 }
 #tbl-app,#tbl-app *{box-sizing:border-box}
 #tbl-app{
@@ -64,33 +58,15 @@
 @keyframes tblFade{from{opacity:0}to{opacity:1}}
 
 /* layout */
-.t-shell{min-height:100vh;display:flex;background:var(--paper);max-width:100%}
-.t-sidebar{width:238px;flex:0 0 238px;display:flex;flex-direction:column;padding:22px 14px 14px}
-.t-brand{font-family:var(--serif);font-size:21px;line-height:1.18;font-weight:700;letter-spacing:-.01em}
-.t-ctxmeta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--ink2)}
 .t-num{font-variant-numeric:tabular-nums}
 .t-seg2{display:flex;gap:3px;margin-top:11px;padding:3px;border:1px solid var(--line);background:var(--paper3);border-radius:11px}
 .t-segbtn{flex:1;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:11.5px;padding:5px 8px;border-radius:8px;transition:background 120ms,color 120ms}
 .t-segbtn.on{border-color:var(--ink);background:var(--ink);color:var(--paper3);font-weight:600}
-.t-nav{display:flex;flex-direction:column;gap:4px;margin-top:4px}
-.t-navbtn{display:flex;align-items:center;gap:10px;height:38px;width:100%;padding:0 11px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:13.5px;text-align:left;transition:background 120ms,color 120ms}
-.t-navbtn.on{border-color:var(--line);background:var(--activeBg);color:var(--ink);font-weight:600}
-.t-navbtn span.lbl{flex:1;min-width:0;text-align:left}
 .t-loopcard{border:1px solid var(--line);background:var(--paper3);border-radius:12px;padding:11px 12px;box-shadow:var(--shadowCard)}
 .t-kicker{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
 .t-looprow{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2)}
 .t-lnum{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;flex:0 0 auto;border-radius:999px;background:var(--purple);color:#002341;font-size:11.5px;font-weight:600}
-.t-themebtn{display:flex;align-items:center;gap:10px;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:12.5px;padding:9px 11px;border-radius:10px;transition:background 120ms}
-.t-themebtn:hover{background:var(--paper3);color:var(--ink)}
 .t-fac{display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:10px}
-.t-main{flex:1;min-width:0;max-width:100%;display:flex;padding:12px 12px 12px 0}
-.t-narrow .t-main{padding:10px 10px 84px}
-.t-canvas{flex:1;min-width:0;border:1px solid var(--line);background:var(--canvas);border-radius:16px;box-shadow:var(--shadowFloat);padding:26px 30px 34px}
-.t-narrow .t-canvas{padding:16px 14px 24px}
-.t-topstrip{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:15px;padding-bottom:13px;border-bottom:1px solid var(--line)}
-.t-bottomnav{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);box-shadow:var(--shadowFloat)}
-.t-bnbtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--ink2);font-size:11px;padding:8px 4px}
-.t-bnbtn.on{border-color:var(--line);background:var(--activeBg);color:var(--ink);font-weight:600}
 
 /* headings */
 .t-h1{margin:0;font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
@@ -255,32 +231,3 @@ label.t-fld .t-in,label.t-fld select{text-transform:none;letter-spacing:0}
 /* app frame (real app) */
 .ck-root{min-height:100vh;background:var(--canvas);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 .ck-canvas{max-width:1100px;margin:0 auto;padding:28px 22px 44px}
-
-/* setup stepper — step 1 ── step 2 ── step 3 ── step 4 */
-.t-steps{display:flex;align-items:flex-start;gap:0;padding:16px 10px 14px;border:1px solid var(--line);background:var(--paper2);border-radius:12px;margin-bottom:18px;overflow-x:auto}
-.t-step{flex:1 1 0;min-width:104px;display:flex;flex-direction:column;align-items:center;gap:7px;border:0;background:transparent;padding:0 6px;cursor:pointer;text-align:center;color:inherit}
-.t-step:disabled{cursor:default}
-.t-step .dot{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--paper3);color:var(--ink2);transition:background 120ms,color 120ms,border-color 120ms}
-.t-step.done .dot{background:var(--greenBg);border-color:var(--green);color:var(--green)}
-.t-step.cur .dot{background:var(--ink);border-color:var(--ink);color:var(--paper3);box-shadow:0 0 0 4px var(--activeBg)}
-.t-step .lab{font-size:12.5px;font-weight:600;line-height:1.25}
-.t-step.todo .lab{font-weight:400;color:var(--ink2)}
-.t-step.done .lab{color:var(--ink2)}
-.t-step .hint{font-size:11px;color:var(--ink3);line-height:1.3}
-.t-steprule{flex:0 1 44px;min-width:14px;height:1px;background:var(--line);margin-top:15px}
-.t-steprule.done{background:var(--green)}
-.t-narrow .t-steps{padding:14px 6px 12px}
-.t-narrow .t-step{min-width:96px}
-
-/* roster upload — prominent while the roster is empty */
-.t-dzbig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:44px 24px;border:2px dashed var(--line);border-radius:14px;background:var(--paper3);cursor:pointer;transition:border-color 120ms,background 120ms}
-.t-dzbig:hover{border-color:var(--ink3)}
-.t-dzbig.over{border-color:var(--blue);background:var(--blueBg)}
-.t-dzbig .big{font-family:var(--serif);font-size:19px;font-weight:700;color:var(--ink)}
-.t-dzbig .sub{font-size:12.5px;color:var(--ink2);max-width:46ch;text-align:center;line-height:1.5}
-.t-orline{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:var(--ink3);font-size:11.5px;letter-spacing:.07em;text-transform:uppercase}
-.t-orline::before,.t-orline::after{content:"";flex:1;height:1px;background:var(--line)}
-
-/* the four steps must fit without clipping: drop the hints before they do */
-@media (max-width:1240px){.t-step .hint{display:none}}
-@media (max-width:900px){.t-step .lab{font-size:11.5px}.t-steprule{flex-basis:18px}}
