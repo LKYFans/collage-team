@@ -2,9 +2,9 @@
 //
 // Pinned here: the draft's sizes read the way the page says them, "avoid
 // repeat teammates" keeps apart everyone the team log says has worked
-// together and says who it could not, a student can be moved without a mouse,
-// and Apply hands the whole draft — every student, the activity it is for — to
-// the one write that makes a new set.
+// together and marks who it could not, a student can be moved without a
+// mouse, and Apply hands the whole draft — every student, the activity it is
+// for — to the one write that makes a new set.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -104,10 +104,25 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
 const cards = () => Array.from(host.querySelectorAll<HTMLElement>("section.fv-tcard"));
 const namesOn = (card: HTMLElement) =>
   Array.from(card.querySelectorAll("li")).map((li) => li.textContent?.trim() ?? "");
+const sizes = () => cards().map((c) => namesOn(c).length);
 const button = (text: string, within: ParentNode = host) => {
   const b = Array.from(within.querySelectorAll("button")).find((x) => x.textContent?.trim() === text);
   if (!b) throw new Error(`no button "${text}"`);
   return b as HTMLButtonElement;
+};
+/** The accessible name of the mark beside a student's name, or null when there is none. */
+const markOn = (name: string) => {
+  const li = Array.from(host.querySelectorAll("li")).find((x) => x.textContent?.trim() === name);
+  if (!li) throw new Error(`no student "${name}"`);
+  return li.querySelector('[role="img"]')?.getAttribute("aria-label") ?? null;
+};
+const marks = () => host.querySelectorAll('li [role="img"]').length;
+const repeatsPill = () =>
+  Array.from(host.querySelectorAll("span")).find((x) => /^\d+ repeats?$/.test(x.textContent?.trim() ?? "")) ?? null;
+const avoidSwitch = () => {
+  const sw = host.querySelector<HTMLButtonElement>('[role="switch"]');
+  if (!sw) throw new Error("no Avoid repeat teammates switch");
+  return sw;
 };
 
 describe("layoutText", () => {
@@ -124,13 +139,12 @@ describe("the draft", () => {
     await mount(roster);
     await act(async () => button("3").click());
 
-    expect(cards()).toHaveLength(5);
-    expect(host.textContent).toContain("4 teams of 3, 1 team of 2");
+    expect(sizes().sort()).toEqual([2, 3, 3, 3, 3]);
     const placed = cards().flatMap(namesOn);
     expect(new Set(placed).size).toBe(14);
   });
 
-  it("keeps apart everyone the team log says has worked together", async () => {
+  it("keeps apart everyone the team log says has worked together, and marks nobody", async () => {
     const roster = Array.from({ length: 12 }, (_, i) => student(i + 1));
     const stints = [
       ...together("t1", roster.slice(0, 4)),
@@ -140,41 +154,61 @@ describe("the draft", () => {
     await mount(roster, { stints });
     await act(async () => button("3").click());
 
-    expect(host.textContent).toContain("18 of 66 pairs have worked together so far. New teammates where possible.");
-    expect(host.textContent).toContain("Everyone has new teammates.");
+    expect(host.textContent).toContain("18 past pairs");
     const before = (name: string) => Math.floor((roster.findIndex((s) => s.name === name)) / 4);
     for (const card of cards()) {
       const olds = namesOn(card).map(before);
       expect(new Set(olds).size).toBe(olds.length);
     }
+    expect(marks()).toBe(0);
+    expect(repeatsPill()).toBeNull();
   });
 
-  it("names the pairs no arrangement keeps apart, with when they were last together", async () => {
+  it("marks both students of a pair who have worked together, with who it was", async () => {
+    const roster = Array.from({ length: 4 }, (_, i) => student(i + 1));
+    await mount(roster, { stints: together("t1", roster.slice(0, 2)) });
+    await act(async () => button("4").click());
+
+    expect(host.textContent).toContain("1 past pair");
+    expect(markOn("Student A")).toBe("Worked with Student B before");
+    expect(markOn("Student B")).toBe("Worked with Student A before");
+    expect(markOn("Student C")).toBeNull();
+    expect(markOn("Student D")).toBeNull();
+    expect(repeatsPill()?.textContent?.trim()).toBe("1 repeat");
+  });
+
+  it("names every teammate a student has worked with, and counts each pair once", async () => {
     const roster = Array.from({ length: 3 }, (_, i) => student(i + 1));
     await mount(roster, { stints: together("t1", roster) });
     await act(async () => button("3").click());
 
-    expect(host.textContent).toContain(
-      `3 pairs have worked together before: Student A and Student B (last ${oct3}); ` +
-        `Student A and Student C (last ${oct3}); Student B and Student C (last ${oct3}). ` +
-        "No arrangement at this size avoids them all.",
-    );
+    expect(markOn("Student A")).toBe("Worked with Student B and Student C before");
+    expect(markOn("Student C")).toBe("Worked with Student A and Student B before");
+    const pill = repeatsPill();
+    expect(pill?.textContent?.trim()).toBe("3 repeats");
+    expect(pill?.getAttribute("title")).toContain(`Student A and Student B (last ${oct3})`);
+
+    await act(async () => avoidSwitch().click());
+    expect(marks()).toBe(0);
+    expect(repeatsPill()).toBeNull();
   });
 
-  it("says so when nobody has been on a team together yet", async () => {
+  it("shows no count and no marks when nobody has been on a team together yet", async () => {
     await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)));
 
-    expect(host.textContent).toContain("Nobody has been on a team together yet.");
-    expect(host.textContent).not.toContain("new teammates");
+    expect(host.textContent).not.toContain("past pair");
+    expect(marks()).toBe(0);
+    expect(repeatsPill()).toBeNull();
   });
 
-  it("draws without the log when it cannot be read, and says so", async () => {
+  it("draws without the log when it cannot be read, and the switch says why", async () => {
     await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)), { stints: null });
 
-    expect(host.textContent).toContain(
+    expect(avoidSwitch().hasAttribute("disabled")).toBe(true);
+    expect(avoidSwitch().title).toBe(
       "Earlier teams could not be read just now, so this draft does not know who has worked together.",
     );
-    expect(host.querySelector('[role="switch"]')?.hasAttribute("disabled")).toBe(true);
+    expect(host.textContent).not.toContain("past pair");
     expect(cards().flatMap(namesOn)).toHaveLength(6);
   });
 
@@ -190,14 +224,39 @@ describe("the draft", () => {
     await act(async () => button("3").click());
     const [first, second] = cards();
     const who = namesOn(first)[0];
+    const status = host.querySelector('[role="status"]');
 
     await act(async () => button(who, first).click());
+    expect(button(who, first).getAttribute("aria-pressed")).toBe("true");
+    expect(status?.textContent).toBe(`${who} picked up. Press Move here on another team.`);
     await act(async () => button("Move here", second).click());
 
     const [a, b] = cards();
     expect(namesOn(a)).not.toContain(who);
     expect(namesOn(b)).toContain(who);
-    expect(host.textContent).toContain("1 team of 4, 1 team of 2");
+    expect(sizes()).toEqual([2, 4]);
+    expect(status?.textContent).toBe("");
+  });
+
+  it("shows a team everyone was moved off as Empty, and Apply leaves it out", async () => {
+    const roster = Array.from({ length: 4 }, (_, i) => student(i + 1));
+    await mount(roster);
+    await act(async () => button("2").click());
+
+    for (let i = 0; i < 2; i++) {
+      const [first, second] = cards();
+      await act(async () => button(namesOn(first)[0], first).click());
+      await act(async () => button("Move here", second).click());
+    }
+
+    const [emptied, full] = cards();
+    expect(namesOn(emptied)).toEqual([]);
+    expect(emptied.textContent).toBe("Team 1Empty");
+    expect(namesOn(full)).toHaveLength(4);
+
+    await act(async () => button("Apply").click());
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [string, { groups: { studentIds: string[] }[] }];
+    expect(input.groups).toHaveLength(1);
   });
 });
 

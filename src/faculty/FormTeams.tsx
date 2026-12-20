@@ -27,7 +27,8 @@ import { pairWeights, teammateHistory, type TeamStint } from "@/checkins/teammat
 import type { Activity, Course, CourseTF, Student } from "@/checkins/types";
 import { formTeams } from "./assistant/formTeams";
 import { applyNewSet, type SeatRecord } from "./assistant/seating";
-import { pairsSoFarText, repeatsIn, repeatsText } from "./teammateLog";
+import { FIcon } from "./icons";
+import { pairsSoFar, repeatsIn, repeatsText } from "./teammateLog";
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -49,6 +50,11 @@ const DEFAULT_SIZE = 4;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/** "Ada", "Ada and Alan", "Ada, Alan and Grace". */
+function andList(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
+}
+
 /**
  * One team, as a card. The same card for the teams in use and for a draft;
  * only a draft's names can be picked up and moved.
@@ -56,8 +62,8 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 export function TeamCard(props: {
   name: string;
   members: Student[];
-  /** Under the names, quietly: "Left out on Apply" for an emptied draft team. */
-  note?: string;
+  /** Student id → the names of the teammates on this card they have worked with before. */
+  workedWith?: Map<string, string[]>;
   /** Present on a draft: the name picked up, and where it can be put down. */
   move?: {
     picked: string | null;
@@ -68,9 +74,10 @@ export function TeamCard(props: {
     disabled?: boolean;
   };
 }): JSX.Element {
-  const { name, members, move } = props;
+  const { name, members, workedWith, move } = props;
   const [over, setOver] = useState(false);
-  const pickedName = move?.picked ? members.find((m) => m.id === move.picked)?.name : undefined;
+  const target = Boolean(move?.picked && !move.holdsPicked);
+  const repeat = members.some((m) => workedWith?.has(m.id));
 
   const dropProps = move
     ? {
@@ -92,13 +99,13 @@ export function TeamCard(props: {
 
   return (
     <section
-      className={`fv-tcard${over ? " over" : ""}${move?.picked && !move.holdsPicked ? " target" : ""}`}
+      className={`fv-tcard${over ? " over" : ""}${target ? " target" : ""}${members.length ? "" : " empty"}${repeat ? " repeat" : ""}`}
       aria-label={name}
       {...dropProps}
     >
       <div className="fv-tcard-head">
         <span className="fv-tcard-name">{name}</span>
-        {move?.picked && !move.holdsPicked ? (
+        {move && target ? (
           <button
             type="button"
             className="fv-tcard-here"
@@ -108,42 +115,60 @@ export function TeamCard(props: {
             Move here
           </button>
         ) : (
-          <span className="fv-tcard-count">{plural(members.length, "person", "people")}</span>
+          <span className="fv-tcard-count">{members.length ? plural(members.length, "person", "people") : "Empty"}</span>
         )}
       </div>
       {members.length ? (
-        <ul className="fv-tcard-list">
-          {members.map((m) => (
-            <li key={m.id}>
-              {move ? (
-                <button
-                  type="button"
-                  className={`fv-tcard-member${move.picked === m.id ? " picked" : ""}`}
-                  draggable={!move.disabled}
-                  aria-pressed={move.picked === m.id}
-                  title={`Drag ${firstName(m.name)} to another team, or press to pick them up`}
-                  disabled={move.disabled}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/x-student", m.id);
-                    e.dataTransfer.setData("text/plain", m.id);
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  onClick={() => move.onPick(move.picked === m.id ? null : m.id)}
-                >
-                  {m.name}
-                </button>
-              ) : (
-                m.name
-              )}
-            </li>
-          ))}
+        <ul className={`fv-tcard-list${move ? " draft" : ""}`}>
+          {members.map((m) => {
+            const mates = workedWith?.get(m.id);
+            const label = mates && `Worked with ${andList(mates)} before`;
+            const marker = label ? (
+              <>
+                {" "}
+                <span className="fv-tcard-repeat" role="img" aria-label={label} title={label}>
+                  <FIcon name="repeat" size={13} />
+                </span>
+              </>
+            ) : null;
+            return (
+              <li key={m.id}>
+                {move ? (
+                  <button
+                    type="button"
+                    className={`fv-tcard-member${move.picked === m.id ? " picked" : ""}`}
+                    draggable={!move.disabled}
+                    aria-pressed={move.picked === m.id}
+                    title={`Drag ${firstName(m.name)} to another team, or press to pick them up`}
+                    disabled={move.disabled}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/x-student", m.id);
+                      e.dataTransfer.setData("text/plain", m.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      // Fade the row only once the browser has taken its drag
+                      // image, so the image is the row as it was grabbed. A
+                      // class rather than state: dropped on another team, the
+                      // row is a new element there and this one is thrown away.
+                      const row = e.currentTarget;
+                      setTimeout(() => row.classList.add("dragging"));
+                    }}
+                    onDragEnd={(e) => e.currentTarget.classList.remove("dragging")}
+                    onClick={() => move.onPick(move.picked === m.id ? null : m.id)}
+                  >
+                    <FIcon name="grip" size={14} />
+                    <span className="fv-tcard-who">{m.name}</span>
+                    {marker}
+                  </button>
+                ) : (
+                  <>
+                    {m.name}
+                    {marker}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
-      ) : null}
-      {props.note ? <div className="fv-tcard-note">{props.note}</div> : null}
-      {pickedName ? (
-        <div className="fv-tcard-note" role="status">
-          {firstName(pickedName)} is picked up — press Move here on another team.
-        </div>
       ) : null}
     </section>
   );
@@ -212,7 +237,17 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
 
   const byId = useMemo(() => new Map(roster.map((s) => [s.id, s])), [roster]);
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
-  const repeats = useMemo(() => (log ? repeatsIn(draft, log.history) : []), [draft, log]);
+  const pastPairs = useMemo(() => (log ? pairsSoFar(log.history, roster.map((s) => s.id)) : 0), [log, roster]);
+  const repeats = useMemo(() => (avoid && log ? repeatsIn(draft, log.history) : []), [avoid, draft, log]);
+  const workedWith = useMemo(() => {
+    const out = new Map<string, string[]>();
+    const add = (id: string, mate: string) => out.set(id, [...(out.get(id) ?? []), nameOf.get(mate) ?? "?"]);
+    for (const r of repeats) {
+      add(r.a, r.b);
+      add(r.b, r.a);
+    }
+    return out;
+  }, [repeats, nameOf]);
   const filled = draft.filter((t) => t.length);
   const edited = drawn !== null && draft !== drawn;
 
@@ -262,10 +297,6 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
       setBusy(false);
     }
   }
-
-  const formedLine = log
-    ? pairsSoFarText(log.history, roster.map((s) => s.id))
-    : "Earlier teams could not be read just now, so this draft does not know who has worked together.";
 
   return (
     <div className="fv-tm-grid">
@@ -337,17 +368,23 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         </div>
 
         <div className="fv-optrow">
-          <span className="fv-opttext">
-            <span className="fv-opttitle" id="fv-ft-avoid">
-              Avoid repeat teammates
-            </span>
-            <span className="fv-optdesc">{formedLine}</span>
+          <span className="fv-opttitle" id="fv-ft-avoid">
+            Avoid repeat teammates
           </span>
+          {pastPairs ? (
+            <span className="fv-badge secondary fv-num" id="fv-ft-pairs">
+              {plural(pastPairs, "past pair", "past pairs")}
+            </span>
+          ) : null}
           <button
             type="button"
             role="switch"
             aria-checked={avoid}
             aria-labelledby="fv-ft-avoid"
+            aria-describedby={pastPairs ? "fv-ft-pairs" : undefined}
+            title={
+              log ? undefined : "Earlier teams could not be read just now, so this draft does not know who has worked together."
+            }
             className={`fv-switch${avoid ? " on" : ""}`}
             disabled={busy || !log}
             onClick={() => setAvoid(!avoid)}
@@ -362,17 +399,17 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         >
           Draw teams again
         </button>
-        <div className="fv-sub fv-drawnote">Nothing changes for students until you press Apply.</div>
       </div>
 
       <div className="fv-draft">
         <div className="fv-drafthead">
-          <div className="fv-drafttitle">
-            <h2 className="fv-h2">Draft for {sectionName}</h2>
-            {filled.length ? (
-              <div className="fv-sub fv-num">{layoutText(filled.map((t) => t.length))}</div>
-            ) : null}
-          </div>
+          <h2 className="fv-h2 fv-drafttitle">Draft for {sectionName}</h2>
+          {repeats.length ? (
+            <span className="fv-badge fv-repeats fv-num" title={repeatsText(repeats, nameOf, { unavoidable: !edited })}>
+              <FIcon name="repeat" size={12} />
+              {plural(repeats.length, "repeat", "repeats")}
+            </span>
+          ) : null}
           <button type="button" className="fv-btn ghost" disabled={busy} onClick={props.onDiscard}>
             Discard
           </button>
@@ -392,18 +429,13 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           </div>
         ) : null}
 
-        {avoid && log && log.history.pairs.size > 0 ? (
-          <div className="fv-sub fv-draftcheck">
-            {repeatsText(repeats, nameOf, { unavoidable: !edited })}
-          </div>
-        ) : null}
         <div className="fv-tcards">
           {draft.map((ids, i) => (
             <TeamCard
               key={i}
               name={`Team ${i + 1}`}
               members={ids.map((id) => byId.get(id)).filter((s): s is Student => Boolean(s))}
-              note={ids.length ? undefined : "Nobody on it — left out on Apply."}
+              workedWith={workedWith}
               move={{
                 picked,
                 holdsPicked: picked !== null && ids.includes(picked),
@@ -414,8 +446,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
             />
           ))}
         </div>
-        <div className="fv-sub fv-drafthint">
-          Drag a student to another team to move them, or press a name and then Move here.
+        <div className="fv-vh" role="status">
+          {picked ? `${nameOf.get(picked) ?? ""} picked up. Press Move here on another team.` : ""}
         </div>
       </div>
     </div>

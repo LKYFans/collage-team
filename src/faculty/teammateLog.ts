@@ -35,16 +35,14 @@ export function repeatsText(repeats: Repeat[], nameOf: Map<string, string>, opts
   );
 }
 
-export function pairsSoFarText(history: TeammateHistory, studentIds: string[]): string {
+export function pairsSoFar(history: TeammateHistory, studentIds: string[]): number {
   let worked = 0;
   for (let i = 0; i < studentIds.length; i++) {
     for (let j = i + 1; j < studentIds.length; j++) {
       if (history.pairs.has(pairKey(studentIds[i], studentIds[j]))) worked++;
     }
   }
-  if (!worked) return "Nobody has been on a team together yet.";
-  const all = (studentIds.length * (studentIds.length - 1)) / 2;
-  return `${worked} of ${all} pairs ${worked === 1 ? "has" : "have"} worked together so far. New teammates where possible.`;
+  return worked;
 }
 
 export function stintText(entry: LoggedStint, nameOf: Map<string, string>): string {

@@ -58,6 +58,13 @@ const P: Record<string, string> = {
     '<path d="M10.5 3.5l1.7 4.8 4.8 1.7-4.8 1.7-1.7 4.8-1.7-4.8L4 10l4.8-1.7z"/>' +
     '<path d="M17.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
   send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  grip:
+    '<circle cx="9" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.6" fill="currentColor" stroke="none"/>' +
+    '<circle cx="9" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/>' +
+    '<circle cx="9" cy="18" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.6" fill="currentColor" stroke="none"/>',
+  repeat:
+    '<path d="M16.5 3.5l3.5 3.5-3.5 3.5"/><path d="M4 11.5V11a4 4 0 0 1 4-4h12"/>' +
+    '<path d="M7.5 20.5L4 17l3.5-3.5"/><path d="M20 12.5v.5a4 4 0 0 1-4 4H4"/>',
 };
 
 export type IconName = keyof typeof P;
