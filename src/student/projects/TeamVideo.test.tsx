@@ -288,7 +288,7 @@ describe("replacing it", () => {
     await act(async () => root.unmount());
     root = createRoot(host);
     await mount(project("2026-12-20T15:00:00Z"));
-    expect(host.textContent).toContain("Your team didn\u2019t hand in a video for this project.");
+    expect(host.textContent).toContain("Your team didn\u2019t hand in a video.");
     expect(host.querySelector('input[type="file"]')).toBeNull();
   });
 });
@@ -315,7 +315,7 @@ describe("who and what watches it", () => {
 
 it("tells a student on no team that there's nothing for them to hand in", async () => {
   await mount(project(), { kind: "ready", teamId: null });
-  expect(host.textContent).toContain("You aren\u2019t on a team for this project");
+  expect(host.textContent).toContain("You aren\u2019t on a team for this,");
   expect(loadTeamVideo).not.toHaveBeenCalled();
   expect(host.querySelector('input[type="file"]')).toBeNull();
 });

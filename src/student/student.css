@@ -854,6 +854,13 @@
   font-size: var(--text-sm); line-height: 1.55; max-width: 68ch;
 }
 .sv-pjtotal { margin-top: 16px; }
+/* A video activity's instructions (0066), above the video. The breaks the
+   instructor typed are kept, as on any assignment's brief. */
+.sv-pjbrief { margin-top: 16px; }
+.sv-pjbrief p {
+  margin: 8px 0 0; font-size: var(--text-sm); line-height: 1.6; color: var(--navy);
+  max-width: 68ch; white-space: pre-wrap;
+}
 /* The team's video (0065): handed in here, watched back here. Under the
    title, the team it is judged with. */
 .sv-pjteam { margin-top: 4px; font-size: var(--text-sm); color: var(--muted-foreground); }

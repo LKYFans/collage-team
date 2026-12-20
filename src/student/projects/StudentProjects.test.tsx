@@ -186,7 +186,7 @@ describe("the student's Projects tab", () => {
     await mount();
     await click(host.querySelector(".sv-row") as Element);
     expect(onOpen).toHaveBeenCalledWith("p1");
-    expect(host.textContent).toContain("hasn’t released this project’s results yet");
+    expect(host.textContent).toContain("hasn’t released the results yet");
     expect(host.textContent).not.toContain("How it’s graded");
     expect(host.textContent).not.toContain("Robustness");
     expect(host.textContent).not.toContain("Measured in");
@@ -300,7 +300,7 @@ describe("the student's Projects tab", () => {
     projects = [fair("2026-11-02T15:00:00Z")];
     results = { p1: { released: true, released_at: "2026-11-02T15:00:00Z", team: null } };
     await mount("p1");
-    expect(host.textContent).toContain("weren’t on any of the teams graded for this project");
+    expect(host.textContent).toContain("weren’t on any of the teams graded,");
     expect(host.textContent).not.toContain("Team score");
   });
 
@@ -308,7 +308,7 @@ describe("the student's Projects tab", () => {
     projects = [fair("2026-11-02T15:00:00Z")];
     results = { p1: { released: false } };
     await mount("p1");
-    expect(host.textContent).toContain("hasn’t released this project’s results yet");
+    expect(host.textContent).toContain("hasn’t released the results yet");
     expect(host.textContent).not.toContain("Team score");
   });
 

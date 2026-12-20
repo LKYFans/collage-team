@@ -108,9 +108,23 @@ function statusLabel(a: Assignment): string {
   if (live) return live;
   const evalLabel = teamEvalStatusLabel(a.teamEval);
   if (evalLabel) return evalLabel;
+  const video = videoStatusLabel(a);
+  if (video) return video;
   if (a.status !== "Answered elsewhere") return a.status;
   const place = elsewhereName(a);
   return place ? `Answered in ${place}` : a.status;
+}
+
+/**
+ * A video's words (0066): what the team still has to hand in, or that it has.
+ * A released grade reads Graded, beside its number, like any other.
+ */
+function videoStatusLabel(a: Assignment): string | null {
+  if (a.activity.type !== "video") return null;
+  if (a.status === "Turned in") return "Handed in";
+  if (a.status !== "Not started" && a.status !== "Late") return null;
+  // Results out and nothing handed in: the page takes no video any more.
+  return a.video?.released ? "No video handed in" : "Hand in your team's video";
 }
 
 /**
@@ -380,7 +394,9 @@ const CARD_BODY: CSSProperties = {
 
 function ActivityRow({ a, onSelect }: { a: Assignment; onSelect: (id: string) => void }) {
   const act = a.activity;
-  const scope = SCOPE_OF[act.type];
+  // A video is the team's to hand in. SCOPE_OF calls it individual because
+  // each member's grade is their own gradebook row; the badge says who does it.
+  const scope: Scope = act.type === "video" ? "team" : SCOPE_OF[act.type];
   // A count, never the files themselves. Six names and six thumbnails on every
   // row of a term is a wall, and this row is a thing you scan past; the point
   // here is only that there IS something to open one tap away.

@@ -204,7 +204,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           The video didn&rsquo;t load: {failed}
         </p>
       ) : !teamId ? (
-        <p className="sv-pjvideoline">You aren&rsquo;t on a team for this project, so there is nothing for you to hand in.</p>
+        <p className="sv-pjvideoline">You aren&rsquo;t on a team for this, so there is nothing for you to hand in.</p>
       ) : video ? (
         <div className="sv-pjhandedin">
           <div className="sv-pjplayer">
@@ -233,7 +233,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           ) : null}
         </div>
       ) : released ? (
-        <p className="sv-pjvideoline">Your team didn&rsquo;t hand in a video for this project.</p>
+        <p className="sv-pjvideoline">Your team didn&rsquo;t hand in a video.</p>
       ) : (
         <button
           type="button"
