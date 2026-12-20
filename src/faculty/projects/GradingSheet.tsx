@@ -21,6 +21,15 @@
 // graders both took "Grader 1"), the sheet says so and offers a free one,
 // if the team has one.
 //
+// A project that takes a video (0065) has its own layout: the video on the
+// left with the moments the AI first pass marked, the rubric on the right, and
+// one button that saves and opens the next team. On a phone, one category at
+// a time under the video. Where the draft suggests a score, that number has a
+// dashed outline and the draft's reason sits under the row, read-only. Nothing
+// is saved until the grader picks: picking the AI's number takes its reason
+// too, but only into an empty box, and a reason the grader wrote is never
+// touched (pickWith). A project without a video keeps the sheet as it was.
+//
 // Taking a slot by mistake isn't a commitment. A sheet this visit opened and
 // then emptied again — a score tapped and untapped — is let go on the way
 // out, so the team shows nobody grading it. Any other sheet that isn't done
@@ -50,11 +59,22 @@ import {
   type ProjectScore,
   type ProjectSnapshot,
 } from "@/projects/types";
+import {
+  evidenceFor,
+  levelLine,
+  pickWith,
+  reasonView,
+  suggestionFor,
+  type AiReview,
+  type Moment,
+  type Suggestion,
+} from "@/projects/video";
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { MeasureField } from "./MeasureField";
 import { TopBar } from "./TopBar";
+import { Evidence, VideoPanel, useNarrow, type VideoHandle } from "./VideoPanel";
 
 /** Best first, left to right, the way the rubric is read. */
 const SCORES = [5, 4, 3, 2, 1] as const;
@@ -83,6 +103,9 @@ const draftsFrom = (rows: ProjectScore[]) => new Map<string, Draft>(rows.map((r)
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
+/** The next team this grader can grade, and their slot on it. */
+type Next = { teamId: string; slot: number; name: string };
+
 function fmtTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -102,6 +125,10 @@ export function GradingSheet({
   onGrading,
   onScore,
   onError,
+  position,
+  next,
+  onNext,
+  onProject,
 }: {
   data: FacultyData;
   snap: ProjectSnapshot;
@@ -118,6 +145,14 @@ export function GradingSheet({
   onGrading: (row: ProjectGrading | null, key?: { team_id: string; slot: number }) => void;
   onScore: (row: ProjectScore) => void;
   onError: (e: unknown) => void;
+  /** Where this team is in the project's list: index from 1, of count. */
+  position: { index: number; count: number };
+  /** The next team this grader can grade, and their slot on it; null when there is none. */
+  next: Next | null;
+  /** Open the next team's sheet. */
+  onNext: (next: Next) => void;
+  /** Back to the project's team list. */
+  onProject: () => void;
 }) {
   const { categories } = snap;
   const key: GradingKey = useMemo(
@@ -149,9 +184,23 @@ export function GradingSheet({
   /** What's saved for this grading, as the project last read it. */
   const serverRows = useMemo(() => scoresOf(snap.scores, team.id, slot), [snap.scores, team.id, slot]);
 
+  // ------------------------------------------------- the video layout (0065)
+  const withVideo = snap.project.takes_video;
+  /** The AI draft about the video the team has now, as the panel reports it: null with the AI off, or no draft. */
+  const [aiDraft, setAiDraft] = useState<AiReview | null>(null);
+  const videoHandle = useRef<VideoHandle | null>(null);
+  const showMark = useCallback((index: number) => videoHandle.current?.showMark(index), []);
+  const narrow = useNarrow();
+  /** On a phone: the category on screen. */
+  const [step, setStep] = useState(0);
+  /** The name box is open: "Change" was pressed, or there's no name yet. */
+  const [changingName, setChangingName] = useState(false);
+
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [busy, setBusy] = useState<"done" | "reopen" | "clear" | null>(null);
   const [tried, setTried] = useState(false);
+  /** Bumped by a press of done too early, to bring what's missing into view once it's rendered. */
+  const [missingAsked, setMissingAsked] = useState(0);
   const [asking, setAsking] = useState(false);
   /** What didn't save, while Back is asking whether to leave without it. */
   const [unsaved, setUnsaved] = useState<string | null>(null);
@@ -387,11 +436,15 @@ export function GradingSheet({
     setDrafts(next);
   };
 
-  const pick = (categoryId: string, n: number) => {
+  /**
+   * Pressing a score picks it; pressing the picked one again unpicks it, so a
+   * mis-tap isn't permanent. With an AI suggestion, picking its number takes
+   * its reason into an empty box, and moving off it takes that untouched
+   * reason away again; a reason the grader wrote stays as it is (pickWith).
+   */
+  const pick = (categoryId: string, n: number, s: Suggestion | null = null) => {
     if (readOnly) return;
-    const was = draftsRef.current.get(categoryId)?.score ?? null;
-    // Pressing the picked score again unpicks it: a mis-tap isn't permanent.
-    setDraft(categoryId, { score: was === n ? null : n });
+    setDraft(categoryId, pickWith(draftsRef.current.get(categoryId) ?? { score: null, reason: "" }, n, s));
     const pending = timers.current.get(categoryId);
     if (pending) {
       clearTimeout(pending.t);
@@ -444,9 +497,12 @@ export function GradingSheet({
   const unscored = new Set(left.unscored);
   const unexplained = new Set(left.unexplained);
 
+  /** The first category still missing a score or a reason. */
+  const firstMissing = categories.find((x) => unscored.has(x.id) || unexplained.has(x.id));
+
   /** Bring the first thing still missing into view, and into focus. */
   const showMissing = () => {
-    const c = categories.find((x) => unscored.has(x.id) || unexplained.has(x.id));
+    const c = firstMissing;
     const target = left.name ? "pj-name" : c ? `pj-cat-${c.id}` : null;
     const el = target ? document.getElementById(target) : null;
     if (!el) return;
@@ -456,16 +512,25 @@ export function GradingSheet({
     const field = left.name ? el : missing ? document.getElementById(missing) : null;
     (field as HTMLElement | null)?.focus({ preventScroll: true });
   };
+  // After the render that put it on screen: a phone may have had to turn to
+  // its category, and the name box may have had to open.
+  useEffect(() => {
+    if (missingAsked) showMissing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missingAsked]);
 
-  const markDone = async () => {
+  /** Marks the sheet done. True once it is. */
+  const markDone = async (): Promise<boolean> => {
     setTried(true);
     if (!ready) {
       // Pressing it early is how a grader finds out what's missing: take them
       // to it rather than describe it.
-      showMissing();
-      return;
+      if (left.name) setChangingName(true);
+      else if (narrow && firstMissing) setStep(categories.indexOf(firstMissing));
+      setMissingAsked((n) => n + 1);
+      return false;
     }
-    if (busy || clash) return;
+    if (busy || clash) return false;
     setBusy("done");
     try {
       flushAll();
@@ -483,11 +548,18 @@ export function GradingSheet({
       const row = await setGradingDone(key, true);
       onGrading(row);
       setSave({ kind: "saved" });
+      return true;
     } catch (e) {
       onError(e);
+      return false;
     } finally {
       setBusy(null);
     }
+  };
+
+  /** "Save and next": done, then the next team's sheet. */
+  const saveAndNext = async () => {
+    if ((await markDone()) && next) onNext(next);
   };
 
   const reopen = async () => {
@@ -524,7 +596,7 @@ export function GradingSheet({
       failed.current.clear();
       wrote.current = false;
       onGrading(null, { team_id: team.id, slot });
-      onBack();
+      (withVideo ? onProject : onBack)();
     } catch (e) {
       onError(e);
       setBusy(null);
@@ -543,13 +615,16 @@ export function GradingSheet({
     });
 
   const backing = useRef(false);
+  /** Where Back was going, while it asks whether to leave without what didn't save. */
+  const leavingTo = useRef(onBack);
   /**
    * Back waits for what's on its way, which is usually already in. Anything
    * that has failed keeps them here, with it still on screen to retry. A
    * request that just never answers doesn't: past the wait they go, and a
-   * failure after that is reported.
+   * failure after that is reported. To the team's page, or on a video
+   * project, to the project's team list.
    */
-  const back = async () => {
+  const back = async (to: () => void = onBack) => {
     if (backing.current) return;
     backing.current = true;
     try {
@@ -558,10 +633,11 @@ export function GradingSheet({
       await settledWithin(BACK_WAIT_MS);
       if (!alive.current) return;
       if (failed.current.size) {
+        leavingTo.current = to;
         setUnsaved(`${[...failed.current].map(laneName).join(", ")} didn't save: ${lastError.current}`);
         return;
       }
-      onBack();
+      to();
     } finally {
       backing.current = false;
     }
@@ -572,7 +648,7 @@ export function GradingSheet({
     for (const lane of failed.current) reported.current.add(lane);
     failed.current.clear();
     setUnsaved(null);
-    onBack();
+    leavingTo.current();
   };
 
   // ------------------------------------------------------------- names
@@ -596,6 +672,334 @@ export function GradingSheet({
   const empty = [...drafts.values()].every(blank) && serverRows.every(blank);
   const removing = (serverName.trim() || name.trim()) || null;
 
+  /** A reason given before in this category, to use again. A measured category's reason is the exception, not something to copy round. */
+  const earlierFor = (c: ProjectCategory) =>
+    readOnly || isMeasured(c)
+      ? null
+      : (earlierReasons(snap.scores, snap.gradings, {
+          categoryId: c.id,
+          teamId: team.id,
+          slot,
+          graderName: name,
+          score: drafts.get(c.id)?.score ?? null,
+          current: drafts.get(c.id)?.reason ?? "",
+          limit: 1,
+        })[0]?.reason ?? null);
+
+  // ------------------------------------------------- shared by both layouts
+  const saveNote = <SaveNote save={save} onRetry={retryFailed} />;
+  const removeButton =
+    canGrade && !done && grading ? (
+      <button
+        type="button"
+        className="fv-btn outline sm"
+        disabled={busy !== null}
+        title="Take this grader off the team, so the slot is free again"
+        onClick={() => (empty ? void discard(false) : setAsking(true))}
+      >
+        <FIcon name="close" size={14} /> {busy === "clear" && !asking ? "Removing…" : "Remove grader"}
+      </button>
+    ) : null;
+  const readOnlyNote = !canGrade ? (
+    <div className="pj-note" role="note">
+      <FIcon name="assignment" size={15} />
+      <span>Grading is turned off for TFs on this course, so this sheet is read-only.</span>
+    </div>
+  ) : null;
+  const clashNote = clash ? (
+    <div className="pj-note pj-clash" role="alert">
+      <span>
+        <strong>{serverName.trim()}</strong> is grading this slot too, so you&rsquo;d write over each
+        other.{freeSlot === null ? " Agree between you who grades it." : " Take another one."}
+      </span>
+      {freeSlot !== null ? (
+        <button type="button" className="fv-btn primary sm" onClick={() => onSlot(freeSlot)}>
+          Use Grader {freeSlot}
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+  const noRubric =
+    categories.length === 0 ? (
+      <div className="fv-card pj-empty">
+        <div className="pj-emptytitle">No rubric yet</div>
+        <p className="fv-sub">The instructor adds the categories to grade on this project&rsquo;s page.</p>
+      </div>
+    ) : null;
+  const graders = (
+    <datalist id={`pj-graders-${slot}`}>
+      {suggestions.map((n) => (
+        <option key={n} value={n} />
+      ))}
+    </datalist>
+  );
+  const dialogs = (
+    <>
+      {asking ? (
+        <ConfirmDialog
+          title={
+            removing
+              ? `Remove ${removing} as Grader ${slot} for ${team.name}?`
+              : `Remove Grader ${slot} from ${team.name}?`
+          }
+          body="Every score and reason on this sheet goes with them, and the slot is free again. This can't be undone."
+          confirmLabel="Remove grader"
+          busy={busy === "clear"}
+          busyLabel="Removing…"
+          onConfirm={() => void discard(true)}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
+      {unsaved !== null ? (
+        <ConfirmDialog
+          title="Leave without saving?"
+          body={unsaved}
+          confirmLabel="Leave anyway"
+          cancelLabel="Stay"
+          onConfirm={leaveAnyway}
+          onCancel={() => setUnsaved(null)}
+        />
+      ) : null}
+    </>
+  );
+
+  if (withVideo) {
+    // ------------------------------------------------- the video layout
+    const members = team.members.map((m) => m.name).join(", ");
+    const nameOpen = changingName || !name.trim();
+    const graderName = (readOnly ? serverName : name).trim();
+    const who = (
+      <div className="gv-who">
+        {position.index > 0 ? (
+          <>
+            <span>
+              Team {position.index} of {position.count}
+            </span>
+            {readOnly && !graderName ? null : <span aria-hidden="true">&middot;</span>}
+          </>
+        ) : null}
+        {readOnly ? (
+          graderName ? (
+            <span>graded by {graderName}</span>
+          ) : null
+        ) : nameOpen ? (
+          <label className="gv-name">
+            <span>grading as</span>
+            <input
+              id="pj-name"
+              className="fv-in pj-namein gv-namein"
+              value={name}
+              maxLength={NAME_MAX}
+              placeholder="Your name"
+              list={`pj-graders-${slot}`}
+              aria-invalid={tried && left.name}
+              autoFocus={changingName}
+              onFocus={() => setChangingName(true)}
+              onChange={(e) => rename(e.target.value)}
+              onBlur={() => {
+                now("name");
+                if (name.trim()) setChangingName(false);
+              }}
+            />
+            {graders}
+          </label>
+        ) : (
+          <>
+            <span>grading as {name.trim()}</span>
+            <button type="button" className="gv-link" onClick={() => setChangingName(true)}>
+              Change
+            </button>
+          </>
+        )}
+        {canGrade && done ? (
+          <button type="button" className="gv-link" disabled={busy !== null} onClick={() => void reopen()}>
+            {busy === "reopen" ? "Opening…" : "Edit"}
+          </button>
+        ) : null}
+      </div>
+    );
+
+    const panel = (
+      <VideoPanel
+        mode="grade"
+        project={snap.project}
+        team={team}
+        mayDraft={!readOnly && categories.length > 0}
+        only={narrow ? (categories[step]?.id ?? null) : null}
+        handle={videoHandle}
+        onReview={setAiDraft}
+        onError={onError}
+      />
+    );
+
+    const category = (c: ProjectCategory) => {
+      // On a sheet still being filled in: a done one says what its grader decided.
+      const s = readOnly || !aiDraft ? null : suggestionFor(aiDraft, c.id);
+      return (
+        <VideoCategory
+          key={c.id}
+          category={c}
+          draft={shown.get(c.id)}
+          readOnly={readOnly}
+          missingScore={tried && unscored.has(c.id)}
+          missingReason={tried && unexplained.has(c.id)}
+          suggestion={s}
+          evidence={s && aiDraft ? evidenceFor(aiDraft, s) : []}
+          earlier={earlierFor(c)}
+          onPick={(n) => pick(c.id, n, s)}
+          onMeasure={(v) => measure(c.id, v)}
+          onWrite={(v) => write(c.id, v)}
+          onBlur={() => now(c.id)}
+          onReuse={(r) => reuse(c.id, r)}
+          onShowMark={showMark}
+        />
+      );
+    };
+
+    /** Save and go to the next team; on a done sheet, just go. */
+    const primary = !canGrade ? null : done ? (
+      <button
+        type="button"
+        className="fv-btn primary gv-primary"
+        disabled={busy !== null}
+        onClick={() => void back(next ? () => onNext(next) : onProject)}
+      >
+        {next ? `Next: ${next.name}` : "Back to teams"}
+      </button>
+    ) : (
+      <button
+        type="button"
+        className={`fv-btn primary gv-primary${clash ? " notready" : ""}`}
+        disabled={busy !== null}
+        onClick={() => void saveAndNext()}
+      >
+        {busy === "done" ? "Saving…" : next ? `Save and next: ${next.name}` : "Save"}
+      </button>
+    );
+
+    if (narrow) {
+      // One category at a time, under the video; Next walks through them and the last one saves.
+      const at = Math.max(0, Math.min(step, categories.length - 1));
+      const following = categories[at + 1];
+      return (
+        <div className="fv-panel te-fac pj gv">
+          <div className="gv-phonetop">
+            <button
+              type="button"
+              className="gv-backlink gv-phoneback"
+              title={`Back to ${snap.project.title}`}
+              onClick={() => void back(onProject)}
+            >
+              <span aria-hidden="true">&lsaquo;</span>
+              {team.name}
+            </button>
+            <span className="gv-stepof">
+              {saveNote}
+              {categories.length ? (
+                <span>
+                  {at + 1} of {categories.length}
+                </span>
+              ) : null}
+            </span>
+          </div>
+          <div className="fv-scroll gv-phone">
+            {panel}
+            {readOnlyNote}
+            {clashNote}
+            {categories.length ? category(categories[at]) : noRubric}
+            <div className="gv-phonemeta">
+              {who}
+              {removeButton}
+            </div>
+          </div>
+          <div className="gv-phonefoot">
+            <button
+              type="button"
+              className="fv-btn outline gv-prev"
+              onClick={() => (at > 0 ? setStep(at - 1) : void back(onProject))}
+            >
+              Back
+            </button>
+            {following ? (
+              <button type="button" className="fv-btn primary gv-primary" onClick={() => setStep(at + 1)}>
+                Next: {following.name}
+              </button>
+            ) : (
+              primary
+            )}
+          </div>
+          {dialogs}
+        </div>
+      );
+    }
+
+    const leftLine = done
+      ? `Done${grading?.done_at ? ` at ${fmtTime(grading.done_at)}` : ""}`
+      : left.unscored.length
+        ? `${left.unscored.length} left to score`
+        : left.unexplained.length
+          ? `${left.unexplained.length} ${left.unexplained.length === 1 ? "needs" : "need"} a reason`
+          : left.name
+            ? "Add your name"
+            : `All ${categories.length} scored`;
+
+    return (
+      <div className="fv-panel te-fac pj gv">
+        <div className="fv-scroll gv-scroll">
+          <header className="gv-head">
+            <div className="gv-titles">
+              <button
+                type="button"
+                className="gv-backlink"
+                title={`Back to ${snap.project.title}`}
+                onClick={() => void back(onProject)}
+              >
+                <span aria-hidden="true">&lsaquo;</span>
+                {snap.project.title}
+              </button>
+              <h1 className="gv-h1">{team.name}</h1>
+              {members ? <p className="gv-members">{members}</p> : null}
+            </div>
+            <div className="gv-side">
+              {save.kind !== "idle" || removeButton ? (
+                <div className="gv-acts">
+                  {saveNote}
+                  {removeButton}
+                </div>
+              ) : null}
+              {who}
+            </div>
+          </header>
+          {readOnlyNote}
+          {clashNote}
+          <div className="gv-cols">
+            <div className="gv-videocol">{panel}</div>
+            <div className="gv-rubriccol">
+              {noRubric ?? (
+                <div className="fv-card gv-card">
+                  {categories.map(category)}
+                  <div className="gv-foot">
+                    <div>
+                      <div className="gv-total">
+                        <b>{totalNow}</b> <span>/ {outOf(categories)}</span>
+                      </div>
+                      <div className={`gv-left${tried && !ready && !done ? " warn" : ""}`} aria-live="polite">
+                        {leftLine}
+                      </div>
+                    </div>
+                    {primary}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        {dialogs}
+      </div>
+    );
+  }
+
+  // ------------------------------------------------- the sheet as on paper
   return (
     <div className="fv-panel te-fac pj">
       <TopBar
@@ -604,34 +1008,19 @@ export function GradingSheet({
         title={`${team.name} — Grader ${slot}`}
         sub={team.members.length ? team.members.map((m) => m.name).join(", ") : undefined}
       >
-        <SaveNote save={save} onRetry={retryFailed} />
+        {saveNote}
         {/* Up here, away from Mark done: it gives the slot back, sheet and all. */}
-        {canGrade && !done && grading ? (
-          <button
-            type="button"
-            className="fv-btn outline sm"
-            disabled={busy !== null}
-            title="Take this grader off the team, so the slot is free again"
-            onClick={() => (empty ? void discard(false) : setAsking(true))}
-          >
-            <FIcon name="close" size={14} /> {busy === "clear" && !asking ? "Removing…" : "Remove grader"}
-          </button>
-        ) : null}
+        {removeButton}
       </TopBar>
 
       <div className="fv-scroll pj-sheet">
-        {!canGrade ? (
-          <div className="pj-note" role="note">
-            <FIcon name="assignment" size={15} />
-            <span>Grading is turned off for TFs on this course, so this sheet is read-only.</span>
-          </div>
-        ) : null}
+        {readOnlyNote}
 
         {readOnly ? (
           // Nothing to type into: the name is a fact about the sheet.
           <div className="pj-namerow">
             <span className="fv-eyebrow">Graded by</span>
-            <span className="pj-nameread">{(readOnly ? serverName : name).trim() || "—"}</span>
+            <span className="pj-nameread">{serverName.trim() || "—"}</span>
           </div>
         ) : (
         <label className="pj-namerow">
@@ -647,34 +1036,12 @@ export function GradingSheet({
             onChange={(e) => rename(e.target.value)}
             onBlur={() => now("name")}
           />
-          <datalist id={`pj-graders-${slot}`}>
-            {suggestions.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          {graders}
         </label>
         )}
 
-        {clash ? (
-          <div className="pj-note pj-clash" role="alert">
-            <span>
-              <strong>{serverName.trim()}</strong> is grading this slot too, so you&rsquo;d write over each
-              other.{freeSlot === null ? " Agree between you who grades it." : " Take another one."}
-            </span>
-            {freeSlot !== null ? (
-              <button type="button" className="fv-btn primary sm" onClick={() => onSlot(freeSlot)}>
-                Use Grader {freeSlot}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {categories.length === 0 ? (
-          <div className="fv-card pj-empty">
-            <div className="pj-emptytitle">No rubric yet</div>
-            <p className="fv-sub">The instructor adds the categories to grade on this project&rsquo;s page.</p>
-          </div>
-        ) : null}
+        {clashNote}
+        {noRubric}
 
         {categories.length ? (
         <div className="fv-card pj-rubric">
@@ -686,20 +1053,7 @@ export function GradingSheet({
             readOnly={readOnly}
             missingScore={tried && unscored.has(c.id)}
             missingReason={tried && unexplained.has(c.id)}
-            suggestion={
-              // A measured category's reason is the exception, not something to copy round.
-              readOnly || isMeasured(c)
-                ? null
-                : (earlierReasons(snap.scores, snap.gradings, {
-                    categoryId: c.id,
-                    teamId: team.id,
-                    slot,
-                    graderName: name,
-                    score: drafts.get(c.id)?.score ?? null,
-                    current: drafts.get(c.id)?.reason ?? "",
-                    limit: 1,
-                  })[0]?.reason ?? null)
-            }
+            suggestion={earlierFor(c)}
             onPick={(n) => pick(c.id, n)}
             onMeasure={(v) => measure(c.id, v)}
             onWrite={(v) => write(c.id, v)}
@@ -755,31 +1109,7 @@ export function GradingSheet({
         </div>
       ) : null}
 
-      {asking ? (
-        <ConfirmDialog
-          title={
-            removing
-              ? `Remove ${removing} as Grader ${slot} for ${team.name}?`
-              : `Remove Grader ${slot} from ${team.name}?`
-          }
-          body="Every score and reason on this sheet goes with them, and the slot is free again. This can't be undone."
-          confirmLabel="Remove grader"
-          busy={busy === "clear"}
-          busyLabel="Removing…"
-          onConfirm={() => void discard(true)}
-          onCancel={() => setAsking(false)}
-        />
-      ) : null}
-      {unsaved !== null ? (
-        <ConfirmDialog
-          title="Leave without saving?"
-          body={unsaved}
-          confirmLabel="Leave anyway"
-          cancelLabel="Stay"
-          onConfirm={leaveAnyway}
-          onCancel={() => setUnsaved(null)}
-        />
-      ) : null}
+      {dialogs}
     </div>
   );
 }
@@ -916,6 +1246,157 @@ function CategoryRow({
           <span className="pj-reusetext">{suggestion}</span>
         </button>
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * One category on a video project's sheet: the five scores as numbers, what
+ * the one shown means, then the reason, and the moments in the video the AI's
+ * suggestion rests on. Where the AI suggests a number and nothing is picked,
+ * that number has a dashed outline and an "AI" tag, and the AI's reason is
+ * read under the row; it becomes the grader's only by picking (pickWith).
+ */
+function VideoCategory({
+  category,
+  draft,
+  readOnly,
+  missingScore,
+  missingReason,
+  suggestion,
+  evidence,
+  earlier,
+  onPick,
+  onMeasure,
+  onWrite,
+  onBlur,
+  onReuse,
+  onShowMark,
+}: {
+  category: ProjectCategory;
+  draft: Draft | undefined;
+  readOnly: boolean;
+  missingScore: boolean;
+  /** No reason — and, measured, no number either. */
+  missingReason: boolean;
+  /** The AI draft's suggestion here; null with none, the AI off, or a read-only sheet. */
+  suggestion: Suggestion | null;
+  /** The moments the suggestion rests on. */
+  evidence: { index: number; moment: Moment }[];
+  /** A reason given before in this category, to use again. */
+  earlier: string | null;
+  onPick: (n: number) => void;
+  onMeasure: (v: number | null) => void;
+  onWrite: (v: string) => void;
+  onBlur: () => void;
+  onReuse: (reason: string) => void;
+  onShowMark: (index: number) => void;
+}) {
+  const score = draft?.score ?? null;
+  const reason = draft?.reason ?? "";
+  const measured = isMeasured(category);
+  const value = draft?.value ?? null;
+  const unit = category.unit.trim();
+  /** The dashed cell: the AI's number, until the grader picks one. */
+  const hint = score === null ? (suggestion?.score ?? null) : null;
+  const view = reasonView(score, suggestion);
+  const level = levelLine(category.levels, score, suggestion);
+  // A reason of their own is never hidden behind the AI's: with nothing
+  // picked, theirs is still a box they can see.
+  const box = view.kind !== "ai-note" || reason.trim() !== "";
+  const why = box ? (
+    <AutoTextarea
+      id={`pj-why-${category.id}`}
+      className="fv-in pj-whyin"
+      rows={view.kind === "differ" ? 2 : 1}
+      max={REASON_MAX}
+      value={reason}
+      placeholder={
+        view.kind === "differ" ? view.placeholder : measured ? undefined : score ? `Why a ${score}?` : "Why?"
+      }
+      aria-label={
+        measured ? `Notes on ${category.name}` : `Why ${category.name} ${score ? `got a ${score}` : "got its score"}`
+      }
+      aria-invalid={missingReason && !measured}
+      onChange={onWrite}
+      onBlur={onBlur}
+    />
+  ) : view.kind === "ai-note" && view.text.trim() ? (
+    <p className="gv-ainote">{view.text}</p>
+  ) : null;
+
+  return (
+    <section
+      id={`pj-cat-${category.id}`}
+      className={`gv-cat${missingScore || missingReason ? " missing" : ""}`}
+      aria-label={category.name}
+    >
+      <h2 className="gv-catname">{category.name}</h2>
+      <div className="gv-opts" role="radiogroup" aria-label={`${category.name} score`}>
+        {SCORES.map((n) => {
+          const on = score === n;
+          const ai = hint === n;
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={ai ? `${n}, AI suggests` : undefined}
+              className={`gv-opt${on ? " on" : ""}${ai ? " ai" : ""}`}
+              disabled={readOnly && !on}
+              onClick={() => onPick(n)}
+            >
+              <span>{n}</span>
+              {ai ? (
+                <span className="gv-aitag" aria-hidden="true">
+                  AI
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <p className={`gv-level${missingScore ? " warn" : ""}`}>{level}</p>
+      {/* With the AI's number showing, the line above is about that: say what's missing too. */}
+      {missingScore && hint !== null ? <p className="pj-miss">Pick a score.</p> : null}
+
+      {readOnly ? (
+        <>
+          {measured ? <p className="pj-measureread">{fmtMeasure(value, unit)}</p> : null}
+          {reason.trim() ? <p className="pj-whyread">{reason}</p> : null}
+        </>
+      ) : measured ? (
+        <div className="pj-whyrow">
+          <MeasureField
+            id={`pj-measure-${category.id}`}
+            value={value}
+            unit={unit}
+            label={unit ? `${category.name} in ${unit}` : `${category.name}, measured`}
+            invalid={missingReason}
+            onChange={onMeasure}
+            onBlur={onBlur}
+          />
+          {why}
+        </div>
+      ) : (
+        why
+      )}
+      {missingReason ? (
+        <p className="pj-miss">
+          {measured ? "Type in the measurement, or say why there isn't one." : "Say why before marking it done."}
+        </p>
+      ) : null}
+
+      {/* A reason given before, while the box is empty: one tap to use it. */}
+      {!readOnly && box && !reason.trim() && earlier ? (
+        <button type="button" className="pj-reuse" title={earlier} onClick={() => onReuse(earlier)}>
+          <span className="pj-reuselbl">Reuse:</span>
+          <span className="pj-reusetext">{earlier}</span>
+        </button>
+      ) : null}
+
+      <Evidence items={evidence} onShow={onShowMark} />
     </section>
   );
 }

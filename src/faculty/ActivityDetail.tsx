@@ -78,6 +78,9 @@ function dueOf(a: Activity): string | null {
   return SCOPE_OF[a.type] === "team" ? (a.team_due_at ?? indivDueOf(a)) : indivDueOf(a);
 }
 
+/** Types with a page of their own, made from "+ Activity": never one this page's type picker turns an activity into. */
+const OWN_PAGE: ActivityType[] = ["live", "teameval", "video"];
+
 /** One person or team in the right-hand lists. */
 interface Subject {
   id: string;
@@ -1265,7 +1268,7 @@ export function ActivityDetail(props: {
         </div>
       ) : null}
 
-      <div className={`fv-split${onTeamHalf ? " fv-teamhalf" : ""}`}>
+      <div className={`fv-split${onTeamHalf && !editing ? " fv-teamhalf" : ""}`}>
         <div className="fv-left23" style={{ paddingRight: 4 }}>
           {/* Hidden while editing: the Type dropdown three fields down says
               "Combo · Individual" and is the control that CHANGES it, so the
@@ -1512,203 +1515,6 @@ export function ActivityDetail(props: {
             </>
           )}
 
-          {/* What is left has no prose to live in — a type, a date, two
-              numbers. They sit under a hairline as quiet fields rather than in
-              a card: the page is still the activity, not a form about it. */}
-          {editing ? (
-            <div style={{ maxWidth: "64ch" }}>
-              <div className="fv-fields">
-                <div className="fv-field" style={{ width: 150 }}>
-                  <label className="fv-eyebrow" htmlFor="fv-ed-week">
-                    Week
-                  </label>
-                  <select
-                    id="fv-ed-week"
-                    className="fv-in quiet"
-                    value={week ?? ""}
-                    onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
-                  >
-                    <option value="">Unscheduled</option>
-                    {weeksAvailable.map((w) => (
-                      <option key={w} value={w}>
-                        Week {w}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="fv-field" style={{ minWidth: 210 }}>
-                  {/* Type is what picks scope, and scope decides which check-ins
-                      exist — so getting it wrong at creation used to be
-                      permanent. Changing it here adds whichever half is now
-                      needed and leaves the other in place, since dropping a
-                      check-in would cascade away everything submitted. */}
-                  <label className="fv-eyebrow" htmlFor="fv-ed-type">
-                    Type
-                  </label>
-                  <select
-                    id="fv-ed-type"
-                    className="fv-in quiet"
-                    value={kind}
-                    onChange={(e) => setKind(e.target.value as ActivityType)}
-                  >
-                    {/* Live questions is made from "+ Activity → Live questions" and has its
-                        own page; turning a rubric-graded activity into one here
-                        would leave it with no questions and no way to write them. */}
-                    {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => t !== "live" && t !== "teameval").map((t) => (
-                      <option key={t} value={t}>
-                        {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="fv-field" style={{ minWidth: 210 }}>
-                  <label className="fv-eyebrow" htmlFor="fv-ed-due">
-                    {SCOPE_OF[kind] === "team" ? "Due" : "Individual work due"}
-                  </label>
-                  <input
-                    id="fv-ed-due"
-                    type="datetime-local"
-                    className="fv-in quiet"
-                    value={due}
-                    onChange={(e) => setDue(e.target.value)}
-                  />
-                </div>
-
-                {/* One number: what the activity is out of. It is not derived
-                    from anything — not a count of questions, not a value per
-                    question — because those are separate facts and tying them
-                    together could not describe a real assignment. */}
-                <div className="fv-field" style={{ width: 110 }}>
-                  <label className="fv-eyebrow" htmlFor="fv-ed-points">
-                    Out of
-                  </label>
-                  <input
-                    id="fv-ed-points"
-                    className="fv-in quiet fv-num"
-                    inputMode="numeric"
-                    value={points}
-                    onChange={(e) => setPoints(e.target.value)}
-                  />
-                </div>
-                <span className="fv-sub" style={{ paddingBottom: 8 }}>
-                  pts
-                  {isCompletion(activity) ? " (marked for completion)" : ""}
-                </span>
-              </div>
-
-              {/* Said here rather than left to be inferred from a field
-                  labelled "Due". One column holds one date, and which half of
-                  the work it governs was the question — a team that discusses
-                  on Thursday is not late for a Tuesday hand-in. */}
-              {SCOPE_OF[kind] === "team" ? null : (
-                <div
-                  className="fv-sub"
-                  style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-                >
-                  This is the deadline for the individual hand-in, and the only one anything is
-                  marked late against.
-                  {SCOPE_OF[kind] === "both"
-                    ? " The team half is marked at the check-in, on its own schedule."
-                    : ""}
-                </div>
-              )}
-
-              {kind !== activity.type ? (
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: "var(--fv-2xs)",
-                    color: "var(--fv-amber)",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Changing to {TYPE_LABEL[kind]} makes this{" "}
-                  {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}. Work already submitted stays where
-                  it is.
-                </div>
-              ) : null}
-
-              <div className="fv-editbar">
-                <button
-                  type="button"
-                  className="fv-btn primary sm"
-                  disabled={saving}
-                  onClick={() =>
-                    void save().then((ok) => {
-                      // Only on success, and only in the sequence: a failed
-                      // save that still walked you to step 2 was how an
-                      // activity came back looking empty.
-                      if (ok && fresh) onRubric();
-                    })
-                  }
-                >
-                  {saving ? "Saving…" : fresh ? "Save and continue" : "Save changes"}
-                </button>
-                <button
-                  type="button"
-                  className="fv-btn ghost sm"
-                  disabled={saving}
-                  onClick={() => setEditing(false)}
-                  title={
-                    fresh
-                      ? "Leaves it as an untitled draft, hidden from students. Delete it below if you don't want it."
-                      : undefined
-                  }
-                >
-                  {fresh ? "Not now" : "Cancel"}
-                </button>
-                {/* Saves first: the rubric is written against this activity,
-                    and walking away from an unsaved shape would build it
-                    against something nobody committed. In the sequence this is
-                    what "Save and continue" already does, so it is only offered
-                    on its own once the activity exists. */}
-                {fresh ? null : (
-                  <button
-                    type="button"
-                    className="fv-btn outline sm"
-                    disabled={saving}
-                    title="Save this, then write the questions and how they are marked"
-                    onClick={() =>
-                      void save().then((ok) => {
-                        if (ok) onRubric();
-                      })
-                    }
-                  >
-                    <FIcon name="assignment" size={15} />
-                    Rubric
-                  </button>
-                )}
-
-                <span style={{ flex: 1 }} />
-
-                <button
-                  type="button"
-                  className="fv-btn ghost sm"
-                  style={{ color: "var(--fv-destructive)" }}
-                  disabled={saving}
-                  onClick={() => {
-                    setConfirmDelete(true);
-                    setDeleteCost(null);
-                    void countWorkForActivity(activity.id)
-                      .then(({ submissions, graded }) =>
-                        setDeleteCost(
-                          submissions === 0
-                            ? "Nothing has been handed in for this yet."
-                            : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                              (graded ? `, ${graded} of them graded,` : "") +
-                              " will be deleted with it.",
-                        ),
-                      )
-                      .catch(() => setDeleteCost("Could not check what would be deleted."));
-                  }}
-                >
-                  Delete activity
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
 
         {/* Who has handed it in is not part of writing it. While the editor is
@@ -1716,13 +1522,211 @@ export function ActivityDetail(props: {
             column would report "0 of 1 submitted" and offer to grade something
             that does not exist yet. It comes back the moment the activity is
             saved and you are looking at it rather than writing it. */}
-        {onTeamHalf ? (
+        {editing ? (
+          /* What is left has no prose to live in — a week, a type, a date, a
+             number — so it sits beside the writing instead of under it, with
+             the buttons that save it. The column is the one that lists who has
+             handed it in once you stop editing. */
+          <aside className="fv-right13 fv-editside" aria-label="Settings">
+            <div className="fv-fields">
+              <div className="fv-field">
+                <label className="fv-eyebrow" htmlFor="fv-ed-week">
+                  Week
+                </label>
+                <select
+                  id="fv-ed-week"
+                  className="fv-in quiet"
+                  value={week ?? ""}
+                  onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
+                >
+                  <option value="">Unscheduled</option>
+                  {weeksAvailable.map((w) => (
+                    <option key={w} value={w}>
+                      Week {w}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="fv-field">
+                {/* Type is what picks scope, and scope decides which check-ins
+                    exist — so getting it wrong at creation used to be
+                    permanent. Changing it here adds whichever half is now
+                    needed and leaves the other in place, since dropping a
+                    check-in would cascade away everything submitted. */}
+                <label className="fv-eyebrow" htmlFor="fv-ed-type">
+                  Type
+                </label>
+                <select
+                  id="fv-ed-type"
+                  className="fv-in quiet"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as ActivityType)}
+                >
+                  {/* Live questions, a team evaluation and a video submission are made
+                      from "+ Activity" and have their own pages; turning a
+                      rubric-graded activity into one here would leave it with
+                      nothing to grade and no way to write it. */}
+                  {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => !OWN_PAGE.includes(t)).map((t) => (
+                    <option key={t} value={t}>
+                      {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="fv-field">
+                <label className="fv-eyebrow" htmlFor="fv-ed-due">
+                  {SCOPE_OF[kind] === "team" ? "Due" : "Individual work due"}
+                </label>
+                <input
+                  id="fv-ed-due"
+                  type="datetime-local"
+                  className="fv-in quiet"
+                  value={due}
+                  onChange={(e) => setDue(e.target.value)}
+                />
+              </div>
+
+              {/* One number: what the activity is out of. It is not derived
+                  from anything — not a count of questions, not a value per
+                  question — because those are separate facts and tying them
+                  together could not describe a real assignment. */}
+              <div className="fv-field fv-pointsfield">
+                <label className="fv-eyebrow" htmlFor="fv-ed-points">
+                  Out of
+                </label>
+                <input
+                  id="fv-ed-points"
+                  className="fv-in quiet fv-num"
+                  inputMode="numeric"
+                  value={points}
+                  onChange={(e) => setPoints(e.target.value)}
+                />
+              </div>
+              <span className="fv-sub" style={{ paddingBottom: 8 }}>
+                pts
+                {isCompletion(activity) ? " (marked for completion)" : ""}
+              </span>
+            </div>
+
+            {/* Said here rather than left to be inferred from a field
+                labelled "Due". One column holds one date, and which half of
+                the work it governs was the question — a team that discusses
+                on Thursday is not late for a Tuesday hand-in. */}
+            {SCOPE_OF[kind] === "team" ? null : (
+              <div
+                className="fv-sub"
+                style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
+              >
+                This is the deadline for the individual hand-in, and the only one anything is
+                marked late against.
+                {SCOPE_OF[kind] === "both"
+                  ? " The team half is marked at the check-in, on its own schedule."
+                  : ""}
+              </div>
+            )}
+
+            {kind !== activity.type ? (
+              <div
+                style={{
+                  marginTop: 8,
+                  fontSize: "var(--fv-2xs)",
+                  color: "var(--fv-amber)",
+                  lineHeight: 1.5,
+                }}
+              >
+                Changing to {TYPE_LABEL[kind]} makes this{" "}
+                {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}. Work already submitted stays where
+                it is.
+              </div>
+            ) : null}
+
+            <div className="fv-sideactions">
+              <button
+                type="button"
+                className="fv-btn primary sm"
+                disabled={saving}
+                onClick={() =>
+                  void save().then((ok) => {
+                    // Only on success, and only in the sequence: a failed
+                    // save that still walked you to step 2 was how an
+                    // activity came back looking empty.
+                    if (ok && fresh) onRubric();
+                  })
+                }
+              >
+                {saving ? "Saving…" : fresh ? "Save and continue" : "Save changes"}
+              </button>
+              <button
+                type="button"
+                className="fv-btn ghost sm"
+                disabled={saving}
+                onClick={() => setEditing(false)}
+                title={
+                  fresh
+                    ? "Leaves it as an untitled draft, hidden from students. Delete it below if you don't want it."
+                    : undefined
+                }
+              >
+                {fresh ? "Not now" : "Cancel"}
+              </button>
+              {/* Saves first: the rubric is written against this activity,
+                  and walking away from an unsaved shape would build it
+                  against something nobody committed. In the sequence this is
+                  what "Save and continue" already does, so it is only offered
+                  on its own once the activity exists. */}
+              {fresh ? null : (
+                <button
+                  type="button"
+                  className="fv-btn outline sm"
+                  disabled={saving}
+                  title="Save this, then write the questions and how they are marked"
+                  onClick={() =>
+                    void save().then((ok) => {
+                      if (ok) onRubric();
+                    })
+                  }
+                >
+                  <FIcon name="assignment" size={15} />
+                  Rubric
+                </button>
+              )}
+
+              <span style={{ flex: 1 }} />
+
+              <button
+                type="button"
+                className="fv-btn ghost sm"
+                style={{ color: "var(--fv-destructive)" }}
+                disabled={saving}
+                onClick={() => {
+                  setConfirmDelete(true);
+                  setDeleteCost(null);
+                  void countWorkForActivity(activity.id)
+                    .then(({ submissions, graded }) =>
+                      setDeleteCost(
+                        submissions === 0
+                          ? "Nothing has been handed in for this yet."
+                          : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                            (graded ? `, ${graded} of them graded,` : "") +
+                            " will be deleted with it.",
+                      ),
+                    )
+                    .catch(() => setDeleteCost("Could not check what would be deleted."));
+                }}
+              >
+                Delete activity
+              </button>
+            </div>
+          </aside>
+        ) : onTeamHalf ? (
           <ActivityTeamPanel
             activityId={activity.id}
             teams={teamsOf(data, activity.id)}
             onOpenCheckIn={onCheckIn}
           />
-        ) : editing ? null : (
+        ) : (
         <div className="fv-right13">
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>

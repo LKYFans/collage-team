@@ -212,6 +212,14 @@ export interface Assignment {
   live?: LiveProgress;
   /** Team evaluations only: whether they've submitted, and if results are out (0058). */
   teamEval?: TeamEvalProgress;
+  /** Video activities only: whether their team has handed one in, and if results are out (0066). */
+  video?: VideoProgress;
+}
+
+/** Where a video activity stands for a student's team (0066). */
+export interface VideoProgress {
+  handedIn: boolean;
+  released: boolean;
 }
 
 export function statusOf(r: CheckInResult | null, stage: number): AssignmentStatus {
@@ -256,6 +264,25 @@ export function statusOfElsewhere(r: CheckInResult | null, stage: number): Assig
   return status === "Late" || status === "Not started" || status === "Turned in"
     ? "Answered elsewhere"
     : status;
+}
+
+/**
+ * The same, for a video activity (0066). Its gradebook row only arrives when
+ * results are released, so until then the team's video is what says where it
+ * stands. A hidden grade is 'needs_review', which statusOf would call Turned
+ * in: only a released grade, or an excusal, outranks the video.
+ */
+function videoStatus(
+  progress: VideoProgress | undefined,
+  graded: AssignmentStatus,
+  dueAt: string | null,
+  now: Date = new Date(),
+): AssignmentStatus {
+  if (graded === "Graded" || graded === "Excused") return graded;
+  if (!progress) return graded;
+  if (progress.handedIn) return "Turned in";
+  const due = dueAt ? Date.parse(dueAt) : NaN;
+  return !Number.isNaN(due) && due < now.getTime() ? "Late" : "Not started";
 }
 
 /**
@@ -331,7 +358,8 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
   const activities = all.filter((a) => isOpenToStudents(a, now));
   if (!activities.length) return [];
 
-  const [checkIns, reopened, rosters] = await Promise.all([
+  const videoIds = activities.filter((a) => a.type === "video").map((a) => a.id);
+  const [checkIns, reopened, rosters, videos] = await Promise.all([
     db().from("check_ins").select("*")
       .in("activity_id", activities.map((a) => a.id))
       .order("position")
@@ -342,6 +370,10 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
     // failed read degrades to today's team for everything, which is how this
     // screen worked before; it must not take the assignment list down.
     listMyRosters(enrolment.student.id).catch(() => []),
+    // A video is handed in on its project (0066), not in check_in_results,
+    // which has nothing until results are released. A failed read leaves
+    // those rows on their gradebook status.
+    videoIds.length ? listVideoProgress(videoIds).catch(() => null) : null,
   ]);
   const frozenOn = new Map(rosters.map((r) => [r.activity_id, r.team_id]));
   const onTeams = { classTeamId: enrolment.team?.id ?? null, teams: enrolment.teams };
@@ -413,6 +445,7 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
 
     const progress = activity.type === "live" ? liveOf(activity.id) : undefined;
     const evalProgress = activity.type === "teameval" ? evals.get(activity.id) : undefined;
+    const videoProgress = activity.type === "video" ? videos?.get(activity.id) : undefined;
     // Live only. A tutorial sheet's absence is already in the student's own
     // marks (studentMarks, 0031), and no other activity takes the roll.
     const teamAbsent = activity.type === "live" && absentFrom.has(activity.id);
@@ -429,11 +462,14 @@ export async function listAssignments(enrolment: Enrolment): Promise<Assignment[
       teamId,
       ...(progress ? { live: progress } : {}),
       ...(evalProgress ? { teamEval: evalProgress } : {}),
+      ...(videoProgress ? { video: videoProgress } : {}),
       status: activity.type === "live"
         ? liveStatus(progress, plain, activity.due_at ?? activity.individual_due_at)
         : activity.type === "teameval"
           ? teamEvalStatus(evalProgress, plain, activity.due_at ?? activity.individual_due_at)
-          : plain,
+          : activity.type === "video"
+            ? videoStatus(videoProgress, plain, activity.due_at ?? activity.individual_due_at, now)
+            : plain,
       grade: gradeOf(lead, leadCheckIn),
       teamGrade: teamAbsent ? absentGradeOf(teamResult, teamCheckIn) : gradeOf(teamResult, teamCheckIn),
       ...(teamAbsent ? { teamAbsent } : {}),
@@ -454,6 +490,26 @@ async function listMyLiveAbsences(studentId: string, activityIds: string[]): Pro
     .in("activity_id", activityIds);
   if (error) throw dbError(error);
   return new Set(((data as { activity_id: string }[] | null) ?? []).map((r) => r.activity_id));
+}
+
+/**
+ * Each video activity's progress, keyed by activity, in two reads for the
+ * whole list: the projects the database linked to them, then the videos on
+ * those. RLS returns a student only their own team's video (0065), so any row
+ * there is their team's hand-in.
+ */
+async function listVideoProgress(activityIds: string[]): Promise<Map<string, VideoProgress>> {
+  const projects = (unwrap(
+    await db().from("projects").select("id,activity_id,released_at").in("activity_id", activityIds),
+  ) as { id: string; activity_id: string; released_at: string | null }[] | null) ?? [];
+  if (!projects.length) return new Map();
+  const videos = (unwrap(
+    await db().from("project_videos").select("project_id").in("project_id", projects.map((p) => p.id)),
+  ) as { project_id: string }[] | null) ?? [];
+  const handedIn = new Set(videos.map((v) => v.project_id));
+  return new Map(
+    projects.map((p) => [p.activity_id, { handedIn: handedIn.has(p.id), released: Boolean(p.released_at) }]),
+  );
 }
 
 /**

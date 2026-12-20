@@ -57,7 +57,13 @@ export interface Profile {
  * each teammate on the instructor's categories. Its one individual half is
  * scored by score_team_eval — points for submitting, less a late penalty.
  */
-export type ActivityType = "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval";
+/**
+ * "video" is a video activity (0066): each team hands in one video, and a
+ * grader scores it on a 1–5-per-category rubric. Its grading lives on the
+ * project the database links to it; release_video writes the team's total to
+ * each member's individual half.
+ */
+export type ActivityType = "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval" | "video";
 export type Scope = "indiv" | "team" | "both";
 
 export const SCOPE_OF: Record<ActivityType, Scope> = {
@@ -72,7 +78,20 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
   amplify: "both",
   live: "both",
   teameval: "indiv",
+  // The team hands in one video, but each member gets the team's total as
+  // their own grade (release_video, 0066). An individual half is what puts it
+  // in every student's total and the Canvas export, and keeps it off the
+  // team check-in sheet.
+  video: "indiv",
 };
+
+/**
+ * Whose work an activity's badge says it is. Only a video differs from
+ * SCOPE_OF: the team hands it in, though each member's grade is their own.
+ */
+export function workScope(type: ActivityType): Scope {
+  return type === "video" ? "team" : SCOPE_OF[type];
+}
 
 /**
  * Types whose INDIVIDUAL half is answered somewhere other than this app, and
@@ -100,6 +119,7 @@ export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
   // Answered in the app, on its own screen — not a hand-in, and not elsewhere.
   live: null,
   teameval: null,
+  video: null,
 };
 
 export const TYPE_LABEL: Record<ActivityType, string> = {
@@ -109,6 +129,7 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   amplify: "Amplify",
   live: "Live questions",
   teameval: "Team evaluation",
+  video: "Video",
 };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
@@ -420,6 +441,7 @@ export const IS_COMPLETION: Record<ActivityType, boolean> = {
   skills: false,
   live: false,
   teameval: false,
+  video: false,
 };
 
 export const TYPE_ACCENT: Record<ActivityType, string> = {
@@ -429,6 +451,7 @@ export const TYPE_ACCENT: Record<ActivityType, string> = {
   skills: "var(--fv-sky)",
   live: "#7c3aed",
   teameval: "#0f766e",
+  video: "#be185d",
 };
 
 /**

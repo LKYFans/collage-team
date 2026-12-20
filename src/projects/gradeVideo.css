@@ -1,0 +1,621 @@
+/* Grading a team from its video (0065): GradingSheet on a project that takes
+   a video, and VideoPanel's grade mode beside it.
+
+   Wide: the video on the left, with the AI first pass's marks on one bar
+   under it, and the rubric card on the right. A phone: the video on top and
+   one category at a time under it, Back and Next at the bottom.
+
+   The app's tokens only. The grader's pick is team evaluation's green 5
+   (--te-s5 on --te-s5-bg, 4.7:1); the AI's number is a dashed navy outline
+   and says "AI" in words. Marks are green (help) or orange (count against),
+   and every one is named in words too. Touch targets are 44px or more; a
+   mark is drawn 18px tall and pressed through a taller invisible area. */
+
+/* -------------------------------------------------------------- the page */
+.gv-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  container-type: inline-size;
+}
+.gv .pj-note {
+  margin-bottom: 0;
+}
+
+.gv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.gv-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+/* A small link to look at, a 44px one to press. */
+.gv-backlink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 44px;
+  margin: -12px 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fv-muted);
+  cursor: pointer;
+}
+.gv-backlink:hover {
+  color: var(--fv-navy);
+}
+.gv-h1 {
+  margin: 0;
+  font-family: var(--fv-serif);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: var(--fv-tight);
+  overflow-wrap: anywhere;
+}
+.gv-members {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+.gv-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* "Team 4 of 19 · grading as Will  Change" */
+.gv-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 6px;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-in.pj-namein.gv-namein {
+  width: 180px;
+  height: 36px;
+  font-size: 13px;
+}
+.fv-in.gv-namein[aria-invalid="true"] {
+  border-color: var(--te-s1);
+}
+/* A word that is a button: "Change", "Edit", "What was said". */
+.gv-link {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--fv-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.gv-who .gv-link {
+  margin-left: 4px;
+}
+.gv-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Side by side once there's room for both; the video stays in view while the rubric scrolls. */
+.gv-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@container (min-width: 760px) {
+  .gv-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .gv-videocol {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* ------------------------------------------------------------- the video */
+.gv-video {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pj-player.gv-player {
+  max-height: none;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--fv-navy);
+}
+.pj-playerwait.gv-player {
+  padding: 16px;
+  text-align: center;
+  color: var(--fv-cream-100);
+}
+
+/* The bar: the whole video left to right. Lanes stack below the first when
+   marks would cover each other. The rail and the playhead let presses
+   through; each mark's invisible area sits under every mark's drawn one, so
+   a drawn mark always wins. */
+.gv-bar {
+  position: relative;
+  isolation: isolate;
+}
+.gv-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fv-neutral-200);
+  pointer-events: none;
+}
+.gv-mark {
+  position: absolute;
+  height: 18px;
+  padding: 0;
+  border: 2px solid var(--fv-cream-200);
+  border-radius: 999px;
+  background: var(--fv-orange);
+  cursor: pointer;
+}
+.gv-mark::after {
+  content: "";
+  position: absolute;
+  inset: -13px -4px;
+  z-index: -1;
+}
+.gv-mark.for {
+  background: var(--te-s5);
+}
+.gv-mark.against {
+  background: var(--fv-orange);
+}
+.gv-mark.on {
+  border-color: var(--fv-navy);
+}
+.gv-mark:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.gv-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fv-navy);
+  pointer-events: none;
+}
+
+.gv-watching {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+
+/* The selected mark, in words. */
+.gv-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: 10px;
+  background: var(--fv-cream-100);
+}
+.gv-captime {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gv-capbody {
+  min-width: 0;
+}
+.gv-caplabel {
+  font-weight: 600;
+}
+.gv-capwhy {
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+
+.gv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-notes {
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--fv-muted);
+}
+
+/* What was said: a time to press, and the line. */
+.gv-lines {
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: 10px;
+  background: var(--fv-cream-100);
+}
+.gv-lines > li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--fv-neutral-200);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.gv-lines > li:last-child {
+  border-bottom: 0;
+}
+.gv-lines > li.on {
+  background: var(--fv-cream-300);
+}
+.gv-lines > li > span {
+  padding: 11px 0;
+}
+.gv-time {
+  flex: none;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------ the rubric */
+.fv-card.gv-card {
+  padding: 4px 20px 20px;
+}
+.gv-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--fv-neutral-200);
+}
+.gv-catname {
+  margin: 0;
+  font-family: var(--fv-serif);
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.gv-cat.missing .gv-catname {
+  color: var(--te-s1);
+}
+
+/* 5 down to 1, the number only. */
+.gv-opts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.gv-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.gv-opt:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+/* The AI's number, before the grader picks. */
+.gv-opt.ai {
+  border: 2px dashed var(--fv-navy);
+  font-weight: 600;
+}
+/* The grader's pick. */
+.gv-opt.on,
+.gv-opt.on:hover:not(:disabled) {
+  border: 2px solid var(--te-s5);
+  background: var(--te-s5-bg);
+  color: var(--te-s5);
+  font-weight: 600;
+}
+.gv-opt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.gv-opt.on:disabled {
+  opacity: 1;
+}
+.gv-opt:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.gv-aitag {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.gv-level {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-level.warn {
+  color: var(--te-s1);
+}
+/* The AI's reason, before a pick: read, not written in. */
+.gv-ainote {
+  margin: 0;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--fv-navy) 55%, var(--fv-muted));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gv-cat .fv-in.pj-whyin {
+  margin-top: 0;
+  background: #fff;
+}
+.gv-cat .pj-whyrow,
+.gv-cat .pj-reuse,
+.gv-cat .pj-miss,
+.gv-cat .pj-whyread,
+.gv-cat .pj-measureread {
+  margin-top: 0;
+}
+.gv-cat .pj-whyrow > .gv-ainote {
+  flex: 1 1 220px;
+}
+
+/* The moments a suggestion rests on. */
+.gv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+.gv-chip:hover {
+  background: var(--fv-cream-300);
+}
+.gv-chip:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.gv-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--fv-neutral-400);
+}
+.gv-dot.for {
+  background: var(--te-s5);
+}
+.gv-dot.against {
+  background: var(--fv-orange);
+}
+.gv-chiptime {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gv-chiplabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 18px;
+}
+.gv-total {
+  font-family: var(--fv-serif);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gv-total span {
+  font-family: var(--fv-sans);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--fv-muted);
+}
+.gv-left {
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-left.warn {
+  color: var(--te-s1);
+}
+.fv-btn.gv-primary {
+  height: auto;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.fv-btn.gv-primary.notready {
+  opacity: 0.6;
+}
+
+/* --------------------------------------------------------------- a phone */
+.gv-phonetop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.gv-backlink.gv-phoneback {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fv-navy);
+}
+.gv-stepof {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.gv-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gv-phone .gv-video {
+  gap: 8px;
+}
+.gv-phone .gv-cat {
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 0;
+}
+.gv-phone .gv-catname {
+  font-size: 24px;
+}
+.gv-phone .gv-opt {
+  flex-direction: column;
+  gap: 0;
+  height: 56px;
+  border-radius: 10px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.gv-phone .gv-level {
+  font-size: 14px;
+}
+.gv-phone .gv-ainote {
+  font-size: 15px;
+}
+.gv-phone .gv-chips {
+  flex-direction: column;
+}
+.gv-phone .gv-chip {
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.gv-phonemeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.gv-phonemeta .gv-who {
+  justify-content: flex-start;
+}
+.gv-phonefoot {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding-top: 12px;
+}
+.fv-btn.gv-prev {
+  flex: none;
+  width: 96px;
+  height: 52px;
+  border-color: var(--fv-neutral-300);
+  border-radius: 12px;
+  font-size: 15px;
+}
+.gv-phonefoot .fv-btn.gv-primary {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+  white-space: normal;
+}
+/* The video edge to edge, as the phone shell's panel has a thin margin. */
+@media (max-width: 700px) {
+  .gv-phone .pj-player.gv-player {
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    border-radius: 0;
+  }
+}
+/* The assistant's launcher would sit on the Save button. */
+.fv-assisted:has(.gv-phonefoot) .fv-as-launch {
+  display: none;
+}

@@ -1,13 +1,14 @@
 "use client";
 
 // "+ Activity" on the Activities screen: an ordinary activity, live
-// questions, or a team evaluation. Closes on a pick, a click elsewhere, or
-// Escape.
+// questions, a team evaluation, or a video submission. Closes on a pick, a
+// click elsewhere, or Escape.
 
 import { useEffect, useRef, useState } from "react";
+import { TYPE_ACCENT } from "@/checkins/types";
 import { Ic } from "@/live/ui";
 
-export type NewKind = "activity" | "live" | "teameval";
+export type NewKind = "activity" | "live" | "teameval" | "video";
 
 interface Props {
   disabled: boolean;
@@ -81,6 +82,15 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             <span>
               <b>Team evaluation</b>
               <span className="fv-sub">Rate self and teammates</span>
+            </span>
+          </button>
+          <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("video")}>
+            <span className="lq-newicon" style={{ background: "#fce7f3", color: TYPE_ACCENT.video }}>
+              <Ic name="upload" size={18} />
+            </span>
+            <span>
+              <b>Video submission</b>
+              <span className="fv-sub">Each team hands in one video. You grade it against a rubric.</span>
             </span>
           </button>
         </div>

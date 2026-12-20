@@ -24,9 +24,25 @@ vi.mock("@/projects/data", async (importOriginal) => {
   return { ...real, listStudentProjects, myProjectResults };
 });
 
+/** The team a video project judges the student with (my_project_team). */
+let projectTeam: string | null = "t1";
+const myProjectTeam = vi.fn(async (_p: string) => projectTeam);
+
+vi.mock("@/projects/videoData", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/projects/videoData")>();
+  return {
+    ...real,
+    myProjectTeam,
+    loadTeamVideo: vi.fn(async () => null),
+    mayReplaceVideo: vi.fn(async () => true),
+    videoUrl: vi.fn(async () => null),
+  };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { StudentProjects } = await import("./StudentProjects");
+const { resetDraftsForTests } = await import("@/projects/drafts");
 
 const levels = (name: string) => [1, 2, 3, 4, 5].map((n) => `${name} ${n}`);
 const category = (id: string, name: string, position: number, extra: Partial<ProjectCategory> = {}): ProjectCategory => ({
@@ -41,7 +57,7 @@ const category = (id: string, name: string, position: number, extra: Partial<Pro
   ...extra,
 });
 
-function fair(released_at: string | null): StudentProject {
+function fair(released_at: string | null, takes_video = false): StudentProject {
   return {
     project: {
       id: "p1",
@@ -51,6 +67,8 @@ function fair(released_at: string | null): StudentProject {
       team_set_id: "set1",
       position: 0,
       released_at,
+      takes_video,
+      activity_id: null,
       created_at: "",
       updated_at: "",
     },
@@ -78,9 +96,15 @@ const enrolment = {
   student: { id: "s1", name: "Ada", course_id: "c1" },
   course: { id: "c1", name: "AP 50" },
   team: { id: "t1", name: "Team 1" },
-  teammates: [],
+  teammates: [
+    { id: "s1", name: "Ada" },
+    { id: "s2", name: "Bo Chen" },
+    { id: "s3", name: "Cy Diaz" },
+  ],
   teams: [{ id: "t1", name: "Team 1", members: [] }],
 } as unknown as Enrolment;
+
+let route: ReturnType<typeof vi.fn>;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -120,6 +144,10 @@ const section = (name: string) => host.querySelector(`section[aria-label="${name
 beforeEach(() => {
   projects = [];
   results = {};
+  projectTeam = "t1";
+  resetDraftsForTests();
+  route = vi.fn(async () => Response.json({ on: true }));
+  vi.stubGlobal("fetch", route);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -129,6 +157,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
 describe("the student's Projects tab", () => {
@@ -158,7 +187,7 @@ describe("the student's Projects tab", () => {
     await mount();
     await click(host.querySelector(".sv-row") as Element);
     expect(onOpen).toHaveBeenCalledWith("p1");
-    expect(host.textContent).toContain("hasn’t released this project’s results yet");
+    expect(host.textContent).toContain("hasn’t released the results yet");
     expect(host.textContent).not.toContain("How it’s graded");
     expect(host.textContent).not.toContain("Robustness");
     expect(host.textContent).not.toContain("Measured in");
@@ -166,6 +195,37 @@ describe("the student's Projects tab", () => {
     expect(host.querySelector(".sv-pjcat, .sv-pjlevellist")).toBeNull();
     expect(host.textContent).not.toContain("Team score");
     expect(host.querySelector(".sv-pjcomments")).toBeNull();
+    // A project with no video asks nothing about teams, videos or the AI.
+    expect(host.querySelector(".sv-pjteam, .sv-pjvideo")).toBeNull();
+    expect(myProjectTeam).not.toHaveBeenCalled();
+    expect(route).not.toHaveBeenCalled();
+  });
+
+  it("names the team and who is on it under a video project's title", async () => {
+    projects = [fair(null, true)];
+    await mount("p1");
+    expect(myProjectTeam).toHaveBeenCalledWith("p1");
+    expect(host.querySelector(".sv-pjteam")?.textContent).toBe("Team 1 · Bo, Cy and you");
+    expect(host.querySelector('section[aria-label="Your team\'s video"]')).toBeTruthy();
+  });
+
+  it("keeps the released line under the team, without the team twice", async () => {
+    projects = [fair("2026-11-02T15:00:00Z", true)];
+    results = { p1: released };
+    await mount("p1");
+    expect(host.querySelector(".sv-pjteam")?.textContent).toBe("Team 1 · Bo, Cy and you");
+    const line = host.querySelector(".sv-pj .sv-sub")?.textContent ?? "";
+    expect(line).toMatch(/^Out of 10 · Results released /);
+    expect(line).not.toContain("Team 1");
+  });
+
+  it("doesn't name members when the project judges them with a team from another time", async () => {
+    projectTeam = "t-old";
+    projects = [fair("2026-11-02T15:00:00Z", true)];
+    results = { p1: { ...released, team: { id: "t-old", name: "Team 7" } } };
+    await mount("p1");
+    expect(host.querySelector(".sv-pjteam")).toBeNull();
+    expect(host.querySelector(".sv-pj .sv-sub")?.textContent).toMatch(/Out of 10 · Team 7 · Results released/);
   });
 
   it("shows the released score on the list", async () => {
@@ -241,7 +301,7 @@ describe("the student's Projects tab", () => {
     projects = [fair("2026-11-02T15:00:00Z")];
     results = { p1: { released: true, released_at: "2026-11-02T15:00:00Z", team: null } };
     await mount("p1");
-    expect(host.textContent).toContain("weren’t on any of the teams graded for this project");
+    expect(host.textContent).toContain("weren’t on any of the teams graded,");
     expect(host.textContent).not.toContain("Team score");
   });
 
@@ -249,7 +309,7 @@ describe("the student's Projects tab", () => {
     projects = [fair("2026-11-02T15:00:00Z")];
     results = { p1: { released: false } };
     await mount("p1");
-    expect(host.textContent).toContain("hasn’t released this project’s results yet");
+    expect(host.textContent).toContain("hasn’t released the results yet");
     expect(host.textContent).not.toContain("Team score");
   });
 

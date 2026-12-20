@@ -2157,41 +2157,10 @@ button.lq-reviewrow {
   font-size: 30px;
   line-height: 1.2;
 }
-/* The description, written the way the page shows it: same size and measure,
-   no box, like the title above it. */
-.lq-descin {
-  display: block;
-  width: 100%;
-  max-width: 64ch;
-  min-height: calc(1.65em * 2);
-  margin: 14px 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  resize: none;
-  field-sizing: content;
-  font: inherit;
-  font-size: 16px;
-  line-height: 1.65;
-  color: var(--fv-navy);
-}
-.lq-descin::placeholder {
-  color: var(--fv-neutral-400);
-}
-.lq-descin:focus {
-  outline: none;
-}
-/* Borderless so it reads as the page, until it's being typed in. */
-.lq-descin:focus-visible {
-  box-shadow: 0 1px 0 var(--fv-neutral-300);
-}
 .lq-vis {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.lq-bstep1 {
-  max-width: 820px;
 }
 .lq-bstep {
   flex: none;

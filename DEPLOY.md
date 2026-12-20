@@ -111,6 +111,37 @@ not train on API traffic by default.) An attached spreadsheet never leaves the
 browser — only its column names and totals are sent. Without the key the app works exactly as before
 and the panel says the assistant is not switched on.
 
+**Optional — project videos and AI drafts** (migration `0065_project_videos.sql`). A
+project can take a video from each team, and staff can ask for an AI draft of a team's
+grading from it: a transcript, the moments that bear on the rubric marked on the video's
+timeline, and a suggested score and reason per category. A grader sees the draft beside
+their sheet and gives every score themselves; the draft is never shown to students.
+
+- **It needs `GEMINI_API_KEY`.** Gemini is the provider here that takes video; with only
+  an Anthropic key the rest of the assistant works and the draft button says the feature
+  is off. `PROJECT_REVIEW_MODEL` picks the model (default: the assistant's Gemini model).
+- **Billing on, without exception.** This sends students on camera to the provider. The
+  free tier's terms allow Google to use what is sent to improve its products; the paid
+  tier's do not. The route deletes each video from Google's Files API as soon as the
+  model has answered (Google also expires them after two days).
+- **`ASSISTANT_ALLOWED_EMAILS` has to include the TFs who grade,** not only the
+  instructor: whoever may grade the course can ask for a draft, and each one spends the key.
+- **Raise the storage limit.** The bucket allows 200 MB a video, but Supabase's
+  project-wide "Upload file size limit" (Storage → Settings) is 50 MB on Free and caps
+  every bucket. On Pro, set it to at least 200 MB.
+- **Tell the class.** The student upload page says that staff may use an AI model to help
+  review the video and that a person gives every score. Whether students can opt out, and
+  what your institution requires before student video goes to a third party, is yours to
+  settle before switching this on for a course.
+
+**Video submission activities** (migration `0066_video_activities.sql`). This adds
+"Video submission" to **+ Activity**: each team hands in one video, one grader scores it
+against a rubric, and **Release** writes the team's score to every member in the
+gradebook. Run `0065` first, then `0066`, in the Supabase SQL editor. Running either again
+is safe. `supabase/check_migrations.sql` reports both as applied once they have run. The
+menu offers "Video submission" as soon as the code is deployed, and until `0066` has run
+the database refuses to make one, so run it first.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

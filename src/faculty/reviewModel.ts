@@ -6,6 +6,10 @@
 // list and release, with the grade spelled the way the student will see it —
 // so what the instructor checks is what goes out, not a number they have to
 // convert in their head.
+//
+// A video activity's grades are never here. Its hidden ones are 'needs_review'
+// rows too, but they are its own Release results switch's (0066), not a TF's
+// marks waiting: the activity's page releases them.
 
 import type { Activity, CheckIn, CourseWeek } from "@/checkins/types";
 import { isCompletionMet } from "@/checkins/studentData";
@@ -98,7 +102,7 @@ export function reviewGroups(data: FacultyData): ReviewGroup[] {
     if (r.status !== "needs_review" && r.status !== "scored") continue;
     const checkIn = checkInById.get(r.check_in_id);
     const activity = checkIn ? activityById.get(checkIn.activity_id) : undefined;
-    if (!checkIn || !activity) continue;
+    if (!checkIn || !activity || activity.type === "video") continue;
     // A team row belongs to the team, whatever the check-in calls itself.
     const kind: "individual" | "team" = r.team_id ? "team" : "individual";
     const subject = r.team_id
@@ -194,6 +198,8 @@ export function reviewWeeks(groups: ReviewGroup[], weeks: CourseWeek[]): ReviewW
 }
 
 /** How many are waiting, for the tab's badge. */
-export function reviewCount(results: Pick<ResultRow, "status">[]): number {
-  return results.filter((r) => r.status === "needs_review").length;
+export function reviewCount(data: Pick<FacultyData, "results" | "checkIns" | "activities">): number {
+  const videos = new Set(data.activities.filter((a) => a.type === "video").map((a) => a.id));
+  const ofVideo = new Set(data.checkIns.filter((c) => videos.has(c.activity_id)).map((c) => c.id));
+  return data.results.filter((r) => r.status === "needs_review" && !ofVideo.has(r.check_in_id)).length;
 }

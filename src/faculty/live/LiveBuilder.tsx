@@ -201,75 +201,78 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
 
       <div className="fv-scroll lq-scroll">
         {step === 0 ? (
-          <div className="lq-bstep1">
-            {frozen ? null : imported ? (
-              <div className="lq-imported" role="status">
-                <Ic name="sparkle" size={15} />
-                <span>
-                  <b>
-                    {imported.questions.length} question{imported.questions.length === 1 ? "" : "s"} drafted
-                  </b>
-                  {(() => {
-                    const n = imported.questions.filter((q) => q.source?.needsPick).length;
-                    return n ? ` · ${n} need${n === 1 ? "s" : ""} an answer` : "";
-                  })()}
-                  {imported.figuresMissed ? ` · ${imported.figuresMissed} figure${imported.figuresMissed === 1 ? "" : "s"} to add by hand` : ""}
-                </span>
-              </div>
-            ) : (
-              <ImportCard
-                courseId={activity.course_id}
-                activityId={activity.id}
-                onImported={(result) => {
-                  setImported(result);
-                  setQuestions((qs) => withImported(qs, result.questions));
-                  if (!title.trim() && result.title) setTitle(result.title);
-                }}
+          <div className="lq-builder">
+            <section className="lq-bmain">
+              {frozen ? null : imported ? (
+                <div className="lq-imported" role="status">
+                  <Ic name="sparkle" size={15} />
+                  <span>
+                    <b>
+                      {imported.questions.length} question{imported.questions.length === 1 ? "" : "s"} drafted
+                    </b>
+                    {(() => {
+                      const n = imported.questions.filter((q) => q.source?.needsPick).length;
+                      return n ? ` · ${n} need${n === 1 ? "s" : ""} an answer` : "";
+                    })()}
+                    {imported.figuresMissed ? ` · ${imported.figuresMissed} figure${imported.figuresMissed === 1 ? "" : "s"} to add by hand` : ""}
+                  </span>
+                </div>
+              ) : (
+                <ImportCard
+                  courseId={activity.course_id}
+                  activityId={activity.id}
+                  onImported={(result) => {
+                    setImported(result);
+                    setQuestions((qs) => withImported(qs, result.questions));
+                    if (!title.trim() && result.title) setTitle(result.title);
+                  }}
+                />
+              )}
+              <input
+                className="fv-display fv-titlein lq-titlein"
+                value={title}
+                placeholder="What are they working on?"
+                aria-label="Activity title"
+                autoFocus
+                onChange={(e) => setTitle(e.target.value)}
               />
-            )}
-            <input
-              className="fv-display fv-titlein lq-titlein"
-              value={title}
-              placeholder="What are they working on?"
-              aria-label="Activity title"
-              autoFocus
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            {/* The same box every other activity writes its description in:
-                links and file links, read by students through the same
-                renderer. Live activities carry no attachments, so the
-                paperclip stays off. */}
-            <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Add a description" />
-            <div className="fv-fields">
-              <label className="fv-field">
-                <span className="fv-eyebrow">Week</span>
-                <select
-                  className="fv-in quiet"
-                  value={week ?? ""}
-                  onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
-                >
-                  {week === null ? <option value="">No week</option> : null}
-                  {weeks.map((w) => (
-                    <option key={w.id} value={w.week}>
-                      {w.title || `Week ${w.week}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fv-field">
-                <span className="fv-eyebrow">Answer on their own by</span>
-                <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-              </label>
-            </div>
-
-            <div className="fv-editbar">
-              <button type="button" className="fv-btn primary sm" disabled={!title.trim() || busy} onClick={() => void saveBasics()}>
-                {basicsOnly ? "Save" : "Save and continue"}
-              </button>
-              <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
-                Not now
-              </button>
-            </div>
+              {/* The same box every other activity writes its description in:
+                  links and file links, read by students through the same
+                  renderer. Live activities carry no attachments, so the
+                  paperclip stays off. */}
+              <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Add a description" />
+            </section>
+            <aside className="lq-bside" aria-label="Settings">
+              <div className="fv-card lq-bcard">
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Week</span>
+                  <select
+                    className="fv-in quiet"
+                    value={week ?? ""}
+                    onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
+                  >
+                    {week === null ? <option value="">No week</option> : null}
+                    {weeks.map((w) => (
+                      <option key={w.id} value={w.week}>
+                        {w.title || `Week ${w.week}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Answer on their own by</span>
+                  <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+                </label>
+              </div>
+              <div className="fv-sideactions">
+                <button type="button" className="fv-btn primary sm" disabled={!title.trim() || busy} onClick={() => void saveBasics()}>
+                  {basicsOnly ? "Save" : "Save and continue"}
+                </button>
+                <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
+                  Not now
+                </button>
+              </div>
+            </aside>
           </div>
         ) : (
           <>
