@@ -167,7 +167,7 @@ describe("formTeams — teammates from the log", () => {
         avoidCurrent: false,
         avoidColumns: [],
         balance: [],
-        pastPairs: pairWeights(teammateHistory(stints, now), now),
+        pastPairs: pairWeights(teammateHistory({ stints, frozen: [] }, now), now),
       },
     }).teams.map((t) => t.members);
   const together = (teams: string[][], a: string, b: string) => teams.some((t) => t.includes(a) && t.includes(b));
@@ -180,7 +180,7 @@ describe("formTeams — teammates from the log", () => {
       ...team("b", ids.slice(4, 8), 20),
       ...team("c", ids.slice(8, 12), 20),
     ];
-    const was = teammateHistory(stints, now).pairs;
+    const was = teammateHistory({ stints, frozen: [] }, now).pairs;
     const teams = form(people, stints, 3);
     expect(pairsTogether(teams, (a, b) => was.has(pairKey(a, b)))).toBe(0);
   });

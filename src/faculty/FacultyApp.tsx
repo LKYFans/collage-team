@@ -23,7 +23,7 @@ import {
   listTeams,
   loadTeamStints,
 } from "@/checkins/data";
-import { frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
+import { frozenLog, frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
 import type {
   Activity,
   CheckIn,
@@ -34,7 +34,7 @@ import type {
   TeamWithMembers,
 } from "@/checkins/types";
 import type { ResultRow } from "@/checkins/data";
-import type { TeamStint } from "@/checkins/teammateHistory";
+import type { TeamLog } from "@/checkins/teammateHistory";
 import {
   canWriteRubric,
   duplicateActivity,
@@ -197,7 +197,12 @@ export interface FacultyData {
   /** Which set `teams` is. Null when the course has none. Optional for hand-built data. */
   teamSetId?: string | null;
   teamSetSize?: number | null;
-  stints?: TeamStint[] | null;
+  /**
+   * Who has worked with whom (teammateHistory): time on teams (0065) and the
+   * teams activities were recorded with (0045). Null when the stints could
+   * not be read.
+   */
+  teamLog?: TeamLog | null;
   /**
    * Each activity's own teams (0066), for the activities that have a set of
    * their own. Read through teamsOf(), never directly. Optional so a
@@ -663,6 +668,7 @@ export function FacultyApp({
         [...new Set(rosters.map((r) => r.team_id))].filter((id) => !read.has(id)),
       );
       const frozen = frozenTeams(rosters, [...loaded, ...older], roster);
+      const teamLog = stints && { stints, frozen: frozenLog(rosters, [...loaded, ...older], activities) };
 
       const stats = new Map<string, ActivityStat>();
       for (const a of activities) {
@@ -680,7 +686,7 @@ export function FacultyApp({
         teams,
         teamSetId: set?.id ?? null,
         teamSetSize: set?.team_size ?? null,
-        stints,
+        teamLog,
         ownTeams,
         frozenTeams: frozen,
         tfs,

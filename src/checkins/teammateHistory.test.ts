@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { MIN_TOGETHER_MS, pairKey, pairWeights, teammateHistory, type TeamStint } from "./teammateHistory";
+import {
+  MIN_TOGETHER_MS,
+  pairKey,
+  pairWeights,
+  teammateHistory,
+  type FrozenTeam,
+  type LoggedStint,
+  type TeammateHistory,
+  type TeamStint,
+} from "./teammateHistory";
 
 const T0 = new Date("2026-10-01T12:00:00Z").getTime();
 const MIN = 60_000;
@@ -25,8 +34,16 @@ function stint(
   };
 }
 
+/** A student's lines, every one a stretch on a team (none frozen). */
+function stretchesOf(h: TeammateHistory, id: string) {
+  return (h.stintsOf.get(id) ?? []).map((l) => {
+    if (l.kind !== "stint") throw new Error(`a frozen line for ${id}`);
+    return l;
+  });
+}
+
 const record = (stints: TeamStint[], a: string, b: string, now = at(30 * DAY)) =>
-  teammateHistory(stints, now).pairs.get(pairKey(a, b));
+  teammateHistory({ stints, frozen: [] }, now).pairs.get(pairKey(a, b));
 
 describe("teammateHistory — the ten-minute rule", () => {
   it("counts a pair together for exactly ten minutes", () => {
@@ -47,8 +64,8 @@ describe("teammateHistory — the ten-minute rule", () => {
 
   it("runs an open stint until now", () => {
     const stints = [stint("ana", "t1", 0, null), stint("ben", "t1", 0, null)];
-    expect(teammateHistory(stints, at(9 * MIN)).pairs.size).toBe(0);
-    expect(teammateHistory(stints, at(10 * MIN)).pairs.get(pairKey("ana", "ben"))).toEqual({
+    expect(teammateHistory({ stints, frozen: [] }, at(9 * MIN)).pairs.size).toBe(0);
+    expect(teammateHistory({ stints, frozen: [] }, at(10 * MIN)).pairs.get(pairKey("ana", "ben"))).toEqual({
       teamsShared: 1,
       lastTogether: at(10 * MIN),
     });
@@ -91,7 +108,7 @@ describe("teammateHistory — teams", () => {
 
   it("does not pair people on different teams at the same time", () => {
     const stints = [stint("ana", "t1", 0, DAY), stint("ben", "t2", 0, DAY)];
-    expect(teammateHistory(stints, at(2 * DAY)).pairs.size).toBe(0);
+    expect(teammateHistory({ stints, frozen: [] }, at(2 * DAY)).pairs.size).toBe(0);
   });
 });
 
@@ -106,7 +123,7 @@ describe("teammateHistory — a student's teams", () => {
       stint("ana", "t3", 2 * DAY, 2 * DAY + MIN),
       stint("eve", "t3", 2 * DAY, 2 * DAY + MIN),
     ];
-    const ana = teammateHistory(stints, at(4 * DAY)).stintsOf.get("ana") ?? [];
+    const ana = stretchesOf(teammateHistory({ stints, frozen: [] }, at(4 * DAY)), "ana");
     expect(ana.map((l) => [l.stint.teamId, [...l.with].sort()])).toEqual([
       ["t2", ["dev"]],
       ["t1", ["ben", "cat"]],
@@ -122,7 +139,7 @@ describe("teammateHistory — a student's teams", () => {
       stint("ben", "t1", 0, 4 * DAY),
       stint("cat", "t1", 2 * DAY, 4 * DAY),
     ];
-    const ana = teammateHistory(stints, at(5 * DAY)).stintsOf.get("ana") ?? [];
+    const ana = stretchesOf(teammateHistory({ stints, frozen: [] }, at(5 * DAY)), "ana");
     expect(ana.map((l) => [l.stint.teamId, l.stint.joinedAt, l.stint.leftAt, [...l.with].sort()])).toEqual([
       ["t1", at(3 * DAY), at(4 * DAY), ["ben", "cat"]],
       ["t2", at(DAY), at(3 * DAY), ["dev"]],
@@ -136,7 +153,7 @@ describe("teammateHistory — a student's teams", () => {
       stint(id, "b2", 11 * MIN, 11 * MIN, { teamName: "Team 2", setName: "Set B" }),
       stint(id, "a2", 11 * MIN, null, { teamName: "Team 2", setName: "Whole session" }),
     ]);
-    const theo = teammateHistory(stints, at(DAY)).stintsOf.get("theo") ?? [];
+    const theo = stretchesOf(teammateHistory({ stints, frozen: [] }, at(DAY)), "theo");
     expect(
       theo.map((l) => [l.stint.teamId, l.stint.teamName, l.stint.setName, l.stint.joinedAt, l.stint.leftAt, [...l.with].sort()]),
     ).toEqual([["a2", "Team 2", "Whole session", at(0), null, ["caleb", "ines"]]]);
@@ -151,7 +168,7 @@ describe("teammateHistory — a student's teams", () => {
       stint("ana", "t1", DAY + 30_000, 2 * DAY, { teamName: "Blue", setName: "Week 1, renamed" }),
       stint("ben", "t1", DAY + 30_000, 2 * DAY),
     ];
-    const ana = teammateHistory(stints, at(3 * DAY)).stintsOf.get("ana") ?? [];
+    const ana = stretchesOf(teammateHistory({ stints, frozen: [] }, at(3 * DAY)), "ana");
     expect(ana.map((l) => [l.stint.teamId, l.stint.teamName, l.stint.setName, l.stint.joinedAt, l.stint.leftAt, l.with]))
       .toEqual([["t1", "Blue", "Week 1, renamed", at(0), at(2 * DAY), ["ben"]]]);
   });
@@ -166,7 +183,7 @@ describe("teammateHistory — a student's teams", () => {
       stint("ana", "t1", 2 * DAY + 30_000, null),
       stint("cat", "t1", 2 * DAY + 30_000, null),
     ];
-    const ana = teammateHistory(stints, at(3 * DAY)).stintsOf.get("ana") ?? [];
+    const ana = stretchesOf(teammateHistory({ stints, frozen: [] }, at(3 * DAY)), "ana");
     expect(ana.map((l) => [l.stint.joinedAt, l.stint.leftAt, [...l.with].sort()])).toEqual([
       [at(0), null, ["ben", "cat"]],
     ]);
@@ -179,7 +196,7 @@ describe("teammateHistory — a student's teams", () => {
       stint("ana", "t9", DAY, 2 * DAY, { teamName: "Team 1" }),
       stint("ben", "t9", DAY, 2 * DAY, { teamName: "Team 1" }),
     ];
-    const ana = teammateHistory(stints, at(3 * DAY)).stintsOf.get("ana") ?? [];
+    const ana = stretchesOf(teammateHistory({ stints, frozen: [] }, at(3 * DAY)), "ana");
     expect(ana.map((l) => l.stint.teamId)).toEqual(["t9", "t1"]);
   });
 
@@ -192,20 +209,110 @@ describe("teammateHistory — a student's teams", () => {
     ];
     const whole = [stint("ana", "t1", 0, 12 * MIN), stint("ben", "t1", 0, 12 * MIN)];
     const expected = new Map([[pairKey("ana", "ben"), { teamsShared: 1, lastTogether: at(12 * MIN) }]]);
-    expect(teammateHistory(split, at(DAY)).pairs).toEqual(expected);
-    expect(teammateHistory(whole, at(DAY)).pairs).toEqual(expected);
-    expect(teammateHistory(split, at(DAY)).stintsOf.get("ana")?.length).toBe(1);
+    expect(teammateHistory({ stints: split, frozen: [] }, at(DAY)).pairs).toEqual(expected);
+    expect(teammateHistory({ stints: whole, frozen: [] }, at(DAY)).pairs).toEqual(expected);
+    expect(teammateHistory({ stints: split, frozen: [] }, at(DAY)).stintsOf.get("ana")?.length).toBe(1);
   });
 
   it("has nothing for a student who has not been anyone's teammate", () => {
-    const h = teammateHistory([stint("ana", "t1", 0, DAY)], at(2 * DAY));
+    const h = teammateHistory({ stints: [stint("ana", "t1", 0, DAY)], frozen: [] }, at(2 * DAY));
     expect(h.stintsOf.get("ana")).toBeUndefined();
+  });
+});
+
+describe("teammateHistory — teams frozen for an activity", () => {
+  const frozen = (
+    teamId: string,
+    studentIds: string[],
+    when: number,
+    names: Partial<Pick<FrozenTeam, "activityId" | "activityName" | "teamName">> = {},
+  ): FrozenTeam => ({
+    activityId: "lab",
+    activityName: "Week 3 · Lab",
+    teamId,
+    teamName: teamId.toUpperCase(),
+    studentIds,
+    frozenAt: at(when),
+    ...names,
+  });
+  const pairsOf = (log: Parameters<typeof teammateHistory>[0], now = at(30 * DAY)) => teammateHistory(log, now).pairs;
+
+  it("makes everyone on a frozen team past teammates, dated when it was frozen", () => {
+    const pairs = pairsOf({ stints: [], frozen: [frozen("own1", ["ana", "ben", "cat"], 2 * DAY)] });
+
+    expect([...pairs.keys()].sort()).toEqual(["ana|ben", "ana|cat", "ben|cat"]);
+    expect(pairs.get(pairKey("ana", "cat"))).toEqual({ teamsShared: 1, lastTogether: at(2 * DAY) });
+  });
+
+  it("needs no ten minutes: recorded on together is together", () => {
+    const stints = [stint("ana", "t1", 0, 5 * MIN), stint("ben", "t1", 0, 5 * MIN)];
+    expect(pairsOf({ stints, frozen: [] }).size).toBe(0);
+    expect(pairsOf({ stints, frozen: [frozen("t1", ["ana", "ben"], 2 * MIN)] }).get(pairKey("ana", "ben"))).toEqual({
+      teamsShared: 1,
+      lastTogether: at(2 * MIN),
+    });
+  });
+
+  it("counts a class team once, however many activities were recorded on it", () => {
+    const stints = [stint("ana", "t1", 0, DAY), stint("ben", "t1", 0, DAY)];
+    const pairs = pairsOf({
+      stints,
+      frozen: [
+        frozen("t1", ["ana", "ben"], DAY / 4, { activityId: "quiz" }),
+        frozen("t1", ["ana", "ben"], DAY / 2, { activityId: "lab" }),
+      ],
+    });
+    expect(pairs.get(pairKey("ana", "ben"))).toEqual({ teamsShared: 1, lastTogether: at(DAY) });
+  });
+
+  it("counts an activity's own team and the class team as two teams shared", () => {
+    const stints = [stint("ana", "t1", 0, DAY), stint("ben", "t1", 0, DAY)];
+    const pairs = pairsOf({ stints, frozen: [frozen("own1", ["ana", "ben"], 3 * DAY)] });
+    expect(pairs.get(pairKey("ana", "ben"))).toEqual({ teamsShared: 2, lastTogether: at(3 * DAY) });
+  });
+
+  it("weighs a frozen pair by when it was frozen", () => {
+    const now = at(60 * DAY);
+    const weightOf = (when: number) =>
+      pairWeights(teammateHistory({ stints: [], frozen: [frozen("own1", ["ana", "ben"], when)] }, now), now).get(
+        pairKey("ana", "ben"),
+      ) ?? 0;
+    expect(weightOf(50 * DAY)).toBeGreaterThan(weightOf(DAY));
+  });
+
+  it("gives a line to a frozen team the student has no stretch on, in date order with the rest", () => {
+    const stints = [
+      stint("ana", "t1", 0, DAY),
+      stint("ben", "t1", 0, DAY),
+      stint("ana", "t2", 4 * DAY, null),
+      stint("dev", "t2", 4 * DAY, null),
+    ];
+    const log = {
+      stints,
+      frozen: [
+        frozen("own1", ["ana", "cat"], 2 * DAY, { teamName: "Team 2" }),
+        // A class team ana has a stretch on: that stretch is its line already.
+        frozen("t1", ["ana", "ben"], DAY / 2),
+      ],
+    };
+    const ana = teammateHistory(log, at(5 * DAY)).stintsOf.get("ana") ?? [];
+    const read = (l: LoggedStint) =>
+      l.kind === "stint" ? ["stint", l.stint.teamId, l.with] : ["frozen", l.frozen.activityName, l.frozen.teamName, l.with];
+
+    expect(ana.map(read)).toEqual([
+      ["stint", "t2", ["dev"]],
+      ["frozen", "Week 3 · Lab", "Team 2", ["cat"]],
+      ["stint", "t1", ["ben"]],
+    ]);
+    expect((teammateHistory(log, at(5 * DAY)).stintsOf.get("cat") ?? []).map(read)).toEqual([
+      ["frozen", "Week 3 · Lab", "Team 2", ["ana"]],
+    ]);
   });
 });
 
 describe("pairWeights", () => {
   const now = at(60 * DAY);
-  const weights = (stints: TeamStint[]) => pairWeights(teammateHistory(stints, now), now);
+  const weights = (stints: TeamStint[]) => pairWeights(teammateHistory({ stints, frozen: [] }, now), now);
 
   it("never weighs a repeat under 1", () => {
     const w = weights([stint("ana", "t1", 0, DAY), stint("ben", "t1", 0, DAY)]);

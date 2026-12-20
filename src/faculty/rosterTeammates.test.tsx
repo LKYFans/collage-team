@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TeamStint } from "@/checkins/teammateHistory";
+import type { FrozenTeam, TeamStint } from "@/checkins/teammateHistory";
 import type { Course, Student } from "@/checkins/types";
 import type { FacultyData } from "./FacultyApp";
 
@@ -71,7 +71,7 @@ const STINTS: TeamStint[] = [
   stint("dee", "Team 9", "Draft", daysAgo(50), new Date(daysAgo(50).getTime() + 60_000)),
 ];
 
-function facultyData(stints: TeamStint[] | null): FacultyData {
+function facultyData(stints: TeamStint[] | null, frozen: FrozenTeam[] = []): FacultyData {
   return {
     course,
     weeks: [],
@@ -81,7 +81,7 @@ function facultyData(stints: TeamStint[] | null): FacultyData {
     checkIns: [],
     results: [],
     teams: [],
-    stints,
+    teamLog: stints && { stints, frozen },
     tfs: [],
     instructor: null,
     stats: new Map(),
@@ -110,9 +110,9 @@ afterEach(async () => {
   host.remove();
 });
 
-async function mount(stints: TeamStint[] | null): Promise<void> {
+async function mount(stints: TeamStint[] | null, frozen: FrozenTeam[] = []): Promise<void> {
   await act(async () => {
-    root.render(<TeamsScreen data={facultyData(stints)} onChanged={() => undefined} onError={() => undefined} />);
+    root.render(<TeamsScreen data={facultyData(stints, frozen)} onChanged={() => undefined} onError={() => undefined} />);
   });
 }
 
@@ -138,6 +138,28 @@ describe("Teammates so far", () => {
       `Team 1 · Week 1 teams · ${day(daysAgo(40))} – ${day(daysAgo(33))} · with Ben Okafor`,
     ]);
     expect(opener("Ada Lovelace")?.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("lists a team an activity was recorded with, by activity and team, where they had no stretch on it", async () => {
+    // Made for Week 3 · Lab alone (0066), so nobody has a stretch on it; a
+    // mark recorded on it froze it 20 days ago.
+    const lab: FrozenTeam = {
+      activityId: "lab",
+      activityName: "Week 3 · Lab",
+      teamId: "own2",
+      teamName: "Team 2",
+      studentIds: ["ada", "dee"],
+      frozenAt: daysAgo(20),
+    };
+    await mount(STINTS, [lab]);
+
+    // Newest first, by when each began.
+    expect(await open("Ada Lovelace")).toEqual([
+      `Team 2 · Week 3 · Lab · ${day(daysAgo(20))} · with Dee Ruiz`,
+      `Team 3 · Week 3 teams · since ${day(daysAgo(33))} · with Cat Tanaka`,
+      `Team 1 · Week 1 teams · ${day(daysAgo(40))} – ${day(daysAgo(33))} · with Ben Okafor`,
+    ]);
+    expect(await open("Dee Ruiz")).toEqual([`Team 2 · Week 3 · Lab · ${day(daysAgo(20))} · with Ada Lovelace`]);
   });
 
   it("says so for a student who has not been anyone's teammate", async () => {

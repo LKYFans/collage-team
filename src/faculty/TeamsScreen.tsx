@@ -48,9 +48,9 @@ import {
 import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { undoNewSet } from "@/checkins/teamUndo";
-import type { Activity, Course, Student, TeamWithMembers } from "@/checkins/types";
+import { activityLabel, type Activity, type Course, type Student, type TeamWithMembers } from "@/checkins/types";
 import type { SeatRecord } from "./assistant/seating";
-import { FormTeams, TeamCard, activityLabel, byWeek, layoutText } from "./FormTeams";
+import { FormTeams, TeamCard, byWeek, layoutText } from "./FormTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -65,7 +65,7 @@ import { ImportUndoBar } from "./ImportUndoBar";
 import { importRecord } from "./importUndo";
 import { useLastImport } from "./lastImport";
 import { InviteCodeCard } from "./InviteCodeCard";
-import { stintText } from "./teammateLog";
+import { stintKey, stintText } from "./teammateLog";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
 import "@/checkins/checkins.css";
@@ -434,8 +434,8 @@ export function TeamsScreen(props: {
   );
 
   const history = useMemo(
-    () => (data.stints && logOpen.size ? teammateHistory(data.stints, new Date()) : null),
-    [data.stints, logOpen],
+    () => (data.teamLog && logOpen.size ? teammateHistory(data.teamLog, new Date()) : null),
+    [data.teamLog, logOpen],
   );
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
   const toggleLog = (id: string) =>
@@ -1803,7 +1803,7 @@ export function TeamsScreen(props: {
             currentSetId={data.teamSetId ?? null}
             locked={locked}
             inUseSize={data.teamSetSize ?? null}
-            stints={data.stints ?? null}
+            log={data.teamLog ?? null}
             sections={props.sections ?? []}
             onSection={props.onSection}
             onApplied={(text, record) => {
@@ -2078,7 +2078,7 @@ export function TeamsScreen(props: {
                     {teamOf.get(s.id) ?? "no team"}
                   </span>
 
-                  {data.stints ? (
+                  {data.teamLog ? (
                     <button
                       type="button"
                       className="fv-teamlog-btn"
@@ -2141,7 +2141,7 @@ export function TeamsScreen(props: {
                       {history.stintsOf.get(s.id)?.length ? (
                         <ul>
                           {history.stintsOf.get(s.id)?.map((entry) => (
-                            <li key={`${entry.stint.teamId}-${entry.stint.joinedAt.getTime()}`}>
+                            <li key={stintKey(entry)}>
                               {stintText(entry, nameOf)}
                             </li>
                           ))}

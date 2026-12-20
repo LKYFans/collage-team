@@ -23,13 +23,14 @@
 //
 // AVOID REPEAT TEAMMATES reads the course's team log (0065,
 // teammateHistory.ts): everyone a student has worked with this term, on any
-// team, including teams since edited or deleted. The team-former keeps those
-// pairs apart, and when it cannot, it keeps the pair who worked together least
-// often and longest ago.
+// team, including teams since edited or deleted, and every team an activity
+// was recorded with — one made for that activity alone included. The
+// team-former keeps those pairs apart, and when it cannot, it keeps the pair
+// who worked together least often and longest ago.
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
-import { pairWeights, teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
-import type { Activity, Course, CourseTF, Student } from "@/checkins/types";
+import { pairWeights, teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
+import { activityLabel, type Activity, type Course, type CourseTF, type Student } from "@/checkins/types";
 import { formTeams } from "./assistant/formTeams";
 import { applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
 import { FIcon } from "./icons";
@@ -47,11 +48,6 @@ export function layoutText(sizes: number[]): string {
     .sort((a, b) => b[0] - a[0])
     .map(([size, n]) => `${plural(n, "team", "teams")} of ${size}`);
   return parts.length ? parts.join(", ") : "No teams";
-}
-
-/** "Week 3 · Lab", or the title alone for an activity in no week. */
-export function activityLabel(a: Pick<Activity, "week" | "title">): string {
-  return a.week != null ? `Week ${a.week} · ${a.title}` : a.title;
 }
 
 /** Week order, then by title; activities in no week last. */
@@ -200,7 +196,8 @@ export interface FormTeamsProps {
   /** Activities with something recorded on them: their teams are fixed (0045). */
   locked?: ReadonlySet<string>;
   inUseSize: number | null;
-  stints: TeamStint[] | null;
+  /** Who has worked with whom; null when it could not be read. */
+  log: TeamLog | null;
   /** Every section this account can switch between, for the Section field. */
   sections: Course[];
   onSection?: (courseId: string) => void;
@@ -224,11 +221,11 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
   const log = useMemo(() => {
-    if (!props.stints) return null;
+    if (!props.log) return null;
     const now = new Date();
-    const history = teammateHistory(props.stints, now);
+    const history = teammateHistory(props.log, now);
     return { history, weights: pairWeights(history, now) };
-  }, [props.stints]);
+  }, [props.log]);
   const teamSize = size ?? props.inUseSize ?? DEFAULT_SIZE;
   const sizes = SIZES.includes(teamSize) ? SIZES : [...SIZES, teamSize].sort((a, b) => a - b);
 

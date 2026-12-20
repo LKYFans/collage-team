@@ -95,7 +95,7 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
         tfs={[]}
         currentSetId="old"
         inUseSize={null}
-        stints={[]}
+        log={{ stints: [], frozen: [] }}
         sections={[course]}
         onApplied={onApplied}
         onDiscard={() => undefined}
@@ -167,7 +167,7 @@ describe("the draft", () => {
       ...together("t2", roster.slice(4, 8)),
       ...together("t3", roster.slice(8, 12)),
     ];
-    await mount(roster, { stints });
+    await mount(roster, { log: { stints, frozen: [] } });
     await act(async () => button("3").click());
 
     expect(host.textContent).toContain("18 past pairs");
@@ -182,7 +182,7 @@ describe("the draft", () => {
 
   it("marks both students of a pair who have worked together, with who it was", async () => {
     const roster = Array.from({ length: 4 }, (_, i) => student(i + 1));
-    await mount(roster, { stints: together("t1", roster.slice(0, 2)) });
+    await mount(roster, { log: { stints: together("t1", roster.slice(0, 2)), frozen: [] } });
     await act(async () => button("4").click());
 
     expect(host.textContent).toContain("1 past pair");
@@ -195,7 +195,7 @@ describe("the draft", () => {
 
   it("names every teammate a student has worked with, and counts each pair once", async () => {
     const roster = Array.from({ length: 3 }, (_, i) => student(i + 1));
-    await mount(roster, { stints: together("t1", roster) });
+    await mount(roster, { log: { stints: together("t1", roster), frozen: [] } });
     await act(async () => button("3").click());
 
     expect(markOn("Student A")).toBe("Worked with Student B and Student C before");
@@ -209,6 +209,24 @@ describe("the draft", () => {
     expect(repeatsPill()).toBeNull();
   });
 
+  it("counts the pairs on a team an activity was recorded with, however briefly they shared it", async () => {
+    const roster = Array.from({ length: 4 }, (_, i) => student(i + 1));
+    const lab = {
+      activityId: "a1",
+      activityName: "Week 1 · Lab 1",
+      teamId: "own1",
+      teamName: "Team 1",
+      studentIds: ["s1", "s2"],
+      frozenAt: new Date("2026-10-03T12:00:00Z"),
+    };
+    await mount(roster, { log: { stints: [], frozen: [lab] } });
+    await act(async () => button("4").click());
+
+    expect(host.textContent).toContain("1 past pair");
+    expect(markOn("Student A")).toBe("Worked with Student B before");
+    expect(repeatsPill()?.getAttribute("title")).toContain(`Student A and Student B (last ${oct3})`);
+  });
+
   it("shows no count and no marks when nobody has been on a team together yet", async () => {
     await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)));
 
@@ -218,7 +236,7 @@ describe("the draft", () => {
   });
 
   it("draws without the log when it cannot be read, and the switch says why", async () => {
-    await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)), { stints: null });
+    await mount(Array.from({ length: 6 }, (_, i) => student(i + 1)), { log: null });
 
     expect(avoidSwitch().hasAttribute("disabled")).toBe(true);
     expect(avoidSwitch().title).toBe(

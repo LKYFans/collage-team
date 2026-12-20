@@ -3,6 +3,7 @@ import { currentSetOf } from "./data";
 import {
   allTeamsOf,
   frozenAt,
+  frozenLog,
   frozenTeams,
   offerResync,
   RESYNC_WINDOW_MS,
@@ -69,6 +70,31 @@ describe("frozenTeams", () => {
   it("drops a student who has left the roster but keeps their team", () => {
     const out = frozenTeams([row("w1", "t1", 99), row("w1", "t1", 1)], [t1], roster);
     expect(out.get("w1")?.[0].members.map((m) => m.id)).toEqual(["s1"]);
+  });
+});
+
+describe("frozenLog", () => {
+  const activities = [
+    { id: "w1", week: 1, title: "Lab" },
+    { id: "w2", week: null, title: "Reading" },
+  ];
+
+  it("makes one entry per activity and team, named by both, frozen when its first row was", () => {
+    const rows = [
+      row("w1", "t1", 1, "2026-09-01T10:05:00Z"), row("w1", "t1", 2, "2026-09-01T10:00:00Z"), row("w1", "t2", 3),
+      row("w2", "t1", 1),
+    ];
+    const out = frozenLog(rows, [t1, t2], activities);
+    expect(out.map((f) => [f.activityName, f.teamName, f.studentIds, f.frozenAt.toISOString()])).toEqual([
+      ["Week 1 · Lab", "Team 1", ["s1", "s2"], "2026-09-01T10:00:00.000Z"],
+      ["Week 1 · Lab", "Team 2", ["s3"], "2026-09-01T10:00:00.000Z"],
+      ["Reading", "Team 1", ["s1"], "2026-09-01T10:00:00.000Z"],
+    ]);
+  });
+
+  it("keeps a student since removed from the roster: they still worked with the rest", () => {
+    const out = frozenLog([row("w1", "t1", 99), row("w1", "t1", 1)], [t1], activities);
+    expect(out[0].studentIds).toEqual(["s99", "s1"]);
   });
 });
 

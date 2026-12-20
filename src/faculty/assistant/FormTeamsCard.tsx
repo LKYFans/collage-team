@@ -14,7 +14,7 @@
 
 import { useMemo, useState } from "react";
 import type { FormProposal, Leftovers } from "@/assistant/types";
-import { teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
+import { teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
 import type { Student, TeamWithMembers } from "@/checkins/types";
 import { AppliedCard } from "./AppliedCard";
 import { planForm } from "./formPlan";
@@ -30,7 +30,8 @@ interface FormTeamsCardProps {
   table: Table | null;
   roster: Student[];
   teams: TeamWithMembers[];
-  stints: TeamStint[] | null;
+  /** Who has worked with whom; null when it could not be read. */
+  log: TeamLog | null;
   /** The set `teams` is — what the class goes back to on Undo. */
   currentSetId: string | null;
   /** The database can move the class onto a new set (0045). */
@@ -58,10 +59,10 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
   // Not while applied: the plan would re-form against the class it just wrote.
   const live = status === "open";
   const log = useMemo(() => {
-    if (!props.stints) return null;
+    if (!props.log) return null;
     const now = new Date();
-    return { history: teammateHistory(props.stints, now), now };
-  }, [props.stints]);
+    return { history: teammateHistory(props.log, now), now };
+  }, [props.log]);
   const plan = useMemo(
     () => (live ? planForm({ ...proposal, leftovers }, table, roster, teams, seed, props.canMakeSet, log) : null),
     [live, proposal, leftovers, table, roster, teams, seed, props.canMakeSet, log],

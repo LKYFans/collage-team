@@ -18,7 +18,8 @@
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError, selectAll, selectAllIn } from "./data";
-import type { Activity, Student, Team, TeamWithMembers } from "./types";
+import type { FrozenTeam } from "./teammateHistory";
+import { activityLabel, type Activity, type Student, type Team, type TeamWithMembers } from "./types";
 
 /** One student's team for one activity. */
 export interface ActivityRoster {
@@ -141,6 +142,41 @@ export function frozenTeams(
     );
   }
   return out;
+}
+
+/**
+ * The frozen rosters as the team log reads them (teammateHistory): one entry
+ * per activity and team, with everyone frozen on it — including anyone since
+ * removed from the roster, who still worked with the rest — and when.
+ */
+export function frozenLog(
+  rows: ActivityRoster[],
+  teamRows: Pick<Team, "id" | "name">[],
+  activities: Pick<Activity, "id" | "week" | "title">[],
+): FrozenTeam[] {
+  const teamName = new Map(teamRows.map((t) => [t.id, t.name]));
+  const activity = new Map(activities.map((a) => [a.id, a]));
+  const out = new Map<string, FrozenTeam>();
+  for (const r of rows) {
+    const key = `${r.activity_id}|${r.team_id}`;
+    const at = new Date(r.frozen_at);
+    const had = out.get(key);
+    if (had) {
+      had.studentIds.push(r.student_id);
+      if (at < had.frozenAt) had.frozenAt = at;
+      continue;
+    }
+    const a = activity.get(r.activity_id);
+    out.set(key, {
+      activityId: r.activity_id,
+      activityName: a ? activityLabel(a) : "An activity",
+      teamId: r.team_id,
+      teamName: teamName.get(r.team_id) ?? "Team",
+      studentIds: [r.student_id],
+      frozenAt: at,
+    });
+  }
+  return [...out.values()];
 }
 
 /**

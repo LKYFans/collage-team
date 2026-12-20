@@ -101,7 +101,7 @@ function facultyData(): FacultyData {
     teams: CLASS,
     teamSetId: "class",
     teamSetSize: 4,
-    stints: [],
+    teamLog: { stints: [], frozen: [] },
     ownTeams: OWN,
     // Something is recorded on Quiz 3: its teams are the ones it was recorded with.
     frozenTeams: new Map([["a3", OWN.get("a3") ?? []]]),

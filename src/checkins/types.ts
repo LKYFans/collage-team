@@ -437,6 +437,11 @@ export const TYPE_ACCENT: Record<ActivityType, string> = {
  * The column wins when it is there. Falsy-vs-nullish matters: `false` is a real
  * answer an instructor chose, so only null/undefined falls back to the type.
  */
+/** "Week 3 · Lab", or the title alone for an activity in no week. */
+export function activityLabel(a: Pick<Activity, "week" | "title">): string {
+  return a.week != null ? `Week ${a.week} · ${a.title}` : a.title;
+}
+
 export function isCompletion(a: Pick<Activity, "type" | "completion">): boolean {
   return a.completion ?? IS_COMPLETION[a.type];
 }

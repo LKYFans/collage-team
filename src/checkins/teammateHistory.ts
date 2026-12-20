@@ -8,6 +8,27 @@ export interface TeamStint {
   leftAt: Date | null;
 }
 
+/**
+ * One team as it was frozen for one activity (0045). Everyone on it worked
+ * together on that activity, however briefly they shared the team otherwise:
+ * no ten-minute rule, and it counts from when it was frozen.
+ */
+export interface FrozenTeam {
+  activityId: string;
+  /** "Week 3 · Lab", as the log names it. */
+  activityName: string;
+  teamId: string;
+  teamName: string;
+  studentIds: string[];
+  frozenAt: Date;
+}
+
+/** Everything the log reads: time on teams (0065), and the teams activities were recorded with. */
+export interface TeamLog {
+  stints: TeamStint[];
+  frozen: FrozenTeam[];
+}
+
 export const MIN_TOGETHER_MS = 10 * 60_000;
 
 export type PairKey = string & { readonly __pair: unique symbol };
@@ -21,10 +42,12 @@ export interface PairRecord {
   lastTogether: Date;
 }
 
-export interface LoggedStint {
-  stint: TeamStint;
-  with: string[];
-}
+/** A line of a student's log: a stretch on a team, or a frozen team they have no stretch on. */
+export type LoggedStint =
+  | { kind: "stint"; stint: TeamStint; with: string[] }
+  | { kind: "frozen"; frozen: FrozenTeam; with: string[] };
+
+const startOf = (l: LoggedStint) => (l.kind === "stint" ? l.stint.joinedAt : l.frozen.frozenAt).getTime();
 
 export interface TeammateHistory {
   pairs: Map<PairKey, PairRecord>;
@@ -59,7 +82,8 @@ function together(x: Span[], y: Span[]): { ms: number; last: number } {
   return { ms, last };
 }
 
-export function teammateHistory(stints: TeamStint[], now: Date): TeammateHistory {
+export function teammateHistory(log: TeamLog, now: Date): TeammateHistory {
+  const { stints, frozen } = log;
   const endOf = (s: TeamStint) => (s.leftAt ?? now).getTime();
 
   const onTeam = new Map<string, Map<string, Span[]>>();
@@ -71,7 +95,17 @@ export function teammateHistory(stints: TeamStint[], now: Date): TeammateHistory
     people.set(s.studentId, [...(people.get(s.studentId) ?? []), span]);
   }
 
-  const pairs = new Map<PairKey, PairRecord>();
+  // Per team, each pair once and when they were last on it together: from
+  // the stretches, then from every activity frozen with it. A class team
+  // frozen for three activities is still one team shared.
+  const onTeamPairs = new Map<string, Map<PairKey, number>>();
+  const meet = (teamId: string, a: string, b: string, last: number) => {
+    const team = onTeamPairs.get(teamId) ?? new Map<PairKey, number>();
+    onTeamPairs.set(teamId, team);
+    const key = pairKey(a, b);
+    team.set(key, Math.max(team.get(key) ?? -Infinity, last));
+  };
+
   const teammates = new Map<string, Map<string, Set<string>>>();
   for (const [teamId, people] of onTeam) {
     for (const [id, spans] of people) people.set(id, merged(spans));
@@ -82,19 +116,36 @@ export function teammateHistory(stints: TeamStint[], now: Date): TeammateHistory
       for (let j = i + 1; j < ids.length; j++) {
         const t = together(people.get(ids[i]) as Span[], people.get(ids[j]) as Span[]);
         if (t.ms < MIN_TOGETHER_MS) continue;
-        const key = pairKey(ids[i], ids[j]);
-        const had = pairs.get(key);
-        pairs.set(key, {
-          teamsShared: (had?.teamsShared ?? 0) + 1,
-          lastTogether: new Date(Math.max(had?.lastTogether.getTime() ?? -Infinity, t.last)),
-        });
+        meet(teamId, ids[i], ids[j], t.last);
         counted.set(ids[i], (counted.get(ids[i]) ?? new Set()).add(ids[j]));
         counted.set(ids[j], (counted.get(ids[j]) ?? new Set()).add(ids[i]));
       }
     }
   }
+  for (const f of frozen) {
+    const ids = [...new Set(f.studentIds)];
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) meet(f.teamId, ids[i], ids[j], f.frozenAt.getTime());
+    }
+  }
+
+  const pairs = new Map<PairKey, PairRecord>();
+  for (const team of onTeamPairs.values()) {
+    for (const [key, last] of team) {
+      const had = pairs.get(key);
+      pairs.set(key, {
+        teamsShared: (had?.teamsShared ?? 0) + 1,
+        lastTogether: new Date(Math.max(had?.lastTogether.getTime() ?? -Infinity, last)),
+      });
+    }
+  }
 
   const stintsOf = new Map<string, LoggedStint[]>();
+  const listOf = (id: string) => {
+    const list = stintsOf.get(id) ?? [];
+    stintsOf.set(id, list);
+    return list;
+  };
   for (const s of [...stints].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())) {
     const span: Span = [s.joinedAt.getTime(), endOf(s)];
     const people = onTeam.get(s.teamId);
@@ -102,17 +153,28 @@ export function teammateHistory(stints: TeamStint[], now: Date): TeammateHistory
       (id) => together([span], people?.get(id) ?? []).ms > 0,
     );
     if (!mates.length) continue;
-    const list = stintsOf.get(s.studentId) ?? [];
-    stintsOf.set(s.studentId, list);
+    const list = listOf(s.studentId);
     const prev = list[list.length - 1];
-    if (prev?.stint.teamId === s.teamId) {
+    if (prev?.kind === "stint" && prev.stint.teamId === s.teamId) {
       list[list.length - 1] = {
+        kind: "stint",
         stint: { ...s, joinedAt: prev.stint.joinedAt },
         with: [...new Set([...prev.with, ...mates])],
       };
-    } else list.push({ stint: s, with: mates });
+    } else list.push({ kind: "stint", stint: s, with: mates });
   }
-  for (const list of stintsOf.values()) list.reverse();
+  // A frozen team is a line of its own only for someone with no stretch on
+  // it — a team made for one activity, which nobody has a stretch on.
+  const hadStint = new Set(stints.map((s) => `${s.studentId}|${s.teamId}`));
+  for (const f of frozen) {
+    const ids = [...new Set(f.studentIds)];
+    for (const id of ids) {
+      if (hadStint.has(`${id}|${f.teamId}`)) continue;
+      const mates = ids.filter((m) => m !== id);
+      if (mates.length) listOf(id).push({ kind: "frozen", frozen: f, with: mates });
+    }
+  }
+  for (const list of stintsOf.values()) list.reverse().sort((a, b) => startOf(b) - startOf(a));
 
   return { pairs, stintsOf };
 }

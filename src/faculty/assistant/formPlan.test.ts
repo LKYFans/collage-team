@@ -190,7 +190,7 @@ describe("planForm — no repeat teammates, from the team log", () => {
   const noFile = proposal({ teamSize: 2, avoidCurrent: false, avoidPast: true, balance: [], nameColumns: [], emailColumn: null });
 
   it("keeps apart everyone the log says has worked together, and says so", () => {
-    const history = teammateHistory([...together("x", ids.slice(0, 4)), ...together("y", ids.slice(4, 8))], now);
+    const history = teammateHistory({ stints: [...together("x", ids.slice(0, 4)), ...together("y", ids.slice(4, 8))], frozen: [] }, now);
     const p = planForm(noFile, null, roster, teams, 1, false, { history, now });
 
     expect(p.problems).toEqual([]);
@@ -202,7 +202,7 @@ describe("planForm — no repeat teammates, from the team log", () => {
 
   it("names a repeat no arrangement avoids, with when the pair was last together", () => {
     const three = roster.slice(0, 3);
-    const history = teammateHistory(together("x", ids.slice(0, 3)), now);
+    const history = teammateHistory({ stints: together("x", ids.slice(0, 3)), frozen: [] }, now);
     const p = planForm({ ...noFile, teamSize: 3 }, null, three, [], 1, false, { history, now });
     const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -226,7 +226,7 @@ describe("planForm — no repeat teammates, from the team log", () => {
   });
 
   it("leaves the log alone when she did not ask for new teammates", () => {
-    const history = teammateHistory(together("x", ids.slice(0, 4)), now);
+    const history = teammateHistory({ stints: together("x", ids.slice(0, 4)), frozen: [] }, now);
     const p = planForm({ ...noFile, avoidPast: false }, null, roster, teams, 1, false, { history, now });
 
     expect(p.result?.checks.map((c) => c.text)).not.toContain("Everyone has new teammates.");
