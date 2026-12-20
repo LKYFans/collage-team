@@ -5,12 +5,12 @@
 // "no videos", not as an error on every project page. The Supabase client and
 // the storage seam are fakes that record what was asked.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_VIDEO_BYTES } from "./video";
 
 type Answer = { data: unknown; error: { message: string } | null };
 let answers: Record<string, Answer>;
-/** Every call, in order: ["put", path], ["insert", table], ["delete", table], ["remove", paths]. */
+/** Every call, in order: ["put", path], ["insert", table], ["delete", table], ["remove", paths], ["rpc", fn]. */
 let log: [string, unknown][];
 let putFails: string | null;
 let removeFails: string | null;
@@ -33,7 +33,11 @@ vi.mock("@/lib/supabaseClient", () => ({
         Promise.resolve(answers[table] ?? { data: null, error: null }).then(ok, bad);
       return chain;
     },
-    rpc: (fn: string) => Promise.resolve(answers[fn] ?? { data: null, error: null }),
+    rpc: (fn: string, args: unknown) => {
+      log.push(["rpc", { fn, args }]);
+      return Promise.resolve(answers[fn] ?? { data: null, error: null });
+    },
+    auth: { getSession: async () => ({ data: { session: { access_token: "tok" } } }) },
   }),
 }));
 
@@ -50,14 +54,18 @@ vi.mock("@/checkins/storage", () => ({
 }));
 
 const {
+  ReviewRefused,
   VideosNotInstalledError,
+  listDraftPaths,
   listVideoTeams,
   loadReview,
   loadTeamVideo,
+  mayReplaceVideo,
   myProjectTeam,
   problemWithVideo,
   purgeProjectVideos,
   removeTeamVideo,
+  requestReview,
   uploadTeamVideo,
 } = await import("./videoData");
 
@@ -175,7 +183,8 @@ describe("a database without 0065", () => {
     answers.project_videos = missing;
     answers.project_ai_reviews = { data: null, error: { message: "Could not find the table 'public.project_ai_reviews' in the schema cache" } };
     expect(await loadTeamVideo(projectId, teamId)).toBeNull();
-    expect(await listVideoTeams(projectId)).toEqual(new Set());
+    expect(await listVideoTeams(projectId)).toEqual(new Map());
+    expect(await listDraftPaths(projectId)).toEqual(new Map());
     expect(await loadReview(projectId, teamId)).toBeNull();
   });
 
@@ -204,5 +213,73 @@ describe("a kept draft", () => {
       notes: "",
       created_at: "t",
     });
+  });
+});
+
+describe("what the team list reads", () => {
+  it("knows each team's video by its path and length", async () => {
+    answers.project_videos = {
+      data: [
+        { team_id: "t1", path: "p/t1/1-a.mp4", duration_s: "185.5" },
+        { team_id: "t2", path: "p/t2/1-b.mp4", duration_s: null },
+      ],
+      error: null,
+    };
+    expect(await listVideoTeams(projectId)).toEqual(
+      new Map([
+        ["t1", { path: "p/t1/1-a.mp4", duration_s: 185.5 }],
+        ["t2", { path: "p/t2/1-b.mp4", duration_s: null }],
+      ]),
+    );
+  });
+
+  it("knows which teams have a kept draft, and which video it watched", async () => {
+    answers.project_ai_reviews = { data: [{ team_id: "t1", video_path: "p/t1/1-a.mp4" }], error: null };
+    expect(await listDraftPaths(projectId)).toEqual(new Map([["t1", "p/t1/1-a.mp4"]]));
+  });
+
+  it("passes on any other failure", async () => {
+    answers.project_videos = { data: null, error: { message: "the database is down" } };
+    answers.project_ai_reviews = { data: null, error: { message: "the database is down" } };
+    await expect(listVideoTeams(projectId)).rejects.toThrow("the database is down");
+    await expect(listDraftPaths(projectId)).rejects.toThrow("the database is down");
+  });
+});
+
+describe("whether a video may be replaced", () => {
+  it("asks the database, as the person asking", async () => {
+    answers.can_remove_project_video = { data: true, error: null };
+    expect(await mayReplaceVideo(projectId, teamId)).toBe(true);
+    expect(log).toEqual([["rpc", { fn: "can_remove_project_video", args: { pid: projectId, tid: teamId } }]]);
+    answers.can_remove_project_video = { data: false, error: null };
+    expect(await mayReplaceVideo(projectId, teamId)).toBe(false);
+  });
+
+  it("is no when it can't be asked", async () => {
+    answers.can_remove_project_video = { data: null, error: { message: "Could not find the function" } };
+    expect(await mayReplaceVideo(projectId, teamId)).toBe(false);
+  });
+});
+
+describe("asking for a draft", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, body: unknown) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status })),
+    );
+
+  it("says why the route refused, with its status", async () => {
+    answer(503, { ok: false, error: "AI drafts from video are not switched on for this site yet." });
+    const refused = await requestReview(projectId, teamId).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ReviewRefused);
+    expect(refused).toMatchObject({ status: 503, message: "AI drafts from video are not switched on for this site yet." });
+  });
+
+  it("is an ordinary error when nothing readable came back", async () => {
+    answer(504, "<html>Gateway timeout</html>");
+    const failed = await requestReview(projectId, teamId).catch((e: unknown) => e);
+    expect(failed).not.toBeInstanceOf(ReviewRefused);
+    expect((failed as Error).message).toMatch(/took too long/);
   });
 });

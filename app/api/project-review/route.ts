@@ -1,4 +1,6 @@
 // POST /api/project-review — draft a team's project grading from their video.
+// GET /api/project-review — { on }: whether drafts are switched on for this
+// site, so the screens can leave the AI out entirely when they aren't.
 //
 // The team (or a TF) has already uploaded the video to the private
 // "project-videos" bucket (src/projects/videoData.ts). This checks who is
@@ -14,7 +16,7 @@
 
 import { allowListFrom } from "@/assistant/server/allowList";
 import { geminiVideoModel } from "@/assistant/server/geminiVideo";
-import { handleProjectReview, type ProjectReviewDeps } from "@/assistant/server/projectReviewHandle";
+import { handleProjectReview, reviewsOn, type ProjectReviewDeps } from "@/assistant/server/projectReviewHandle";
 import {
   supabaseReviewContext,
   supabaseReviewSaver,
@@ -28,6 +30,8 @@ export const runtime = "nodejs";
 // minutes for a few minutes of footage. geminiVideo.ts keeps its own steps
 // inside this.
 export const maxDuration = 300;
+// Asked fresh every time: the GET answers from the environment, which a deploy changes.
+export const dynamic = "force-dynamic";
 
 /** Two ids. Anything bigger is not this request. */
 const MAX_BODY_BYTES = 2_000;
@@ -51,7 +55,7 @@ function getDeps(): ProjectReviewDeps {
   const allowList = allowListFrom(process.env.ASSISTANT_ALLOWED_EMAILS, process.env.NODE_ENV);
   deps = {
     // Off without a Gemini key, and off in production without a list of who may use it.
-    model: apiKey && allowList.on ? geminiVideoModel({ apiKey, model: modelName }) : null,
+    model: apiKey && reviewsOn(process.env) ? geminiVideoModel({ apiKey, model: modelName }) : null,
     modelName,
     context: supabaseReviewContext(url, anonKey),
     allowed: allowList.may,
@@ -64,6 +68,11 @@ function getDeps(): ProjectReviewDeps {
 }
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
+
+/** No sign-in and no database: whether the feature is on is not a secret, and the screens ask before anything else. */
+export async function GET(): Promise<Response> {
+  return Response.json({ on: reviewsOn(process.env) }, { headers: { "cache-control": "no-store" } });
+}
 
 export async function POST(req: Request): Promise<Response> {
   // Nobody without a sign-in gets as far as having their body read.

@@ -11,7 +11,8 @@
 // takes a suggestion or doesn't; what counts, and what a student ever reads,
 // is only what the grader saved under their own name (0059, 0063).
 
-import type { ProjectCategory } from "./types";
+import { gradingOf, mySlot, scoresOf, stateOf } from "./model";
+import type { ProjectCategory, ProjectSnapshot } from "./types";
 
 // ------------------------------------------------------------- the video
 
@@ -255,4 +256,152 @@ export function lineAt(transcript: TranscriptLine[], t: number): number {
 /** The rubric as the model is shown it: each category under a short ref ("C1"), never its id. */
 export function categoryRefs(categories: Pick<ProjectCategory, "id">[]): Map<string, string> {
   return new Map(categories.map((c, i) => [`C${i + 1}`, c.id]));
+}
+
+// ------------------------------------------------- the grading screen
+
+/** What one category's reason area shows, from the grader's pick and the AI's suggestion. */
+export type ReasonView =
+  /** No suggestion here, or the AI couldn't judge and a score is picked. */
+  | { kind: "plain" }
+  /** Nothing picked: the AI's reason, read-only. "" shows nothing. */
+  | { kind: "ai-note"; text: string }
+  /** The pick is the AI's number: the grader's own box. */
+  | { kind: "agree" }
+  /** The pick is another number: the grader's own box, asking why. */
+  | { kind: "differ"; placeholder: string };
+
+export function reasonView(pick: number | null, s: Suggestion | null): ReasonView {
+  if (!s) return { kind: "plain" };
+  if (pick === null) return { kind: "ai-note", text: s.reason };
+  if (s.score === null) return { kind: "plain" };
+  if (pick === s.score) return { kind: "agree" };
+  return { kind: "differ", placeholder: `AI suggested ${s.score}. Why a ${pick}?` };
+}
+
+/**
+ * The draft after a grader presses score n. Pressing the picked score clears
+ * it. Picking the AI's number fills the reason with the AI's reason only when
+ * the reason is empty. A reason that is still exactly the AI's untouched text
+ * leaves when the pick moves off the AI's number (or is cleared). Any other
+ * reason is never touched. Whatever else the draft carries comes back as it was.
+ */
+export function pickWith<D extends { score: number | null; reason: string }>(d: D, n: number, s: Suggestion | null): D {
+  const score = d.score === n ? null : n;
+  const ai = s && s.score !== null ? s : null;
+  if (ai && score === ai.score && !d.reason.trim()) return { ...d, score, reason: ai.reason };
+  if (ai && d.score === ai.score && score !== ai.score && d.reason === ai.reason) return { ...d, score, reason: "" };
+  return { ...d, score };
+}
+
+/** "3: Works, with a failure or two." for the pick, else the AI's number, else "Pick a score." */
+export function levelLine(levels: string[], pick: number | null, s: Suggestion | null): string {
+  const shown = pick ?? s?.score ?? null;
+  if (shown === null) return "Pick a score.";
+  const says = levels[shown - 1]?.trim();
+  return says ? `${shown}: ${says}` : String(shown);
+}
+
+/** A moment placed on the scrubber. left and width are fractions of the bar. */
+export interface PlacedMark {
+  /** Its index in the draft's moments. */
+  index: number;
+  moment: Moment;
+  left: number;
+  width: number;
+  lane: number;
+}
+
+/** Float slack when one mark ends exactly where the next begins. */
+const TOUCH = 1e-9;
+
+/**
+ * The for/against moments (neutral left off), each at least minWidth wide,
+ * kept inside the bar, stacked into lanes so no mark covers another. Greedy by
+ * start time: a mark takes the first lane whose last mark ends at or before
+ * its left edge.
+ */
+export function placeMarks(moments: Moment[], length: number, minWidth: number): { marks: PlacedMark[]; lanes: number } {
+  if (!(length > 0)) return { marks: [], lanes: 0 };
+  const least = Math.min(1, Math.max(0, minWidth));
+  const marks = moments
+    .map((moment, index) => ({ moment, index }))
+    .filter(({ moment }) => moment.weighs !== "neutral")
+    .map(({ moment, index }): PlacedMark => {
+      const span = markerSpan(moment, length);
+      const width = Math.max(span.width, least);
+      return { index, moment, left: Math.min(span.left, 1 - width), width, lane: 0 };
+    })
+    .sort((a, b) => a.left - b.left || a.index - b.index);
+  const ends: number[] = [];
+  for (const m of marks) {
+    const free = ends.findIndex((end) => end <= m.left + TOUCH);
+    m.lane = free < 0 ? ends.length : free;
+    ends[m.lane] = m.left + m.width;
+  }
+  return { marks, lanes: ends.length };
+}
+
+/** "AI is watching, about 3 min" (the video's minutes, rounded, at least 1); "AI is watching" when its length is unknown. */
+export function watchingLabel(durationS: number | null | undefined): string {
+  if (durationS == null || !Number.isFinite(durationS) || durationS <= 0) return "AI is watching";
+  return `AI is watching, about ${Math.max(1, Math.round(durationS / 60))} min`;
+}
+
+// ---------------------------------------------------- the team list
+
+/** Which teams have a video: team id → what the list and the queue need. */
+export type VideoIndex = Map<string, Pick<ProjectVideo, "path" | "duration_s">>;
+/** Which teams have a kept draft: team id → the video path that draft watched. */
+export type DraftIndex = Map<string, string>;
+
+/** A team has a video and no draft about that video. */
+export function needsDraft(teamId: string, videos: VideoIndex, drafts: DraftIndex): boolean {
+  const video = videos.get(teamId);
+  return Boolean(video) && drafts.get(teamId) !== video?.path;
+}
+
+export type TeamStatus = "graded" | "ready" | "watching" | "waiting";
+
+/** One team as the video team list shows it to this grader. slot: where this grader grades it, or null. */
+export interface TeamRow {
+  teamId: string;
+  status: TeamStatus;
+  slot: number | null;
+}
+
+/**
+ * Each team as this grader sees it, in order of the tests: my slot's grading
+ * is done → "graded"; no video → "waiting"; a draft running in this browser →
+ * "watching"; else "ready".
+ */
+export function teamRows(
+  snap: Pick<ProjectSnapshot, "project" | "gradings" | "scores">,
+  teams: { id: string }[],
+  videos: VideoIndex,
+  watching: ReadonlySet<string>,
+  me: string,
+): TeamRow[] {
+  return teams.map(({ id }) => {
+    const slot = mySlot(snap.project, snap.gradings, id, me);
+    const done =
+      slot !== null && stateOf(gradingOf(snap.gradings, id, slot), scoresOf(snap.scores, id, slot)) === "done";
+    const status: TeamStatus = done ? "graded" : !videos.has(id) ? "waiting" : watching.has(id) ? "watching" : "ready";
+    return { teamId: id, status, slot };
+  });
+}
+
+/**
+ * The next team to grade: the first row after `after` (wrapping, never `after`
+ * itself) that is "ready" or "watching" and has a slot. With no `after`, the
+ * first such row from the top.
+ */
+export function nextToGrade(rows: TeamRow[], after?: string): TeamRow | null {
+  const gradable = (r: TeamRow) => (r.status === "ready" || r.status === "watching") && r.slot !== null;
+  const at = after === undefined ? -1 : rows.findIndex((r) => r.teamId === after);
+  for (let i = 1; i <= rows.length; i++) {
+    const r = rows[(at + i) % rows.length];
+    if (r.teamId !== after && gradable(r)) return r;
+  }
+  return null;
 }

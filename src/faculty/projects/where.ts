@@ -10,8 +10,8 @@ export interface ProjectWhere {
   team: string | null;
   /** The open grader slot, on that team. */
   slot: number | null;
-  /** The editor: a new project, or the open one's rubric. */
-  edit: "new" | "edit" | null;
+  /** The editor for a new project or the open one, or the open one's Rubric page. */
+  edit: "new" | "edit" | "rubric" | null;
   /** The open project's leaderboard, in place of its teams. */
   board: boolean;
 }
@@ -28,7 +28,7 @@ export function readProjectWhere(search: string): ProjectWhere {
   const n = Number(q.get("slot"));
   const slot = team && Number.isInteger(n) && n >= 1 ? n : null;
   const e = q.get("edit");
-  const edit = e === "new" ? "new" : e === "edit" && project ? "edit" : null;
+  const edit = e === "new" ? "new" : (e === "edit" || e === "rubric") && project ? e : null;
   // The board is the project's own page with its other tab open, so it's only
   // there when nothing deeper is.
   const board = Boolean(project && !team && !edit && q.get("board") === "1");

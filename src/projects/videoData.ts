@@ -20,9 +20,11 @@ import {
   fmtSize,
   videoMimeOf,
   videoPath,
+  type DraftIndex,
   type ProjectAiReview,
   type ProjectReviewResponse,
   type ProjectVideo,
+  type VideoIndex,
   type VideoMime,
 } from "./video";
 
@@ -58,19 +60,22 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-const asVideo = (row: Record<string, unknown>): ProjectVideo => {
-  const d = row.duration_s === null || row.duration_s === undefined ? null : Number(row.duration_s);
-  return {
-    project_id: String(row.project_id),
-    team_id: String(row.team_id),
-    path: String(row.path),
-    mime: String(row.mime) as VideoMime,
-    size_bytes: Number(row.size_bytes),
-    duration_s: d !== null && Number.isFinite(d) ? d : null,
-    uploaded_by: typeof row.uploaded_by === "string" ? row.uploaded_by : null,
-    created_at: String(row.created_at ?? ""),
-  };
+/** A length in seconds, however PostgREST sent it; null when there isn't one. */
+const seconds = (v: unknown): number | null => {
+  const d = v === null || v === undefined ? null : Number(v);
+  return d !== null && Number.isFinite(d) ? d : null;
 };
+
+const asVideo = (row: Record<string, unknown>): ProjectVideo => ({
+  project_id: String(row.project_id),
+  team_id: String(row.team_id),
+  path: String(row.path),
+  mime: String(row.mime) as VideoMime,
+  size_bytes: Number(row.size_bytes),
+  duration_s: seconds(row.duration_s),
+  uploaded_by: typeof row.uploaded_by === "string" ? row.uploaded_by : null,
+  created_at: String(row.created_at ?? ""),
+});
 
 const asReview = (row: Record<string, unknown>): ProjectAiReview => {
   const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -104,14 +109,48 @@ export async function loadTeamVideo(projectId: string, teamId: string): Promise<
   return data ? asVideo(data as Record<string, unknown>) : null;
 }
 
-/** Which teams have handed a video in on this project: what the team list marks. */
-export async function listVideoTeams(projectId: string): Promise<Set<string>> {
-  const { data, error } = await db().from("project_videos").select("team_id").eq("project_id", projectId);
+/** Which teams have handed a video in on this project, with its path and length: what the team list shows. */
+export async function listVideoTeams(projectId: string): Promise<VideoIndex> {
+  const { data, error } = await db()
+    .from("project_videos")
+    .select("team_id, path, duration_s")
+    .eq("project_id", projectId);
   if (error) {
-    if (videosNotInstalled(error)) return new Set();
+    if (videosNotInstalled(error)) return new Map();
     throw dbError(error);
   }
-  return new Set(((data ?? []) as { team_id: string }[]).map((r) => r.team_id));
+  return new Map(
+    ((data ?? []) as Record<string, unknown>[]).map((r) => [
+      String(r.team_id),
+      { path: String(r.path), duration_s: seconds(r.duration_s) },
+    ]),
+  );
+}
+
+/** Which teams have a kept AI draft on this project, and the video each one watched. Staff only (0065). */
+export async function listDraftPaths(projectId: string): Promise<DraftIndex> {
+  const { data, error } = await db().from("project_ai_reviews").select("team_id, video_path").eq("project_id", projectId);
+  if (error) {
+    if (videosNotInstalled(error)) return new Map();
+    throw dbError(error);
+  }
+  return new Map(
+    ((data ?? []) as { team_id: string; video_path: string | null }[]).map((r) => [r.team_id, String(r.video_path ?? "")]),
+  );
+}
+
+/**
+ * Whether the signed-in person may take this team's video back now
+ * (can_remove_project_video, 0065): staff always, the team only until grading
+ * starts. False when it can't be asked.
+ */
+export async function mayReplaceVideo(projectId: string, teamId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db().rpc("can_remove_project_video", { pid: projectId, tid: teamId });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The kept AI draft for one team, or null. Staff only: a student's read comes back empty (0065). */
@@ -267,10 +306,22 @@ export function removeReview(projectId: string, teamId: string): Promise<void> {
   });
 }
 
+/** The review route said no, in its own words: `status` is its HTTP status (503 off, 403 not allowed, 429 too many). */
+export class ReviewRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ReviewRefused";
+  }
+}
+
 /**
  * Ask for an AI draft of one team's grading from their video. Minutes, not
  * seconds: the route uploads the video to the model, waits for it to be
- * watched, and keeps the draft before answering.
+ * watched, and keeps the draft before answering. A refusal from the route
+ * throws ReviewRefused.
  */
 export async function requestReview(projectId: string, teamId: string, signal?: AbortSignal): Promise<ProjectAiReview> {
   const { data } = await db().auth.getSession();
@@ -303,6 +354,6 @@ export async function requestReview(projectId: string, teamId: string, signal?: 
         : "The review sent back something unreadable. Try again.",
     );
   }
-  if (!body.ok) throw new Error(body.error);
+  if (!body.ok) throw new ReviewRefused(body.error, res.status);
   return asReview(body.review as unknown as Record<string, unknown>);
 }

@@ -16,6 +16,7 @@ import {
   handleProjectReview,
   looksLikeVideo,
   parseProjectReviewRequest,
+  reviewsOn,
   type ProjectReviewDeps,
   type ReviewContext,
 } from "./projectReviewHandle";
@@ -293,5 +294,22 @@ describe("looksLikeVideo", () => {
     expect(looksLikeVideo(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 0, 0, 0, 0, 0, 0, 0]))).toBe(true);
     expect(looksLikeVideo(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]))).toBe(false);
     expect(looksLikeVideo(new Uint8Array([]))).toBe(false);
+  });
+});
+
+describe("reviewsOn", () => {
+  it("is on with a Gemini key and a list of who may use it", () => {
+    expect(reviewsOn({ GEMINI_API_KEY: "k", ASSISTANT_ALLOWED_EMAILS: "will@x.edu", NODE_ENV: "production" })).toBe(true);
+    expect(reviewsOn({ GEMINI_API_KEY: "k", ASSISTANT_ALLOWED_EMAILS: "*", NODE_ENV: "production" })).toBe(true);
+  });
+
+  it("is off without a key, whatever else is set", () => {
+    expect(reviewsOn({ ASSISTANT_ALLOWED_EMAILS: "*", NODE_ENV: "production" })).toBe(false);
+    expect(reviewsOn({ GEMINI_API_KEY: "  ", ASSISTANT_ALLOWED_EMAILS: "*", NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("is off in production with no list, and on locally, as the assistant is", () => {
+    expect(reviewsOn({ GEMINI_API_KEY: "k", NODE_ENV: "production" })).toBe(false);
+    expect(reviewsOn({ GEMINI_API_KEY: "k", NODE_ENV: "development" })).toBe(true);
   });
 });

@@ -56,7 +56,8 @@ export function ProjectEditor({
   snap: ProjectSnapshot | null;
   nextPosition: number;
   onCancel: () => void;
-  onSaved: (projectId: string) => void;
+  /** Saved. "rubric": go on to the project's Rubric page (a new project that takes a video). */
+  onSaved: (projectId: string, then?: "rubric") => void;
   onDeleted: () => void;
   onError: (e: unknown) => void;
 }) {

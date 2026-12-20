@@ -34,6 +34,7 @@ import {
   toProjectCsv,
 } from "@/projects/model";
 import type { Project, ProjectSnapshot } from "@/projects/types";
+import type { DraftIndex, ProjectAiReview, VideoIndex } from "@/projects/video";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
 import { fmtDay } from "../teameval/format";
@@ -74,6 +75,18 @@ export function ProjectPage({
   /** The project as it is after releasing or hiding its results. */
   onReleased: (project: Project) => void;
   onError: (e: unknown) => void;
+  /** A project that takes a video: which teams have one. Null until read, and always on any other project. */
+  videos: VideoIndex | null;
+  /** Which teams have a kept AI draft. Null until read (or when it couldn't be), and on any other project. */
+  drafts: DraftIndex | null;
+  /** The signed-in grader's name, for which slot is theirs. "" when unknown. */
+  me: string;
+  /** Open the project's Rubric page. */
+  onRubric: () => void;
+  /** Grade a team: this grader's slot on it, or the team's page when every slot is someone else's. */
+  onGradeTeam: (teamId: string) => void;
+  /** A draft landed for a team. */
+  onDrafted: (teamId: string, review: ProjectAiReview) => void;
 }) {
   const { project, categories } = snap;
   const total = outOf(categories);

@@ -127,6 +127,14 @@ export function GradingSheet({
   onGrading: (row: ProjectGrading | null, key?: { team_id: string; slot: number }) => void;
   onScore: (row: ProjectScore) => void;
   onError: (e: unknown) => void;
+  /** Where this team is in the project's list: index from 1, of count. */
+  position: { index: number; count: number };
+  /** The next team this grader can grade, and their slot on it; null when there is none. */
+  next: { teamId: string; slot: number; name: string } | null;
+  /** Open the next team's sheet. */
+  onNext: (next: { teamId: string; slot: number; name: string }) => void;
+  /** Back to the project's team list. */
+  onProject: () => void;
 }) {
   const { categories } = snap;
   const key: GradingKey = useMemo(

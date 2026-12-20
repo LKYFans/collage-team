@@ -28,6 +28,7 @@ import {
   type ProjectReviewResponse,
   type ProjectVideo,
 } from "@/projects/video";
+import { allowListFrom } from "./allowList";
 import type { VideoModel } from "./geminiVideo";
 import { bearer, wait } from "./handle";
 import type { Downloaded } from "./liveImportHandle";
@@ -65,6 +66,20 @@ export interface ProjectReviewDeps {
   ) => Promise<ProjectAiReview>;
   /** Server-side only. Never shown to the grader. */
   log: (message: string, detail?: unknown) => void;
+}
+
+/**
+ * Whether AI drafts from video are on for this site: a Gemini key is set and
+ * the list of who may spend it is on (allowList.ts). The route's model and its
+ * GET both ask this, so the screens and the route agree on whether it is on
+ * at all; whether one account may use it is still the route's to say.
+ */
+export function reviewsOn(env: {
+  GEMINI_API_KEY?: string;
+  ASSISTANT_ALLOWED_EMAILS?: string;
+  NODE_ENV?: string;
+}): boolean {
+  return Boolean(env.GEMINI_API_KEY?.trim()) && allowListFrom(env.ASSISTANT_ALLOWED_EMAILS, env.NODE_ENV).on;
 }
 
 export interface ProjectReviewResult {

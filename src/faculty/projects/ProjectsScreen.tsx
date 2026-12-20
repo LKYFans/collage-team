@@ -5,7 +5,8 @@
 // Four levels, each a page: the course's projects; one project's teams, with a
 // dot per grader saying how far they've got; one team's graders; and one
 // grader's sheet, where every category gets a score from 5 down to 1 and a
-// reason. Plus the editor for a project's title and rubric.
+// reason. Plus the editor for a project's title and rubric, and the Rubric
+// page a project that takes a video sends its instructor to.
 //
 // Nothing here is an activity. What reaches students is only what the
 // instructor releases (0063): each team's own scores and reasons, on the
@@ -18,21 +19,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listTeams } from "@/checkins/data";
 import type { TeamWithMembers } from "@/checkins/types";
 import { listProjects, loadProject, myTFName, watchProject, ProjectsNotInstalledError } from "@/projects/data";
-import { progressOf } from "@/projects/model";
+import { useDraftsRunning } from "@/projects/drafts";
+import { mySlot, progressOf } from "@/projects/model";
 import type { Project, ProjectGrading, ProjectScore, ProjectSnapshot, ProjectsOverview } from "@/projects/types";
+import { nextToGrade, teamRows, type DraftIndex, type ProjectAiReview, type VideoIndex } from "@/projects/video";
+import { listDraftPaths, listVideoTeams } from "@/projects/videoData";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectPage } from "./ProjectPage";
+import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
 import { GradingSheet } from "./GradingSheet";
 import { TopBar } from "./TopBar";
 import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectWhere } from "./where";
 import "@/teameval/teameval.css";
 import "@/projects/projects.css";
+import "@/projects/gradeVideo.css";
+import "@/projects/teamTable.css";
+import "@/projects/rubricPage.css";
 
 /** How long a burst of live events settles before one re-read. */
 const LIVE_COALESCE_MS = 300;
+const NO_VIDEOS: VideoIndex = new Map();
 
 export function ProjectsScreen({
   data,
@@ -238,6 +247,52 @@ export function ProjectsScreen({
     });
   }, []);
 
+  // ------------------------------------------- videos and drafts (0065)
+  // Only for a project that takes a video: any other makes no reads here.
+  // Read when the project opens and each time its team list shows again, so
+  // the list is current when the grader comes back to it; a sheet opened
+  // straight from a link reads them once, for its "Save and next".
+  const videoProject =
+    snap && snap.project.id === where.project && snap.project.takes_video ? snap.project.id : null;
+  const onTeamList = !where.team && !where.edit;
+  const onSheet = Boolean(where.team && where.slot && !where.edit);
+  const [videos, setVideos] = useState<VideoIndex | null>(null);
+  const [drafts, setDrafts] = useState<DraftIndex | null>(null);
+  const videosFor = useRef<string | null>(null);
+  const videoRead = useRef(0);
+  useEffect(() => {
+    if (!videoProject) {
+      videoRead.current += 1;
+      videosFor.current = null;
+      setVideos(null);
+      setDrafts(null);
+      return;
+    }
+    const opened = videosFor.current !== videoProject;
+    if (!onTeamList && !(onSheet && opened)) return;
+    if (opened) {
+      setVideos(null);
+      setDrafts(null);
+    }
+    videosFor.current = videoProject;
+    const read = ++videoRead.current;
+    const newest = () => read === videoRead.current;
+    listVideoTeams(videoProject).then(
+      (v) => newest() && setVideos(v),
+      (e) => newest() && fail(e),
+    );
+    // Unknown drafts stay null rather than empty: an empty index would have
+    // the list draft every team again.
+    listDraftPaths(videoProject).then(
+      (d) => newest() && setDrafts(d),
+      () => undefined,
+    );
+  }, [videoProject, onTeamList, onSheet, fail]);
+  const onDrafted = useCallback((teamId: string, review: ProjectAiReview) => {
+    setDrafts((d) => (d ? new Map(d).set(teamId, review.video_path) : d));
+  }, []);
+  const watching = useDraftsRunning(where.project ?? "");
+
   // --------------------------------------------------------- the teams
   // A project grades the teams of one set: the course's current set until the
   // first grade, then whichever set that was (0059).
@@ -291,9 +346,9 @@ export function ProjectsScreen({
         snap={null}
         nextPosition={overview ? overview.projects.length : 0}
         onCancel={() => leaveEditor(AT_LIST)}
-        onSaved={(id) => {
+        onSaved={(id, then) => {
           editOpened.current = false;
-          go({ ...AT_LIST, project: id }, "replace");
+          go({ ...AT_LIST, project: id, edit: then === "rubric" ? "rubric" : null }, "replace");
         }}
         onDeleted={() => go(AT_LIST, "replace")}
         onError={fail}
@@ -318,13 +373,29 @@ export function ProjectsScreen({
           snap={snap}
           nextPosition={0}
           onCancel={() => leaveEditor({ ...AT_LIST, project: snap.project.id })}
-          onSaved={() => {
+          onSaved={(_id, then) => {
             void reread(snap.project.id);
-            leaveEditor({ ...AT_LIST, project: snap.project.id });
+            if (then === "rubric") go({ ...AT_LIST, project: snap.project.id, edit: "rubric" }, "replace");
+            else leaveEditor({ ...AT_LIST, project: snap.project.id });
           }}
           onDeleted={() => {
             editOpened.current = false;
             go(AT_LIST, "replace");
+          }}
+          onError={fail}
+        />
+      );
+    }
+
+    if (where.edit === "rubric") {
+      return (
+        <RubricPage
+          data={data}
+          snap={snap}
+          onBack={() => leaveEditor({ ...AT_LIST, project: snap.project.id })}
+          onSaved={() => {
+            void reread(snap.project.id);
+            leaveEditor({ ...AT_LIST, project: snap.project.id });
           }}
           onError={fail}
         />
@@ -341,6 +412,7 @@ export function ProjectsScreen({
     }
 
     if (team && where.slot) {
+      const next = nextToGrade(teamRows(snap, teams, videos ?? NO_VIDEOS, watching, myName), team.id);
       return (
         <GradingSheet
           key={`${snap.project.id}:${team.id}:${where.slot}`}
@@ -356,6 +428,14 @@ export function ProjectsScreen({
           onGrading={patchGrading}
           onScore={patchScore}
           onError={fail}
+          position={{ index: teams.findIndex((t) => t.id === team.id) + 1, count: teams.length }}
+          next={
+            next?.slot != null
+              ? { teamId: next.teamId, slot: next.slot, name: teams.find((t) => t.id === next.teamId)?.name ?? "" }
+              : null
+          }
+          onNext={(n) => go({ ...AT_LIST, project: snap.project.id, team: n.teamId, slot: n.slot })}
+          onProject={() => go({ ...AT_LIST, project: snap.project.id })}
         />
       );
     }
@@ -390,6 +470,15 @@ export function ProjectsScreen({
         onGrade={(teamId, slot) => go({ ...AT_LIST, project: snap.project.id, team: teamId, slot })}
         onReleased={patchProject}
         onError={fail}
+        videos={videos}
+        drafts={drafts}
+        me={myName}
+        onRubric={() => openEditor({ ...AT_LIST, project: snap.project.id, edit: "rubric" })}
+        onGradeTeam={(teamId) => {
+          const slot = mySlot(snap.project, snap.gradings, teamId, myName);
+          go({ ...AT_LIST, project: snap.project.id, team: teamId, slot });
+        }}
+        onDrafted={onDrafted}
       />
     );
   }

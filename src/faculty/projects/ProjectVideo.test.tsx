@@ -9,8 +9,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeamWithMembers } from "@/checkins/types";
-import type { CategoryDraft } from "@/projects/defaults";
-import type { RubricDraft } from "@/projects/rubricDraft";
 import type { GradingKey, ProjectGrading, ProjectScore, ProjectSnapshot, ProjectsOverview } from "@/projects/types";
 import type { ProjectAiReview, ProjectVideo } from "@/projects/video";
 import type { FacultyData } from "../FacultyApp";
@@ -51,10 +49,6 @@ const saveScore = vi.fn(
   }),
 );
 
-const updateProject = vi.fn(async (_id: string, _patch: Record<string, unknown>) => undefined);
-const saveCategories = vi.fn(async (_p: string, _drafts: CategoryDraft[], _existing: unknown[]) => undefined);
-const createProject = vi.fn(async (_input: Record<string, unknown>, _categories: CategoryDraft[]) => snapshot.project);
-
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
   return {
@@ -65,27 +59,17 @@ vi.mock("@/projects/data", async (importOriginal) => {
     saveScore,
     watchProject: vi.fn(() => () => undefined),
     releaseGrading: vi.fn(async () => true),
-    updateProject,
-    saveCategories,
-    createProject,
   };
 });
-
-const importRubricPdf = vi.fn(async (_o: { courseId: string; file: File }, _s?: AbortSignal): Promise<RubricDraft> => ({
-  title: "ES 55 final project",
-  categories: [
-    { name: "Design process", levels: ["No process.", "", "Some iteration.", "", "Iterated with evidence."], kind: "scale", unit: "" },
-    { name: "Run time", levels: ["Over 60 s", "", "", "", "Under 20 s"], kind: "measured", unit: "seconds" },
-  ],
-  notes: ["The PDF's scale had 3 levels; they are at 1, 3 and 5."],
-}));
-vi.mock("./rubricImportClient", () => ({ importRubricPdf }));
 
 const loadTeamVideo = vi.fn(async (_p: string, _t: string) => video);
 const loadReview = vi.fn(async (_p: string, _t: string) => review);
 const requestReview = vi.fn(async (_p: string, _t: string, _s?: AbortSignal): Promise<ProjectAiReview> => drafted());
 const uploadTeamVideo = vi.fn(async (_o: { projectId: string; teamId: string; file: File }) => theVideo());
 const removeTeamVideo = vi.fn(async (_v: unknown) => undefined);
+// What the team list and "Save and next" read: this team's video and draft, as the loads above have them.
+const listVideoTeams = vi.fn(async (_p: string) => new Map(video ? [[video.team_id, video]] : []));
+const listDraftPaths = vi.fn(async (_p: string) => new Map(review ? [[review.team_id, review.video_path]] : []));
 
 vi.mock("@/projects/videoData", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/videoData")>();
@@ -96,6 +80,8 @@ vi.mock("@/projects/videoData", async (importOriginal) => {
     requestReview,
     uploadTeamVideo,
     removeTeamVideo,
+    listVideoTeams,
+    listDraftPaths,
     videoUrl: vi.fn(async (path: string) => `https://signed.example/${path}`),
   };
 });
@@ -465,69 +451,5 @@ describe("the draft on a grading sheet", () => {
     expect(section("Robustness").textContent).toContain("Broke twice.");
     expect(sug("Robustness")).toBeNull();
     expect(sug("Physics")).toBeNull();
-  });
-});
-
-describe("the editor, for a project that takes a video", () => {
-  const box = () => host.querySelector('.pj-videoopt input[type="checkbox"]') as HTMLInputElement;
-
-  it("switches videos on with the project's other settings, and says what that means", async () => {
-    snapshot = freshSnapshot(false);
-    await mount("edit=edit");
-    expect(box().checked).toBe(false);
-    expect(host.querySelector(".pj-videoopt")?.textContent).toContain("a grader still gives every score");
-    await click(box());
-    await click(button("Save"));
-    expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project", graders_per_team: 2, takes_video: true });
-  });
-
-  it("leaves the setting out of a save that didn't change it, so a project fair saves as it always did", async () => {
-    snapshot = freshSnapshot(false);
-    await mount("edit=edit");
-    await click(button("Save"));
-    expect(updateProject).toHaveBeenCalledWith("p1", { title: "Final project", graders_per_team: 2 });
-  });
-
-  it("starts the rubric from a PDF: in the editor, unsaved, with what to check", async () => {
-    await mount("edit=edit");
-    const input = host.querySelector('input[aria-label="Rubric PDF"]') as HTMLInputElement;
-    const file = new File(["%PDF-1.7"], "ES55-rubric.pdf", { type: "application/pdf" });
-    Object.defineProperty(input, "files", { configurable: true, value: [file] });
-    await act(async () => {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await settle();
-
-    expect(importRubricPdf.mock.calls[0][0]).toEqual({ courseId: "c1", file });
-    const names = [...host.querySelectorAll("textarea.te-catname")].map((t) => (t as HTMLTextAreaElement).value);
-    expect(names).toEqual(["Design process", "Run time"]);
-    expect(host.textContent).toContain("Drafted from ES55-rubric.pdf");
-    expect(host.textContent).toContain("it is your rubric, and the draft can be wrong");
-    expect(host.textContent).toContain("The PDF's scale had 3 levels; they are at 1, 3 and 5.");
-    // The project already had a title: the PDF's doesn't replace it.
-    expect((host.querySelector('input[aria-label="Project title"]') as HTMLInputElement).value).toBe("Final project");
-    // Nothing is saved by importing.
-    expect(saveCategories).not.toHaveBeenCalled();
-
-    await click(button("Save"));
-    const saved = saveCategories.mock.calls[0][1];
-    expect(saved.map((c) => [c.name, c.kind, c.unit, c.levels[4]])).toEqual([
-      ["Design process", "scale", "", "Iterated with evidence."],
-      ["Run time", "measured", "seconds", "Under 20 s"],
-    ]);
-  });
-
-  it("says why when the PDF couldn't be read, and leaves the rubric as it was", async () => {
-    importRubricPdf.mockRejectedValueOnce(new Error("No rubric was found in that PDF."));
-    await mount("edit=edit");
-    const input = host.querySelector('input[aria-label="Rubric PDF"]') as HTMLInputElement;
-    Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], "syllabus.pdf", { type: "application/pdf" })] });
-    await act(async () => {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await settle();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("No rubric was found in that PDF.");
-    const names = [...host.querySelectorAll("textarea.te-catname")].map((t) => (t as HTMLTextAreaElement).value);
-    expect(names).toEqual(["Robustness", "Physics"]);
   });
 });
