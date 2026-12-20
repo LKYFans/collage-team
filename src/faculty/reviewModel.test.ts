@@ -103,7 +103,27 @@ describe("reviewGroups", () => {
   });
 
   it("counts every row waiting, for the badge", () => {
-    expect(reviewCount(data().results)).toBe(3);
+    expect(reviewCount(data())).toBe(3);
+  });
+
+  it("leaves a video activity out: its grades go out with Release results, from its own page", () => {
+    const video = {
+      id: "vid", course_id: "c1", week: 4, title: "Bridge video", type: "video",
+      stage: 0, position: 0, completion: false, question_count: 0, points_total: 10,
+    } as unknown as Activity;
+    const withVideo = data({
+      activities: [combo, tutorial, team, video],
+      checkIns: [...data().checkIns, { id: "ci-vid", activity_id: "vid", kind: "individual", max_points: 10 }],
+      results: [
+        ...data().results,
+        // What a graded team's members hold while its results are hidden (0066).
+        { id: "v1", check_in_id: "ci-vid", student_id: "s1", team_id: null, status: "needs_review", score: 8, is_ci: false },
+        { id: "v2", check_in_id: "ci-vid", student_id: "s2", team_id: null, status: "needs_review", score: 8, is_ci: false },
+      ],
+    } as unknown as Partial<FacultyData>);
+
+    expect(reviewGroups(withVideo).map((g) => g.activity.id)).toEqual(["tut", "combo", "trat"]);
+    expect(reviewCount(withVideo)).toBe(3);
   });
 });
 

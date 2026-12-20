@@ -2,6 +2,10 @@
 // ?s=projects: which project, which team, which grader, or the editor. A
 // reload halfway through grading a team lands back on that grading, and a
 // link to one team's sheet can be sent to the TF standing at it.
+//
+// A video activity (0066) is one project's pages on the activity's own URL
+// (?s=detail&a=…): the same keys below a project, without `proj`, since the
+// activity says which project it is.
 
 export interface ProjectWhere {
   /** The open project. */
@@ -16,41 +20,87 @@ export interface ProjectWhere {
   board: boolean;
 }
 
-/** The query keys this tab owns. FacultyApp drops them on every other screen. */
+/** Where you are on one project's own pages: its teams, a team, a grader's sheet, its editor or its Rubric page. */
+export interface ProjectPlace {
+  team: string | null;
+  slot: number | null;
+  edit: "edit" | "rubric" | null;
+  board: boolean;
+}
+
+/** The query keys these pages own. FacultyApp drops them on every other page. */
 export const PROJECT_PARAMS = ["proj", "team", "slot", "edit", "board"] as const;
 
 export const AT_LIST: ProjectWhere = { project: null, team: null, slot: null, edit: null, board: false };
 
-export function readProjectWhere(search: string): ProjectWhere {
-  const q = new URLSearchParams(search);
-  const project = q.get("proj") || null;
-  const team = project ? q.get("team") || null : null;
+/** A project's team list. */
+export const ON_TEAMS: ProjectPlace = { team: null, slot: null, edit: null, board: false };
+
+function readPlace(q: URLSearchParams): ProjectPlace {
+  const team = q.get("team") || null;
   const n = Number(q.get("slot"));
   const slot = team && Number.isInteger(n) && n >= 1 ? n : null;
   const e = q.get("edit");
-  const edit = e === "new" ? "new" : (e === "edit" || e === "rubric") && project ? e : null;
+  const edit = e === "edit" || e === "rubric" ? e : null;
   // The board is the project's own page with its other tab open, so it's only
   // there when nothing deeper is.
-  const board = Boolean(project && !team && !edit && q.get("board") === "1");
-  return { project: edit === "new" ? null : project, team: edit ? null : team, slot: edit ? null : slot, edit, board };
+  const board = !team && !edit && q.get("board") === "1";
+  return { team: edit ? null : team, slot: edit ? null : slot, edit, board };
+}
+
+function writePlace(q: URLSearchParams, p: ProjectPlace): void {
+  if (p.team) q.set("team", p.team);
+  if (p.team && p.slot) q.set("slot", String(p.slot));
+  if (p.edit) q.set("edit", p.edit);
+  if (p.board && !p.team && !p.edit) q.set("board", "1");
+}
+
+export function readProjectWhere(search: string): ProjectWhere {
+  const q = new URLSearchParams(search);
+  if (q.get("edit") === "new") return { ...AT_LIST, edit: "new" };
+  const project = q.get("proj") || null;
+  return project ? { project, ...readPlace(q) } : AT_LIST;
 }
 
 /** The query string for `w`, keeping every key this tab doesn't own. */
 export function projectSearch(search: string, w: ProjectWhere): string {
   const q = new URLSearchParams(search);
   for (const k of PROJECT_PARAMS) q.delete(k);
-  if (w.project) q.set("proj", w.project);
-  if (w.project && w.team) q.set("team", w.team);
-  if (w.project && w.team && w.slot) q.set("slot", String(w.slot));
-  if (w.edit) q.set("edit", w.edit);
-  if (w.project && w.board && !w.team && !w.edit) q.set("board", "1");
+  if (w.project) {
+    q.set("proj", w.project);
+    writePlace(q, { ...w, edit: w.edit === "new" ? null : w.edit });
+  } else if (w.edit) {
+    q.set("edit", w.edit);
+  }
   const qs = q.toString();
   return qs ? `?${qs}` : "";
 }
 
-export function writeProjectWhere(w: ProjectWhere, mode: "push" | "replace"): void {
-  const url = window.location.pathname + projectSearch(window.location.search, w) + window.location.hash;
+/** One project's place, as a video activity's page reads it. */
+export function readProjectPlace(search: string): ProjectPlace {
+  return readPlace(new URLSearchParams(search));
+}
+
+/** The query string for one project's place, keeping every key it doesn't own. */
+export function placeSearch(search: string, p: ProjectPlace): string {
+  const q = new URLSearchParams(search);
+  for (const k of PROJECT_PARAMS) q.delete(k);
+  writePlace(q, p);
+  const qs = q.toString();
+  return qs ? `?${qs}` : "";
+}
+
+function writeSearch(search: string, mode: "push" | "replace"): void {
+  const url = window.location.pathname + search + window.location.hash;
   const state: unknown = window.history.state;
   if (mode === "push") window.history.pushState(state, "", url);
   else window.history.replaceState(state, "", url);
+}
+
+export function writeProjectWhere(w: ProjectWhere, mode: "push" | "replace"): void {
+  writeSearch(projectSearch(window.location.search, w), mode);
+}
+
+export function writeProjectPlace(p: ProjectPlace, mode: "push" | "replace"): void {
+  writeSearch(placeSearch(window.location.search, p), mode);
 }

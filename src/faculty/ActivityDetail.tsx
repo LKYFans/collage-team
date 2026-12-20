@@ -78,6 +78,9 @@ function dueOf(a: Activity): string | null {
   return SCOPE_OF[a.type] === "team" ? (a.team_due_at ?? indivDueOf(a)) : indivDueOf(a);
 }
 
+/** Types with a page of their own, made from "+ Activity": never one this page's type picker turns an activity into. */
+const OWN_PAGE: ActivityType[] = ["live", "teameval", "video"];
+
 /** One person or team in the right-hand lists. */
 interface Subject {
   id: string;
@@ -1552,10 +1555,11 @@ export function ActivityDetail(props: {
                     value={kind}
                     onChange={(e) => setKind(e.target.value as ActivityType)}
                   >
-                    {/* Live questions is made from "+ Activity → Live questions" and has its
-                        own page; turning a rubric-graded activity into one here
-                        would leave it with no questions and no way to write them. */}
-                    {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => t !== "live" && t !== "teameval").map((t) => (
+                    {/* Live questions, a team evaluation and a video submission are made
+                        from "+ Activity" and have their own pages; turning a
+                        rubric-graded activity into one here would leave it with
+                        nothing to grade and no way to write it. */}
+                    {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => !OWN_PAGE.includes(t)).map((t) => (
                       <option key={t} value={t}>
                         {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
                       </option>

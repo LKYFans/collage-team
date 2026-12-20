@@ -369,3 +369,15 @@ describe("reopening a hand-in for one student", () => {
     expect([...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Close")).toBe(false);
   });
 });
+
+// Live questions, a team evaluation and a video submission are made from
+// "+ Activity" and graded on their own pages. Turning a rubric-graded activity
+// into one would leave it with nothing to grade and no way to write it.
+describe("the Type picker", () => {
+  it("offers only the rubric-graded types", async () => {
+    await mount();
+    await click([...host.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Edit activity"))!);
+    const types = [...host.querySelectorAll<HTMLOptionElement>("#fv-ed-type option")].map((o) => o.value);
+    expect(types).toEqual(["challenge", "combo", "skills", "amplify"]);
+  });
+});

@@ -13,7 +13,9 @@
 //
 // Releasing (0063) is the instructor's: it lets each student see their own
 // team's scores and the graders' reasons on their Projects tab, never who
-// graded. Everyone on the staff sees whether it's out, beside "Out of".
+// graded. Everyone on the staff sees whether it's out, beside "Out of". On a
+// video activity (0066) the same button also puts each member's grade in the
+// gradebook, so the dialog says that too.
 //
 // A project that takes a video (0065) lists its teams as a table instead, from
 // this grader's side: each team's video, whether it is graded, ready to grade,
@@ -22,9 +24,8 @@
 // drafts, one at a time, every team that has a video and no draft about it
 // (drafts.ts), so a team is usually drafted by the time a grader opens it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
-import { setProjectReleased } from "@/projects/data";
 import { downloadCsv } from "../exportTerm";
 import {
   fmt,
@@ -40,7 +41,7 @@ import {
   teamResult,
   toProjectCsv,
 } from "@/projects/model";
-import type { Project, ProjectSnapshot } from "@/projects/types";
+import type { ProjectSnapshot } from "@/projects/types";
 import { useAiOn, useDraftQueue, useDraftsRunning } from "@/projects/drafts";
 import {
   fmtClock,
@@ -67,15 +68,18 @@ export function ProjectPage({
   canEdit,
   canGrade = canEdit,
   canRelease,
+  postsGrades,
   fixedToOtherSet,
   board,
   onBoard,
+  backLabel,
   onBack,
   onEdit,
   onTeam,
   onGrade,
-  onReleased,
+  onRelease,
   onError,
+  notice,
   videos,
   drafts,
   me,
@@ -91,20 +95,25 @@ export function ProjectPage({
    * drafts. Without it, the instructor's canEdit, since the instructor always grades.
    */
   canGrade?: boolean;
-  /** Only the instructor releases results to students (0063). */
+  /** May release results to students: the instructor on a project fair (0063). */
   canRelease: boolean;
+  /** Releasing also posts each member's grade to the gradebook: a video activity (0066). */
+  postsGrades: boolean;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
   /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
   board: boolean;
   onBoard: (open: boolean) => void;
+  backLabel: string;
   onBack: () => void;
   onEdit: () => void;
   onTeam: (teamId: string) => void;
   onGrade: (teamId: string, slot: number) => void;
-  /** The project as it is after releasing or hiding its results. */
-  onReleased: (project: Project) => void;
+  /** Release the results, or hide them; done when the page under it shows the change. */
+  onRelease: (on: boolean) => Promise<void>;
   onError: (e: unknown) => void;
+  /** Said above the teams. */
+  notice?: ReactNode;
   /** A project that takes a video: which teams have one. Null until read, and always on any other project. */
   videos: VideoIndex | null;
   /** Which teams have a kept AI draft. Null until read (or when it couldn't be), and on any other project. */
@@ -197,7 +206,7 @@ export function ProjectPage({
   const release = async (on: boolean) => {
     setReleasing(true);
     try {
-      onReleased(await setProjectReleased(project.id, on));
+      await onRelease(on);
     } catch (e) {
       onError(e);
     } finally {
@@ -216,6 +225,7 @@ export function ProjectPage({
 
   const notes = (
     <>
+      {notice}
       {fixedToOtherSet ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
@@ -250,11 +260,11 @@ export function ProjectPage({
   return (
     <div className="fv-panel te-fac pj">
       {showBoard ? (
-        <TopBar onBack={onBack} label="Back to projects" title={project.title} />
+        <TopBar onBack={onBack} label={backLabel} title={project.title} />
       ) : (
         <TopBar
           onBack={onBack}
-          label="Back to projects"
+          label={backLabel}
           title={project.title}
           sub={
             video ? (
@@ -500,6 +510,9 @@ export function ProjectPage({
               Each student will see the rubric, their own team&rsquo;s score in every category and the
               reason each grader gave &mdash; not who gave it. Only gradings marked done are shown, and
               anything a grader changes afterwards shows up for students too.
+              {postsGrades
+                ? ` Each member of a graded team also gets the team's score, out of ${total}, as their grade in the gradebook.`
+                : null}
               {ungraded > 0 ? (
                 <>
                   {" "}
