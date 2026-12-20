@@ -20,9 +20,10 @@
 // A project that takes a video (0065) lists its teams as a table instead, from
 // this grader's side: each team's video, whether it is graded, ready to grade,
 // being watched by the AI or still waiting for its video, and its score, with
-// "Grade next" opening the first team that is ready. While the list is open it
-// drafts, one at a time, every team that has a video and no draft about it
-// (drafts.ts), so a team is usually drafted by the time a grader opens it.
+// "Grade next" opening the first team that is ready. While the list is open,
+// and until results are released, it drafts one at a time every team that has
+// a video, no draft about it and a grading slot not yet done (drafts.ts), so a
+// team is usually drafted by the time a grader opens it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
@@ -42,7 +43,7 @@ import {
   toProjectCsv,
 } from "@/projects/model";
 import type { ProjectSnapshot } from "@/projects/types";
-import { useAiOn, useDraftQueue, useDraftsRunning } from "@/projects/drafts";
+import { useAiOn, useDraftQueue, useDraftsRunning, type QueuedVideo } from "@/projects/drafts";
 import {
   fmtClock,
   needsDraft,
@@ -191,7 +192,17 @@ export function ProjectPage({
   );
   const next = rows ? nextToGrade(rows) : null;
   const nextName = next ? teams.find((t) => t.id === next.teamId)?.name : undefined;
-  const toDraft = videos && drafts ? teams.filter((t) => needsDraft(t.id, videos, drafts)).map((t) => t.id) : [];
+  const released = Boolean(project.released_at);
+  /** Every grading slot on the team is done: no grader is left to use a draft. */
+  const allDone = (teamId: string) =>
+    slotsFor(project, snap.gradings, teamId).every((slot) => Boolean(gradingOf(snap.gradings, teamId, slot)?.done_at));
+  const toDraft: QueuedVideo[] =
+    videos && drafts && !released
+      ? teams.flatMap((t) => {
+          const path = videos.get(t.id)?.path;
+          return path && needsDraft(t.id, videos, drafts) && !allDone(t.id) ? [{ teamId: t.id, path }] : [];
+        })
+      : [];
   useDraftQueue(
     project.id,
     toDraft,
@@ -200,7 +211,6 @@ export function ProjectPage({
   );
 
   // Releasing asks first — students see it the moment it's out. Hiding doesn't.
-  const released = Boolean(project.released_at);
   const [askRelease, setAskRelease] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const release = async (on: boolean) => {

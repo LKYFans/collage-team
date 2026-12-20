@@ -2,7 +2,8 @@
 // each team graded, ready to grade, being watched by the AI or waiting for its
 // video; "Grade next" opening the first team that is ready, in this grader's
 // own slot; and the AI drafts the list starts by itself, one at a time, only
-// while it is open and only when the site has the AI on. The data layer and
+// while it is open, only when the site has the AI on, only for a team some
+// grader could still use one for, and never for a video the route refused. The data layer and
 // the route are mocked, and the pages the list opens are stand-ins, so what's
 // pinned is the list: what it shows, what it opens and what it asks for.
 
@@ -200,6 +201,7 @@ const reviewGets = () => fetchMock.mock.calls.filter((c) => c[0] === "/api/proje
 
 beforeEach(() => {
   resetDraftsForTests();
+  window.localStorage.clear();
   snapshot = freshSnapshot();
   // Team 4 has no video. Team 5's length isn't known. Teams 1 and 2 have a
   // draft about their video; team 3 has none; team 5's is about a video it replaced.
@@ -327,6 +329,43 @@ describe("the team list of a project that takes a video", () => {
     expect(statusOf("Team 3")).toBe("Ready to grade");
     expect(askedFor()).toEqual(["t3"]);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("drafts no team whose every grading is done", async () => {
+    snapshot.gradings.push(grading("t3", 1, "Will", true), grading("t3", 2, "Kelly", true));
+    await mount();
+    expect(askedFor()).toEqual(["t5"]);
+  });
+
+  it("still drafts a team with a grading left to do", async () => {
+    snapshot.gradings.push(grading("t3", 1, "Will", true));
+    await mount();
+    expect(askedFor()).toEqual(["t3"]);
+  });
+
+  it("drafts nothing once the results are released", async () => {
+    snapshot.project.released_at = "2026-12-18T10:00:00Z";
+    await mount();
+    expect(requestReview).not.toHaveBeenCalled();
+    expect(statusOf("Team 3")).toBe("Ready to grade");
+  });
+
+  it("never sends a refused video again on a later visit, and tries the video a team replaces it with", async () => {
+    await mount();
+    await answer(0, (a) => a.reject(new ReviewRefused("That video is too long to review in one go. Ask the team for a shorter one.", 422)));
+    expect(statusOf("Team 3")).toBe("Ready to grade");
+    await answer(1, (a) => a.resolve(draftOf("t5")));
+    drafts.set("t5", path("t5"));
+
+    // The next grader, or this one tomorrow, in this browser.
+    resetDraftsForTests();
+    await mount();
+    expect(askedFor()).toEqual(["t3", "t5"]);
+
+    videos.set("t3", { path: "p1/t3/2-shorter.mp4", duration_s: 90 });
+    resetDraftsForTests();
+    await mount();
+    expect(askedFor()).toEqual(["t3", "t5", "t3"]);
   });
 
   it("shows nothing about the AI and drafts nothing when the AI is off", async () => {

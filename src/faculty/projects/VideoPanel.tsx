@@ -27,7 +27,7 @@ import {
 } from "react";
 import { RESIGN_MS } from "@/checkins/storage";
 import type { TeamWithMembers } from "@/checkins/types";
-import { startDraft, useAiOn, useDraftsRunning } from "@/projects/drafts";
+import { startDraft, useAiOn, useDraftsRunning, wasRefused } from "@/projects/drafts";
 import type { Project } from "@/projects/types";
 import {
   fmtClock,
@@ -210,7 +210,8 @@ export function VideoPanel({
   // --------------------------------------------------- the draft, unasked
   // A grader who opens a team whose video has no draft yet gets one started,
   // and grades meanwhile. Asked once per visit; a draft already on its way
-  // from the team list is joined, not asked for twice.
+  // from the team list is joined, not asked for twice. A video the route has
+  // refused to draft (drafts.ts) is not sent again: a new one from the team is.
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -219,14 +220,17 @@ export function VideoPanel({
     };
   }, []);
   const asked = useRef(false);
-  const wantDraft = grading && mayDraft && aiOn === true && Boolean(video) && !fresh;
+  const draftPath =
+    grading && mayDraft && aiOn === true && video && !fresh && !wasRefused(projectId, { teamId, path: video.path })
+      ? video.path
+      : null;
   useEffect(() => {
-    if (!wantDraft || asked.current) return;
+    if (!draftPath || asked.current) return;
     asked.current = true;
-    void startDraft(projectId, teamId).then((r) => {
+    void startDraft(projectId, teamId, draftPath).then((r) => {
       if (r && mounted.current) setLoaded((l) => (l ? { ...l, review: r } : l));
     });
-  }, [wantDraft, projectId, teamId]);
+  }, [draftPath, projectId, teamId]);
 
   // ------------------------------------------------------------ the marks
   const barWidth = useWidth(bar, DEFAULT_BAR_PX);

@@ -12,6 +12,11 @@
 // else's servers because the model call failed. (Google also deletes uploaded
 // files by itself after two days.)
 //
+// The caller gives the whole call one deadline. Every step before the delete
+// stops in time to leave the delete its reserve, so the call ends, the file
+// deleted, by that deadline — not cut off by the host with the file still on
+// Google's side.
+//
 // Server only. The key goes in the x-goog-api-key header, never in a URL.
 
 import type { ToolSpec } from "../tools";
@@ -24,15 +29,16 @@ const UPLOAD = `${BASE}/upload/v1beta/files`;
 const MAX_OUTPUT_TOKENS = 32_768;
 
 /**
- * The time each step may take. Together they stay inside the route's ceiling
- * (maxDuration, 300 s) with room to delete the file and answer in words — so
- * a slow video ends as a sentence the grader can read, not as the host
- * cutting the function off.
+ * The most each step may take. The call's deadline cuts each shorter when
+ * less time is left; running out is "busy", which the route says as a
+ * sentence the grader can read.
  */
 const UPLOAD_MS = 90_000;
 const PROCESSING_MS = 75_000;
 const ANSWER_MS = 110_000;
 const POLL_MS = 2_000;
+/** Kept back from the deadline for the delete, which always gets it. */
+export const DELETE_MS = 15_000;
 
 export interface VideoCall {
   system: string;
@@ -44,6 +50,8 @@ export interface VideoCall {
   mimeType: string;
   /** What Google's file list calls it. Never a student's name. */
   displayName: string;
+  /** Epoch ms by which the call has ended and the file is deleted. */
+  deadline: number;
 }
 
 export type VideoModel = (call: VideoCall) => Promise<ModelResult>;
@@ -96,32 +104,36 @@ export function geminiVideoModel(opts: {
   const pollMs = opts.pollMs ?? POLL_MS;
   const processingMs = opts.processingMs ?? PROCESSING_MS;
 
-  /** One request, timed, with Google's own words for what went wrong. */
-  async function send(url: string, init: RequestInit, ms: number, what: string): Promise<Response> {
+  /** One request, its answer read within `ms`, with Google's own words for what went wrong. */
+  async function send(url: string, init: RequestInit, ms: number, what: string): Promise<{ headers: Headers; body: unknown }> {
+    if (ms <= 0) throw new ModelError("busy", `${what}: out of time`);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ms);
     let res: Response;
+    let raw: string;
     try {
       res = await doFetch(url, { ...init, signal: controller.signal });
+      raw = res.ok ? await res.text() : await res.text().catch(() => "");
     } catch (e) {
       throw new ModelError("busy", `${what}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       clearTimeout(timer);
     }
+    let body: unknown = null;
+    try {
+      body = raw ? JSON.parse(raw) : null;
+    } catch {
+      // Not JSON: an error keeps the text as it came.
+    }
     if (!res.ok) {
-      const raw = await res.text().catch(() => "");
-      let message = raw;
-      try {
-        message = (JSON.parse(raw) as { error?: { message?: string } }).error?.message ?? raw;
-      } catch {
-        // Not JSON: keep the text as it came.
-      }
+      const error = isObj(body) && isObj(body.error) ? body.error : {};
+      const message = typeof error.message === "string" ? error.message : raw;
       throw classify(res.status, `${what}: ${res.status} ${message}`.trim());
     }
-    return res;
+    return { headers: res.headers, body };
   }
 
-  async function upload(call: VideoCall): Promise<{ name: string; uri: string; state: string }> {
+  async function upload(call: VideoCall, within: (ms: number) => number): Promise<{ name: string; uri: string; state: string }> {
     const start = await send(
       UPLOAD,
       {
@@ -136,7 +148,7 @@ export function geminiVideoModel(opts: {
         },
         body: JSON.stringify({ file: { display_name: call.displayName } }),
       },
-      UPLOAD_MS,
+      within(UPLOAD_MS),
       "starting the upload",
     );
     const to = start.headers.get("x-goog-upload-url");
@@ -148,31 +160,33 @@ export function geminiVideoModel(opts: {
         headers: { ...key, "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
         body: call.video,
       },
-      UPLOAD_MS,
+      within(UPLOAD_MS),
       "sending the video",
     );
-    const file = readFile(await sent.json().catch(() => null));
+    const file = readFile(sent.body);
     if (!file) throw new ModelError("other", "sending the video: Google's answer named no file");
     return file;
   }
 
   /** Wait until Google has finished with the file. It can't be asked about before. */
-  async function ready(file: { name: string; uri: string; state: string }): Promise<void> {
-    const until = Date.now() + processingMs;
+  async function ready(file: { name: string; uri: string; state: string }, within: (ms: number) => number): Promise<void> {
+    const until = Date.now() + within(processingMs);
     let state = file.state;
     while (state !== "ACTIVE") {
       if (state === "FAILED") throw new ModelError("other", "Google could not process that video");
       if (Date.now() >= until) throw new ModelError("busy", "Google is still processing that video");
-      await sleep(pollMs);
-      const res = await send(`${BASE}/v1beta/${file.name}`, { headers: key }, UPLOAD_MS, "checking on the video");
-      state = readFile(await res.json().catch(() => null))?.state ?? state;
+      await sleep(Math.min(pollMs, until - Date.now()));
+      const res = await send(`${BASE}/v1beta/${file.name}`, { headers: key }, within(UPLOAD_MS), "checking on the video");
+      state = readFile(res.body)?.state ?? state;
     }
   }
 
   return async (call) => {
-    const file = await upload(call);
+    /** A step's own limit, or less: whatever is left before the deadline, less the delete's reserve. */
+    const within = (ms: number) => Math.min(ms, call.deadline - DELETE_MS - Date.now());
+    const file = await upload(call, within);
     try {
-      await ready(file);
+      await ready(file, within);
       const res = await send(
         `${BASE}/v1beta/models/${encodeURIComponent(opts.model)}:generateContent`,
         {
@@ -180,14 +194,15 @@ export function geminiVideoModel(opts: {
           headers: { ...key, "content-type": "application/json" },
           body: JSON.stringify(videoRequest(call, file.uri)),
         },
-        ANSWER_MS,
+        within(ANSWER_MS),
         "asking about the video",
       );
-      return readGeminiResponse(await res.json());
+      return readGeminiResponse(res.body);
     } finally {
-      // Whatever happened, the video does not stay with Google. A delete that
-      // fails is not the grader's problem: the file expires by itself.
-      await send(`${BASE}/v1beta/${file.name}`, { method: "DELETE", headers: key }, 15_000, "deleting the video").catch(
+      // Whatever happened, the video does not stay with Google, and the
+      // delete always has its reserve. One that fails is not the grader's
+      // problem: the file expires by itself.
+      await send(`${BASE}/v1beta/${file.name}`, { method: "DELETE", headers: key }, DELETE_MS, "deleting the video").catch(
         () => undefined,
       );
     }

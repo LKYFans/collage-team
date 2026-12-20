@@ -5,14 +5,16 @@
 // the order it runs: each stops somebody spending a whole video's worth of
 // model time who should not, and the download is made with the caller's
 // sign-in, so it must come after the check that they may grade. What it keeps
-// is pinned too — a draft, and only a draft.
+// is pinned too — a draft, and only a draft — and that the whole request runs
+// to one clock, so the host never cuts it off mid-review.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectCategory } from "@/projects/types";
 import { MAX_VIDEO_BYTES, type ProjectAiReview } from "@/projects/video";
 import type { VideoModel } from "./geminiVideo";
 import { ModelError } from "./model";
 import {
+  DOWNLOAD_MS,
   handleProjectReview,
   looksLikeVideo,
   parseProjectReviewRequest,
@@ -74,6 +76,7 @@ function deps(over: Partial<ProjectReviewDeps> = {}): ProjectReviewDeps {
     allowed: vi.fn(() => true),
     limiter: { take: vi.fn(() => ({ ok: true as const })) },
     download: vi.fn(async () => ({ ok: true as const, file: mp4() })),
+    kept: vi.fn(async () => null),
     save: vi.fn(
       async (_token, row): Promise<ProjectAiReview> => ({
         project_id: row.projectId,
@@ -276,6 +279,89 @@ describe("handleProjectReview", () => {
     });
     const out = await call(d);
     expect(out).toEqual({ status: 502, body: { ok: false, error: "The draft was made but could not be saved. Try again." } });
+  });
+});
+
+describe("a draft that is already kept", () => {
+  const kept = (video_path: string): ProjectAiReview => ({
+    project_id: projectId,
+    team_id: teamId,
+    video_path,
+    model: "a-video-model",
+    transcript: [],
+    moments: [],
+    suggestions: [{ category_id: "rob", score: 3, reason: "Another grader's draft.", moments: [] }],
+    notes: "",
+    created_at: "2026-12-19T11:00:00Z",
+  });
+
+  it("is handed back for the same video, with nothing fetched, sent or spent", async () => {
+    const d = deps({ kept: vi.fn(async () => kept(path)) });
+    expect(await call(d)).toEqual({ status: 200, body: { ok: true, review: kept(path) } });
+    expect(d.kept).toHaveBeenCalledWith("tok", body);
+    expect(d.limiter.take).not.toHaveBeenCalled();
+    expect(d.download).not.toHaveBeenCalled();
+    untouched(d);
+  });
+
+  it("is not handed back for a video the team has since replaced: that one is drafted", async () => {
+    const d = deps({ kept: vi.fn(async () => kept(`${projectId}/${teamId}/1700000000000-old.mp4`)) });
+    const out = await call(d);
+    expect(out.status).toBe(200);
+    expect(d.model).toHaveBeenCalledTimes(1);
+    expect(d.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("is only looked for once the person may grade and the video is one to draft", async () => {
+    const d = deps({ allowed: vi.fn(() => false) });
+    expect((await call(d)).status).toBe(403);
+    expect(d.kept).not.toHaveBeenCalled();
+  });
+
+  it("doesn't stop a draft when it can't be read", async () => {
+    const d = deps({
+      kept: vi.fn(async () => {
+        throw new Error("network");
+      }),
+    });
+    expect((await call(d)).status).toBe(200);
+    expect(d.model).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("one clock for the whole request", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives the model a deadline counted from the start, with time after it to save and answer", async () => {
+    vi.useFakeTimers();
+    const t0 = Date.now();
+    // The download takes 40 s: that comes off the model's time, not on top of it.
+    const d = deps({
+      download: vi.fn(
+        () => new Promise<{ ok: true; file: Blob }>((resolve) => setTimeout(() => resolve({ ok: true, file: mp4() }), 40_000)),
+      ),
+    });
+    const out = call(d);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect((await out).status).toBe(200);
+    const { deadline } = vi.mocked(d.model as VideoModel).mock.calls[0][0];
+    // The host stops the route at 300 s; the draft is saved and answered in what's left.
+    expect(deadline - t0).toBeLessThanOrEqual(300_000 - 30_000);
+    expect(deadline - t0).toBeGreaterThan(200_000);
+  });
+
+  it("refuses a download that doesn't finish, in the usual words, and sends nothing", async () => {
+    vi.useFakeTimers();
+    const d = deps({ download: vi.fn(() => new Promise<never>(() => undefined)) });
+    let settled = false;
+    const out = call(d).finally(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await out).toEqual({ status: 502, body: { ok: false, error: "That video could not be fetched just now. Try again." } });
+    untouched(d);
   });
 });
 

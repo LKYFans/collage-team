@@ -131,6 +131,20 @@ export function supabaseVideoDownloader(url: string, anonKey: string) {
   };
 }
 
+/** The team's kept draft, or null: one per team per project (0065). */
+export function supabaseKeptReview(url: string, anonKey: string) {
+  return async (token: string, request: ProjectReviewRequest): Promise<ProjectAiReview | null> => {
+    const { data, error } = await clientFor(url, anonKey, token)
+      .from("project_ai_reviews")
+      .select("*")
+      .eq("project_id", request.projectId)
+      .eq("team_id", request.teamId)
+      .maybeSingle();
+    if (error) throw new Error(`reading the kept draft failed: ${error.message}`);
+    return data ? asReview(data as Record<string, unknown>) : null;
+  };
+}
+
 /** Keep the draft, replacing the one before: one per team per project (0065). */
 export function supabaseReviewSaver(url: string, anonKey: string) {
   return async (

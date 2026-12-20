@@ -18,6 +18,7 @@ import { allowListFrom } from "@/assistant/server/allowList";
 import { geminiVideoModel } from "@/assistant/server/geminiVideo";
 import { handleProjectReview, reviewsOn, type ProjectReviewDeps } from "@/assistant/server/projectReviewHandle";
 import {
+  supabaseKeptReview,
   supabaseReviewContext,
   supabaseReviewSaver,
   supabaseVideoDownloader,
@@ -27,8 +28,9 @@ import { createRateLimiter } from "@/assistant/server/rateLimit";
 
 export const runtime = "nodejs";
 // The video is uploaded to the provider, processed there, then watched: a few
-// minutes for a few minutes of footage. geminiVideo.ts keeps its own steps
-// inside this.
+// minutes for a few minutes of footage. The handler gives the whole review one
+// deadline inside this (REVIEW_MS in projectReviewHandle.ts), so the video is
+// deleted from Google's side before the host would cut the function off.
 export const maxDuration = 300;
 // Asked fresh every time: the GET answers from the environment, which a deploy changes.
 export const dynamic = "force-dynamic";
@@ -61,6 +63,7 @@ function getDeps(): ProjectReviewDeps {
     allowed: allowList.may,
     limiter,
     download: supabaseVideoDownloader(url, anonKey),
+    kept: supabaseKeptReview(url, anonKey),
     save: supabaseReviewSaver(url, anonKey),
     log: (message, detail) => console.error(message, detail ?? ""),
   };

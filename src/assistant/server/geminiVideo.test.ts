@@ -2,11 +2,12 @@
 //
 // The four steps of having Gemini watch a video — upload, wait, ask, delete —
 // against a fetch that plays Google's part. What's pinned is the order, that
-// the key only ever travels in a header, and that the video is deleted from
-// Google's side however the call ends.
+// the key only ever travels in a header, that the video is deleted from
+// Google's side however the call ends, and that a stalled Google can't keep
+// the call past its deadline.
 
-import { describe, expect, it, vi } from "vitest";
-import { geminiVideoModel, readFile, videoRequest, type VideoCall } from "./geminiVideo";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DELETE_MS, geminiVideoModel, readFile, videoRequest, type VideoCall } from "./geminiVideo";
 import { ModelError } from "./model";
 
 const tool = {
@@ -23,6 +24,8 @@ const call: VideoCall = {
   video,
   mimeType: "video/mp4",
   displayName: "project-6-team-4",
+  // Far off: these tests are about the steps, the deadline has its own.
+  deadline: Date.now() + 3_600_000,
 };
 
 const json = (body: unknown, init: ResponseInit = {}) =>
@@ -38,10 +41,10 @@ type Step = (url: string, init: RequestInit) => Response | Promise<Response>;
 
 /** A fetch that answers each request in turn, and remembers what it was asked. */
 function google(steps: Step[]) {
-  const seen: { url: string; init: RequestInit }[] = [];
+  const seen: { url: string; init: RequestInit; at: number }[] = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
-    seen.push({ url, init });
+    seen.push({ url, init, at: Date.now() });
     const step = steps[seen.length - 1];
     if (!step) throw new Error(`unexpected request ${seen.length}: ${init.method ?? "GET"} ${url}`);
     return step(url, init);
@@ -53,6 +56,11 @@ const start: Step = () => new Response(null, { status: 200, headers: { "x-goog-u
 const uploaded = (state: string): Step => () => json({ file: { name: "files/abc", uri: "https://files.example/abc", state } });
 const polled = (state: string): Step => () => json({ name: "files/abc", uri: "https://files.example/abc", state });
 const deleted: Step = () => json({});
+/** Google never answers; the request only ends when it is called off. */
+const stalled: Step = (_url, init) =>
+  new Promise((_, reject) =>
+    init.signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError"))),
+  );
 
 const model = (fetchImpl: typeof fetch) =>
   geminiVideoModel({ apiKey: "KEY", model: "gemini-test", fetchImpl, pollMs: 1, processingMs: 200 });
@@ -161,6 +169,70 @@ describe("geminiVideoModel", () => {
 
     const nowhere = google([() => new Response(null, { status: 200 })]);
     await expect(model(nowhere.fetchImpl)(call)).rejects.toMatchObject({ kind: "other" });
+  });
+});
+
+describe("the deadline", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Runs the call on a fake clock until it settles; when, after `t0`, it did. */
+  async function runOut(fetchImpl: typeof fetch, deadlineIn: number, processingMs = 200) {
+    vi.useFakeTimers();
+    const t0 = Date.now();
+    let endedAt = -1;
+    const out = geminiVideoModel({ apiKey: "KEY", model: "gemini-test", fetchImpl, pollMs: 2_000, processingMs })({
+      ...call,
+      deadline: t0 + deadlineIn,
+    }).then(
+      (r) => ((endedAt = Date.now() - t0), r),
+      (e: unknown) => ((endedAt = Date.now() - t0), e),
+    );
+    await vi.advanceTimersByTimeAsync(deadlineIn + 60_000);
+    return { t0, result: await out, endedAt };
+  }
+
+  it("calls off a step that stalls, leaving the delete its reserve, and still deletes the video", async () => {
+    const { fetchImpl, seen } = google([start, uploaded("ACTIVE"), stalled, deleted]);
+    const { t0, result, endedAt } = await runOut(fetchImpl, 60_000);
+    expect(result).toBeInstanceOf(ModelError);
+    expect((result as ModelError).kind).toBe("busy");
+    // The answer's own limit is longer than what was left: the deadline won.
+    expect(seen[3].init.method).toBe("DELETE");
+    expect(seen[3].at - t0).toBe(60_000 - DELETE_MS);
+    expect(endedAt).toBeLessThanOrEqual(60_000);
+  });
+
+  it("ends by the deadline even when the delete stalls too", async () => {
+    const { fetchImpl, seen } = google([start, uploaded("ACTIVE"), stalled, stalled]);
+    const { result, endedAt } = await runOut(fetchImpl, 60_000);
+    expect((result as ModelError).kind).toBe("busy");
+    expect(seen.at(-1)?.init.method).toBe("DELETE");
+    expect(endedAt).toBe(60_000);
+  });
+
+  it("stops waiting on Google's processing at the deadline, and deletes", async () => {
+    const forever: Step = (url, init) =>
+      init.method === "DELETE" ? deleted(url, init) : polled("PROCESSING")(url, init);
+    const steps: Step[] = [start, uploaded("PROCESSING")];
+    for (let i = 0; i < 100; i++) steps.push(forever);
+    const { fetchImpl, seen } = google(steps);
+    // Processing alone may take 75 s; only 30 s are left, 15 of them the delete's.
+    const { t0, result, endedAt } = await runOut(fetchImpl, 30_000, 75_000);
+    expect((result as ModelError).kind).toBe("busy");
+    const polls = seen.filter((s) => (s.init.method ?? "GET") === "GET");
+    expect(polls.length).toBeGreaterThan(0);
+    for (const p of polls) expect(p.at - t0).toBeLessThan(30_000 - DELETE_MS);
+    expect(seen.at(-1)?.init.method).toBe("DELETE");
+    expect(endedAt).toBeLessThanOrEqual(30_000);
+  });
+
+  it("sends nothing at all with no time left before the delete's reserve", async () => {
+    const { fetchImpl, seen } = google([start, uploaded("ACTIVE"), () => json(answer), deleted]);
+    const { result } = await runOut(fetchImpl, DELETE_MS);
+    expect((result as ModelError).kind).toBe("busy");
+    expect(seen).toHaveLength(0);
   });
 });
 

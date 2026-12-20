@@ -98,6 +98,7 @@ const fetchMock = vi.fn(async (_url: string, _init?: unknown) => ({ ok: true, js
 
 const { ProjectsScreen } = await import("./ProjectsScreen");
 const { resetDraftsForTests } = await import("@/projects/drafts");
+const { ReviewRefused } = await import("@/projects/videoData");
 
 const PATH = "p1/t1/1-demo.mp4";
 const ROB_REASON = "Lifts the full load once, then drops it on the second run.";
@@ -256,6 +257,7 @@ beforeEach(() => {
   aiOn = true;
   vi.stubGlobal("fetch", fetchMock);
   resetDraftsForTests();
+  window.localStorage.clear();
   Object.defineProperty(HTMLMediaElement.prototype, "play", { configurable: true, value: play });
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -472,6 +474,24 @@ describe("grading a team from its video", () => {
     expect(aiCells("Robustness")).toEqual([]);
     expect(aiNote("Robustness")).toBeNull();
     expect(marks()).toEqual([]);
+  });
+
+  it("doesn't send a video the route refused again when the team is opened later, but sends its replacement", async () => {
+    reviews.clear();
+    requestReview.mockRejectedValueOnce(new ReviewRefused("That video is too long to review in one go.", 422));
+    await mount("team=t1&slot=1");
+    expect(requestReview).toHaveBeenCalledTimes(1);
+
+    // A later visit, in a fresh page load.
+    resetDraftsForTests();
+    await mount("team=t1&slot=1");
+    expect(requestReview).toHaveBeenCalledTimes(1);
+
+    videos.set("t1", theVideo("p1/t1/2-shorter.mp4"));
+    requestReview.mockImplementationOnce(() => new Promise(() => undefined));
+    resetDraftsForTests();
+    await mount("team=t1&slot=1");
+    expect(requestReview).toHaveBeenCalledTimes(2);
   });
 
   it("leaves the rows plain and gradable when a draft fails", async () => {

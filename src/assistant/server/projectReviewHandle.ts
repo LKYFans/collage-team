@@ -15,6 +15,13 @@
 // than handed to a browser tab that might be gone. What it saves is a DRAFT in
 // project_ai_reviews. It never writes a score: that table (0059) is only ever
 // written by a person pressing a number on their own sheet.
+//
+// One clock for the whole request. The route's ceiling is maxDuration (300 s,
+// app/api/project-review/route.ts); past it the host kills the function, and a
+// video already handed to Google stays there for two days. So the review is
+// given a deadline counted from when this handler started, the download a
+// limit of its own, and what is left after the deadline is room to save the
+// draft and answer.
 
 import type { ProjectCategory } from "@/projects/types";
 import {
@@ -59,6 +66,8 @@ export interface ProjectReviewDeps {
   limiter: RateLimiter;
   /** Fetch an object from the "project-videos" bucket as the person whose token this is. */
   download: (token: string, path: string) => Promise<Downloaded>;
+  /** The team's kept draft, if there is one, read as the person whose token this is. */
+  kept: (token: string, request: ProjectReviewRequest) => Promise<ProjectAiReview | null>;
   /** Keep the draft, as the person whose token this is. */
   save: (
     token: string,
@@ -88,6 +97,20 @@ export interface ProjectReviewResult {
 }
 
 const refuse = (status: number, error: string): ProjectReviewResult => ({ status, body: { ok: false, error } });
+
+/** From the handler's start, when the model call must have ended: 30 s short of the route's 300 s, to save and answer. */
+export const REVIEW_MS = 270_000;
+/** The most the video's download from Supabase may take. */
+export const DOWNLOAD_MS = 60_000;
+
+/** `work`, or a failed download once `ms` have passed. */
+function timedDownload(work: Promise<Downloaded>, ms: number): Promise<Downloaded> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Downloaded>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, missing: false, message: `no video after ${ms / 1000} s` }), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -155,6 +178,7 @@ export async function handleProjectReview(
   req: { authorization: string | null; body: unknown },
   deps: ProjectReviewDeps,
 ): Promise<ProjectReviewResult> {
+  const deadline = Date.now() + REVIEW_MS;
   if (!deps.model) return refuse(503, "AI drafts from video are not switched on for this site yet.");
 
   const token = bearer(req.authorization);
@@ -189,6 +213,18 @@ export async function handleProjectReview(
     return refuse(413, `That video is over ${fmtSize(MAX_VIDEO_BYTES)}. Ask the team for a smaller one.`);
   }
 
+  // Another grader's draft of this very video landed first: theirs is the
+  // draft, and no model is asked. Two first requests at the same moment can
+  // both get past this and both call the model; the later save replaces the
+  // earlier (one row per team). Rare enough not to lock for.
+  try {
+    const kept = await deps.kept(token, request);
+    if (kept && kept.video_path === video.path) return { status: 200, body: { ok: true, review: kept } };
+  } catch (e) {
+    // Not knowing is no reason to refuse: draft it.
+    deps.log("project-review: reading the kept draft failed", e);
+  }
+
   const taken = deps.limiter.take(context.userId);
   if (!taken.ok) {
     return refuse(429, `That is a lot of AI drafts in a short time. Try again in ${wait(taken.retryAfterSec)}.`);
@@ -196,7 +232,7 @@ export async function handleProjectReview(
 
   let got: Downloaded;
   try {
-    got = await deps.download(token, video.path);
+    got = await timedDownload(deps.download(token, video.path), DOWNLOAD_MS);
   } catch (e) {
     got = { ok: false, missing: false, message: e instanceof Error ? e.message : String(e) };
   }
@@ -223,6 +259,7 @@ export async function handleProjectReview(
       mimeType: video.mime,
       // Ids, not names: nothing that says whose video it is goes to the provider.
       displayName: `project-${request.projectId.slice(0, 8)}-team-${request.teamId.slice(0, 8)}`,
+      deadline,
     });
   } catch (e) {
     return providerFailure(e, deps.log);

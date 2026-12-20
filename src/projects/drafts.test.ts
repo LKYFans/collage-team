@@ -1,8 +1,9 @@
 // The AI drafts a grader's browser starts on its own (0065). Each one sends a
 // whole video to the model, so what's pinned is restraint: one request per
 // team however many screens ask, a budget per ten minutes, a full stop when
-// the route says the AI is off or not for this account, and a queue that
-// drafts one team at a time and starts nothing once the grader has left.
+// the route says the AI is off or not for this account, a queue that drafts
+// one team at a time and starts nothing once the grader has left, and a video
+// the route refused never sent again by the queue on its own.
 // requestReview is a fake whose answers each test hands out by hand.
 
 import { act, createElement } from "react";
@@ -75,6 +76,7 @@ beforeEach(() => {
   roots = [];
   requestReview.mockClear();
   resetDraftsForTests();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -216,8 +218,13 @@ describe("whether the AI is on", () => {
 
 describe("the team list's queue", () => {
   const onDrafted = vi.fn();
+  /** Each team's video: "t1" is t1's first; "t1@2" is the one it replaced that with. */
+  const videoOf = (id: string) => {
+    const [teamId, take = "1"] = id.split("@");
+    return { teamId, path: `${P}/${teamId}/${take}-demo.mp4` };
+  };
   function Queue({ teamIds, enabled }: { teamIds: string[]; enabled: boolean }) {
-    useDraftQueue(P, teamIds, enabled, onDrafted);
+    useDraftQueue(P, teamIds.map(videoOf), enabled, onDrafted);
     return null;
   }
   let page: Root;
@@ -262,6 +269,43 @@ describe("the team list's queue", () => {
     page = mount();
     await queue(["t1"]);
     expect(asked()).toEqual(["t1", "t2", "t1"]);
+  });
+
+  it("never sends a video the route refused again by itself, even on a later visit, but tries the team's next video", async () => {
+    await queue(["t1", "t2"]);
+    await answer("t1", new ReviewRefused("That video is too long to review in one go.", 422));
+    expect(asked()).toEqual(["t1", "t2"]);
+    await answer("t2", review("t2"));
+
+    // A page load later, the list still says t1 needs a draft.
+    leave();
+    resetDraftsForTests();
+    page = mount();
+    await queue(["t1"]);
+    await flush();
+    expect(asked()).toEqual(["t1", "t2"]);
+
+    // Opening the team asks by hand, and that still goes.
+    void startDraft(P, "t1");
+    expect(asked()).toEqual(["t1", "t2", "t1"]);
+    await answer("t1", new ReviewRefused("That video is too long to review in one go.", 422));
+
+    // The team hands in a new video: that one is tried.
+    await queue(["t1@2"]);
+    expect(asked()).toEqual(["t1", "t2", "t1", "t1"]);
+  });
+
+  it.each([
+    [401, "Your sign-in has expired."],
+    [502, "That video could not be fetched just now. Try again."],
+  ])("tries a video again on a later visit after a %i, which says nothing about the video", async (status, error) => {
+    await queue(["t1"]);
+    await answer("t1", new ReviewRefused(error, status));
+    leave();
+    resetDraftsForTests();
+    page = mount();
+    await queue(["t1"]);
+    expect(asked()).toEqual(["t1", "t1"]);
   });
 
   it("starts nothing new once the grader leaves, though the draft on its way still lands", async () => {
