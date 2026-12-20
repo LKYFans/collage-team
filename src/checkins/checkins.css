@@ -1,8 +1,8 @@
 /* Class Check-ins design system — ported from the validated prototype. */
 :root{
-  --paper:#fffcf2; --paper2:#fffcf2; --paper3:#fcf8ec; --canvas:#fbf9f3; --activeBg:#f5ead0;
-  --ink:#002341; --ink2:#41637f; --ink3:#7d94a6;
-  --line:#e5e5e5; --line2:#eee9dc;
+  --paper:var(--ct-card); --paper2:var(--ct-card); --paper3:var(--ct-inset); --canvas:var(--ct-page); --activeBg:var(--ct-active);
+  --ink:var(--ct-navy); --ink2:#41637f; --ink3:#7d94a6;
+  --line:var(--ct-line); --line2:#eee9dc;
   --purple:#dca2fd;
   --blue:#0382ed; --blueBg:#dbeeff;
   --amber:#b45309; --amberBg:#fdf1cd;
@@ -14,9 +14,9 @@
   --shadowFloat:0 1px 2px 0 rgba(0,35,65,.10);
 }
 :root[data-theme="light"]{
-  --paper:#fffcf2; --paper2:#fffcf2; --paper3:#fcf8ec; --canvas:#fbf9f3; --activeBg:#f5ead0;
-  --ink:#002341; --ink2:#41637f; --ink3:#7d94a6;
-  --line:#e5e5e5; --line2:#eee9dc;
+  --paper:var(--ct-card); --paper2:var(--ct-card); --paper3:var(--ct-inset); --canvas:var(--ct-page); --activeBg:var(--ct-active);
+  --ink:var(--ct-navy); --ink2:#41637f; --ink3:#7d94a6;
+  --line:var(--ct-line); --line2:#eee9dc;
   --blue:#0382ed; --blueBg:#dbeeff;
   --amber:#b45309; --amberBg:#fdf1cd;
   --green:#15803d; --greenBg:#e2f2e8;
@@ -36,7 +36,7 @@
 #tbl-app,#tbl-app *{box-sizing:border-box}
 #tbl-app{
   font-family:var(--sans);font-size:14px;line-height:1.45;color:var(--ink);
-  background:var(--paper);min-height:100vh;max-width:100%;overflow-x:hidden;
+  background:var(--canvas);min-height:100vh;max-width:100%;overflow-x:hidden;
   -webkit-font-smoothing:antialiased;text-wrap:pretty;
 }
 #tbl-app input,#tbl-app textarea,#tbl-app select{font:inherit;color:inherit}#tbl-app button{font:inherit}
@@ -238,7 +238,6 @@ label.t-fld{display:grid;gap:4px;font-size:11px;color:var(--ink3);letter-spacing
 label.t-fld .t-in,label.t-fld select{text-transform:none;letter-spacing:0}
 .t-wave{display:block;background:var(--line)}
 
-/* app frame (real app) */
 .ck-root{min-height:100vh;background:var(--canvas);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 .ck-canvas{max-width:1100px;margin:0 auto;padding:28px 22px 44px}
 

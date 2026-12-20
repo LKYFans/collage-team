@@ -1,33 +1,28 @@
 /* Collage AI — faculty view (Activities).
    Tokens transcribed from the handoff README; use the variables, never the
-   literals.
-
-   These are the same tokens as src/student/student.css, deliberately repeated
-   under a different scope rather than hoisted: the two surfaces ship
-   independently and a shared block would make a change to one silently a change
-   to the other. If a third surface appears, hoist then. */
+   literals. */
 
 .fv {
   /* surfaces */
-  --fv-cream-100: rgb(255, 252, 242); /* cards */
-  --fv-cream-200: rgb(255, 250, 236); /* main panel */
-  --fv-cream-300: rgb(252, 248, 236); /* page bg, header strips, inset tiles */
-  --fv-cream-400: rgb(239, 223, 173); /* active nav, selected rows, late cells */
+  --fv-cream-100: var(--ct-card);
+  --fv-cream-200: var(--ct-panel);
+  --fv-cream-300: var(--ct-inset);
+  --fv-cream-400: var(--ct-active);
   /* Behind the panel and the sidebar. Warmer than the panel so the panel reads
      as a sheet laid on the page, the way the faculty mockups draw it. */
-  --fv-page: rgb(245, 239, 222);
+  --fv-page: var(--ct-page);
 
   /* ink */
-  --fv-navy: rgb(0, 35, 65);
+  --fv-navy: var(--ct-navy);
   --fv-navy-700: rgb(31, 102, 163);
   /* Links in a brief. Aliased rather than used directly because the renderer is
      shared with the student app, which names the same blue differently. */
   --brief-link: rgb(31, 102, 163);
-  --fv-muted: rgb(93, 114, 136);
+  --fv-muted: var(--ct-muted);
 
   /* lines & neutrals */
   --fv-neutral-100: rgb(245, 245, 245);
-  --fv-neutral-200: rgb(229, 229, 229);
+  --fv-neutral-200: var(--ct-line);
   --fv-neutral-300: rgb(212, 212, 212);
   --fv-neutral-400: rgb(163, 163, 163);
 
@@ -398,7 +393,7 @@
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .fv-navbtn:hover {
-  background: rgba(239, 223, 173, 0.45);
+  background: var(--ct-hover);
 }
 .fv-navbtn.on {
   background: var(--fv-cream-400);

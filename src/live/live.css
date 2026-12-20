@@ -23,15 +23,15 @@
 }
 
 .lq-stu {
-  --fv-cream-100: rgb(255, 252, 242); /* cards */
-  --fv-cream-200: rgb(255, 250, 236); /* main panel */
-  --fv-cream-300: rgb(252, 248, 236); /* page bg, header strips, inset tiles */
-  --fv-cream-400: rgb(239, 223, 173); /* active nav, selected rows, late cells */
-  --fv-navy: rgb(0, 35, 65);
+  --fv-cream-100: var(--ct-card);
+  --fv-cream-200: var(--ct-panel);
+  --fv-cream-300: var(--ct-inset);
+  --fv-cream-400: var(--ct-active);
+  --fv-navy: var(--ct-navy);
   --fv-navy-700: rgb(31, 102, 163);
-  --fv-muted: rgb(93, 114, 136);
+  --fv-muted: var(--ct-muted);
   --fv-neutral-100: rgb(245, 245, 245);
-  --fv-neutral-200: rgb(229, 229, 229);
+  --fv-neutral-200: var(--ct-line);
   --fv-neutral-300: rgb(212, 212, 212);
   --fv-neutral-400: rgb(163, 163, 163);
   --fv-orange: #ff6713;
