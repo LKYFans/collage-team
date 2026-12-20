@@ -253,7 +253,7 @@ export function uploadTeamVideo(opts: { projectId: string; teamId: string; file:
     if (error || !data) {
       await remove(BUCKET, [path]);
       if (error && /duplicate key|23505/i.test(error.message)) {
-        throw new Error("Your team already has a video on this project. Remove it first to replace it.");
+        throw new Error("Your team already has a video handed in. Reload to see it, and replace it if you need to.");
       }
       throw error ? dbError(error) : new Error("The video was uploaded but could not be recorded. Try again.");
     }

@@ -203,7 +203,7 @@ describe("handing in a team's video", () => {
   });
 
   it("says what the database said when the upload is refused", async () => {
-    uploadTeamVideo.mockRejectedValueOnce(new Error("Your team already has a video on this project. Remove it first to replace it."));
+    uploadTeamVideo.mockRejectedValueOnce(new Error("Your team already has a video handed in. Reload to see it, and replace it if you need to."));
     await mount();
     await choose(mp4("demo.mov"));
     expect(alert()).toContain("already has a video");

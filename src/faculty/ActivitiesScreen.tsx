@@ -30,13 +30,13 @@ import {
   HIDDEN_INSTANT,
   SCOPE_LABEL,
   SCOPE_OF,
+  workScope,
   TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
   type ActivityType,
   type CheckIn,
   type ResultStatus,
-  type Scope,
   type Student,
   type TeamWithMembers,
 } from "@/checkins/types";
@@ -129,15 +129,6 @@ function glyphFor(cell: Cell): string {
  */
 function isHidden(a: Activity): boolean {
   return !isOpenToStudents(a);
-}
-
-/**
- * Whose work a row's badge says it is. A video activity is a team's (0066),
- * though each member's grade is their own, which is why SCOPE_OF has it as
- * individual: that is what puts it in totals and the Canvas export.
- */
-function workScope(a: Activity): Scope {
-  return a.type === "video" ? "team" : SCOPE_OF[a.type];
 }
 
 /**
@@ -867,7 +858,7 @@ function RowView({
                       {TYPE_LABEL[a.type]}
                     </span>
                     <span className="fv-title">{a.title}</span>
-                    <span className="fv-badge">{SCOPE_LABEL[workScope(a)]}</span>
+                    <span className="fv-badge">{SCOPE_LABEL[workScope(a.type)]}</span>
                     {/* Without this the list looks the same whether the class
                         can see the work or not. Quiet, but on the row itself. */}
                     {hidden ? (

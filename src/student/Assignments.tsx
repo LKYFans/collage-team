@@ -40,7 +40,7 @@ import type {
   Scope,
   Student,
 } from "@/checkins/types";
-import { INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL } from "@/checkins/types";
+import { INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL, workScope } from "@/checkins/types";
 // The activity's attachments are the instructor's file, read here rather than
 // written: the rules and the signing live with the side that uploads them, and
 // a second copy of "is this a PDF" on the reading side is how the two surfaces
@@ -394,9 +394,7 @@ const CARD_BODY: CSSProperties = {
 
 function ActivityRow({ a, onSelect }: { a: Assignment; onSelect: (id: string) => void }) {
   const act = a.activity;
-  // A video is the team's to hand in. SCOPE_OF calls it individual because
-  // each member's grade is their own gradebook row; the badge says who does it.
-  const scope: Scope = act.type === "video" ? "team" : SCOPE_OF[act.type];
+  const scope = workScope(act.type);
   // A count, never the files themselves. Six names and six thumbnails on every
   // row of a term is a wall, and this row is a thing you scan past; the point
   // here is only that there IS something to open one tap away.

@@ -86,6 +86,14 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
 };
 
 /**
+ * Whose work an activity's badge says it is. Only a video differs from
+ * SCOPE_OF: the team hands it in, though each member's grade is their own.
+ */
+export function workScope(type: ActivityType): Scope {
+  return type === "video" ? "team" : SCOPE_OF[type];
+}
+
+/**
  * Types whose INDIVIDUAL half is answered somewhere other than this app, and
  * the name of the place. Null — every other type — means the student hands
  * their work in here.
