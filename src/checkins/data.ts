@@ -14,6 +14,7 @@ import type {
   TeamSet,
   TeamWithMembers,
 } from "./types";
+import type { TeamStint } from "./teammateHistory";
 
 const TINTS = [
   "#0382ed", "#8a3ffc", "#d1449c", "#e8710a", "#1f9d55",
@@ -706,6 +707,36 @@ export async function autoFormTeams(
     const team = await createTeam(teamSetId, `Team ${i + 1}`, i);
     await moveStudents(chunks[i].map((s) => s.id), team.id, []);
   }
+}
+
+// ---------------- team log ----------------
+interface TeamStintRow {
+  student_id: string;
+  team_id: string;
+  team_name: string;
+  set_id: string;
+  set_name: string | null;
+  joined_at: string;
+  left_at: string | null;
+}
+
+/** Every stretch anyone on this course spent on a team of the set in use (0065), oldest first. */
+export async function loadTeamStints(courseId: string): Promise<TeamStint[]> {
+  const rows = await selectAll<TeamStintRow>((from, to) =>
+    db().from("team_stints").select("student_id,team_id,team_name,set_id,set_name,joined_at,left_at")
+      .eq("course_id", courseId)
+      .order("joined_at").order("id")
+      .range(from, to),
+  );
+  return rows.map((r) => ({
+    studentId: r.student_id,
+    teamId: r.team_id,
+    teamName: r.team_name,
+    setId: r.set_id,
+    setName: r.set_name,
+    joinedAt: new Date(r.joined_at),
+    leftAt: r.left_at ? new Date(r.left_at) : null,
+  }));
 }
 
 // ---------------- check-ins ----------------
