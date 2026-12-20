@@ -51,6 +51,25 @@ export function slotsFor(project: Pick<Project, "graders_per_team">, gradings: S
   return Array.from({ length: n }, (_, i) => i + 1);
 }
 
+/**
+ * The slot this grader works in on a team: the one whose grader_name is `me`
+ * (spaces and case aside), else the first slot nobody has opened, else null:
+ * every slot is someone else's. `me` = "" → the first free slot.
+ */
+export function mySlot(
+  project: Pick<Project, "graders_per_team">,
+  gradings: Pick<ProjectGrading, "team_id" | "slot" | "grader_name">[],
+  teamId: string,
+  me: string,
+): number | null {
+  const theirs = gradings.filter((g) => g.team_id === teamId).sort((a, b) => a.slot - b.slot);
+  const who = norm(me);
+  const named = who ? theirs.find((g) => norm(g.grader_name) === who) : undefined;
+  if (named) return named.slot;
+  const taken = new Set(theirs.map((g) => g.slot));
+  return slotsFor(project, gradings, teamId).find((s) => !taken.has(s)) ?? null;
+}
+
 /** What a grader is called on screen: their name, or the slot until they give one. */
 export function graderLabel(grading: Pick<ProjectGrading, "grader_name"> | undefined, slot: number): string {
   return grading?.grader_name.trim() || `Grader ${slot}`;

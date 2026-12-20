@@ -23,8 +23,18 @@ describe("where the Projects tab is, on the URL", () => {
     expect(readProjectWhere("?proj=p1&slot=2")).toEqual({ ...AT_LIST, project: "p1" });
     expect(readProjectWhere("?proj=p1&team=t1&slot=0")).toEqual({ ...AT_LIST, project: "p1", team: "t1" });
     expect(readProjectWhere("?proj=p1&team=t1&slot=x")).toEqual({ ...AT_LIST, project: "p1", team: "t1" });
-    // Editing an existing project needs one.
+    // Editing an existing project needs one, and so does its rubric.
     expect(readProjectWhere("?edit=edit")).toEqual(AT_LIST);
+    expect(readProjectWhere("?edit=rubric")).toEqual(AT_LIST);
+    expect(readProjectWhere("?proj=p1&edit=sheet")).toEqual({ ...AT_LIST, project: "p1" });
+  });
+
+  it("opens a project's Rubric page, and comes back to it on a reload", () => {
+    const at = { ...AT_LIST, project: "p1", edit: "rubric" as const };
+    expect(projectSearch("?s=projects", at)).toBe("?s=projects&proj=p1&edit=rubric");
+    expect(readProjectWhere(projectSearch("?s=projects", at))).toEqual(at);
+    // Nothing deeper rides along with it.
+    expect(readProjectWhere("?proj=p1&team=t1&slot=2&edit=rubric&board=1")).toEqual(at);
   });
 
   it("writes its own keys and leaves everyone else's", () => {

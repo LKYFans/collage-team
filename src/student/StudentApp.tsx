@@ -30,6 +30,7 @@ import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
+import { VideoAssignment } from "./projects/VideoAssignment";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
@@ -1171,6 +1172,24 @@ export function StudentApp({
   if (screen === "detail" && selected?.activity.type === "teameval") {
     return shell(
       <TeamEvalAssignment
+        key={selected.activity.id}
+        assignment={selected}
+        enrolment={enrolment}
+        onBack={() => {
+          setSelId(null);
+          setScreen("list");
+          void load().catch(() => undefined);
+        }}
+      />,
+    );
+  }
+
+  // A video activity opens on its own page: the team's video to hand in, and
+  // the results once released (0066). A link to its work or submit screen
+  // opens this page too: a video has no PDF or written answer to hand in.
+  if (selected?.activity.type === "video" && OF_ASSIGNMENT.includes(screen)) {
+    return shell(
+      <VideoAssignment
         key={selected.activity.id}
         assignment={selected}
         enrolment={enrolment}

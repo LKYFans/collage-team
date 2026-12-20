@@ -448,7 +448,9 @@ export function statFor(
   const mine = results.filter((r) => ids.has(r.check_in_id));
 
   const graded = mine.filter(isScored).length;
-  const submitted = mine.filter(isIn).length;
+  // A video activity's unreleased grades are 'needs_review' rows that its own
+  // Release results switch hid (0066), not work waiting on a mark.
+  const submitted = activity.type === "video" ? graded : mine.filter(isIn).length;
   const waiting = Math.max(submitted - graded, 0);
 
   const caption =

@@ -1012,3 +1012,65 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------- the video (0065) */
+
+/* A team's video on the team's page. Grading from it is gradeVideo.css. */
+.pj-video {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.pj-videohead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+.pj-player {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: var(--fv-r-md);
+  background: #0b1220;
+}
+.pj-playerwait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  color: #cbd5e1;
+}
+.pj-novideo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pj-novideo p {
+  margin: 0;
+}
+
+/* The editor: taking a video, and starting the rubric from a PDF. */
+.pj-videoopt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 14px;
+  font-size: var(--fv-sm);
+}
+.pj-videoopt input {
+  margin-top: 3px;
+}
+.pj-rubrichead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.pj-importnotes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: var(--fv-xs);
+}

@@ -7,6 +7,7 @@ import {
   fmtMeasure,
   graderLabel,
   leaderboard,
+  mySlot,
   nothingLeft,
   progressOf,
   releasedResult,
@@ -98,6 +99,38 @@ describe("grader slots", () => {
     expect(graderLabel(undefined, 2)).toBe("Grader 2");
     expect(graderLabel(grading("t1", 2, { grader_name: "  " }), 2)).toBe("Grader 2");
     expect(graderLabel(grading("t1", 2, { grader_name: "Will" }), 2)).toBe("Will");
+  });
+});
+
+describe("which slot is mine", () => {
+  const project = { graders_per_team: 2 };
+
+  it("is the one with my name on it, however I typed it", () => {
+    const gradings = [grading("t", 1, { grader_name: "Kelly" }), grading("t", 2, { grader_name: "  will  smith " })];
+    expect(mySlot(project, gradings, "t", "Will Smith")).toBe(2);
+    expect(mySlot(project, gradings, "t", "kelly")).toBe(1);
+  });
+
+  it("is one past the project's count when that's where I wrote my name", () => {
+    expect(mySlot(project, [grading("t", 3, { grader_name: "Will" })], "t", "Will")).toBe(3);
+  });
+
+  it("is the first slot nobody has opened when my name isn't on any", () => {
+    expect(mySlot(project, [], "t", "Will")).toBe(1);
+    expect(mySlot(project, [grading("t", 1, { grader_name: "Kelly" })], "t", "Will")).toBe(2);
+    // Another team's gradings don't take this team's slots.
+    expect(mySlot(project, [grading("u", 1, { grader_name: "Kelly" })], "t", "Will")).toBe(1);
+  });
+
+  it("is the first free slot for someone with no name yet", () => {
+    expect(mySlot(project, [grading("t", 1)], "t", "")).toBe(2);
+    expect(mySlot(project, [grading("t", 1)], "t", "  ")).toBe(2);
+  });
+
+  it("is none when every slot is someone else's", () => {
+    const gradings = [grading("t", 1, { grader_name: "Kelly" }), grading("t", 2)];
+    expect(mySlot(project, gradings, "t", "Will")).toBeNull();
+    expect(mySlot(project, gradings, "t", "")).toBeNull();
   });
 });
 
@@ -309,6 +342,8 @@ describe("the results spreadsheet", () => {
         team_set_id: null,
         position: 0,
         released_at: null,
+        takes_video: false,
+        activity_id: null,
         created_at: "",
         updated_at: "",
       },
@@ -354,6 +389,9 @@ describe("the editor's checks", () => {
     expect(problemWith("Fair", 2, [])).toBe("Add a category");
     expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [], kind: "scale" as const, unit: "" }])).toBe("Category 5 needs a name");
     expect(problemWith("Fair", 2, cats)).toBeNull();
+    // A rubric kept on its own page is checked there, not here.
+    expect(problemWith("Fair", 2, null)).toBeNull();
+    expect(problemWith(" ", 2, null)).toBe("Give the project a title");
   });
 });
 
@@ -368,6 +406,8 @@ describe("the results spreadsheet with a measured category", () => {
         team_set_id: null,
         position: 0,
         released_at: null,
+        takes_video: false,
+        activity_id: null,
         created_at: "",
         updated_at: "",
       },

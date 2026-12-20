@@ -19,7 +19,9 @@ import {
   deleteWeek,
   duplicateActivity,
   backfillWeeks,
+  countVideoWork,
   ensureCheckIn,
+  purgeVideos,
   setLiveWeek,
   renameWeek,
   setWeekDates,
@@ -28,6 +30,7 @@ import {
   HIDDEN_INSTANT,
   SCOPE_LABEL,
   SCOPE_OF,
+  workScope,
   TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
@@ -277,34 +280,22 @@ export function ActivitiesScreen(props: {
       const week = atWeek ?? weekNumbers[0];
       if (week == null) return;
 
-      if (kind === "live") {
-        // Its own builder asks for the title, and scoring makes its gradebook
-        // columns (score_live, 0047) — nothing else to set up here. Setting the
-        // type is what creates its live_state row.
+      if (kind !== "activity") {
+        // Each has its own page that asks for the title and the rest, and
+        // setting the type is what makes the rows behind it: live questions'
+        // live_state (0047), a team evaluation's te_settings (0058), a video
+        // activity's project, which holds its rubric and grading (0066).
+        // Scoring makes their gradebook columns (score_live, score_team_eval,
+        // release_video) — nothing else to set up here. A team evaluation and
+        // a video activity are out of 5 per category, which the database keeps
+        // in step as categories are added: 0 until then.
         const created = await createActivity({
           courseId: data.course.id,
           week,
           title: "Untitled",
           opensAt: HIDDEN_INSTANT,
         });
-        await updateActivity(created.id, { type: "live", question_count: 0, points_total: 0 });
-        await onChanged();
-        onOpen(created.id, { fresh: true });
-        return true;
-      }
-
-      if (kind === "teameval") {
-        // Its builder asks for the title, categories and questions; scoring
-        // makes its gradebook column (score_team_eval, 0058). Setting the type
-        // is what creates its te_settings row. It's out of 5 per category,
-        // which 0058 keeps in step as categories are added: 0 until then.
-        const created = await createActivity({
-          courseId: data.course.id,
-          week,
-          title: "Untitled",
-          opensAt: HIDDEN_INSTANT,
-        });
-        await updateActivity(created.id, { type: "teameval", question_count: 0, points_total: 0 });
+        await updateActivity(created.id, { type: kind, question_count: 0, points_total: 0 });
         await onChanged();
         onOpen(created.id, { fresh: true });
         return true;
@@ -867,7 +858,7 @@ function RowView({
                       {TYPE_LABEL[a.type]}
                     </span>
                     <span className="fv-title">{a.title}</span>
-                    <span className="fv-badge">{SCOPE_LABEL[SCOPE_OF[a.type]]}</span>
+                    <span className="fv-badge">{SCOPE_LABEL[workScope(a.type)]}</span>
                     {/* Without this the list looks the same whether the class
                         can see the work or not. Quiet, but on the row itself. */}
                     {hidden ? (
@@ -908,9 +899,13 @@ function RowView({
                       onDelete={() =>
                         void run(async () => {
                           // See ActivityDetail: every bucket's objects must
-                          // go before the rows naming them cascade away.
+                          // go before the rows naming them cascade away. A
+                          // video activity's videos go last, just before the
+                          // delete: if an earlier step fails, the teams'
+                          // hand-ins are still there to watch and grade.
                           await deleteActivityRecordings(a.id);
                           await purgeActivityStorage(a.id);
+                          await purgeVideos(a);
                           await deleteActivity(a.id);
                         })
                       }
@@ -1255,17 +1250,24 @@ function RowDelete({
         onClick={() => {
           setAsking(true);
           setCost(null);
-          void countWorkForActivity(activity.id)
-            .then(({ submissions, graded }) =>
-              setCost(
-                submissions === 0
-                  ? "Nothing has been handed in for this yet."
-                  : `${submissions} submission${submissions === 1 ? "" : "s"}` +
-                    (graded ? `, ${graded} of them graded,` : "") +
-                    " will be deleted with it.",
-              ),
-            )
-            .catch(() => setCost("Could not check what would be deleted."));
+          // A video activity's hand-ins are its teams' videos, not check-in rows.
+          const counted =
+            activity.type === "video"
+              ? countVideoWork(activity.id).then(({ videos, graded }) =>
+                  videos === 0 && graded === 0
+                    ? "No team has handed in a video yet."
+                    : `${videos} team video${videos === 1 ? "" : "s"}` +
+                      (graded ? `, ${graded} ${graded === 1 ? "team" : "teams"} graded,` : "") +
+                      " will be deleted with it.",
+                )
+              : countWorkForActivity(activity.id).then(({ submissions, graded }) =>
+                  submissions === 0
+                    ? "Nothing has been handed in for this yet."
+                    : `${submissions} submission${submissions === 1 ? "" : "s"}` +
+                      (graded ? `, ${graded} of them graded,` : "") +
+                      " will be deleted with it.",
+                );
+          void counted.then(setCost).catch(() => setCost("Could not check what would be deleted."));
         }}
       >
         <FIcon name="close" size={15} />
