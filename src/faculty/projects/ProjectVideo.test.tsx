@@ -1,9 +1,8 @@
-// A project that takes a video (0065), walked the way a grader would: open a
-// team, watch its video, ask for an AI draft, see the moments it marked, then
-// open a sheet where the draft sits beside each category to take or leave.
-// The data layer is mocked; what's pinned is what's shown, what's asked for,
-// and — above all — that nothing reaches a sheet unless its grader put it
-// there.
+// A project that takes a video (0065), walked the way a grader would: a
+// team's page with its video, then the one screen that grades a team from it.
+// The data layer and the route are mocked; what's pinned is what's shown,
+// what's asked for, and above all that nothing reaches a sheet unless its
+// grader picked it.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -14,8 +13,11 @@ import type { ProjectAiReview, ProjectVideo } from "@/projects/video";
 import type { FacultyData } from "../FacultyApp";
 
 let snapshot: ProjectSnapshot;
-let video: ProjectVideo | null;
-let review: ProjectAiReview | null;
+/** Each team's video, and each team's kept draft, as the database has them. */
+let videos: Map<string, ProjectVideo>;
+let reviews: Map<string, ProjectAiReview>;
+/** What GET /api/project-review says. */
+let aiOn: boolean;
 
 const listProjects = vi.fn(
   async (): Promise<ProjectsOverview> => ({
@@ -25,17 +27,17 @@ const listProjects = vi.fn(
   }),
 );
 const loadProject = vi.fn(async (): Promise<ProjectSnapshot | null> => structuredClone(snapshot));
-const saveGraderName = vi.fn(
-  async (k: GradingKey, name: string): Promise<ProjectGrading> => ({
-    project_id: k.projectId,
-    team_id: k.teamId,
-    slot: k.slot,
-    grader_name: name,
-    done_at: null,
-    updated_by: "u1",
-    updated_at: "2026-12-01T10:00:00Z",
-  }),
-);
+const grading = (k: GradingKey, over: Partial<ProjectGrading> = {}): ProjectGrading => ({
+  project_id: k.projectId,
+  team_id: k.teamId,
+  slot: k.slot,
+  grader_name: "Will",
+  done_at: null,
+  updated_by: "u1",
+  updated_at: "2026-12-01T10:00:00Z",
+  ...over,
+});
+const saveGraderName = vi.fn(async (k: GradingKey, name: string) => grading(k, { grader_name: name }));
 const saveScore = vi.fn(
   async (k: GradingKey, categoryId: string, v: { score: number | null; reason: string }): Promise<ProjectScore> => ({
     project_id: k.projectId,
@@ -48,6 +50,9 @@ const saveScore = vi.fn(
     updated_at: "2026-12-01T10:00:00Z",
   }),
 );
+const setGradingDone = vi.fn(async (k: GradingKey, done: boolean) =>
+  grading(k, { done_at: done ? "2026-12-20T10:00:00Z" : null }),
+);
 
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
@@ -57,20 +62,21 @@ vi.mock("@/projects/data", async (importOriginal) => {
     loadProject,
     saveGraderName,
     saveScore,
+    setGradingDone,
     watchProject: vi.fn(() => () => undefined),
     releaseGrading: vi.fn(async () => true),
   };
 });
 
-const loadTeamVideo = vi.fn(async (_p: string, _t: string) => video);
-const loadReview = vi.fn(async (_p: string, _t: string) => review);
-const requestReview = vi.fn(async (_p: string, _t: string, _s?: AbortSignal): Promise<ProjectAiReview> => drafted());
+const loadTeamVideo = vi.fn(async (_p: string, t: string) => videos.get(t) ?? null);
+const loadReview = vi.fn(async (_p: string, t: string) => reviews.get(t) ?? null);
+const requestReview = vi.fn(async (_p: string, t: string): Promise<ProjectAiReview> => drafted({ team_id: t }));
 const uploadTeamVideo = vi.fn(async (_o: { projectId: string; teamId: string; file: File }) => theVideo());
 const removeTeamVideo = vi.fn(async (_v: unknown) => undefined);
-// What the team list and "Save and next" read: this team's video and draft, as the loads above have them.
-const listVideoTeams = vi.fn(async (_p: string) => new Map(video ? [[video.team_id, video]] : []));
-const listDraftPaths = vi.fn(async (_p: string) => new Map(review ? [[review.team_id, review.video_path]] : []));
+const listVideoTeams = vi.fn(async (_p: string) => new Map([...videos].map(([t, v]) => [t, v])));
+const listDraftPaths = vi.fn(async (_p: string) => new Map([...reviews].map(([t, r]) => [t, r.video_path])));
 
+// drafts.ts asks for a draft through this module too: one mock answers both.
 vi.mock("@/projects/videoData", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/videoData")>();
   return {
@@ -86,16 +92,21 @@ vi.mock("@/projects/videoData", async (importOriginal) => {
   };
 });
 
+const fetchMock = vi.fn(async (_url: string, _init?: unknown) => ({ ok: true, json: async () => ({ on: aiOn }) }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { ProjectsScreen } = await import("./ProjectsScreen");
+const { resetDraftsForTests } = await import("@/projects/drafts");
 
 const PATH = "p1/t1/1-demo.mp4";
+const ROB_REASON = "Lifts the full load once, then drops it on the second run.";
+const PHYS_REASON = "The physics is named but never tied to the build.";
 
-function theVideo(path = PATH): ProjectVideo {
+function theVideo(path = PATH, teamId = "t1"): ProjectVideo {
   return {
     project_id: "p1",
-    team_id: "t1",
+    team_id: teamId,
     path,
     mime: "video/mp4",
     size_bytes: 84 * 1024 * 1024,
@@ -122,8 +133,8 @@ function drafted(over: Partial<ProjectAiReview> = {}): ProjectAiReview {
       { start: 160, end: 170, kind: "problem", weighs: "against", label: "Drops the load", why: "The second run fails.", categories: ["rob"] },
     ],
     suggestions: [
-      { category_id: "rob", score: 4, reason: "Lifts the full load once, then drops it on the second run.", moments: [1, 2] },
-      { category_id: "phys", score: null, reason: "The physics is named but never tied to the build.", moments: [0] },
+      { category_id: "rob", score: 4, reason: ROB_REASON, moments: [1, 2] },
+      { category_id: "phys", score: null, reason: PHYS_REASON, moments: [0] },
     ],
     notes: "The last ten seconds have no sound.",
     ...over,
@@ -134,6 +145,7 @@ const member = (id: string, name: string) =>
   ({ id, name, avatar_tint: null, course_id: "c1", position: 0, email: null }) as never;
 const teams: TeamWithMembers[] = [
   { id: "t1", team_set_id: "set1", name: "Team 1", position: 0, created_at: "", members: [member("s1", "Ada"), member("s2", "Bo")] },
+  { id: "t2", team_set_id: "set1", name: "Team 2", position: 1, created_at: "", members: [member("s3", "Cy")] },
 ];
 const levels = (name: string) => [1, 2, 3, 4, 5].map((n) => `${name} ${n}`);
 
@@ -186,19 +198,22 @@ const settle = () =>
   act(async () => {
     for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
   });
+/** Opens the page fresh, as following a link to it would. */
 async function mount(where: string, data = facultyData()) {
+  act(() => root.unmount());
+  root = createRoot(host);
   window.history.replaceState(null, "", `/ck?s=projects&proj=p1&${where}`);
   await act(async () => {
     root.render(<ProjectsScreen data={data} me="Will" home={0} onError={onError} />);
   });
   await settle();
 }
-const buttons = () => [...host.querySelectorAll("button")];
-const button = (text: string | RegExp) => {
-  const b = buttons().find((x) =>
+const buttons = (within: ParentNode = host) => [...within.querySelectorAll("button")];
+const button = (text: string | RegExp, within: ParentNode = host) => {
+  const b = buttons(within).find((x) =>
     typeof text === "string" ? x.textContent?.trim() === text : text.test(x.textContent ?? ""),
   );
-  if (!b) throw new Error(`No button ${text}: ${buttons().map((x) => x.textContent?.trim()).join(" | ")}`);
+  if (!b) throw new Error(`No button ${text}: ${buttons(within).map((x) => x.textContent?.trim()).join(" | ")}`);
   return b;
 };
 const has = (text: string | RegExp) =>
@@ -215,16 +230,31 @@ const typeInto = async (el: HTMLTextAreaElement, value: string) => {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
-const marks = () => [...host.querySelectorAll(".pj-mark")] as HTMLElement[];
 const player = () => host.querySelector("video.pj-player") as HTMLVideoElement | null;
+const marks = () => [...host.querySelectorAll(".gv-mark")] as HTMLElement[];
+const section = (name: string) => host.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
+const cells = (name: string) => [...section(name).querySelectorAll('[role="radio"]')] as HTMLButtonElement[];
+const cell = (name: string, n: number) => cells(name).find((c) => c.textContent?.startsWith(String(n))) as HTMLButtonElement;
+/** The cells that carry the AI's number, by what they say to a screen reader. */
+const aiCells = (name: string) => cells(name).filter((c) => /AI suggests/.test(c.getAttribute("aria-label") ?? ""));
+const aiNote = (name: string) => section(name).querySelector(".gv-ainote")?.textContent ?? null;
+const why = (name: string) => section(name).querySelector("textarea") as HTMLTextAreaElement | null;
+const chips = (name: string) => [...section(name).querySelectorAll(".gv-chip")] as HTMLElement[];
+const KEY = { projectId: "p1", teamId: "t1", slot: 1 };
 
 // jsdom has no media playback: what's pinned is where the player was sent.
 const play = vi.fn(async () => undefined);
 
 beforeEach(() => {
   snapshot = freshSnapshot();
-  video = theVideo();
-  review = drafted();
+  videos = new Map([
+    ["t1", theVideo()],
+    ["t2", theVideo("p1/t2/1-team2.mp4", "t2")],
+  ]);
+  reviews = new Map([["t1", drafted()]]);
+  aiOn = true;
+  vi.stubGlobal("fetch", fetchMock);
+  resetDraftsForTests();
   Object.defineProperty(HTMLMediaElement.prototype, "play", { configurable: true, value: play });
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -235,93 +265,29 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
+  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
-describe("a team's video", () => {
-  it("is on the team's page, with the moments the draft marked on its timeline", async () => {
+describe("a team's page", () => {
+  it("has the video to watch, and nothing about AI", async () => {
     await mount("team=t1");
     expect(player()?.getAttribute("src")).toBe(`https://signed.example/${PATH}`);
     expect(host.textContent).toContain("3:20 · 84 MB · handed in");
-
-    // One mark per moment, placed along the video's 200 seconds, coloured by which way it counts.
-    expect(marks().map((m) => [m.getAttribute("aria-label"), m.className, m.style.left])).toEqual([
-      ["0:20 · Explanation: How the gearing works", "pj-mark neutral", "10%"],
-      ["1:10 · Demo: Arm lifts the full load", "pj-mark for", "35%"],
-      ["2:40 · Problem: Drops the load", "pj-mark against", "80%"],
-    ]);
-    // And says which categories it bears on.
-    expect(marks()[0].title).toBe("0:20 · Explanation: How the gearing works (Robustness, Physics)");
-    expect(onError).not.toHaveBeenCalled();
-  });
-
-  it("plays from a mark when it's pressed", async () => {
-    await mount("team=t1");
-    await click(marks()[2]);
-    expect(player()?.currentTime).toBe(160);
-    expect(play).toHaveBeenCalled();
-  });
-
-  it("shows what the draft suggests, as a suggestion, with its evidence and what was said", async () => {
-    await mount("team=t1");
-    const cats = [...host.querySelectorAll(".pj-aicats > li")].map((li) => li.textContent);
-    expect(cats[0]).toContain("Robustness");
-    expect(cats[0]).toContain("Suggests 4 / 5");
-    expect(cats[0]).toContain("Lifts the full load once, then drops it on the second run.");
-    expect(cats[1]).toContain("Can't say from the video");
-    // Robustness rests on two moments; pressing one goes there.
-    const evidence = [...host.querySelectorAll(".pj-aicats > li")][0].querySelectorAll(".pj-ev");
-    expect([...evidence].map((e) => e.textContent)).toEqual(["1:10Arm lifts the full load", "2:40Drops the load"]);
-    await click(evidence[0]);
-    expect(player()?.currentTime).toBe(70);
-
-    expect(host.textContent).toContain("The last ten seconds have no sound.");
-    expect(host.querySelector(".pj-transcript")?.textContent).toContain("Speaker 2: It lifts two kilos.");
-    // The team's own score is untouched by any of it.
-    expect(host.querySelector(".pj-teamtotal")?.textContent).toContain("No grader is done yet");
-  });
-
-  it("asks for a draft when there is none, and shows it when it lands", async () => {
-    review = null;
-    await mount("team=t1");
+    expect(has("Remove video")).toBe(true);
+    // The draft is on the grading screen, not here: not read, not drawn.
+    expect(loadReview).not.toHaveBeenCalled();
     expect(marks()).toEqual([]);
-    expect(host.querySelector(".pj-aicats")).toBeNull();
-
-    await click(button("Draft with AI"));
-    expect(requestReview).toHaveBeenCalledTimes(1);
-    expect(requestReview.mock.calls[0].slice(0, 2)).toEqual(["p1", "t1"]);
-    expect(marks()).toHaveLength(3);
-    expect(has("Draft again")).toBe(true);
-    // Asking for a draft graded nothing.
-    expect(saveScore).not.toHaveBeenCalled();
-  });
-
-  it("says why when a draft couldn't be made", async () => {
-    review = null;
-    requestReview.mockRejectedValueOnce(new Error("AI drafts from video are not switched on for this site yet."));
-    await mount("team=t1");
-    await click(button("Draft with AI"));
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("AI drafts from video are not switched on for this site yet.");
-    expect(has("Draft with AI")).toBe(true);
-    expect(onError).not.toHaveBeenCalled();
-  });
-
-  it("keeps a draft about footage the team has replaced off the new video", async () => {
-    video = theVideo("p1/t1/2-retake.mp4");
-    await mount("team=t1");
-    expect(host.textContent).toContain("made from a video the team has since replaced");
-    expect(marks()).toEqual([]);
-    expect(host.querySelector(".pj-aicats")).toBeNull();
-    expect(has("Draft again")).toBe(true);
+    expect(host.textContent).not.toContain("What was said");
+    expect(host.textContent).not.toMatch(/\bAI\b/);
+    // The team's slots are still where a grading starts.
+    expect(has(/Grader 1/)).toBe(true);
   });
 
   it("with no video yet, lets someone who can grade add the file a team sent them", async () => {
-    video = null;
-    review = null;
+    videos.delete("t1");
     await mount("team=t1");
     expect(host.textContent).toContain("Team 1 hasn’t handed in a video yet.");
-    expect(has("Add a video")).toBe(true);
-    expect(has("Draft with AI")).toBe(false);
-
     const input = host.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File([new Uint8Array(8)], "demo.mp4", { type: "video/mp4" });
     Object.defineProperty(input, "files", { configurable: true, value: [file] });
@@ -334,8 +300,7 @@ describe("a team's video", () => {
   });
 
   it("refuses a file that isn't a video before anything is sent", async () => {
-    video = null;
-    review = null;
+    videos.delete("t1");
     await mount("team=t1");
     const input = host.querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], "slides.pdf", { type: "application/pdf" })] });
@@ -350,106 +315,326 @@ describe("a team's video", () => {
   it("is watch-only for a TF who may not grade", async () => {
     await mount("team=t1", facultyData(false));
     expect(player()).not.toBeNull();
-    expect(marks()).toHaveLength(3);
-    expect(has("Draft again")).toBe(false);
     expect(has("Remove video")).toBe(false);
-  });
-
-  it("asks the database nothing about videos on a project that takes none", async () => {
-    snapshot = freshSnapshot(false);
-    await mount("team=t1");
-    expect(host.textContent).toContain("Grader 1");
-    expect(loadTeamVideo).not.toHaveBeenCalled();
-    expect(loadReview).not.toHaveBeenCalled();
-    expect(host.querySelector(".pj-video")).toBeNull();
   });
 });
 
-describe("the draft on a grading sheet", () => {
-  const section = (name: string) => host.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
-  const sug = (name: string) => section(name).querySelector(".pj-aisug") as HTMLElement | null;
-
-  it("sits beside each category as a suggestion, and fills in nothing by itself", async () => {
+describe("grading a team from its video", () => {
+  it("shows the AI's number dashed with its reason, and saves nothing until a pick", async () => {
     await mount("team=t1&slot=1");
     expect(player()).not.toBeNull();
-    expect(sug("Robustness")?.textContent).toContain("AI draft");
-    expect(sug("Robustness")?.textContent).toContain("Suggests 4");
-    expect(sug("Physics")?.textContent).toContain("Can't say from the video");
+    expect(host.querySelector("h1")?.textContent).toBe("Team 1");
+    expect(host.textContent).toContain("Team 1 of 2");
+    expect(host.textContent).toContain("grading as Will");
 
-    // The sheet itself is as empty as any sheet just opened.
-    expect(section("Robustness").querySelector('.pj-opt[aria-checked="true"]')).toBeNull();
-    expect((section("Robustness").querySelector("textarea") as HTMLTextAreaElement).value).toBe("");
-    expect(host.textContent).toContain("0 of 2 categories complete");
+    // Robustness: the AI suggests 4. That cell says so; nothing is picked.
+    expect(aiCells("Robustness").map((c) => c.textContent)).toEqual(["4AI"]);
+    expect(cells("Robustness").map((c) => c.getAttribute("aria-checked"))).toEqual(["false", "false", "false", "false", "false"]);
+    expect(section("Robustness").textContent).toContain("4: Robust 4");
+    // Its reason is read, not written in: no box until a pick.
+    expect(aiNote("Robustness")).toBe(ROB_REASON);
+    expect(why("Robustness")).toBeNull();
+
+    // Physics: the AI couldn't judge, so no cell is dashed; its note still shows.
+    expect(aiCells("Physics")).toEqual([]);
+    expect(section("Physics").textContent).toContain("Pick a score.");
+    expect(aiNote("Physics")).toBe(PHYS_REASON);
+
+    // Opening a sheet with a draft on it graded nothing.
     expect(saveScore).not.toHaveBeenCalled();
     expect(saveGraderName).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("2 left to score");
   });
 
-  it("copies a suggestion onto the sheet when the grader presses Use, as theirs to change", async () => {
+  it("puts the for and against moments on the bar, each named in words, and no neutral one", async () => {
     await mount("team=t1&slot=1");
-    await click(sug("Robustness")!.querySelector("button.fv-btn") as Element);
+    expect(marks().map((m) => [m.getAttribute("aria-label"), m.style.left])).toEqual([
+      ["1:10, helps: Arm lifts the full load", "35%"],
+      ["2:40, counts against: Drops the load", "80%"],
+    ]);
+    expect(host.textContent).toContain("Green marks help the team. Orange marks count against it.");
+    // Each category's evidence, the neutral moment included.
+    expect(chips("Robustness").map((c) => c.getAttribute("aria-label"))).toEqual([
+      "1:10, helps: Arm lifts the full load",
+      "2:40, counts against: Drops the load",
+    ]);
+    expect(chips("Physics").map((c) => c.textContent)).toEqual(["0:20How the gearing works"]);
+  });
 
-    expect(saveScore).toHaveBeenCalledWith({ projectId: "p1", teamId: "t1", slot: 1 }, "rob", {
-      score: 4,
-      reason: "Lifts the full load once, then drops it on the second run.",
-    });
-    expect(section("Robustness").querySelector('.pj-opt[aria-checked="true"]')?.textContent).toContain("4");
-    const why = section("Robustness").querySelector("textarea") as HTMLTextAreaElement;
-    expect(why.value).toBe("Lifts the full load once, then drops it on the second run.");
-    // Nothing left for Use to do, so it goes; the suggestion stays to read against.
-    expect(sug("Robustness")!.querySelector("button.fv-btn")).toBeNull();
-    // Only the category that was pressed.
+  it("takes the AI's reason into the empty box when its number is picked, and saves them together", async () => {
+    await mount("team=t1&slot=1");
+    await click(cell("Robustness", 4));
+
     expect(saveScore).toHaveBeenCalledTimes(1);
+    expect(saveScore).toHaveBeenCalledWith(KEY, "rob", { score: 4, reason: ROB_REASON });
+    expect(cell("Robustness", 4).getAttribute("aria-checked")).toBe("true");
+    expect(why("Robustness")?.value).toBe(ROB_REASON);
+    // Picked: the dashed cell and the read-only note are gone.
+    expect(aiCells("Robustness")).toEqual([]);
+    expect(aiNote("Robustness")).toBeNull();
 
-    // And it is an ordinary score now: the grader disagrees, and theirs is what's saved.
-    await click(section("Robustness").querySelector(".pj-opt.s3") as Element);
-    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "rob", expect.objectContaining({ score: 3 }));
+    // A different number: the AI's untouched reason goes with it, and the box asks why.
+    await click(cell("Robustness", 3));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "rob", { score: 3, reason: "" });
+    expect(why("Robustness")?.value).toBe("");
+    expect(why("Robustness")?.placeholder).toBe("AI suggested 4. Why a 3?");
+    expect(section("Robustness").textContent).toContain("3: Robust 3");
   });
 
-  it("never writes over a reason the grader wrote", async () => {
+  it("never writes over a reason the grader typed", async () => {
     await mount("team=t1&slot=1");
-    const why = section("Robustness").querySelector("textarea") as HTMLTextAreaElement;
-    await typeInto(why, "Fell over when I nudged the table.");
-    await click(sug("Robustness")!.querySelector("button.fv-btn") as Element);
-    expect(saveScore).toHaveBeenLastCalledWith(expect.anything(), "rob", {
-      score: 4,
-      reason: "Fell over when I nudged the table.",
-    });
+    await click(cell("Robustness", 2));
+    await typeInto(why("Robustness")!, "Fell over when I nudged the table.");
+
+    // Picking the AI's number now keeps their reason.
+    await click(cell("Robustness", 4));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "rob", { score: 4, reason: "Fell over when I nudged the table." });
+    expect(why("Robustness")?.value).toBe("Fell over when I nudged the table.");
+
+    // And moving off it again does too.
+    await click(cell("Robustness", 5));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "rob", { score: 5, reason: "Fell over when I nudged the table." });
+
+    // Unpicked, their reason is still on screen, not hidden behind the AI's.
+    await click(cell("Robustness", 5));
+    expect(why("Robustness")?.value).toBe("Fell over when I nudged the table.");
   });
 
-  it("takes a reason with no score when the draft couldn't score it", async () => {
+  it("a chip plays the video from its moment and shows what happens there", async () => {
     await mount("team=t1&slot=1");
-    await click(sug("Physics")!.querySelector("button.fv-btn") as Element);
-    expect(saveScore).toHaveBeenCalledWith(expect.anything(), "phys", {
-      score: null,
-      reason: "The physics is named but never tied to the build.",
-    });
-    expect(host.textContent).toContain("0 of 2 categories complete");
-  });
-
-  it("goes to the evidence in the video above the sheet", async () => {
-    await mount("team=t1&slot=1");
-    await click(sug("Robustness")!.querySelectorAll(".pj-ev")[1]);
+    await click(chips("Robustness")[1]);
     expect(player()?.currentTime).toBe(160);
+    expect(play).toHaveBeenCalled();
+    // Its mark is the selected one, and the caption says what it is.
+    expect(marks().map((m) => m.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    const caption = host.querySelector(".gv-caption")?.textContent;
+    expect(caption).toContain("− 2:40");
+    expect(caption).toContain("Drops the load");
+    expect(caption).toContain("The second run fails.");
   });
 
-  it("shows no suggestions from a draft about footage the team replaced", async () => {
-    video = theVideo("p1/t1/2-retake.mp4");
+  it("a mark plays from its start", async () => {
     await mount("team=t1&slot=1");
-    expect(player()).not.toBeNull();
-    expect(sug("Robustness")).toBeNull();
+    await click(marks()[0]);
+    expect(player()?.currentTime).toBe(70);
+    expect(host.querySelector(".gv-caption")?.textContent).toContain("+ 1:10");
   });
 
-  it("leaves a done sheet as its grader left it", async () => {
-    snapshot.gradings = [
-      { project_id: "p1", team_id: "t1", slot: 1, grader_name: "Will", done_at: "2026-12-18T09:00:00Z", updated_by: null, updated_at: "" },
+  it("keeps what was said behind one link, and each time in it plays from there", async () => {
+    await mount("team=t1&slot=1");
+    expect(host.textContent).not.toContain("Speaker 2: It lifts two kilos.");
+    await click(button("What was said"));
+    expect(host.textContent).toContain("Speaker 2: It lifts two kilos.");
+    expect(has("Hide what was said")).toBe(true);
+    await click(host.querySelector('button[aria-label="Play from 1:10"]') as Element);
+    expect(player()?.currentTime).toBe(70);
+    await click(button("Hide what was said"));
+    expect(host.textContent).not.toContain("Speaker 2: It lifts two kilos.");
+  });
+
+  it("starts the draft for a team with a video and none about it, and grading doesn't wait", async () => {
+    reviews.clear();
+    let land!: (r: ProjectAiReview) => void;
+    requestReview.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
+    await mount("team=t1&slot=1");
+
+    expect(requestReview).toHaveBeenCalledTimes(1);
+    expect(requestReview.mock.calls[0].slice(0, 2)).toEqual(["p1", "t1"]);
+    expect(host.textContent).toContain("AI is watching, about 3 min");
+    expect(aiCells("Robustness")).toEqual([]);
+    expect(marks()).toEqual([]);
+
+    // The grader scores meanwhile.
+    await click(cell("Physics", 3));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "phys", { score: 3, reason: "" });
+
+    await act(async () => land(drafted()));
+    await settle();
+    expect(host.textContent).not.toContain("AI is watching");
+    expect(aiCells("Robustness").map((c) => c.textContent)).toEqual(["4AI"]);
+    expect(marks()).toHaveLength(2);
+    // The draft landing picked nothing for them.
+    expect(saveScore).toHaveBeenCalledTimes(1);
+    expect(cell("Physics", 3).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("doesn't draft a team that has a draft about its video", async () => {
+    await mount("team=t1&slot=1");
+    expect(requestReview).not.toHaveBeenCalled();
+  });
+
+  it("drafts again for a video the team replaced, and shows nothing from the old draft", async () => {
+    videos.set("t1", theVideo("p1/t1/2-retake.mp4"));
+    requestReview.mockImplementationOnce(() => new Promise(() => undefined));
+    await mount("team=t1&slot=1");
+    expect(requestReview).toHaveBeenCalledTimes(1);
+    expect(aiCells("Robustness")).toEqual([]);
+    expect(aiNote("Robustness")).toBeNull();
+    expect(marks()).toEqual([]);
+  });
+
+  it("leaves the rows plain and gradable when a draft fails", async () => {
+    reviews.clear();
+    requestReview.mockRejectedValueOnce(new Error("The review could not be reached."));
+    await mount("team=t1&slot=1");
+    expect(requestReview).toHaveBeenCalledTimes(1);
+
+    expect(host.textContent).not.toContain("AI is watching");
+    expect(aiCells("Robustness")).toEqual([]);
+    expect(aiNote("Robustness")).toBeNull();
+    expect(why("Robustness")?.placeholder).toBe("Why?");
+    expect(chips("Robustness")).toEqual([]);
+    expect(marks()).toEqual([]);
+    expect(host.textContent).not.toContain("Green marks");
+
+    await click(cell("Robustness", 3));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "rob", { score: 3, reason: "" });
+    expect(why("Robustness")?.placeholder).toBe("Why a 3?");
+    // Not the grader's problem: nothing to dismiss.
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing about AI, not even a kept draft, and drafts nothing, with the AI off for the site", async () => {
+    aiOn = false;
+    await mount("team=t1&slot=1");
+    expect(requestReview).not.toHaveBeenCalled();
+    expect(host.textContent).not.toMatch(/\bAI\b/);
+    expect(marks()).toEqual([]);
+    expect(has("What was said")).toBe(false);
+  });
+
+  it("Save and next marks the sheet done, then opens the next team", async () => {
+    await mount("team=t1&slot=1");
+
+    // Too early: nothing is marked, and the sheet says what's left.
+    await click(button("Save and next: Team 2"));
+    expect(setGradingDone).not.toHaveBeenCalled();
+    expect(host.querySelector(".gv-left")?.textContent).toBe("2 left to score");
+
+    await click(cell("Robustness", 4));
+    await click(cell("Physics", 3));
+    expect(host.querySelector(".gv-left")?.textContent).toBe("1 needs a reason");
+    await typeInto(why("Physics")!, "Named, not tied to the build.");
+    expect(host.querySelector(".gv-total")?.textContent).toBe("7 / 10");
+
+    await click(button("Save and next: Team 2"));
+    expect(saveScore).toHaveBeenLastCalledWith(KEY, "phys", { score: 3, reason: "Named, not tied to the build." });
+    expect(setGradingDone).toHaveBeenCalledWith(KEY, true);
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2&slot=1");
+    expect(host.querySelector("h1")?.textContent).toBe("Team 2");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stays on the team when marking it done fails", async () => {
+    snapshot.scores = [
+      { project_id: "p1", team_id: "t1", slot: 1, category_id: "rob", score: 4, reason: "Fine.", value: null, updated_at: "" },
+      { project_id: "p1", team_id: "t1", slot: 1, category_id: "phys", score: 3, reason: "Fine.", value: null, updated_at: "" },
     ];
+    snapshot.gradings = [grading(KEY)];
+    setGradingDone.mockRejectedValueOnce(new Error("Couldn't mark it done."));
+    await mount("team=t1&slot=1");
+    await click(button("Save and next: Team 2"));
+    expect(setGradingDone).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t1&slot=1");
+    expect(onError).toHaveBeenCalled();
+  });
+
+  it("says Save with no team left to grade", async () => {
+    videos.delete("t2");
+    await mount("team=t1&slot=1");
+    expect(has("Save")).toBe(true);
+    expect(has(/Save and next/)).toBe(false);
+  });
+
+  it("leaves a done sheet as its grader left it, with Edit to reopen and Next to go on", async () => {
+    snapshot.gradings = [grading(KEY, { done_at: "2026-12-18T09:00:00Z" })];
     snapshot.scores = [
       { project_id: "p1", team_id: "t1", slot: 1, category_id: "rob", score: 2, reason: "Broke twice.", value: null, updated_at: "" },
       { project_id: "p1", team_id: "t1", slot: 1, category_id: "phys", score: 3, reason: "Fine.", value: null, updated_at: "" },
     ];
     await mount("team=t1&slot=1");
+    expect(host.textContent).toContain("graded by Will");
     expect(section("Robustness").textContent).toContain("Broke twice.");
-    expect(sug("Robustness")).toBeNull();
-    expect(sug("Physics")).toBeNull();
+    expect(aiCells("Robustness")).toEqual([]);
+    expect(aiNote("Robustness")).toBeNull();
+    expect(cell("Robustness", 5).disabled).toBe(true);
+
+    await click(button("Edit"));
+    expect(setGradingDone).toHaveBeenCalledWith(KEY, false);
+
+    snapshot.gradings = [grading(KEY, { done_at: "2026-12-18T09:00:00Z" })];
+    await mount("team=t1&slot=1");
+    await click(button("Next: Team 2"));
+    expect(window.location.search).toBe("?s=projects&proj=p1&team=t2&slot=1");
+  });
+
+  it("keeps the grader's name behind Change, and Remove grader on a sheet with something on it", async () => {
+    snapshot.gradings = [grading(KEY)];
+    snapshot.scores = [
+      { project_id: "p1", team_id: "t1", slot: 1, category_id: "rob", score: 2, reason: "", value: null, updated_at: "" },
+    ];
+    await mount("team=t1&slot=1");
+    expect(host.querySelector("#pj-name")).toBeNull();
+    await click(button("Change"));
+    const input = host.querySelector("#pj-name") as HTMLInputElement;
+    expect(input.value).toBe("Will");
+    expect(has("Remove grader")).toBe(true);
+  });
+
+  it("is read-only for a TF who may not grade, and starts no draft", async () => {
+    reviews.clear();
+    await mount("team=t1&slot=1", facultyData(false));
+    expect(host.textContent).toContain("read-only");
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(requestReview).not.toHaveBeenCalled();
+    expect(has(/^Save/)).toBe(false);
+  });
+
+  it("on a phone, shows one category at a time with only its marks, and the last one saves", async () => {
+    window.matchMedia = vi.fn((q: string) => ({
+      matches: q === "(max-width: 760px)",
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    await mount("team=t1&slot=1");
+
+    expect(host.querySelector(".gv-stepof")?.textContent).toBe("1 of 2");
+    expect(section("Robustness")).not.toBeNull();
+    expect(section("Physics")).toBeNull();
+    expect(marks()).toHaveLength(2);
+
+    await click(button("Next: Physics"));
+    expect(host.querySelector(".gv-stepof")?.textContent).toBe("2 of 2");
+    expect(section("Robustness")).toBeNull();
+    // Physics rests only on a neutral moment, which isn't drawn.
+    expect(marks()).toEqual([]);
+    expect(has("Save and next: Team 2")).toBe(true);
+
+    await click(button("Back"));
+    expect(host.querySelector(".gv-stepof")?.textContent).toBe("1 of 2");
+    // On the first category, Back goes to the project.
+    await click(button("Back"));
+    expect(window.location.search).toBe("?s=projects&proj=p1");
+  });
+});
+
+describe("a project that takes no video", () => {
+  it("makes no video reads and asks the route nothing, on the team's page or its sheet", async () => {
+    snapshot = freshSnapshot(false);
+    await mount("team=t1");
+    expect(host.textContent).toContain("Grader 1");
+    expect(host.querySelector(".pj-video")).toBeNull();
+
+    await mount("team=t1&slot=1");
+    // Today's sheet: the rubric row as on paper, and Mark done.
+    expect(host.querySelector(".pj-opt")?.textContent).toBe("5Robust 5");
+    expect(has(/Mark done/)).toBe(true);
+    expect(player()).toBeNull();
+
+    for (const read of [loadTeamVideo, loadReview, listVideoTeams, listDraftPaths, requestReview]) {
+      expect(read).not.toHaveBeenCalled();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

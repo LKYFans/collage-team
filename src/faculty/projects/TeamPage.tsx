@@ -9,9 +9,9 @@
 // shows its number too: the average under the score, and each done grader's
 // on their row.
 //
-// On a project that takes a video (0065) the team's video is here too, with
-// the moments an AI draft marked on it and the draft's suggested scores — for
-// the staff to read against the footage, never a grade (see VideoPanel).
+// On a project that takes a video (0065) the team's video is here too, to
+// watch, and for whoever may grade to add or remove. The AI's marks and
+// suggestions are on the grading screen, beside the sheet they're for.
 
 import { useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
@@ -125,7 +125,7 @@ export function TeamPage({
 
         {/* Only on a project that takes one: a project fair asks the database nothing about videos. */}
         {project.takes_video ? (
-          <VideoPanel project={project} team={team} categories={categories} canGrade={canGrade} onError={onError} />
+          <VideoPanel mode="team" project={project} team={team} canGrade={canGrade} onError={onError} />
         ) : null}
 
         <ul className="pj-graders" aria-label="Graders">
