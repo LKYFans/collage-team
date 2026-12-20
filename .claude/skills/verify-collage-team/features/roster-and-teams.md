@@ -1,6 +1,6 @@
 # Roster and teams
 
-An instructor puts names on a section's roster before students join (pasted or dropped as a file), optionally with emails and team numbers, previews exactly what will change, confirms, and can undo the last import. Students who later join with the code are matched to their row by email.
+An instructor puts names on a section's roster before students join (pasted or dropped as a file), optionally with emails and team numbers, previews exactly what will change, confirms, and can undo the last import. Students who later join with the code are matched to their row by email. Every team a student is put on is logged with when they joined and left it; new teams, from `Form teams` or the assistant, keep people who have worked together apart where they can, and each roster row shows that student's teammates so far.
 
 ## Sub-features
 
@@ -11,12 +11,16 @@ An instructor puts names on a section's roster before students join (pasted or d
 - `roster-undo` undoes the last import.
 - `roster-edit` renames a student or edits their email in place; `Remove <name>` takes them off.
 - `teams-form` opens a draft beside the roster (`Form teams`): pick an activity, a team size (`2`–`5` radios), `Avoid repeat teammates`, `Draw teams again`, move students between draft cards, then `Apply` (a new team set, put in use) or `Discard`. Nothing is written before `Apply`.
+- `teams-log` records who was on which team and when (table `team_stints`): a row opens when a student lands on a team of the set in use and closes when they leave it or another set is put in use. Two students count as having worked together once they shared a team for 10 minutes or more.
+- `roster-teammates` opens a student's teams so far under their roster row (`Teammates so far`).
 - `teams-edit` opens the full team builder (`Edit teams`, under the `Teams` cards).
 
 ## How to get to it (user POV)
 
 - `Teams` in the sidebar opens `Roster and teams` for the selected section.
 - On an empty roster the paste box and drop zone are on the page; once there are students, `Add students` opens them.
+- `Teammates so far` on a roster row opens that student's teams; pressing it again closes them.
+- The assistant drafts from the same log when asked for new teammates or no repeats (for example `Make new teams of 4 so nobody works with the same person twice`); its `New teams` card names any repeat the same way `Form teams` does.
 
 ## Driving it with ck
 
@@ -30,6 +34,9 @@ Preconditions:
 - **Persisted.** `f.reload()`, `Teams`: the same three rows and teams.
 - **Undo.** `f.getByRole("button", { name: "Undo this import" }).click()`: the roster returns to `0 students`.
 - **Form teams (draft, then Apply).** With students on the roster: `Form teams` → heading `Draft for AP50A` and a line such as `4 teams of 3, 1 team of 2` once `f.getByRole("radio", { name: "3" })` is pressed. A draft card is a `region` named `Team N`; a name in it is a button. Press a name, then `Move here` on another card (or drag it there). `Apply` shows a status starting `Made N teams in "…"`, with `Undo`; the old set is kept (DB: a new `team_sets` row, `courses.current_team_set_id` pointing at it). Undo puts the class back on the old set.
+- **What the log knows.** Under `Avoid repeat teammates` the draft says `Nobody has been on a team together yet.` until two students have shared a team for 10 minutes, then `N of M pairs have worked together so far. New teammates where possible.` (M is every pair on the roster). With the switch on and any pairs logged, a line above the draft cards reads `Everyone has new teammates.` or `2 pairs have worked together before: Ada Lovelace and Alan Turing (last Oct 3); …`; it adds `No arrangement at this size avoids them all.` while the draft is as drawn. If the log cannot be read, the line under the switch reads `Earlier teams could not be read just now, so this draft does not know who has worked together.` and the switch is disabled.
+- **Teammates so far.** `f.getByRole("button", { name: "Teammates so far for Ada Lovelace" }).click()`: it turns `aria-expanded="true"` and a list opens under the row, newest first, one line per team, such as `Team 1 · Week 3 teams · since Oct 9 · with Alan Turing` or `Team 2 · Week 1 teams · Oct 2 – Oct 9 · with Grace Hopper`. A student who has not been anyone's teammate for 10 minutes reads `No teams yet.` When the log cannot be read the rows have no `Teammates so far`.
+- **The log, in the DB.** `psql "$CK_DB_URL" -c "select s.name, t.team_name, t.set_name, t.joined_at, t.left_at from team_stints t join students s on s.id = t.student_id join courses c on c.id = t.course_id join auth.users u on u.id = c.owner_id where c.code = 'AP50A' and u.email = '<instructor email>' order by t.joined_at"`. After an import: one open row (`left_at` empty) per seated student. After `Apply`: those rows have `left_at` set and the new set's rows are open. Deleting a team or a set keeps its rows (closed); removing a student removes theirs.
 
 ## Gotchas
 
@@ -40,3 +47,5 @@ Preconditions:
 - The pasted emails above are fake and never sign in; the rows show without `signed in`.
 - `Form teams` draws a different draft each time the screen opens; assert team sizes and membership counts, not who is on which team.
 - Saved teams list members in roster order, not draft order: compare sorted names.
+- Students become teammates in the log only after sharing a team for 10 real minutes. An import followed by an `Apply` a minute later logs rows but no pairs, so the draft still says `Nobody has been on a team together yet.` and `Teammates so far` says `No teams yet.` To see pairs, wait at least 10 minutes between putting a set in use and the next `Apply`. Do not backdate `team_stints` with `psql`: it is for reading proof only.
+- Dates on the log are the browser's local day (`Oct 3`), so a run near midnight can show a different day from the DB's UTC timestamps.
