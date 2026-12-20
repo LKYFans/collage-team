@@ -126,8 +126,9 @@ begin
   insert into team_sets (id, course_id, activity_id, name, created_at) values
     ('30000000-0000-4000-8000-0000000065d8', c2, '50000000-0000-4000-8000-0000000065f1', 'Older', now() - interval '2 days'),
     ('30000000-0000-4000-8000-0000000065d9', c2, '50000000-0000-4000-8000-0000000065f1', 'Newer', now() - interval '1 day');
+  -- 0066: a set made for an activity is never the class's, so none is in use.
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2),
-    '30000000-0000-4000-8000-0000000065d9', 'with no whole-session set, the newest is in use');
+    null, 'with no whole-session set, none is in use');
 
   perform pg_temp.ok(o, format($q$insert into teams (id, team_set_id, name, position) values
     (%L, %L, 'Team 1', 0), (%L, %L, 'Team A', 0), (%L, %L, 'Team B', 1)$q$,
