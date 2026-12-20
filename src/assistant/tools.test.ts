@@ -186,6 +186,7 @@ describe("parseToolCall — form_teams", () => {
         teamCount: null,
         layout: [],
         avoidCurrent: true,
+        avoidPast: false,
         avoidColumns: [],
         nameColumns: ["Name"],
         emailColumn: "Email",
@@ -253,6 +254,16 @@ describe("parseToolCall — form_teams", () => {
   it("works with no file at all — just no repeat teammates", () => {
     const out = parseToolCall("form_teams", { summary: "x", team_size: 4, avoid_current_teammates: true });
     expect(out.ok && out.proposal.kind === "form" && out.proposal.balance).toEqual([]);
+  });
+
+  it("reads \"nobody works with the same person twice\" from the app's own log of teams", () => {
+    const form = (input: Record<string, unknown>) => {
+      const out = parseToolCall("form_teams", { summary: "x", team_size: 4, ...input });
+      return out.ok && out.proposal.kind === "form" ? out.proposal : null;
+    };
+    expect(form({ avoid_past_teammates: true })).toMatchObject({ avoidPast: true, avoidCurrent: false, avoidColumns: [] });
+    expect(form({})?.avoidPast).toBe(false);
+    expect(form({ avoid_past_teammates: "yes" })?.avoidPast).toBe(false);
   });
 
   it("refuses a team size that is not a size, and a balance kind it does not know", () => {

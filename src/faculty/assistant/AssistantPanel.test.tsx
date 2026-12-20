@@ -232,6 +232,7 @@ describe("AssistantPanel", () => {
         teamCount: null,
         layout: [],
         avoidCurrent: true,
+        avoidPast: false,
         avoidColumns: [],
         nameColumns: ["Name"],
         emailColumn: "Email",

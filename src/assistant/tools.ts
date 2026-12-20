@@ -136,8 +136,9 @@ export const FORM_TEAMS: ToolSpec = {
   description:
     "Form a whole new set of teams for the class by rules, using code. Use this whenever the " +
     "instructor asks for new teams made by rules: balancing columns of an attached file (gender, a " +
-    "pre-class test, majors, year…), keeping current teammates apart, or keeping apart people who " +
-    "were together before (earlier teams in a file column). You choose only the SETTINGS — the app's " +
+    "pre-class test, majors, year…), keeping apart anyone who has worked together this term (the app " +
+    "keeps its own log of every team), keeping current teammates apart, or keeping apart people a file " +
+    "says were together before (earlier teams in a file column). You choose only the SETTINGS — the app's " +
     "code decides who goes where across the whole class and shows the instructor a check of every " +
     "rule before anything is written. Works without a file too: no repeat teammates, nothing to balance.",
   schema: {
@@ -178,7 +179,14 @@ export const FORM_TEAMS: ToolSpec = {
       },
       avoid_current_teammates: {
         type: "boolean",
-        description: "True to keep apart anyone who is on the same team now (\"nobody works with the same person twice\").",
+        description: "True to keep apart anyone who is on the same team now (\"not with their current team\").",
+      },
+      avoid_past_teammates: {
+        type: "boolean",
+        description:
+          "True to keep apart anyone who has been on a team together this term, from the app's own log of " +
+          "every team (\"nobody works with the same person twice\", \"new teammates\", \"no repeats\"). " +
+          "Needs no file. When some repeat cannot be avoided, the pair together least often and longest ago is kept.",
       },
       avoid_together_columns: {
         type: "array",
@@ -409,6 +417,7 @@ function parseForm(input: Obj): Proposal {
     teamCount,
     layout: layout.slice(0, 10),
     avoidCurrent: input.avoid_current_teammates === true,
+    avoidPast: input.avoid_past_teammates === true,
     avoidColumns: columns(input.avoid_together_columns, "avoid column"),
     nameColumns: columns(input.name_columns, "name column").slice(0, 3),
     emailColumn: text(input.email_column),

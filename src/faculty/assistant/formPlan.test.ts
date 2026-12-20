@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { FormProposal } from "@/assistant/types";
+import { pairKey, teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
 import { student, team } from "./fixtures";
 import { planForm } from "./formPlan";
 import { parseTable } from "./table";
@@ -24,6 +25,7 @@ function proposal(over: Partial<FormProposal> = {}): FormProposal {
     teamCount: null,
     layout: [],
     avoidCurrent: true,
+    avoidPast: false,
     avoidColumns: [],
     nameColumns: ["Name"],
     emailColumn: "Email",
@@ -169,5 +171,65 @@ describe("planForm", () => {
     const a = planForm(proposal({ teamSize: 2 }), table, roster, teams, 1);
     const b = planForm(proposal({ teamSize: 2 }), table, roster, teams, 2);
     expect(a.proposal.moves).not.toEqual(b.proposal.moves);
+  });
+});
+
+describe("planForm — no repeat teammates, from the team log", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  /** Everyone in `ids` on one team from Oct 1 to Oct 3. */
+  const together = (teamId: string, ids: string[]): TeamStint[] =>
+    ids.map((studentId) => ({
+      studentId,
+      teamId,
+      teamName: teamId,
+      setId: "old",
+      setName: null,
+      joinedAt: new Date("2026-10-01T12:00:00Z"),
+      leftAt: new Date("2026-10-03T12:00:00Z"),
+    }));
+  const ids = roster.map((s) => s.id);
+  const noFile = proposal({ teamSize: 2, avoidCurrent: false, avoidPast: true, balance: [], nameColumns: [], emailColumn: null });
+
+  it("keeps apart everyone the log says has worked together, and says so", () => {
+    const history = teammateHistory([...together("x", ids.slice(0, 4)), ...together("y", ids.slice(4, 8))], now);
+    const p = planForm(noFile, null, roster, teams, 1, false, { history, now });
+
+    expect(p.problems).toEqual([]);
+    for (const t of p.result?.teams ?? []) {
+      expect(history.pairs.has(pairKey(t.members[0], t.members[1]))).toBe(false);
+    }
+    expect(p.result?.checks).toContainEqual({ ok: true, text: "Everyone has new teammates." });
+  });
+
+  it("names a repeat no arrangement avoids, with when the pair was last together", () => {
+    const three = roster.slice(0, 3);
+    const history = teammateHistory(together("x", ids.slice(0, 3)), now);
+    const p = planForm({ ...noFile, teamSize: 3 }, null, three, [], 1, false, { history, now });
+    const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+    expect(p.result?.checks).toContainEqual({
+      ok: false,
+      text:
+        `3 pairs have worked together before: Student A and Student B (last ${oct3}); ` +
+        `Student A and Student C (last ${oct3}); Student B and Student C (last ${oct3}). ` +
+        "No arrangement at this size avoids them all.",
+    });
+  });
+
+  it("forms the teams anyway when the log cannot be read, and says it could not", () => {
+    const p = planForm(noFile, null, roster, teams, 1, false, null);
+
+    expect(p.problems).toEqual([]);
+    expect(p.result?.teams).toHaveLength(4);
+    expect(p.notes).toContain(
+      "Earlier teams could not be read just now, so this draft does not know who has worked together.",
+    );
+  });
+
+  it("leaves the log alone when she did not ask for new teammates", () => {
+    const history = teammateHistory(together("x", ids.slice(0, 4)), now);
+    const p = planForm({ ...noFile, avoidPast: false }, null, roster, teams, 1, false, { history, now });
+
+    expect(p.result?.checks.map((c) => c.text)).not.toContain("Everyone has new teammates.");
   });
 });

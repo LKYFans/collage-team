@@ -396,8 +396,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
 
         {avoid && log && log.history.pairs.size > 0 ? (
           <div className="fv-sub fv-draftcheck">
-            {repeatsText(repeats, nameOf)}
-            {repeats.length > 0 && !edited ? " No arrangement at this size avoids them all." : ""}
+            {repeatsText(repeats, nameOf, !edited)}
           </div>
         ) : null}
         <div className="fv-tcards">

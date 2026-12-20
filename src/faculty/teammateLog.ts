@@ -27,15 +27,22 @@ export function repeatsIn(teams: string[][], history: TeammateHistory): Repeat[]
   return out.sort((x, y) => y.lastTogether.getTime() - x.lastTogether.getTime());
 }
 
-/** "Everyone has new teammates." or "2 pairs have worked together before: Dana Okafor and Mei Tanaka (last Oct 3); …." */
-export function repeatsText(repeats: Repeat[], nameOf: Map<string, string>): string {
+/**
+ * "Everyone has new teammates." or "2 pairs have worked together before: Dana
+ * Okafor and Mei Tanaka (last Oct 3); …." `unavoidable` when the draft is the
+ * team-former's own, which kept a repeat only because no arrangement avoids it.
+ */
+export function repeatsText(repeats: Repeat[], nameOf: Map<string, string>, unavoidable: boolean): string {
   if (!repeats.length) return "Everyone has new teammates.";
   const named = repeats
     .slice(0, 3)
     .map((r) => `${nameOf.get(r.a) ?? "?"} and ${nameOf.get(r.b) ?? "?"} (last ${day(r.lastTogether)})`)
     .join("; ");
   const more = repeats.length > 3 ? `; and ${repeats.length - 3} more` : "";
-  return `${repeats.length} ${repeats.length === 1 ? "pair has" : "pairs have"} worked together before: ${named}${more}.`;
+  return (
+    `${repeats.length} ${repeats.length === 1 ? "pair has" : "pairs have"} worked together before: ${named}${more}.` +
+    (unavoidable ? " No arrangement at this size avoids them all." : "")
+  );
 }
 
 /** How much of the class has worked together, under "Avoid repeat teammates". */
