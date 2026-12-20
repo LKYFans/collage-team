@@ -3023,6 +3023,44 @@ button.fv-person-open:focus-visible {
   line-height: 1.5;
 }
 
+/* Roster: a student's teams so far, opened under their row. */
+.fv-teamlog-btn {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.fv-teamlog-btn:hover,
+.fv-teamlog-btn[aria-expanded="true"] {
+  color: var(--fv-navy);
+  text-decoration-color: currentColor;
+}
+.fv-teamlog-btn:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+/* Indented past the avatar, so it reads as the row's own. */
+.fv-teamlog {
+  flex: 1 0 100%;
+  margin: 0 0 4px 30px;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+  line-height: 1.6;
+}
+.fv-teamlog ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 /* A team, as a card: its name, how many, and the names. */
 .fv-tcards {
   display: grid;

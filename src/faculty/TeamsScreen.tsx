@@ -45,6 +45,7 @@ import {
   type TeamImportOutcome,
   type TeamPlan,
 } from "@/checkins/teamImport";
+import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { undoNewSet } from "@/checkins/teamUndo";
 import type { Course, Student, TeamWithMembers } from "@/checkins/types";
@@ -64,6 +65,7 @@ import { ImportUndoBar } from "./ImportUndoBar";
 import { importRecord } from "./importUndo";
 import { useLastImport } from "./lastImport";
 import { InviteCodeCard } from "./InviteCodeCard";
+import { stintText } from "./teammateLog";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
 import "@/checkins/checkins.css";
@@ -324,6 +326,8 @@ export function TeamsScreen(props: {
   const [undoingForm, setUndoingForm] = useState(false);
   /** window.confirm is suppressed here, so removals take two clicks. */
   const [armedRemove, setArmedRemove] = useState<string | null>(null);
+  /** Students whose teams so far are open under their row. */
+  const [logOpen, setLogOpen] = useState<Set<string>>(new Set());
   // Removing a student cascades away every submission and mark of theirs. Say
   // how much before the confirming click, not after it.
   const [removeCost, setRemoveCost] = useState<string | null>(null);
@@ -414,6 +418,16 @@ export function TeamsScreen(props: {
     () => roster.reduce((n, s) => Math.max(n, s.position), -1) + 1,
     [roster],
   );
+
+  // Null when the log could not be read: the rows then offer nothing to open.
+  const history = useMemo(() => (data.stints ? teammateHistory(data.stints, new Date()) : null), [data.stints]);
+  const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
+  const toggleLog = (id: string) =>
+    setLogOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   // A TF's address on a student row is a hazard, not a cosmetic clash — and the
   // direction matters. At sign-in the TF list wins: RoleRouter calls
@@ -1951,6 +1965,19 @@ export function TeamsScreen(props: {
                     {teamOf.get(s.id) ?? "no team"}
                   </span>
 
+                  {history ? (
+                    <button
+                      type="button"
+                      className="fv-teamlog-btn"
+                      aria-expanded={logOpen.has(s.id)}
+                      aria-controls={`fv-teamlog-${s.id}`}
+                      aria-label={`Teammates so far for ${s.name}`}
+                      onClick={() => toggleLog(s.id)}
+                    >
+                      Teammates so far
+                    </button>
+                  ) : null}
+
                   {!canEdit ? null : armedRemove === s.id ? (
                     <button
                       type="button"
@@ -1995,6 +2022,22 @@ export function TeamsScreen(props: {
                       <FIcon name="close" size={15} />
                     </button>
                   )}
+
+                  {history && logOpen.has(s.id) ? (
+                    <div className="fv-teamlog" id={`fv-teamlog-${s.id}`}>
+                      {history.stintsOf.get(s.id)?.length ? (
+                        <ul>
+                          {history.stintsOf.get(s.id)?.map((entry) => (
+                            <li key={`${entry.stint.teamId}-${entry.stint.joinedAt.getTime()}`}>
+                              {stintText(entry, nameOf)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        "No teams yet."
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}

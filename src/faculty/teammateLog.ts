@@ -1,7 +1,7 @@
 // How the team log reads on screen. Form teams and the assistant's draft say
-// a repeat the same way.
+// a repeat the same way, and the roster says each student's teams.
 
-import { pairKey, type TeammateHistory } from "@/checkins/teammateHistory";
+import { pairKey, type LoggedStint, type TeammateHistory } from "@/checkins/teammateHistory";
 import { fmtDay } from "./teameval/format";
 
 const day = (d: Date) => fmtDay(d.toISOString()) ?? "";
@@ -56,4 +56,16 @@ export function pairsSoFarText(history: TeammateHistory, studentIds: string[]): 
   if (!worked) return "Nobody has been on a team together yet.";
   const all = (studentIds.length * (studentIds.length - 1)) / 2;
   return `${worked} of ${all} pairs ${worked === 1 ? "has" : "have"} worked together so far. New teammates where possible.`;
+}
+
+/** "Team 2 · Week 3 teams · Oct 2 – Oct 9 · with Dana Okafor, Mei Tanaka". */
+export function stintText(entry: LoggedStint, nameOf: Map<string, string>): string {
+  const { stint } = entry;
+  const from = day(stint.joinedAt);
+  const to = stint.leftAt ? day(stint.leftAt) : null;
+  const when = to === null ? `since ${from}` : to === from ? from : `${from} – ${to}`;
+  const names = entry.with.flatMap((id) => nameOf.get(id) ?? []);
+  return [stint.teamName, stint.setName, when, names.length ? `with ${names.join(", ")}` : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
