@@ -22,6 +22,7 @@ vi.mock("@/checkins/studentData", async (importOriginal) => {
   return {
     ...real,
     getEnrolment: vi.fn(async () => enrolment),
+    listMyCourses: vi.fn(async () => [enrolment.course]),
     listAssignments: vi.fn(async () => []),
   };
 });

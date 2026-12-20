@@ -3,7 +3,7 @@
 import { initials, tintFor } from "./data";
 import type { Activity, Student } from "./types";
 
-/** Props every pillar receives from ClassCheckins. */
+/** Props every pillar receives from the screen that hosts it (TeamsScreen, for TeamsPillar). */
 export interface PillarProps {
   courseId: string;
   roster: Student[];

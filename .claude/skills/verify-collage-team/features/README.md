@@ -7,8 +7,8 @@ This directory is the maintained source for verifying what Collage-Team users ca
 - `ck up` has run and `ck doctor` passes: the app is on `http://localhost:5181/ck`, started by `ck`, against the local Supabase at `http://127.0.0.1:54321`.
 - Never drive `http://localhost:5180` (`npm run dev`): it points at the live project.
 - There is no seed data. Each recipe creates its own accounts with `email(role)` from `scripts/lib.mjs`, password `PASSWORD`.
-- An instructor is an account made with `side: "teach"` that then pressed `Set up my course`. It owns "Applied Physics 50", sections `AP50A` and `AP50B`, and opens on `AP50A`.
-- A student is an account made with `side: "join"` and a code from that instructor's `AP50A` card (see [join-with-code](./join-with-code.md)).
+- An instructor is an account made with `side: "teach"` that then pressed `Set up my course` and named a course on the Courses page — `setUpCourse(page, { name, code, term })` in `scripts/lib.mjs` does both and opens it. A new account owns no course until it does (see [courses](./courses.md)).
+- A student is an account made with `side: "join"` and a code from that course's student code card (see [join-with-code](./join-with-code.md)).
 
 ## Driving conventions
 
@@ -39,6 +39,7 @@ Keep implementation details out unless they change what a driver must do.
 ## Features
 
 - [Accounts](./accounts.md): sign up on either side, sign in, wrong password, sign out, the "which side" fork.
+- [Courses](./courses.md): the faculty Courses page — name a course, enter it, leave by All courses — and a student's list of their classes. Journey: `ck drive courses`.
 - [Join a course with a code](./join-with-code.md): instructor creates the student code, student signs up with it, both sides and the database agree. Journey: `ck drive join-with-code`.
 - [Activities](./activities.md): instructor adds a week and a hand-in activity, makes it visible, and a student sees it under Assignments.
 - [Roster and teams](./roster-and-teams.md): instructor pastes a class list with team numbers, previews, confirms, and can undo; forms teams for the class or for one activity alone, which locks once a mark is recorded on it. Journey: `ck drive one-activity-teams`.

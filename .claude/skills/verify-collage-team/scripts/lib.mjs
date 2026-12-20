@@ -74,6 +74,30 @@ export async function signUp(page, { side, name, address, code = "" }) {
   step(`signed up ${address} as ${side}${code ? ` with code ${code}` : ""}`);
 }
 
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Turn a just-signed-up teaching account into an instructor with one course,
+ * and open it. A new account owns nothing: `Set up my course` leads to the
+ * Courses page, where the course is named and its card opened. Ends on the
+ * course's `Activities` screen.
+ */
+export async function setUpCourse(page, { name = "Verify Course", code = "", term = "" } = {}) {
+  await page.getByRole("button", { name: "Set up my course" }).click();
+  await page.getByRole("heading", { name: "Courses", level: 1 }).waitFor();
+  const add = page.getByRole("button", { name: "New course" });
+  if (await add.count()) await add.click();
+  await page.getByRole("textbox", { name: "Course name" }).fill(name);
+  if (code) await page.getByRole("textbox", { name: /^Section or code/ }).fill(code);
+  if (term) await page.getByRole("textbox", { name: /^Term/ }).fill(term);
+  await page.getByRole("button", { name: "Create course" }).click();
+  // The card's accessible name starts with the course name, then its section,
+  // term and headcount.
+  await page.getByRole("button", { name: new RegExp(`^${escapeRe(name)}`) }).click();
+  await page.getByRole("heading", { name: "Activities", level: 1 }).waitFor();
+  step(`set up course "${name}"${code ? ` (${code})` : ""} and opened it`);
+}
+
 export async function signIn(page, address) {
   await page.goto(BASE + "/ck");
   await page.getByRole("textbox", { name: "Email", exact: true }).fill(address);

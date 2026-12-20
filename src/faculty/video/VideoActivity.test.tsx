@@ -111,7 +111,7 @@ const deleteActivity = vi.fn(async (id: string) => {
 });
 vi.mock("@/checkins/data", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  ensureSessions: vi.fn(async () => [course]),
+  countStudents: vi.fn(async () => new Map()),
   listCourses: vi.fn(async () => [course]),
   listStudents: vi.fn(async () => []),
   listActivities: vi.fn(async () => activities.map((a) => ({ ...a }))),
@@ -141,7 +141,9 @@ vi.mock("@/checkins/purge", () => ({
 }));
 vi.mock("@/faculty/facultyData", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  myTFCourses: vi.fn(async () => []),
+  // As the real lookup answers: the course is on the TF list of anyone but
+  // its owner who is signed in here.
+  myTFCourses: vi.fn(async () => (signedIn === course.owner_id ? [] : [course])),
   listWeeks: vi.fn(async () => [{ id: "w1", course_id: "c1", week: 1, title: null, dates_label: null }]),
   listTFs: vi.fn(async () => []),
   canWriteRubric: vi.fn(async () => true),
@@ -233,8 +235,11 @@ const inDialog = (text: string) => [...dialog()!.querySelectorAll("button")].fin
 const query = () => new URLSearchParams(window.location.search);
 const teamNames = () => [...host.querySelectorAll(".pj-tt-name")].map((n) => n.textContent);
 
-/** The app at this URL, signed in as `uid` (the course's owner is "owner"). */
-async function mount(url = "/ck", uid = "owner") {
+/** The app at this URL, signed in as `uid` (the course's owner is "owner").
+ *  A bare /ck is the Courses page, so the default opens the course. */
+let signedIn = "owner";
+async function mount(url = "/ck?c=c1", uid = "owner") {
+  signedIn = uid;
   window.history.replaceState(null, "", url);
   await act(async () => root.render(<FacultyApp uid={uid} mode="owner" />));
   await settle();

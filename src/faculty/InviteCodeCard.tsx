@@ -41,10 +41,10 @@ export function InviteCodeCard({
   courseId: string;
   courseName: string;
   /**
-   * The section label — "AP50A". Load-bearing, not decoration: every section of
-   * a course carries the SAME name (ensureSessions writes one COURSE_NAME for
-   * both), so without this the two cards are identical apart from the code
-   * itself, and the one mistake that matters is handing 50B's code to 50A.
+   * The section label — "CHEM 101-A". Load-bearing, not decoration: an
+   * instructor running two sections of a course often gives both the SAME
+   * name, so without this the two cards are identical apart from the code
+   * itself, and the one mistake that matters is handing B's code to A.
    */
   section?: string | null;
   kind: InviteKind;
@@ -68,8 +68,8 @@ export function InviteCodeCard({
 
   const student = kind === "student";
   // Named once, used everywhere the course is spoken about — including the
-  // message a student receives, where "Applied Physics 50" alone would leave
-  // them unable to tell whether they were sent the right section's code.
+  // message a student receives, where the course name alone would leave them
+  // unable to tell whether they were sent the right section's code.
   const where = section?.trim() ? `${courseName} · ${section.trim()}` : courseName;
 
   const one = student ? "student" : "teaching fellow";

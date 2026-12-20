@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import {
   getEnrolment,
   listAssignments,
+  listMyCourses,
   submitMyWork,
   submitTeamWork,
   type Assignment,
@@ -18,7 +19,7 @@ import {
   type TFInvitation,
 } from "@/checkins/invites";
 import { initials, tintFor } from "@/checkins/data";
-import { SCOPE_OF, type Student } from "@/checkins/types";
+import { SCOPE_OF, type Course, type Student } from "@/checkins/types";
 import { SIcon } from "./icons";
 import { Assignments } from "./Assignments";
 import { MyWork } from "./MyWork";
@@ -30,13 +31,18 @@ import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import { LiveAssignment } from "./live/LiveAssignment";
 import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
+import { MyCourses } from "./MyCourses";
 import { VideoAssignment } from "./projects/VideoAssignment";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
-type Screen = "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
+/**
+ * "courses" is the list of a student's classes, shown only to a student on
+ * more than one; every other screen is inside one class.
+ */
+type Screen = "courses" | "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
 
-const SCREENS: string[] = ["list", "detail", "work", "submit", "tr", "trDetail", "projects"];
+const SCREENS: string[] = ["courses", "list", "detail", "work", "submit", "tr", "trDetail", "projects"];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -56,12 +62,18 @@ const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
  * Projects (0063) are ?s=projects&proj=<project>, the faculty app's own
  * spelling again: one link opens the project's grading for the staff and its
  * rubric and released results for a student.
+ *
+ * ?c=<course> is the faculty app's spelling too, and the class a link is
+ * about. It only matters to a student on more than one class: with one, there
+ * is nothing for it to choose, and it is left off so the everyday URL stays a
+ * bare /ck.
  */
 function readWhere(): {
   screen: Screen | null;
   id: string | null;
   workMode: "indiv" | "team" | null;
   projId: string | null;
+  courseId: string | null;
 } {
   const q = new URLSearchParams(window.location.search);
   const s = q.get("s") ?? "";
@@ -72,6 +84,7 @@ function readWhere(): {
     id: q.get("a"),
     workMode: m === "indiv" || m === "team" ? m : null,
     projId: screen === "projects" ? q.get("proj") || null : null,
+    courseId: q.get("c") || null,
   };
 }
 
@@ -95,6 +108,8 @@ function writeWhere(
     trId: string | null;
     workMode: "indiv" | "team";
     projId: string | null;
+    /** The class, only when it has to be said — see readWhere. */
+    courseId: string | null;
   },
   mode: "push" | "replace",
 ) {
@@ -113,6 +128,8 @@ function writeWhere(
   else q.delete("m");
   if (at.screen === "projects" && at.projId) q.set("proj", at.projId);
   else q.delete("proj");
+  if (at.courseId && at.screen !== "courses") q.set("c", at.courseId);
+  else q.delete("c");
   const qs = q.toString();
   const url = window.location.pathname + (qs ? "?" + qs : "");
   const state: unknown = window.history.state;
@@ -647,6 +664,19 @@ export function StudentApp({
   const [tab, setTab] = useState<"indiv" | "team">("indiv");
   // Which half of a check-in the work screen is editing.
   const [workMode, setWorkMode] = useState<"indiv" | "team">("indiv");
+  /** Every class this account is a student on. */
+  const [courses, setCourses] = useState<Course[]>([]);
+  /** The class chosen, for a student on more than one. Ignored with one. */
+  const [courseId, setCourseId] = useState<string | null>(null);
+  const courseNow = useRef(courseId);
+  courseNow.current = courseId;
+  /**
+   * The restore below has run. State rather than the ref, because the first
+   * load waits on it: loading before the restore lands would fetch the
+   * first-joined class and paint it for a beat, then fetch the one the URL or
+   * the tab actually named.
+   */
+  const [restoredDone, setRestoredDone] = useState(false);
 
   // Where you were, kept across a reload.
   //
@@ -669,6 +699,8 @@ export function StudentApp({
       // a link is somebody telling us where to go, and running the restore first
       // would have it overwritten a tick later by wherever this tab was before.
       const url = readWhere();
+      // The class a link names, whatever else it names.
+      if (url.courseId) setCourseId(url.courseId);
       if (url.screen || url.id) {
         // An `a` with no `s` is a trimmed link, and an activity id can only have
         // meant that assignment.
@@ -690,6 +722,9 @@ export function StudentApp({
         );
         return;
       }
+      // A link to a class and nothing in it: that class's assignment list, not
+      // wherever this tab was before.
+      if (url.courseId) return;
 
       const raw = window.sessionStorage.getItem("sv-where");
       if (!raw) return;
@@ -700,7 +735,9 @@ export function StudentApp({
         projId: string | null;
         tab: "indiv" | "team";
         workMode: "indiv" | "team";
+        courseId: string | null;
       }>;
+      if (at.courseId) setCourseId(at.courseId);
       if (at.screen) setScreen(at.screen);
       if (at.selId !== undefined) setSelId(at.selId);
       if (at.trId !== undefined) setTrId(at.trId);
@@ -713,6 +750,7 @@ export function StudentApp({
       // app started before any of this.
     } finally {
       restored.current = true;
+      setRestoredDone(true);
     }
   }, []);
 
@@ -730,10 +768,17 @@ export function StudentApp({
       setProjId(at.projId);
       if (target !== "trDetail" && target !== "projects") setSelId(at.id);
       if (at.workMode) setWorkMode(at.workMode);
+      if (at.courseId && at.courseId !== courseNow.current) setCourseId(at.courseId);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  /**
+   * The class to write on the URL: only for a student on more than one, so the
+   * everyday URL of a student with one class stays a bare /ck.
+   */
+  const urlCourse = courses.length > 1 ? courseId : null;
 
   /** Set by a correction, so being sent back to the list is not a place to go back to. */
   const replaceNext = useRef(false);
@@ -745,7 +790,7 @@ export function StudentApp({
     try {
       window.sessionStorage.setItem(
         "sv-where",
-        JSON.stringify({ screen, selId, trId, projId, tab, workMode }),
+        JSON.stringify({ screen, selId, trId, projId, tab, workMode, courseId }),
       );
     } catch {
       // A browser refusing storage just means a reload starts at the list.
@@ -770,7 +815,7 @@ export function StudentApp({
       // and it must not become somewhere to go back to.
       if (page !== landing.current) return;
       lastPage.current = page;
-      writeWhere({ screen, selId, trId, workMode, projId }, "replace");
+      writeWhere({ screen, selId, trId, workMode, projId, courseId: urlCourse }, "replace");
       return;
     }
 
@@ -780,12 +825,12 @@ export function StudentApp({
     // turned out not to be there.
     const moved = page !== lastPage.current;
     writeWhere(
-      { screen, selId, trId, workMode, projId },
+      { screen, selId, trId, workMode, projId, courseId: urlCourse },
       moved && !replaceNext.current ? "push" : "replace",
     );
     lastPage.current = page;
     replaceNext.current = false;
-  }, [screen, selId, trId, projId, tab, workMode]);
+  }, [screen, selId, trId, projId, tab, workMode, urlCourse]);
 
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -805,20 +850,39 @@ export function StudentApp({
   // Returns the enrolment it found, because redeeming a code has to know
   // whether this app now has anything to show — a TF code leaves it null and
   // needs the router, not a re-render.
-  const load = useCallback(async (): Promise<Enrolment | null> => {
-    // Nothing to claim before reading: an address sweep used to run here, and
-    // redeeming a code is the only thing that enrols anyone now.
-    const e = await getEnrolment();
-    setEnrolment(e);
-    setAssignments(e ? await listAssignments(e) : []);
-    return e;
-  }, []);
+  //
+  // `pick` is the class to load when it is not the one in state yet — a code
+  // just redeemed names the class it joined before setCourseId has landed.
+  const load = useCallback(
+    async (pick?: string): Promise<Enrolment | null> => {
+      // Nothing to claim before reading: an address sweep used to run here, and
+      // redeeming a code is the only thing that enrols anyone now.
+      const mine = await listMyCourses();
+      const asked = pick ?? courseId;
+      // One class: that one, whatever was asked. Several: the one chosen, and
+      // none until one is — the course list is shown rather than a guess.
+      const want =
+        mine.length === 1
+          ? mine[0].id
+          : asked && mine.some((c) => c.id === asked)
+            ? asked
+            : null;
+      const e = want ? await getEnrolment(want) : null;
+      const list = e ? await listAssignments(e) : [];
+      setCourses(mine);
+      setEnrolment(e);
+      setAssignments(list);
+      return e;
+    },
+    [courseId],
+  );
 
   useEffect(() => {
+    if (!restoredDone) return;
     load()
       .catch((err: unknown) => setError(String((err as Error)?.message ?? err)))
       .finally(() => setReady(true));
-  }, [load]);
+  }, [load, restoredDone]);
 
   // An activity opens at a time the instructor picked, so a student sitting on
   // this page at 8:59 should not have to know to reload at 9:00. Re-fetch when
@@ -905,6 +969,37 @@ export function StudentApp({
     (a) => a.status === "Not started" || a.status === "Late",
   ).length;
 
+  /** Several classes, and which of them is open — null on the course list. */
+  const multi = courses.length > 1;
+  const chosen = multi && courseId && courses.some((c) => c.id === courseId) ? courseId : null;
+  /** The course list is what is on screen: asked for, or nothing chosen yet. */
+  const home = multi && (screen === "courses" || !chosen);
+
+  // Several classes and none of them chosen — a first visit, or a link to a
+  // class they have left — is the course list, said on the URL too.
+  useEffect(() => {
+    if (!ready || !multi || chosen || screen === "courses") return;
+    replaceNext.current = true;
+    setSelId(null);
+    setScreen("courses");
+  }, [ready, multi, chosen, screen]);
+  // And the course list is no place for a student with one class.
+  useEffect(() => {
+    if (!ready || multi || screen !== "courses") return;
+    replaceNext.current = true;
+    setScreen("list");
+  }, [ready, multi, screen]);
+
+  /** Into a class from the course list. */
+  const enterCourse = (id: string) => {
+    setCourseId(id);
+    setSelId(null);
+    setTrId(null);
+    setProjId(null);
+    setNotice(null);
+    setScreen("list");
+  };
+
   const openAssignment = (id: string) => {
     const a = assignments.find((x) => x.activity.id === id);
     setSelId(id);
@@ -915,13 +1010,37 @@ export function StudentApp({
   const shell = (body: React.ReactNode) => (
     <div className="sv">
       <aside className="sv-sidebar">
-        <div className="sv-title">{enrolment?.course.name ?? "Applied Physics 50"}</div>
-        <div className="sv-meta">
-          {enrolment?.course.code && <span>{enrolment.course.code}</span>}
-          {enrolment?.course.term && <span>· {enrolment.course.term}</span>}
-        </div>
+        {home ? (
+          <>
+            <div className="sv-title">Collage-Team</div>
+            <div className="sv-meta">
+              <span>{courses.length} courses</span>
+            </div>
+          </>
+        ) : (
+          <>
+            {multi ? (
+              <button
+                type="button"
+                className="sv-allcourses"
+                onClick={() => {
+                  setSelId(null);
+                  setScreen("courses");
+                }}
+              >
+                <SIcon name="chevronLeft" size={15} />
+                All courses
+              </button>
+            ) : null}
+            <div className="sv-title">{enrolment?.course.name ?? ""}</div>
+            <div className="sv-meta">
+              {enrolment?.course.code && <span>{enrolment.course.code}</span>}
+              {enrolment?.course.term && <span>· {enrolment.course.term}</span>}
+            </div>
+          </>
+        )}
 
-        {enrolment?.team && (
+        {!home && enrolment?.team && (
           <div className="sv-teamchip">
             <span className="sv-avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
               {enrolment.team.name.replace(/[^0-9A-Za-z]/g, "").slice(0, 2).toUpperCase()}
@@ -932,6 +1051,7 @@ export function StudentApp({
           </div>
         )}
 
+        {home ? null : (
         <nav className="sv-nav">
           <button
             className={
@@ -974,6 +1094,7 @@ export function StudentApp({
             <span className="lbl">Projects</span>
           </button>
         </nav>
+        )}
 
         <div className="sv-spacer" />
         {/* The code box used to live only on the empty state, which meant it
@@ -1018,7 +1139,7 @@ export function StudentApp({
 
       <main className="sv-main">
         <div className="sv-panel">
-          {enrolment && (
+          {enrolment && !home && (
             <div className="sv-panelbar">
               <TeamStack enrolment={enrolment} />
             </div>
@@ -1074,7 +1195,7 @@ export function StudentApp({
 
   // Signed in and on nobody's roster. This used to be a dead end that told them
   // to go and ask, then reload; it is now where they present the code.
-  if (!enrolment) {
+  if (!enrolment && !courses.length) {
     return (
       <JoinScreen>
         <JoinPanel
@@ -1129,7 +1250,15 @@ export function StudentApp({
         <JoinPanel
           account={account}
           onJoined={async (j) => {
-            await load();
+            // A student code opens the class it joined. This used to reload
+            // and land back on the first class ever joined, so a second class
+            // was on the roster and nowhere on screen.
+            if (j.kind === "student") {
+              await load(j.course_id);
+              enterCourse(j.course_id);
+            } else {
+              await load();
+            }
             setJoining(false);
             // A TF code, or an invitation accepted from this panel, makes the
             // account staff on a course this app has nothing to show for. The
@@ -1141,13 +1270,23 @@ export function StudentApp({
           footer={
             <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--neutral-200)" }}>
               <button className="sv-btn link" type="button" onClick={() => setJoining(false)}>
-                Back to {enrolment.course.name}
+                {enrolment && !home ? `Back to ${enrolment.course.name}` : "Back to your courses"}
               </button>
             </div>
           }
         />
       </JoinScreen>
     );
+  }
+
+  if (home) {
+    return shell(<MyCourses courses={courses} onOpen={enterCourse} />);
+  }
+
+  // A class was chosen and its assignments are on the way. Without this the
+  // last class's list sat under the new one's name until they arrived.
+  if (!enrolment || (multi && enrolment.course.id !== chosen)) {
+    return shell(<div style={{ color: "var(--muted-foreground)" }}>Loading…</div>);
   }
 
   // Live questions open on their own screen: answering, team voting and

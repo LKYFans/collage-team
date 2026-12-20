@@ -88,11 +88,38 @@ export interface Enrolment {
 }
 
 /**
- * Who this student is, in which session, on which team. Returns null when the
+ * Every course this account is a student on, in the order it joined them —
+ * one row per roster it is on. Courses it owns or helps teach are not here:
+ * those are the faculty app's, and this list is the student app's.
+ */
+export async function listMyCourses(): Promise<Course[]> {
+  const { data: auth } = await db().auth.getSession();
+  const uid = auth.session?.user.id;
+  if (!uid) return [];
+  const rows = (unwrap(
+    await db().from("students").select("course_id,created_at")
+      .eq("user_id", uid).order("created_at").order("id"),
+  ) as { course_id: string }[] ?? []);
+  const ids = [...new Set(rows.map((r) => r.course_id))];
+  if (!ids.length) return [];
+  const courses = (unwrap(
+    await db().from("courses").select("*").in("id", ids),
+  ) as Course[] ?? []);
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  // A course the roster row names but RLS will not show is left out rather
+  // than listed as a blank card.
+  return ids.map((id) => byId.get(id)).filter((c): c is Course => Boolean(c));
+}
+
+/**
+ * Who this student is, in which course, on which team. Returns null when the
  * account has no roster row yet — the instructor has not imported them, or
  * imported them under a different address.
+ *
+ * `courseId` picks which class, for a student on more than one. Without it —
+ * or when it names a course they are not on — it is the one they joined first.
  */
-export async function getEnrolment(): Promise<Enrolment | null> {
+export async function getEnrolment(courseId?: string | null): Promise<Enrolment | null> {
 // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
   // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
   // four of them sat in series on the cold path, each returning a user the app
@@ -105,13 +132,21 @@ export async function getEnrolment(): Promise<Enrolment | null> {
   const uid = auth.session?.user.id;
   if (!uid) return null;
 
-  // Ordered, because one account can sit on more than one roster (a student in
-  // both AP50A and AP50B). Which session they land in is arbitrary either way,
-  // but it must not change between reloads.
-  const me = (unwrap(
-    await db().from("students").select("*")
-      .eq("user_id", uid).order("created_at").limit(1),
-  ) as Student[] ?? [])[0];
+  // Ordered, because one account can sit on more than one roster (a student
+  // taking two classes here). Without a choice the first one joined is the
+  // answer, and it must not change between reloads.
+  const first = async () =>
+    (unwrap(
+      await db().from("students").select("*")
+        .eq("user_id", uid).order("created_at").order("id").limit(1),
+    ) as Student[] ?? [])[0];
+  const chosen = courseId
+    ? (unwrap(
+        await db().from("students").select("*")
+          .eq("user_id", uid).eq("course_id", courseId).order("created_at").order("id").limit(1),
+      ) as Student[] ?? [])[0]
+    : undefined;
+  const me = chosen ?? (await first());
   if (!me) return null;
 
   const course = (unwrap(

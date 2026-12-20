@@ -50,7 +50,7 @@ export const FILL_TEAM_EVAL: ToolSpec = {
         type: "string",
         description:
           "One or two plain sentences saying what this fills in or changes, e.g. \"Sets the late penalty " +
-          "to 2 points.\" or \"Fills in the five revised AP50 teamwork dimensions and five feedback questions.\"",
+          "to 2 points.\" or \"Fills in the five revised teamwork dimensions and five feedback questions.\"",
       },
       title: { type: "string", description: "The evaluation's title. Only when she asks, or the form has none." },
       instructions: {

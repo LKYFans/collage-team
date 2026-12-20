@@ -6,7 +6,7 @@
 // teams for Quiz, then Undo, put Quiz back on the class's. Proof: screenshots
 // and ARIA snapshots of each step, and the rows read back from the database
 // (read only: every write is a button press).
-import { launch, open, signUp, email, proof, expectVisible, step, EVIDENCE } from "../lib.mjs";
+import { launch, open, signUp, setUpCourse, email, proof, expectVisible, step, EVIDENCE } from "../lib.mjs";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ function db(file, sql) {
   step(`db ${file}:\n${out.trim()}`);
   return out;
 }
-const COURSE = `(select c.id from courses c join auth.users u on u.id = c.owner_id where c.code = 'AP50A' and u.email = '${addr}')`;
+const COURSE = `(select c.id from courses c join auth.users u on u.id = c.owner_id where c.code = 'VC-A' and u.email = '${addr}')`;
 function expect(cond, what) {
   if (!cond) throw new Error(`Expected ${what}`);
   step(`ok: ${what}`);
@@ -32,7 +32,7 @@ await f.setViewportSize({ width: 1440, height: 900 });
 try {
   // ---- an instructor, two activities that are checked in on as teams
   await signUp(f, { side: "teach", name: "Verify Faculty", address: addr });
-  await f.getByRole("button", { name: "Set up my course" }).click();
+  await setUpCourse(f, { name: "Verify Course", code: "VC-A" });
   await expectVisible(f, f.getByRole("heading", { name: "Activities", level: 1 }), "Activities");
 
   for (const [week, title] of [[1, "Lab"], [2, "Quiz"]]) {
@@ -67,7 +67,7 @@ try {
 
   // ---- Form teams, just for Week 1 · Lab
   await f.getByRole("button", { name: "Form teams" }).click();
-  await expectVisible(f, f.getByRole("heading", { name: "Draft for AP50A" }), "draft for the class");
+  await expectVisible(f, f.getByRole("heading", { name: "Draft for VC-A" }), "draft for the class");
   const one = f.getByRole("switch", { name: "Just for one activity" });
   expect((await one.getAttribute("aria-checked")) === "false", "Just for one activity is off by default");
   await one.click();
