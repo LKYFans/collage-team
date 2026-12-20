@@ -37,8 +37,8 @@ vi.mock("@/lib/supabaseClient", async (orig) => ({
 }));
 vi.mock("@/checkins/data", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  ensureSessions: vi.fn(async () => [course]),
   listCourses: vi.fn(async () => [course]),
+  countStudents: vi.fn(async () => new Map()),
   listStudents: vi.fn(async () => []),
   listActivities: vi.fn(async () => []),
   listTeamSets: vi.fn(async () => []),
@@ -97,7 +97,8 @@ const back = async () => {
 const query = () => new URLSearchParams(window.location.search);
 
 beforeEach(async () => {
-  window.history.replaceState(null, "", "/ck");
+  // Inside the course: a bare /ck is the Courses page now (see courses.test).
+  window.history.replaceState(null, "", "/ck?c=c1");
   window.sessionStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);

@@ -1,7 +1,8 @@
 "use client";
 
-// The faculty app: Activities / Projects / Check-in / Review / Teams / TFs,
-// plus three full-screen views reached by drilling into an activity.
+// The faculty app: a Courses page to choose (or make) a class, then inside a
+// class Activities / Projects / Check-in / Review / Teams / TFs, plus three
+// full-screen views reached by drilling into an activity.
 //
 // Navigation is a single `screen` value, exactly as the handoff specifies. The
 // sidebar is hidden on the three full-screen views and a 12px spacer takes its
@@ -12,7 +13,6 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import {
   currentSetOf,
-  ensureSessions,
   renameCourse,
   listCourses,
   listActivities,
@@ -53,6 +53,7 @@ import { reviewCount } from "./reviewModel";
 import { RubricBuilder } from "./RubricBuilder";
 import { TeamsScreen, type Incoming } from "./TeamsScreen";
 import { TFsScreen } from "./TFsScreen";
+import { CoursesScreen } from "./CoursesScreen";
 import { LiveDetail } from "./live/LiveDetail";
 import { TeamEvalDetail } from "./teameval/TeamEvalDetail";
 import { ProjectsScreen } from "./projects/ProjectsScreen";
@@ -63,6 +64,8 @@ import { createFormBridge, FormBridgeContext } from "./assistant/formBridge";
 import "./faculty.css";
 
 export type Screen =
+  /** The home page: every course, and where a new one is made. Not inside a class. */
+  | "courses"
   | "activities"
   | "projects"
   | "checkin"
@@ -224,6 +227,7 @@ const FULL_SCREEN: Screen[] = ["detail", "rubric", "grade"];
 const WITH_ACTIVITY: Screen[] = [...FULL_SCREEN, "checkin", "review"];
 
 const SCREENS: string[] = [
+  "courses",
   "activities",
   "projects",
   "checkin",
@@ -237,6 +241,7 @@ const SCREENS: string[] = [
 
 /**
  * Where you are, written on the URL: /ck?s=<screen>&a=<activity>&c=<course>.
+ * A bare /ck is the Courses page; /ck?c=<course> is that course's Activities.
  *
  * Query params rather than nested routes because /ck is one route that decides
  * which app you get from your enrolment — a student and an instructor opening
@@ -266,9 +271,11 @@ export function writeWhere(
   mode: "push" | "replace",
 ) {
   const q = new URLSearchParams(window.location.search);
-  // The default screen is a bare /ck, so the common URL stays short and the
-  // one somebody copies off a deep screen is visibly about that screen.
-  if (at.screen === "activities") q.delete("s");
+  const home = at.screen === "courses";
+  // Neither home screen spells itself out, so the common URLs stay short and
+  // the one somebody copies off a deep screen is visibly about that screen:
+  // the Courses page is a bare /ck, and a course's Activities is just ?c=.
+  if (home || at.screen === "activities") q.delete("s");
   else q.set("s", at.screen);
   // Only where an activity is what the screen is showing. Carrying the last
   // selection onto the week list would make a copied URL promise a page the
@@ -278,7 +285,8 @@ export function writeWhere(
   // The Projects tab keeps its own place (which project, team and grader) on
   // the URL. Those keys mean nothing on any other screen.
   if (at.screen !== "projects") for (const k of PROJECT_PARAMS) q.delete(k);
-  if (at.courseId) q.set("c", at.courseId);
+  // The Courses page is not in any course, whichever one was open last.
+  if (at.courseId && !home) q.set("c", at.courseId);
   else q.delete("c");
   const qs = q.toString();
   const url = window.location.pathname + (qs ? "?" + qs : "");
@@ -289,8 +297,8 @@ export function writeWhere(
 
 /**
  * The link to paste into Canvas. Includes the course so an instructor who
- * teaches AP50A and AP50B opens the right one; a student's app ignores `c`
- * because their enrolment already decided it.
+ * teaches several opens the right one; a student's app uses it to open the
+ * same class when they are on more than one.
  */
 export function linkToActivity(id: string, courseId?: string | null): string {
   const q = new URLSearchParams({ s: "detail", a: id });
@@ -302,11 +310,12 @@ export function FacultyApp({
   account,
   onSignOut,
   /**
-   * "owner" provisions the AP 50 sessions and runs them. "tf" attaches to
-   * courses somebody else owns — crucially it must NOT call ensureSessions,
-   * which would read the instructor's courses through the TF read policy,
-   * conclude nothing is missing, and hand a teaching fellow the full authoring
-   * UI on a course they cannot write to.
+   * "owner" for an account the router sent here as an instructor, "tf" for one
+   * it sent here because somebody listed them as a teaching fellow. Neither is
+   * given a course: both see the ones they own and the ones they help teach,
+   * and either may make one. What they may DO on a course is decided per course
+   * from ownership (see capabilitiesFor); this is only the fallback for that
+   * when there is no uid to compare.
    */
   uid,
   mode = "owner",
@@ -320,7 +329,7 @@ export function FacultyApp({
   onSignOut?: () => Promise<void>;
   mode?: "owner" | "tf";
 }) {
-  const [screen, setScreen] = useState<Screen>("activities");
+  const [screen, setScreen] = useState<Screen>("courses");
   // Remembered, because it is a preference about how somebody wants to work and
   // re-collapsing it on every reload would make it not worth using.
   const [railed, setRailed] = useState(false);
@@ -354,6 +363,8 @@ export function FacultyApp({
   const [projectsHome, setProjectsHome] = useState(0);
 
   const [courses, setCourses] = useState<Course[]>([]);
+  /** The course list could not be read; the Courses page says so. */
+  const [coursesFailed, setCoursesFailed] = useState(false);
   const [courseId, setCourseId] = useState<string | null>(null);
 
   // Where you were, kept across a reload.
@@ -369,8 +380,10 @@ export function FacultyApp({
   const restored = useRef(false);
   /** The activity the URL asked for, so a dead link can be named as one. */
   const linked = useRef<string | null>(null);
+  /** The course the URL asked for, likewise. */
+  const linkedCourse = useRef<string | null>(null);
   /** The page the restore below decided on, so the URL sync can tell it has landed. */
-  const landing = useRef("activities|");
+  const landing = useRef("courses|");
   useEffect(() => {
     try {
       // THE URL WINS. sessionStorage is where a plain reload finds its way
@@ -378,17 +391,20 @@ export function FacultyApp({
       // restore run first would have it overwritten a tick later by wherever
       // this tab happened to be yesterday.
       const url = readWhere();
-      if (url.screen || url.selId) {
+      if (url.screen || url.selId || url.courseId) {
         // An `a` with no `s` is a trimmed link, and an activity id can only
-        // have meant its page.
-        const target = url.screen ?? "detail";
+        // have meant its page. A `c` alone is that course's Activities.
+        const target = url.screen ?? (url.selId ? "detail" : "activities");
         setScreen(target);
         setSelId(url.selId);
         linked.current = url.selId;
         landing.current = `${target}|${url.selId ?? ""}`;
-        // A course this account cannot see falls back to their first one:
-        // loadCourses keeps the previous id only when it is in the list.
-        if (url.courseId) setCourseId(url.courseId);
+        // A course this account cannot see lands on the Courses page, with a
+        // sentence saying why: see loadCourses.
+        if (url.courseId) {
+          setCourseId(url.courseId);
+          linkedCourse.current = url.courseId;
+        }
         return;
       }
 
@@ -402,10 +418,9 @@ export function FacultyApp({
       if (at.screen) setScreen(at.screen);
       if (at.selId !== undefined) setSelId(at.selId);
       if (at.courseId) setCourseId(at.courseId);
-      landing.current = `${at.screen ?? "activities"}|${at.selId ?? ""}`;
+      landing.current = `${at.screen ?? "courses"}|${at.selId ?? ""}`;
     } catch {
-      // Unparseable or refused storage: start where the app started before any
-      // of this, which is the week list.
+      // Unparseable or refused storage: start on the Courses page.
     } finally {
       restored.current = true;
     }
@@ -420,7 +435,7 @@ export function FacultyApp({
   useEffect(() => {
     const onPop = () => {
       const at = readWhere();
-      const next = at.screen ?? (at.selId ? "detail" : "activities");
+      const next = at.screen ?? (at.selId ? "detail" : at.courseId ? "activities" : "courses");
       // Only a pop that changes something this app holds runs the URL sync
       // below, and only that run clears the flag. A pop inside one screen —
       // the Projects tab moving between its own pages — changes nothing here,
@@ -434,7 +449,12 @@ export function FacultyApp({
       }
       setScreen(next);
       setSelId(at.selId);
-      if (at.courseId) setCourseId(at.courseId);
+      if (at.courseId && at.courseId !== courseNow.current) {
+        // In the same batch as the switch, so no screen ever renders the
+        // course it just left under the one it is entering.
+        setData(null);
+        setCourseId(at.courseId);
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -496,7 +516,7 @@ export function FacultyApp({
   // write that asked for it has already landed in the database, so dropping it
   // leaves the screen permanently disagreeing with the row — and worse, a
   // course switch made during a load was dropped the same way, leaving the
-  // sidebar highlighting AP50B while the pane showed AP50A with nothing that
+  // sidebar naming one course while the pane showed another with nothing that
   // would ever correct it. Queue one and run it at the end instead.
   const again = useRef(false);
 
@@ -522,36 +542,44 @@ export function FacultyApp({
 
   /**
    * Every course this account can work on — the ones it owns AND the ones it
-   * helps teach.
+   * helps teach. Nothing is created here: a new account has no courses until it
+   * makes one on the Courses page.
    *
-   * These used to be alternatives: `mode === "tf" ? myTFCourses() : ensureSessions()`.
-   * That was fine while an account was one or the other, and a lockout the
-   * moment somebody was both — an instructor who also TFs for a colleague was
-   * routed to the TF app by app/ck (the TF test runs first), and the TF app
-   * loaded only TF courses, so HER OWN COURSE became invisible with no way back
-   * from inside the app.
+   * Owned is filtered by owner, not taken from listCourses whole: that reads
+   * through the enrolment and TF policies as well, so unfiltered it would hand
+   * this list a course she is a STUDENT on and the faculty app would try to run
+   * it. The TF list comes from its own lookup.
    *
-   * ensureSessions still only runs for an account that owns nothing, so a pure
-   * TF is never handed a course of their own to bootstrap.
+   * This used to provision two sections of one physics course for any account
+   * that owned nothing — which is what made every new instructor's app read
+   * "Applied Physics 50" whatever they taught.
    */
   const loadCourses = useCallback(async () => {
-    const [owned, helping] = await Promise.all([
-      // Owned only. listCourses reads through the enrolment and TF policies as
-      // well, so unfiltered it would hand this list a course she is a STUDENT on
-      // and the faculty app would try to run it.
-      mode === "tf"
-        ? listCourses().then((cs) => cs.filter((c) => c.owner_id === uid))
-        : ensureSessions(),
+    const [all, helping] = await Promise.all([
+      listCourses(),
       myTFCourses().catch(() => [] as Course[]),
     ]);
+    const owned = all.filter((c) => c.owner_id === uid);
     // Owned first, and owned wins on a tie: being a TF on a course you own is a
     // row somebody could add, and it must not downgrade what you can do there.
     const byId = new Map<string, Course>();
     for (const c of [...owned, ...helping]) if (!byId.has(c.id)) byId.set(c.id, c);
     const cs = [...byId.values()];
     setCourses(cs);
-    setCourseId((prev) => (prev && cs.some((c) => c.id === prev) ? prev : (cs[0]?.id ?? null)));
-  }, [mode]);
+    setCoursesFailed(false);
+    // A course that is not on the list — deleted, or a link to somebody else's —
+    // is no course at all, and the effect below takes the screen home. It used
+    // to fall back to the first course, which with one course per class meant
+    // opening a different class than the one the link named.
+    setCourseId((prev) => (prev && cs.some((c) => c.id === prev) ? prev : null));
+    const asked = linkedCourse.current;
+    linkedCourse.current = null;
+    if (asked && !cs.some((c) => c.id === asked)) {
+      setError(
+        "That link is for a course that isn't on your list. It may have been deleted, or it belongs to someone else's class.",
+      );
+    }
+  }, [uid]);
 
   // Lets the queued re-run above call the CURRENT refresh rather than the one
   // captured when this closure was built — a course switch is exactly the case
@@ -648,7 +676,10 @@ export function FacultyApp({
         stats.set(a.id, statFor(a, checkIns, results, roster, teamsForActivity(frozen, a.id, teams)));
       }
 
-      setData({
+      // Left for another course while this was reading: what it read is the
+      // old course's, and painting it under the new one's name is the bug. Not
+      // a return — the queued re-run below is what loads the new one.
+      if (courseNow.current === courseId) setData({
         course,
         weeks,
         roster,
@@ -721,9 +752,23 @@ export function FacultyApp({
       return;
     }
     loadCourses()
-      .catch(fail)
+      .catch((e: unknown) => {
+        setCoursesFailed(true);
+        fail(e);
+      })
       .finally(() => setReady(true));
   }, [loadCourses]);
+
+  // Inside a class with no class to be inside: a link or a reload naming a
+  // course this account no longer has. Home, where every course it does have
+  // is one click away — a correction, so replaced rather than pushed.
+  useEffect(() => {
+    if (!ready || !restored.current || screen === "courses") return;
+    if (courseId && courses.some((c) => c.id === courseId)) return;
+    replaceNext.current = true;
+    setSelId(null);
+    setScreen("courses");
+  }, [ready, screen, courseId, courses]);
 
   useEffect(() => {
     refresh().catch(fail);
@@ -862,6 +907,31 @@ export function FacultyApp({
     setSelId(id);
   }, []);
 
+  /** Into a class from the Courses page. */
+  const enterCourse = (id: string) => {
+    if (id !== courseId) {
+      // In the same batch as the switch, so the class being entered never
+      // renders under the last one's roster and name while it loads.
+      setData(null);
+      setCourseId(id);
+    } else {
+      // The same class as last time: what is on hand is shown at once, and
+      // re-read, because it may be an hour old.
+      void refresh().catch(fail);
+    }
+    setSelId(null);
+    setFresh(null);
+    setScreen("activities");
+  };
+
+  /** Out of the class, to the Courses page. */
+  const toCourses = () => {
+    setSelId(null);
+    setFresh(null);
+    setNamingCourse(false);
+    setScreen("courses");
+  };
+
   const openActivity = (id: string, opts?: { fresh?: boolean }) => {
     setSelId(id);
     // A just-created activity is a title and nothing else, so the page it lands
@@ -873,6 +943,24 @@ export function FacultyApp({
   };
 
   const body = () => {
+    if (screen === "courses") {
+      if (!ready) {
+        return (
+          <div className="fv-panel">
+            <div className="fv-sub">Loading…</div>
+          </div>
+        );
+      }
+      return (
+        <CoursesScreen
+          courses={courses}
+          uid={uid}
+          failed={coursesFailed}
+          onOpen={enterCourse}
+          onCreated={loadCourses}
+        />
+      );
+    }
     if (!ready || !data) {
       return (
         <div className="fv-panel">
@@ -1069,8 +1157,14 @@ export function FacultyApp({
   };
 
   const full = FULL_SCREEN.includes(screen);
-  /** Owner only, because every change it can draft is a roster write — see verify.ts. */
-  const canAssist = Boolean(data?.can.manageRoster);
+  const home = screen === "courses";
+  /** The course the sidebar names while its data is still on the way. */
+  const known = courses.find((c) => c.id === courseId) ?? null;
+  /**
+   * Owner only, because every change it can draft is a roster write — see
+   * verify.ts. Not on the Courses page: everything it does is to one course.
+   */
+  const canAssist = !home && Boolean(data?.can.manageRoster);
   const closeAssistant = () => {
     setAssistantOpen(false);
     // After the launcher is back in the tree, which is the next frame.
@@ -1114,10 +1208,31 @@ export function FacultyApp({
                 <FIcon name={railed ? "panelLeftClosed" : "panelLeft"} size={17} />
               </button>
             </div>
+            {home ? (
+              // No course to name on the Courses page; the product does instead.
+              <div className="fv-brand">
+                <span className="fv-coursetitle">Collage-Team</span>
+                <span className="fv-meta">
+                  <span>
+                    {courses.length === 1 ? "1 course" : `${courses.length} courses`}
+                  </span>
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="fv-allcourses"
+                title="All courses"
+                onClick={toCourses}
+              >
+                <FIcon name="chevronLeft" size={15} />
+                <span className="fv-navlbl">All courses</span>
+              </button>
+            )}
             {/* The course name is the way home. It reads like a masthead and people
                 click it like one — from four screens deep in grading there was
                 otherwise no single control that meant "back to the class". */}
-            {namingCourse && data ? (
+            {home ? null : namingCourse && data ? (
               <input
                 className="fv-in"
                 style={{ width: "100%", height: 34, fontFamily: "var(--fv-serif)", fontSize: 19 }}
@@ -1141,7 +1256,7 @@ export function FacultyApp({
                   setSelId(null);
                 }}
               >
-                <span className="fv-coursetitle">{data?.course.name ?? "Applied Physics 50"}</span>
+                <span className="fv-coursetitle">{data?.course.name ?? known?.name ?? ""}</span>
                 <span className="fv-meta">
                   <span>{data ? `${data.roster.length} students` : "—"}</span>
                   {data?.course.term ? <span>· {data.course.term}</span> : null}
@@ -1175,35 +1290,19 @@ export function FacultyApp({
               </button>
             )}
 
-            {courses.length > 1 ? (
-              <div className="fv-seg fv-courseswitch">
-                {courses.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={c.id === courseId ? "on" : ""}
-                    onClick={() => {
-                      setCourseId(c.id);
-                      setScreen("activities");
-                      setSelId(null);
-                    }}
-                  >
-                    {c.code ?? c.name}
-                    {/* Which of these is YOURS. The switcher can now hold both
-                        your own courses and ones you help teach, and those give
-                        you very different buttons on the screens behind them —
-                        finding that out by discovering a control is missing is
-                        the wrong way round. */}
-                    {uid && c.owner_id !== uid ? (
-                      <span className="fv-helping" title="You are a teaching fellow on this course">
-                        TF
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
+            {/* The switcher that sat here was a row of section codes, which
+                worked for two sections of one course and nothing else. Other
+                courses are on the Courses page, one click up. Which kind of
+                course this is for you — yours or one you help teach — is the
+                note under the nav. */}
+            {home ? (
+              <nav className="fv-nav">
+                <button type="button" className="fv-navbtn on" aria-current="page" title={railed ? "Courses" : undefined}>
+                  <FIcon name="school" size={18} />
+                  <span className="fv-navlbl">Courses</span>
+                </button>
+              </nav>
+            ) : (
             <nav className="fv-nav">
               {(
                 [
@@ -1272,8 +1371,9 @@ export function FacultyApp({
                 </button>
               ))}
             </nav>
+            )}
 
-            {data && !data.can.isOwner ? (
+            {!home && data && !data.can.isOwner ? (
               <div className="fv-tfnote">
                 You are a teaching fellow on this course. {tfNote(data.can)}
               </div>

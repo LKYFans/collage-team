@@ -27,20 +27,20 @@ Preconditions:
 
 The whole flow is the ready-made journey: `ck drive join-with-code`. Its steps:
 
-- **Instructor sets up.** `signUp(f, { side: "teach", name: "Verify Faculty", address: facultyEmail })`, then `f.getByRole("button", { name: "Set up my course" }).click()`. The screen first says `Before we set up a course`; after the click the `Activities` heading (level 1) shows.
+- **Instructor sets up.** `signUp(f, { side: "teach", name: "Verify Faculty", address: facultyEmail })`, then `setUpCourse(f, { name: "Verify Course", code: "VC-A", term: "Fall" })`. The screen first says `Before we set up a course`; `Set up my course` leads to the Courses page, where the course is named and its card opened; the `Activities` heading (level 1) shows.
 - **Open the code card.** `f.getByRole("button", { name: "Teams", exact: true }).click()`, then `f.getByRole("button", { name: "Class code" }).click()`. The card reads `Student invite code` and, on a new section, `This course has no student code yet.` with a `Create one` button.
-- **Create the code.** `f.getByRole("button", { name: "Create one" }).click()`. The code appears as its own text matching `/^[A-Z0-9]{4}-[A-Z0-9]{4}$/`, with `for AP50A`, `Code created.`, and buttons `Copy code`, `Copy message`, `Replace this code`.
-- **Student signs up with it.** In a second context: `signUp(s, { side: "join", name: studentName, address: studentEmail, code })`. The student sees `You're on Applied Physics 50 · AP50A` and `Your name and email are on the roster.` with a `Continue` button.
-- **Student app.** `s.getByRole("button", { name: "Continue" }).click()`. The sidebar reads `Applied Physics 50 AP50A · Fall` with `Assignments`, `Team files`, `Projects`, and the student's email; the main pane says `You’re not on a team yet` and `Nothing assigned yet`.
-- **Instructor's roster.** `f.reload()`, then `Teams` again. The roster shows `AP50A · 1 student`, a textbox `Name for <studentName>` whose value is the name, `Email for <studentName>` holding the student's address, and `signed in` / `no team`.
-- **Database.** `select s.name, s.email, c.name, c.code, s.user_id is not null from students s join courses c on c.id = s.course_id join auth.users o on o.id = c.owner_id where lower(s.email) = lower('<studentEmail>') and lower(o.email) = lower('<facultyEmail>')` returns one row on `AP50A`, linked to the account (`t`).
+- **Create the code.** `f.getByRole("button", { name: "Create one" }).click()`. The code appears as its own text matching `/^[A-Z0-9]{4}-[A-Z0-9]{4}$/`, with `for VC-A`, `Code created.`, and buttons `Copy code`, `Copy message`, `Replace this code`.
+- **Student signs up with it.** In a second context: `signUp(s, { side: "join", name: studentName, address: studentEmail, code })`. The student sees `You're on Verify Course · VC-A` and `Your name and email are on the roster.` with a `Continue` button.
+- **Student app.** `s.getByRole("button", { name: "Continue" }).click()`. The sidebar reads `Verify Course VC-A · Fall` with `Assignments`, `Team files`, `Projects`, and the student's email; the main pane says `You’re not on a team yet` and `Nothing assigned yet`.
+- **Instructor's roster.** `f.reload()`, then `Teams` again. The roster shows `VC-A · 1 student`, a textbox `Name for <studentName>` whose value is the name, `Email for <studentName>` holding the student's address, and `signed in` / `no team`.
+- **Database.** `select s.name, s.email, c.name, c.code, s.user_id is not null from students s join courses c on c.id = s.course_id join auth.users o on o.id = c.owner_id where lower(s.email) = lower('<studentEmail>') and lower(o.email) = lower('<facultyEmail>')` returns one row on `Verify Course` / `VC-A`, linked to the account (`t`).
 - **Join after sign-up (not in the journey).** Sign up with `side: "join"` and no code. The screen `Join your course` shows a `Class code` textbox and a disabled `Join course`; fill the code and press `Join course`. Same end state as above.
 
 ## Gotchas
 
 - Roster names are editable text boxes. `getByText(studentName)` does not find them; use `getByRole("textbox", { name: "Name for <name>", exact: true })` and `inputValue()`.
 - The instructor's page does not live-update the roster in this journey; `reload()` before looking.
-- Codes are per section. The card on `AP50A` creates the AP50A code; switching to `AP50B` shows that section's card.
+- Codes are per course. The card inside one course creates that course's code; open another course from `All courses` to see its card.
 - After `Replace this code` the card asks for confirmation: `Replace it` / `Keep it`.
-- A teaching account that owns no course is offered the code box first (`Before we set up a course`). A journey that wants an instructor must press `Set up my course`.
+- A teaching account that owns no course is offered the code box first (`Before we set up a course`). A journey that wants an instructor must press `Set up my course` and name a course — `setUpCourse` does both.
 - `Copy code` / `Copy message` write to the clipboard; headless Chromium needs clipboard permissions to read it back. Read the code off the card instead.

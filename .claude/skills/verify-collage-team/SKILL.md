@@ -29,7 +29,7 @@ What it does, in order (each step is a no-op when already done):
 4. Starts `scripts/dev-local.sh` (Next dev on :5181, `NEXT_DIST_DIR=.next-local`, local URL and anon key exported over `.env.local`) in its own process group; pid in `.verify/run/app.pgid`, log in `.verify/run/app.log`.
 5. Ready = `GET /ck` returns 200 **and** `GET /auth/v1/health` answers, then runs `ck doctor`. The first `/ck` compile takes ~10 s.
 
-Email confirmation is off locally (`enable_confirmations = false` in `.localdev/supabase/config.toml`), so sign-up returns a session at once and any address works. There is **no seed data**: every journey makes its own accounts. A new teaching account gets "Applied Physics 50" with sections AP50A and AP50B the moment it presses **Set up my course**.
+Email confirmation is off locally (`enable_confirmations = false` in `.localdev/supabase/config.toml`), so sign-up returns a session at once and any address works. There is **no seed data**: every journey makes its own accounts. A new teaching account owns **no course**: **Set up my course** opens the Courses page, where it names one and opens its card — `setUpCourse()` in `lib.mjs` does that.
 
 A fresh database: `ck down --wipe && ck up` (deletes all local accounts and rows; local only).
 
@@ -53,26 +53,27 @@ ck drive join-with-code      # run one; prints PASS/FAIL and the evidence folder
 For anything else, write a short script **inside the repo** (so `playwright` resolves from `node_modules`), e.g. `.verify/scratch/my-check.mjs`, and run it with `ck run .verify/scratch/my-check.mjs`. `ck run`/`ck drive` refuse to run unless the app on :5181 is the one `ck up` started.
 
 ```js
-import { launch, open, signUp, signIn, email, proof, expectVisible, step } from "../../.claude/skills/verify-collage-team/scripts/lib.mjs";
+import { launch, open, signUp, setUpCourse, signIn, email, proof, expectVisible, step } from "../../.claude/skills/verify-collage-team/scripts/lib.mjs";
 const b = await launch();                       // falls back to /opt/pw-browsers/chromium or $PW_CHROMIUM
 const f = await open(b, "faculty");             // one browser context per person
 await signUp(f, { side: "teach", name: "Verify Faculty", address: email("faculty") });
-await f.getByRole("button", { name: "Set up my course" }).click();
+await setUpCourse(f, { name: "Verify Course", code: "VC-A" });   // Set up my course → name it → open it
 await expectVisible(f, f.getByRole("heading", { name: "Activities", level: 1 }), "faculty Activities");
 await proof(f, "01-activities");                // screenshot + ARIA snapshot into the evidence folder
 await b.close();
 ```
 
-`lib.mjs` exports: `launch()`, `open(browser, who)` (new context; logs page errors and console errors to `steps.log`), `email(role)` (unique per run), `PASSWORD`, `signUp(page, {side: "teach"|"join", name, address, code?})`, `signIn(page, address)`, `proof(page, name)`, `expectVisible(page, locator, what)` (on failure saves a `FAILED-*` proof and throws), `step(msg)`, `BASE`, `EVIDENCE`.
+`lib.mjs` exports: `launch()`, `open(browser, who)` (new context; logs page errors and console errors to `steps.log`), `email(role)` (unique per run), `PASSWORD`, `signUp(page, {side: "teach"|"join", name, address, code?})`, `setUpCourse(page, {name?, code?, term?})` (a just-signed-up teaching account names a course and opens it), `signIn(page, address)`, `proof(page, name)`, `expectVisible(page, locator, what)` (on failure saves a `FAILED-*` proof and throws), `step(msg)`, `BASE`, `EVIDENCE`.
 
 Handles that hold in this app (verified against the running app):
 
 - Prefer `getByRole` + accessible name. Classes (`fv-*`, `sv-*`, `t-*`) are styling, not handles.
 - Text boxes: `Email` needs `{ exact: true }` (the class-code hint mentions email). The password box's name is `Password Show password` — use `{ name: /^Password/ }`.
-- Faculty nav: buttons `Activities`, `Projects`, `Check-in`, `Review` (owner only; on a new course, where TFs may release, it appears only once a result is waiting for review), `Teams`, `TFs`; sections `AP50A` / `AP50B` are buttons in the sidebar. Use `{ exact: true }` for `Teams` and `Activity` (other buttons contain those words).
+- Faculty home: the `Courses` page (heading level 1). Each course is a card button whose name starts with the course name; `New course` opens the form (`Course name`, `Section or code`, `Term`, `Create course`). Inside a course, `All courses` at the top of the sidebar goes back.
+- Faculty nav, inside a course: buttons `Activities`, `Projects`, `Check-in`, `Review` (owner only; on a new course, where TFs may release, it appears only once a result is waiting for review), `Teams`, `TFs`. Use `{ exact: true }` for `Teams` and `Activity` (other buttons contain those words).
 - Roster names and emails are **editable text boxes** (`Name for <name>`, `Email for <name>`), not text: assert with `inputValue()`, not `getByText`.
-- Student nav: `Assignments`, `Team files`, `Projects`; assignments are buttons named `<Type> <title> <scope> <due> <status>`, e.g. `Combo Verify Combo 1 Individual No due date set Not started —`.
-- The URL carries `?c=<course id>&s=<screen>`; a reload lands on the same screen.
+- Student nav: `Assignments`, `Team files`, `Projects`, and `All courses` above them for a student on more than one class (whose home is `Your courses`); assignments are buttons named `<Type> <title> <scope> <due> <status>`, e.g. `Combo Verify Combo 1 Individual No due date set Not started —`.
+- The URL carries `?c=<course id>&s=<screen>`; a reload lands on the same screen. A bare `/ck` is the Courses page (for a student on one class, their assignment list).
 
 Feature recipes live in [`features/`](features/README.md). Read the index before driving, then the matching file.
 
@@ -107,4 +108,4 @@ Isolation: one instance per machine. The app port (5181) and the Supabase ports 
 
 - `scripts/ck` — the commands above. Executable; `ck` with no arguments prints usage.
 - `scripts/lib.mjs` — the Playwright helpers listed under Drive.
-- `scripts/journeys/*.mjs` — ready-made journeys, one per feature file that has one. `join-with-code` is the end-to-end smoke test: two accounts, a code, a roster row.
+- `scripts/journeys/*.mjs` — ready-made journeys, one per feature file that has one. `join-with-code` is the end-to-end smoke test: two accounts, a code, a roster row. `courses` covers the Courses page and a student in two classes.

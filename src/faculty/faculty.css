@@ -272,11 +272,6 @@
   color: var(--fv-cream-100);
   font-weight: 600;
 }
-/* The sidebar's course switcher. Only here so the strip below 700px can drop
-   the margin without fighting an inline style. */
-.fv-courseswitch {
-  margin-top: 12px;
-}
 
 .fv-card {
   border: 1px solid var(--fv-neutral-200);
@@ -337,13 +332,6 @@
 }
 /* Sits in the meta line under the course name. Quiet until you go looking for
    it — a rename control that advertises itself turns a masthead into a form. */
-.fv-helping {
-  margin-left: 5px;
-  font-size: var(--fv-2xs);
-  font-weight: 600;
-  letter-spacing: var(--fv-wide);
-  opacity: 0.6;
-}
 .fv-courserename {
   cursor: pointer;
   color: var(--fv-muted);
@@ -360,6 +348,181 @@
   margin-top: 6px;
   font-size: var(--fv-xs);
   color: var(--fv-muted);
+}
+/* Back to the Courses page, above the course it leaves. Small and quiet: the
+   course name under it is the heading, and this is the way out of it. */
+.fv-allcourses {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px -4px;
+  padding: 3px 6px 3px 2px;
+  border: 0;
+  border-radius: var(--fv-r-md);
+  background: none;
+  font: inherit;
+  font-size: var(--fv-xs);
+  font-weight: 600;
+  color: var(--fv-muted);
+  cursor: pointer;
+}
+.fv-allcourses:hover {
+  color: var(--fv-navy);
+  background: var(--fv-cream-300);
+}
+.fv-allcourses:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+/* The masthead on the Courses page, where there is no course to name. */
+.fv-brand {
+  display: block;
+}
+
+/* ------------------------------------------------------------ courses page */
+.fv-coursegroup + .fv-coursegroup {
+  margin-top: 22px;
+}
+.fv-coursegroup-h {
+  margin: 0 0 8px;
+}
+.fv-coursegrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  padding: 2px;
+}
+/* A whole card is the way into the class, so the whole card is the button. */
+.fv-coursecard {
+  display: flex;
+  flex-direction: column;
+  min-height: 136px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  border-radius: var(--fv-r-lg);
+  box-shadow: var(--fv-shadow);
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+@media (hover: hover) {
+  .fv-coursecard:hover {
+    border-color: var(--fv-neutral-300);
+    box-shadow: 0 4px 12px -4px rgba(0, 35, 65, 0.18);
+  }
+  .fv-coursecard:hover .fv-coursecard-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+.fv-coursecard:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+/* Just made: ringed so it can be found among the rest. */
+.fv-coursecard.fresh {
+  border-color: var(--fv-navy-700);
+}
+.fv-coursecard-band {
+  display: block;
+  height: 8px;
+  flex: none;
+}
+.fv-coursecard-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 12px;
+  min-width: 0;
+}
+.fv-coursecard-name {
+  font-family: var(--fv-serif);
+  font-size: var(--fv-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--fv-tight);
+  overflow-wrap: anywhere;
+}
+.fv-coursecard-meta {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-coursecard-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-coursemade {
+  margin: 0 0 12px;
+}
+.fv-newcourse {
+  max-width: 620px;
+  padding: 18px 20px;
+  margin: 0 0 20px;
+}
+.fv-newcourse-title {
+  font-family: var(--fv-serif);
+  font-size: var(--fv-lg);
+  font-weight: 700;
+  letter-spacing: var(--fv-tight);
+  margin-bottom: 12px;
+}
+.fv-newcourse-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.fv-newcourse-field .fv-in {
+  height: 36px;
+  font-size: var(--fv-sm);
+}
+.fv-newcourse-lbl {
+  font-size: var(--fv-xs);
+  font-weight: 600;
+}
+.fv-newcourse-opt {
+  font-weight: 400;
+  color: var(--fv-muted);
+}
+.fv-newcourse-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+.fv-newcourse-err {
+  margin-top: 12px;
+  font-size: var(--fv-xs);
+  color: var(--fv-destructive);
+}
+.fv-newcourse-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+@media (max-width: 700px) {
+  .fv-newcourse-row {
+    flex-direction: column;
+  }
+  .fv-coursegrid {
+    grid-template-columns: 1fr;
+  }
+  /* One column: the card's height was only there to line up a row of them. */
+  .fv-coursecard {
+    min-height: 0;
+  }
 }
 .fv-nav {
   display: flex;
@@ -2203,6 +2366,13 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 .fv-sidebar.collapsed .fv-railtop {
   justify-content: center;
 }
+.fv-sidebar.collapsed .fv-allcourses {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 8px 0;
+}
 /* "There is grading waiting" for the two layouts with no room for the count:
    the rail, and the top strip on a phone. Rendered always and swapped by CSS
    rather than by a prop — display:none takes the hidden one out of the
@@ -2357,7 +2527,20 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
     display: inline;
   }
 
-  .fv-coursehome {
+  .fv-allcourses,
+  .fv-sidebar.collapsed .fv-allcourses {
+    order: 1;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    min-height: 40px;
+    padding: 0 8px 0 4px;
+  }
+  .fv-sidebar.collapsed .fv-allcourses .fv-navlbl {
+    display: inline;
+  }
+  .fv-coursehome,
+  .fv-brand {
     order: 1;
     flex: 1 1 140px;
     width: auto;
@@ -2398,12 +2581,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   .fv-pwlink {
     min-height: 40px;
     font-size: var(--fv-xs);
-  }
-
-  .fv-courseswitch {
-    order: 3;
-    flex: 1 1 100%;
-    margin-top: 0;
   }
 
   .fv-nav,

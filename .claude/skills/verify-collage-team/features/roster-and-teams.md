@@ -21,11 +21,11 @@ An instructor puts names on a section's roster before students join (pasted or d
 
 Preconditions:
 
-- An instructor who pressed `Set up my course`, on `AP50A` with no students.
+- An instructor inside a course with no students: `setUpCourse(f, { name: "Verify Course", code: "VC-A" })`.
 
-- **Open the screen.** `f.getByRole("button", { name: "Teams", exact: true }).click()`. Heading `Roster & teams`; `AP50A · 0 students`; `Class code`; `Form teams` (disabled); a drop zone button starting `Add students in advance`; textbox `Paste students`; `Add to roster` (disabled while empty).
+- **Open the screen.** `f.getByRole("button", { name: "Teams", exact: true }).click()`. Heading `Roster & teams`; `VC-A · 0 students`; `Class code`; `Form teams` (disabled); a drop zone button starting `Add students in advance`; textbox `Paste students`; `Add to roster` (disabled while empty).
 - **Paste a class list.** `f.getByRole("textbox", { name: "Paste students" }).fill("Ada Lovelace, ada@verify.example.com, 1\nAlan Turing, alan@verify.example.com, 1\nGrace Hopper, grace@verify.example.com, 2")`, then `f.getByRole("button", { name: "Add to roster" }).click()`. Nothing is written yet: a preview says `3 new students · 0 rows gain an email · 0 already correct`, `Detected columns: email, team.`, `No header row — a column of numbers was read as the team.`, `2 teams · 3 students placed` (`Team 1 · 2 students — new`, `Team 2 · 1 student — new`), with `Add to roster and set teams` and `Cancel`.
-- **Confirm.** `f.getByRole("button", { name: "Add to roster and set teams" }).click()`. `AP50A · 3 students`; a status `Last import, from what you pasted: added 3 students, seated 3 students, made 2 teams.` with `Undo this import` and `Hide — keep the import`; rows `Name for Ada Lovelace` / `Email for Ada Lovelace` / `Team 1`, likewise Alan Turing (`Team 1`) and Grace Hopper (`Team 2`); `Remove <name>` per row; `Form teams` and `Clear roster` enabled; `Class code 3` on the code button.
+- **Confirm.** `f.getByRole("button", { name: "Add to roster and set teams" }).click()`. `VC-A · 3 students`; a status `Last import, from what you pasted: added 3 students, seated 3 students, made 2 teams.` with `Undo this import` and `Hide — keep the import`; rows `Name for Ada Lovelace` / `Email for Ada Lovelace` / `Team 1`, likewise Alan Turing (`Team 1`) and Grace Hopper (`Team 2`); `Remove <name>` per row; `Form teams` and `Clear roster` enabled; `Class code 3` on the code button.
 - **Persisted.** `f.reload()`, `Teams`: the same three rows and teams.
 - **Undo.** `f.getByRole("button", { name: "Undo this import" }).click()`: the roster returns to `0 students`.
 

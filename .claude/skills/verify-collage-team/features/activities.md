@@ -20,7 +20,7 @@ An instructor organises the course into weeks, adds activities to a week (work h
 
 Preconditions:
 
-- An instructor and a student on its `AP50A`, as in [join-with-code](./join-with-code.md) (the student pressed `Continue`).
+- An instructor and a student on its course, as in [join-with-code](./join-with-code.md) (the student pressed `Continue`).
 - The instructor is on `Activities`.
 
 - **Add a week.** `f.getByRole("button", { name: "New week" }).click()`. A status says `Week 1 added. Nothing in it yet.`; the week row has `Rename Week 1`, `Add dates`, `Make live`, `Delete Week 1`, and `Nothing in this week yet.`

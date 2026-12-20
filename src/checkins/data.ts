@@ -51,9 +51,9 @@ export function dbError(error: { message: string }): Error {
   }
   if (/row-level security policy for table "courses"/i.test(m)) {
     return new Error(
-      "Couldn't create your AP 50 sessions. This usually means the page is an " +
-        "older build that predates accounts, or the sign-in has lapsed — reload, " +
-        "and sign out and back in if it persists.",
+      "Couldn't save that course. This usually means the page is an older build " +
+        "that predates accounts, or the sign-in has lapsed — reload, and sign out " +
+        "and back in if it persists.",
     );
   }
   if (/row-level security|permission denied|JWT/i.test(m)) {
@@ -73,8 +73,8 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
 // truncates: no error, no flag, just a short array that looks like the whole
 // table. That ceiling is not theoretical for this app. check_in_results grows as
 // students x check-ins: 16 students x 2 check-ins per activity x 4 activities a
-// week x 12 weeks = 1536 rows for ONE session, and every account is provisioned
-// two sessions (AP50A and AP50B), so ~3072. A gradebook built on an unbounded
+// week x 12 weeks = 1536 rows for ONE small section, and an instructor running
+// two sections reads ~3072. A gradebook built on an unbounded
 // read would quietly lose a third of the term partway through the first course,
 // and the "this will delete N submissions" confirms would undercount — which
 // makes a safety prompt lie about what it is about to destroy.
@@ -206,14 +206,67 @@ export async function countAllIn(
 export async function listCourses(): Promise<Course[]> {
   return unwrap(await db().from("courses").select("*").order("created_at")) ?? [];
 }
+/**
+ * Make a course this account owns. Any signed-in account may (0028): a course
+ * nobody was handed the code to can only ever hold its owner.
+ *
+ * owner_id is set explicitly as well as defaulted (0005), so the row passes the
+ * WITH CHECK on "own courses" whichever of the two a database has.
+ *
+ * Blank code and term are stored as NULL, not "", for the same reason
+ * renameCourse does: uniq_course_owner_code is partial on `code is not null`,
+ * and a second course with an empty code would collide with the first.
+ */
 export async function createCourse(input: {
-  name: string; code?: string; term?: string;
+  name: string; code?: string | null; term?: string | null;
 }): Promise<Course> {
-  return unwrap(
-    await db().from("courses")
-      .insert({ name: input.name, code: input.code || null, term: input.term || null })
-      .select().single(),
+  const name = input.name.trim();
+  if (!name) throw new Error("A course needs a name");
+  // getSession, not getUser: it reads local storage rather than making a
+  // network call, and the id only shapes the row — RLS re-derives auth.uid().
+  const { data: auth } = await db().auth.getSession();
+  const owner = auth.session?.user.id;
+  const res = await db().from("courses")
+    .insert({
+      name,
+      code: input.code?.trim() || null,
+      term: input.term?.trim() || null,
+      ...(owner ? { owner_id: owner } : {}),
+    })
+    .select().single();
+  if (res.error) {
+    if (/duplicate key|23505/i.test(res.error.message)) {
+      throw new Error("You already have a course with that code. Give this one a different one.");
+    }
+    throw dbError(res.error);
+  }
+  return res.data as Course;
+}
+
+/**
+ * How many students are on each course's roster, for the course list. One
+ * head-only count per course rather than reading every roster row: the list
+ * wants a number, and a big course's roster would otherwise be paged in just to
+ * be counted. A course whose count is refused is left out of the map, and the
+ * list shows no number for it rather than a wrong one.
+ */
+export async function countStudents(courseIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  await Promise.all(
+    courseIds.map(async (id) => {
+      try {
+        out.set(
+          id,
+          await countAll(
+            db().from("students").select("id", { count: "exact", head: true }).eq("course_id", id),
+          ),
+        );
+      } catch {
+        // No number beats a wrong one.
+      }
+    }),
   );
+  return out;
 }
 /**
  * Rename a course, its section code, or its term.
@@ -253,116 +306,6 @@ export async function renameCourse(
 export async function deleteCourse(id: string): Promise<void> {
   const { error } = await db().from("courses").delete().eq("id", id);
   if (error) throw dbError(error);
-}
-
-/** The course this tool is built for. Its sessions are fixed, not user-created. */
-export const COURSE_NAME = "Applied Physics 50";
-/**
- * What a brand-new account is given to start with, and nothing more. These were
- * once the only codes the app would show — pickSessions dropped everything else
- * — which is why renaming a course was impossible. A course may now be called
- * whatever its owner calls it.
- */
-export const SESSION_CODES = ["AP50A", "AP50B"] as const;
-
-
-/**
- * The account's courses, oldest first, one per code.
- *
- * It used to KEEP only AP50A and AP50B and drop everything else, which made
- * renaming a course impossible in the worst way: rename the code and the course
- * vanished from the switcher while ensureSessions created a fresh AP50A beside
- * it. The two seeded codes are a starting point, not the set of courses that may
- * exist.
- *
- * Still de-duplicated by code, because 0002 de-duplicates by (owner, code) in
- * the database and a client that disagreed with that would show a row the next
- * reload deletes. A course with no code stands on its own id.
- */
-function pickSessions(all: Course[]): Course[] {
-  const byKey = new Map<string, Course>();
-  for (const c of all) {
-    const key = c.code ?? `id:${c.id}`;
-    const prev = byKey.get(key);
-    if (!prev || c.created_at < prev.created_at) byKey.set(key, c);
-  }
-  return [...byKey.values()].sort(
-    (a, b) => (a.code ?? "").localeCompare(b.code ?? "") || a.created_at.localeCompare(b.created_at),
-  );
-}
-
-/** In-flight provisioning, so concurrent callers share one attempt. */
-let sessionsInFlight: Promise<Course[]> | null = null;
-
-/**
- * Guarantees the two AP 50 sessions exist and returns them in order. The app is
- * single-course, so sessions are provisioned rather than created by hand.
- *
- * Concurrent callers are a real case (React's dev double-invoke, two tabs, two
- * people opening at once). Three guards: callers share one in-flight promise, a
- * duplicate-key rejection from the DB is treated as success, and the read
- * de-duplicates by code — so a race can never surface two AP50A sessions.
- */
-export async function ensureSessions(term = "Fall"): Promise<Course[]> {
-  if (sessionsInFlight) return sessionsInFlight;
-  sessionsInFlight = (async () => {
-    const sb = db();
-    // getSession, not getUser. getUser() is a NETWORK CALL — auth-js issues
-    // GET /user on every invocation with no cache (GoTrueClient _getUser) — and
-    // four of them sat in series on the cold path, each returning a user the app
-    // was already holding. getSession() reads local storage.
-    //
-    // Safe because the uid here only SHAPES a query, never authorises one. Every
-    // request carries the JWT and Postgres re-derives auth.uid() from it, so a
-    // tampered local session buys nothing: it just builds a query RLS refuses.
-    const { data: auth } = await sb.auth.getSession();
-    const ownerId = auth.session?.user.id;
-    if (!ownerId) throw new Error("Not signed in.");
-
-    // RLS already limits reads to this account; owner_id is set explicitly so
-    // the row passes the WITH CHECK on insert.
-    // OWNED, not merely visible. listCourses reads through three SELECT policies
-    // — your own (0003), one you are enrolled on (0006), one you are a TF on
-    // (0007) — so "did anything come back" is not the same question as "have you
-    // been set up". A new instructor who is already a TF on a colleague's course
-    // would otherwise be told she was provisioned and handed that colleague's
-    // course as though it were hers.
-    const visible = await listCourses();
-    const existing = visible.filter((c) => c.owner_id === ownerId);
-
-    // BOOTSTRAP ONCE, not forever. This used to re-provision whichever of
-    // AP50A/AP50B it could not see, which meant renaming a course silently grew
-    // a replacement for it on the next load — and deleting one you did not want
-    // was impossible, because it came straight back.
-    //
-    // An account that owns any course has been set up. What it owns after that
-    // is its own business.
-    if (existing.length) return pickSessions(existing);
-    const missing = [...SESSION_CODES];
-
-    const { error } = await sb
-      .from("courses")
-      .insert(missing.map((code) => ({ name: COURSE_NAME, code, term, owner_id: ownerId })));
-    // 23505 = unique_violation: another caller won the race, which is fine.
-    if (error && !/duplicate key|23505/i.test(error.message)) throw dbError(error);
-    // A silent no-op (RLS filtering the insert away) would otherwise show as an
-    // empty workspace rather than a problem.
-    const after = pickSessions(
-      (await listCourses()).filter((c) => c.owner_id === ownerId),
-    );
-    if (!after.length) {
-      throw new Error(
-        "Signed in, but the first sessions could not be created. The database refused them — " +
-          "check that migrations 0003-0005 have been run in Supabase.",
-      );
-    }
-    return after;
-  })();
-  try {
-    return await sessionsInFlight;
-  } finally {
-    sessionsInFlight = null;
-  }
 }
 
 // ---------------- students ----------------

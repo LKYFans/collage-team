@@ -106,19 +106,19 @@ function RoleRouter({
       //
       // Being on somebody ELSE's roster is the signal, not "owns no course".
       // That older gate was a trap: a student who left the picker on Faculty was
-      // sent to the faculty app, which provisions AP50A/AP50B owned by them, so
-      // from their second sign-in they owned courses, the gate was false
-      // forever, and there was no way back. An instructor who put their own
+      // sent to the faculty app, which used to provision two courses owned by
+      // them, so from their second sign-in they owned courses, the gate was
+      // false forever, and there was no way back. An instructor who put their own
       // address on their own roster — a normal thing to do, to see what students
       // see — is enrolled only on a course they own, and stays put.
       if (enrolment && enrolment.course.owner_id !== uid) return "student" as Kind;
 
       // Last stop: does this account have a course at all? One that says it
-      // teaches and owns nothing is either an instructor about to be handed
-      // AP50A/AP50B, or a student who picked the wrong side — and those two want
-      // opposite things. Ask at the only moment it is still free: ensureSessions
-      // runs inside FacultyApp, so a moment later they own courses and the
-      // question stops being askable.
+      // teaches and owns nothing is either an instructor about to make their
+      // first course, or a student who picked the wrong side — and those two
+      // want opposite things. Nothing is made for them any more, so this is
+      // asked on every visit until they create a course on the Courses page;
+      // after that they own one and go straight to it.
       //
       // A null here means the select failed, not that they own nothing — go to
       // the faculty app rather than stranding an instructor on a question
@@ -225,9 +225,9 @@ function ChooseSide({
           }}
         >
           You signed up as someone teaching a course, and this account doesn&rsquo;t have one yet.
-          If you&rsquo;re taking the course, or you&rsquo;re a teaching fellow on it, enter your
-          instructor&rsquo;s code instead — that puts your work in her course rather than in a
-          second one carrying the same name.
+          If you&rsquo;re taking a course, or you&rsquo;re a teaching fellow on one, enter your
+          instructor&rsquo;s code instead — that puts you in their course rather than in a new,
+          empty one of your own.
         </p>
       </div>
 
@@ -237,7 +237,8 @@ function ChooseSide({
         footer={
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--neutral-200)" }}>
             <p className="sv-sub" style={{ marginBottom: 8 }}>
-              Running the course yourself? Then you don&rsquo;t need a code.
+              Running a course yourself? Then you don&rsquo;t need a code — you&rsquo;ll name your
+              first course on the next screen.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               <button className="sv-btn outline" type="button" onClick={onTeach}>
