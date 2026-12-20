@@ -14,6 +14,13 @@
 // Releasing (0063) is the instructor's: it lets each student see their own
 // team's scores and the graders' reasons on their Projects tab, never who
 // graded. Everyone on the staff sees whether it's out, beside "Out of".
+//
+// A project that takes a video (0065) lists its teams as a table instead, from
+// this grader's side: each team's video, whether it is graded, ready to grade,
+// being watched by the AI or still waiting for its video, and its score, with
+// "Grade next" opening the first team that is ready. While the list is open it
+// drafts, one at a time, every team that has a video and no draft about it
+// (drafts.ts), so a team is usually drafted by the time a grader opens it.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
@@ -34,7 +41,18 @@ import {
   toProjectCsv,
 } from "@/projects/model";
 import type { Project, ProjectSnapshot } from "@/projects/types";
-import type { DraftIndex, ProjectAiReview, VideoIndex } from "@/projects/video";
+import { useAiOn, useDraftQueue, useDraftsRunning } from "@/projects/drafts";
+import {
+  fmtClock,
+  needsDraft,
+  nextToGrade,
+  teamRows,
+  watchingLabel,
+  type DraftIndex,
+  type ProjectAiReview,
+  type TeamRow,
+  type VideoIndex,
+} from "@/projects/video";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { FIcon } from "../icons";
 import { fmtDay } from "../teameval/format";
@@ -47,6 +65,7 @@ export function ProjectPage({
   snap,
   teams,
   canEdit,
+  canGrade = canEdit,
   canRelease,
   fixedToOtherSet,
   board,
@@ -57,10 +76,21 @@ export function ProjectPage({
   onGrade,
   onReleased,
   onError,
+  videos,
+  drafts,
+  me,
+  onRubric,
+  onGradeTeam,
+  onDrafted,
 }: {
   snap: ProjectSnapshot;
   teams: TeamWithMembers[];
   canEdit: boolean;
+  /**
+   * May grade this course (can.grade): only then does the list ask for AI
+   * drafts. Without it, the instructor's canEdit, since the instructor always grades.
+   */
+  canGrade?: boolean;
   /** Only the instructor releases results to students (0063). */
   canRelease: boolean;
   /** Its grades are on a team set the class has since moved on from. */
@@ -90,6 +120,7 @@ export function ProjectPage({
 }) {
   const { project, categories } = snap;
   const total = outOf(categories);
+  const video = project.takes_video;
   const prog = useMemo(
     () => progressOf(snap.gradings, project, teams.map((t) => t.id)),
     [snap.gradings, project, teams],
@@ -140,6 +171,25 @@ export function ProjectPage({
   );
   if (full && !showBoard) setFull(false);
 
+  // A project that takes a video: each team as this grader sees it, once the
+  // videos are read. Any other project asks nothing here: useAiOn(false) never
+  // asks the route, and the queue never starts.
+  const aiOn = useAiOn(video);
+  const watching = useDraftsRunning(project.id);
+  const rows = useMemo(
+    () => (video && videos ? teamRows(snap, teams, videos, watching, me) : null),
+    [video, videos, snap, teams, watching, me],
+  );
+  const next = rows ? nextToGrade(rows) : null;
+  const nextName = next ? teams.find((t) => t.id === next.teamId)?.name : undefined;
+  const toDraft = videos && drafts ? teams.filter((t) => needsDraft(t.id, videos, drafts)).map((t) => t.id) : [];
+  useDraftQueue(
+    project.id,
+    toDraft,
+    video && aiOn === true && canGrade && categories.length > 0 && drafts !== null,
+    onDrafted,
+  );
+
   // Releasing asks first — students see it the moment it's out. Hiding doesn't.
   const released = Boolean(project.released_at);
   const [askRelease, setAskRelease] = useState(false);
@@ -161,6 +211,36 @@ export function ProjectPage({
     ? `Results released to students ${fmtDay(project.released_at) ?? ""}`.trim()
     : "Results not released to students";
 
+  /** The top bar's buttons: today's small ones, or full-size touch targets on a video project. */
+  const size = video ? "pj-tt-act" : "sm";
+
+  const notes = (
+    <>
+      {fixedToOtherSet ? (
+        <div className="pj-note" role="note">
+          <FIcon name="groups" size={15} />
+          <span>
+            These are the teams this project was graded with. The class has moved to different teams
+            since; grades stay with the teams that earned them.
+          </span>
+        </div>
+      ) : null}
+
+      {categories.length === 0 ? (
+        <div className="pj-note" role="note">
+          <FIcon name="assignment" size={15} />
+          <span>This project has no rubric yet{canEdit ? " — add a category before grading." : "."}</span>
+        </div>
+      ) : null}
+    </>
+  );
+  const noTeams = (
+    <div className="fv-card pj-empty">
+      <div className="pj-emptytitle">No teams yet</div>
+      <p className="fv-sub">Form them on the Teams tab and they&rsquo;ll appear here, one row each.</p>
+    </div>
+  );
+
   const exportCsv = () =>
     downloadCsv(
       `${project.title.replace(/[^\w\- ]+/g, "").trim() || "project"} - results.csv`,
@@ -177,18 +257,26 @@ export function ProjectPage({
           label="Back to projects"
           title={project.title}
           sub={
-            <>
-              Out of {total} · <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
-            </>
+            video ? (
+              <>
+                <span className="pj-tt-line">Each team hands in one video. You grade from it.</span>
+                <span className={`pj-tt-line${released ? " pj-released" : ""}`}>{releaseLine}</span>
+              </>
+            ) : (
+              <>
+                Out of {total} · <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
+              </>
+            )
           }
         >
-          <button type="button" className="fv-btn outline sm" onClick={exportCsv} disabled={!teams.length}>
+          <button type="button" className={`fv-btn outline ${size}`} onClick={exportCsv} disabled={!teams.length}>
             Download results
           </button>
           {canRelease ? (
             <button
               type="button"
-              className={`fv-btn ${released ? "outline" : "primary"} sm`}
+              // On a video project "Grade next" is the one primary button.
+              className={`fv-btn ${released || video ? "outline" : "primary"} ${size}`}
               disabled={releasing}
               onClick={() => (released ? void release(false) : setAskRelease(true))}
             >
@@ -197,8 +285,18 @@ export function ProjectPage({
             </button>
           ) : null}
           {canEdit ? (
-            <button type="button" className="fv-btn outline sm" onClick={onEdit}>
+            <button type="button" className={`fv-btn outline ${size}`} onClick={onEdit}>
               <FIcon name="edit" size={14} /> Edit
+            </button>
+          ) : null}
+          {video && canEdit ? (
+            <button type="button" className={`fv-btn outline ${size}`} onClick={onRubric}>
+              Rubric
+            </button>
+          ) : null}
+          {next && nextName !== undefined ? (
+            <button type="button" className={`fv-btn primary ${size}`} onClick={() => onGradeTeam(next.teamId)}>
+              Grade next: {nextName}
             </button>
           ) : null}
         </TopBar>
@@ -257,6 +355,69 @@ export function ProjectPage({
 
       {showBoard ? (
         <Leaderboard snap={snap} teams={teams} category={ranked} full={full} boxRef={boxRef} onExit={exitFull} />
+      ) : video ? (
+        <>
+          {rows && teams.length ? <TeamCounts rows={rows} /> : null}
+          {notes}
+          {teams.length === 0 ? (
+            noTeams
+          ) : !rows ? (
+            <div className="fv-sub">Loading videos…</div>
+          ) : (
+            <div className="fv-scroll">
+              <div className="pj-tt-card">
+                <table className="pj-tt">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="pj-tt-teamcol">
+                        Team
+                      </th>
+                      <th scope="col" className="pj-tt-lencol">
+                        Video
+                      </th>
+                      <th scope="col" className="pj-tt-statuscol">
+                        Status
+                      </th>
+                      <th scope="col" className="pj-tt-scorecol">
+                        Score
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row, i) => {
+                      const t = teams[i];
+                      const length = videos?.get(t.id)?.duration_s;
+                      const r = teamResult(snap, t.id);
+                      return (
+                        <tr key={t.id} className={row.teamId === next?.teamId ? "next" : undefined}>
+                          <th scope="row">
+                            <button type="button" className="pj-tt-team" onClick={() => onTeam(t.id)}>
+                              <span className="pj-tt-name">{t.name}</span>
+                              <span className="pj-tt-members">
+                                {t.members.length ? t.members.map((m) => m.name).join(", ") : "No members"}
+                              </span>
+                            </button>
+                          </th>
+                          <td className="pj-tt-len">{length && length > 0 ? fmtClock(length) : ""}</td>
+                          <td>
+                            <Status row={row} team={t.name} length={length} onGrade={() => onGradeTeam(t.id)} />
+                          </td>
+                          <td className="pj-tt-score">{r.total === null ? "" : `${fmt(r.total)} / ${total}`}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {aiOn === true ? (
+                <p className="pj-tt-foot">
+                  An AI first pass watches each video when a grader opens this list, so a team is usually ready
+                  by the time you open it.
+                </p>
+              ) : null}
+            </div>
+          )}
+        </>
       ) : (
         <>
           <div className="pj-summary">
@@ -270,29 +431,11 @@ export function ProjectPage({
             </span>
           </div>
 
-          {fixedToOtherSet ? (
-            <div className="pj-note" role="note">
-              <FIcon name="groups" size={15} />
-              <span>
-                These are the teams this project was graded with. The class has moved to different teams
-                since; grades stay with the teams that earned them.
-              </span>
-            </div>
-          ) : null}
-
-          {categories.length === 0 ? (
-            <div className="pj-note" role="note">
-              <FIcon name="assignment" size={15} />
-              <span>This project has no rubric yet{canEdit ? " — add a category before grading." : "."}</span>
-            </div>
-          ) : null}
+          {notes}
 
           <div className="fv-scroll">
             {teams.length === 0 ? (
-              <div className="fv-card pj-empty">
-                <div className="pj-emptytitle">No teams yet</div>
-                <p className="fv-sub">Form them on the Teams tab and they&rsquo;ll appear here, one row each.</p>
-              </div>
+              noTeams
             ) : (
               <ul className="pj-teams" aria-label="Teams">
                 {teams.map((t) => {
@@ -380,4 +523,57 @@ export function ProjectPage({
       ) : null}
     </div>
   );
+}
+
+/** "3 of 19 graded", with its bar, and how many of the rest are ready or still waiting for a video. */
+function TeamCounts({ rows }: { rows: TeamRow[] }) {
+  const graded = rows.filter((r) => r.status === "graded").length;
+  const ready = rows.filter((r) => r.status === "ready" || r.status === "watching").length;
+  const waiting = rows.filter((r) => r.status === "waiting").length;
+  return (
+    <div className="pj-tt-progress">
+      <div className="pj-tt-counts">
+        <span>
+          <b>
+            {graded} of {rows.length}
+          </b>{" "}
+          graded
+        </span>
+        <span>
+          {ready} ready · {waiting} waiting for a video
+        </span>
+      </div>
+      <span className="pj-tt-bar" aria-hidden="true">
+        <span style={{ width: `${(100 * graded) / rows.length}%` }} />
+      </span>
+    </div>
+  );
+}
+
+/** A team's status, in words: colour only ever repeats what the words say. */
+function Status({
+  row,
+  team,
+  length,
+  onGrade,
+}: {
+  row: TeamRow;
+  team: string;
+  length: number | null | undefined;
+  onGrade: () => void;
+}) {
+  switch (row.status) {
+    case "graded":
+      return <span className="pj-tt-graded">Graded</span>;
+    case "ready":
+      return (
+        <button type="button" className="pj-tt-ready" aria-label={`Ready to grade: ${team}`} onClick={onGrade}>
+          Ready to grade
+        </button>
+      );
+    case "watching":
+      return <span className="pj-tt-quiet">{watchingLabel(length)}</span>;
+    case "waiting":
+      return <span className="pj-tt-quiet">Waiting for their video</span>;
+  }
 }

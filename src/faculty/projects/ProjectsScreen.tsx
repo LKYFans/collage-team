@@ -459,6 +459,7 @@ export function ProjectsScreen({
         snap={snap}
         teams={teams}
         canEdit={can.author}
+        canGrade={can.grade}
         canRelease={can.author}
         fixedToOtherSet={needsOther}
         board={where.board}
