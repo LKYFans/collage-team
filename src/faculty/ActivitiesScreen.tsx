@@ -899,10 +899,13 @@ function RowView({
                       onDelete={() =>
                         void run(async () => {
                           // See ActivityDetail: every bucket's objects must
-                          // go before the rows naming them cascade away.
-                          await purgeVideos(a);
+                          // go before the rows naming them cascade away. A
+                          // video activity's videos go last, just before the
+                          // delete: if an earlier step fails, the teams'
+                          // hand-ins are still there to watch and grade.
                           await deleteActivityRecordings(a.id);
                           await purgeActivityStorage(a.id);
+                          await purgeVideos(a);
                           await deleteActivity(a.id);
                         })
                       }

@@ -195,6 +195,7 @@ vi.stubGlobal(
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { FacultyApp } = await import("../FacultyApp");
 const { resetDraftsForTests } = await import("@/projects/drafts");
+const { purgeActivityStorage } = await import("@/checkins/purge");
 
 let host: HTMLDivElement;
 let root: Root;
@@ -438,7 +439,7 @@ describe("a video activity's settings", () => {
 });
 
 describe("deleting and duplicating", () => {
-  it("deletes one with its teams' videos taken out of storage first", async () => {
+  it("deletes one with its teams' videos taken out of storage just before the activity", async () => {
     aVideoActivity();
     videos.set("t1", { path: "p-v1/t1/1-a.mp4", duration_s: 60 });
     await mount();
@@ -447,11 +448,23 @@ describe("deleting and duplicating", () => {
 
     await click(inDialog("Delete activity"));
     expect(calls).toEqual([
-      "purgeProjectVideos p-v1",
       "deleteActivityRecordings v1",
       "purgeActivityStorage v1",
+      "purgeProjectVideos p-v1",
       "deleteActivity v1",
     ]);
+  });
+
+  it("keeps the teams' videos when an earlier step of the delete fails", async () => {
+    aVideoActivity();
+    videos.set("t1", { path: "p-v1/t1/1-a.mp4", duration_s: 60 });
+    await mount();
+    vi.mocked(purgeActivityStorage).mockRejectedValueOnce(new Error("network down"));
+    await click(named("Delete Bridge video"));
+    await click(inDialog("Delete activity"));
+    expect(calls).toEqual(["deleteActivityRecordings v1"]);
+    expect(purgeProjectVideos).not.toHaveBeenCalled();
+    expect(deleteActivity).not.toHaveBeenCalled();
   });
 
   it("duplicates one with its rubric, into the copy's own project", async () => {

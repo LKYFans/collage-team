@@ -134,6 +134,14 @@ their sheet and gives every score themselves; the draft is never shown to studen
   what your institution requires before student video goes to a third party, is yours to
   settle before switching this on for a course.
 
+**Video submission activities** (migration `0066_video_activities.sql`). This adds
+"Video submission" to **+ Activity**: each team hands in one video, one grader scores it
+against a rubric, and **Release** writes the team's score to every member in the
+gradebook. Run `0065` first, then `0066`, in the Supabase SQL editor. Running either again
+is safe. `supabase/check_migrations.sql` reports both as applied once they have run. The
+menu offers "Video submission" as soon as the code is deployed, and until `0066` has run
+the database refuses to make one, so run it first.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 
