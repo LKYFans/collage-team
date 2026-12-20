@@ -388,6 +388,9 @@ describe("the editor's checks", () => {
     expect(problemWith("Fair", 2, [])).toBe("Add a category");
     expect(problemWith("Fair", 2, [...cats, { id: "x", name: " ", levels: [], kind: "scale" as const, unit: "" }])).toBe("Category 5 needs a name");
     expect(problemWith("Fair", 2, cats)).toBeNull();
+    // A rubric kept on its own page is checked there, not here.
+    expect(problemWith("Fair", 2, null)).toBeNull();
+    expect(problemWith(" ", 2, null)).toBe("Give the project a title");
   });
 });
 

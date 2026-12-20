@@ -1,0 +1,460 @@
+/* A project's Rubric page (RubricPage.tsx): a PDF uploaded or a rubric
+   written, then checked one category at a time. Sizes are the design's
+   (Rubric.dc.html); colours are the app's own tokens. Every control is at
+   least 44px tall. */
+
+.fv-panel.rb {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.rb-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --------------------------------------------------------------- header */
+
+.rb-head {
+  flex: none;
+  max-width: 860px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.rb-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+/* 44px to press, the design's 27px in the layout. */
+.rb-back {
+  min-height: 44px;
+  margin: -8px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fv-muted);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.rb-back:hover {
+  color: var(--fv-navy);
+}
+.rb-h1 {
+  margin: 0;
+  font-family: var(--fv-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.rb-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.rb-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+  margin-left: auto;
+}
+.fv-btn.rb-save {
+  height: auto;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: var(--fv-r-lg);
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------------ body */
+
+.rb-body {
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 40px;
+}
+.rb-note,
+.rb-status,
+.rb-error {
+  margin: 0;
+  font-size: 13px;
+}
+.rb-note {
+  padding: 10px 12px;
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-300);
+  border: 1px solid var(--fv-neutral-200);
+  color: var(--fv-muted);
+}
+.rb-status {
+  color: var(--fv-muted);
+}
+.rb-error {
+  color: var(--te-s1);
+}
+
+/* An outline button the design's size. One class more than faculty.css's
+   .fv-btn.outline, which can load after this file and win a tie. */
+.rb .fv-btn.rb-btn {
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--fv-r-lg);
+  border-color: var(--fv-neutral-300);
+  font-size: 14px;
+}
+
+/* Empty: upload, or write it here. */
+.rb-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rb-upload {
+  width: 100%;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  border-radius: var(--fv-r-xl);
+  border: 2px dashed var(--fv-neutral-400);
+  background: var(--fv-cream-100);
+  font: inherit;
+  color: var(--fv-navy);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+.rb-upload:hover:not(:disabled) {
+  border-color: var(--fv-muted);
+}
+.rb-upload:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.rb-upload .rb-icon {
+  stroke-width: 1.8;
+}
+.rb-uploadtitle {
+  font-size: 18px;
+  font-weight: 600;
+}
+.rb-uploadsub {
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.rb .fv-btn.rb-write {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  border-radius: var(--fv-r-lg);
+  border-color: var(--fv-neutral-300);
+  font-size: 14px;
+}
+
+/* The file the categories were read from. */
+.rb-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+}
+.rb-filetext {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.rb-filename {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rb-fileread {
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.rb-notes {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+
+/* ------------------------------------------------------------ categories */
+
+.rb-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rb-closed {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  font: inherit;
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+.rb-closed:hover {
+  border-color: var(--fv-neutral-400);
+}
+.rb-closedtext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rb-closedname {
+  font-family: var(--fv-serif);
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rb-closedsum {
+  font-size: 13px;
+  color: var(--fv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rb-edit {
+  flex: none;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.rb-open {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--fv-navy);
+  background: var(--fv-cream-100);
+}
+.rb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rb-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fv-muted);
+}
+.rb-in {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-lg);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: var(--fv-navy);
+}
+.rb-in:focus {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: -1px;
+}
+.rb-in::placeholder {
+  color: var(--fv-muted);
+}
+.rb-name {
+  height: 48px;
+  font-family: var(--fv-serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+.rb-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rb-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 10px;
+}
+.rb-chip {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--fv-r-lg);
+  border: 1px solid var(--fv-neutral-300);
+  background: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+/* One line, 44px, until the sentence needs more (AutoTextarea grows it). */
+.rb-levelin {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 14px;
+  line-height: 20px;
+}
+.rb-level .te-count {
+  flex-basis: 100%;
+}
+/* AutoTextarea measures when the text changes, not when the page narrows
+   (a tablet turned): where the browser can size the box to its text, it does. */
+@supports (field-sizing: content) {
+  .rb-levelin {
+    field-sizing: content;
+    height: auto !important;
+  }
+}
+
+/* What graders give: quiet, like the editor's switch. */
+.fv-seg.rb-kind {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.fv-seg.rb-kind > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.fv-seg.rb-kind > button.on {
+  background: var(--fv-cream-100);
+  color: var(--fv-navy);
+  box-shadow: 0 0 0 1px var(--fv-neutral-300);
+}
+.fv-seg.rb-kind > button:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.rb-unitrow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.rb-unit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 240px);
+  align-items: center;
+  gap: 10px;
+}
+.rb-unitin {
+  height: 44px;
+}
+.rb-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+
+.rb-openbtns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rb .fv-btn.rb-done {
+  padding: 0 22px;
+  border-color: var(--fv-navy);
+}
+
+.rb-add {
+  min-height: 52px;
+  border-radius: 12px;
+  border: 2px dashed var(--fv-neutral-400);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fv-navy);
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+.rb-add:hover {
+  border-color: var(--fv-muted);
+}
+.rb-total {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+.rb-pdfline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--fv-neutral-200);
+  font-size: 13px;
+  color: var(--fv-muted);
+}
+
+.rb-upload:focus-visible,
+.rb-closed:focus-visible,
+.rb-add:focus-visible,
+.rb-back:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+
+/* The editor's rubric section, for a project whose rubric is on this page. */
+.rb-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+}
+.rb-elsewhere .fv-sub {
+  margin: 0;
+  flex: 1 1 260px;
+}
+.rb-elsewhere .fv-btn {
+  height: auto;
+  min-height: 44px;
+}

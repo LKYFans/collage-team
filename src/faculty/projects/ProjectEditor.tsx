@@ -18,17 +18,23 @@
 // already exists as a PDF can be started from that PDF rather than retyped —
 // the assistant lays it out as categories, in the document's own words, for
 // the instructor to check here before anything is saved.
+//
+// A project that takes a video keeps its rubric on a page of its own
+// (RubricPage), so here it is one line and a way there. A new one is made
+// with no categories and goes straight to that page.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { createProject, deleteProject, saveCategories, updateProject } from "@/projects/data";
 import { blankCategory, defaultCategories, problemWith, type CategoryDraft } from "@/projects/defaults";
+import { useAiOn } from "@/projects/drafts";
 import { isMeasured, outOf } from "@/projects/model";
 import { toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
+import { ConsequencesDialog, rubricConsequences } from "./rubricConsequences";
 import { importRubricPdf } from "./rubricImportClient";
 import { TopBar } from "./TopBar";
 
@@ -70,6 +76,10 @@ export function ProjectEditor({
       : defaultCategories(),
   );
   const [takesVideo, setTakesVideo] = useState(snap?.project.takes_video ?? false);
+  // Asked only once the box is ticked, so a project without a video asks nothing.
+  const aiOn = useAiOn(takesVideo);
+  /** Edited here, or on the project's Rubric page: a saved project that takes a video, or a new one ticked to. */
+  const rubricHere = !(snap ? snap.project.takes_video : takesVideo);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"save" | "delete" | null>(null);
 
@@ -103,54 +113,11 @@ export function ProjectEditor({
   };
 
   const n = Number(graders);
-  const problem = problemWith(title, n, categories);
+  const problem = problemWith(title, n, rubricHere ? categories : null);
   const canEdit = data.can.author;
 
-  /** What saving will do to grades already given, in words; null when nothing. */
-  const consequences = useMemo(() => {
-    if (!snap) return null;
-    const kept = new Set(categories.map((c) => c.id));
-    const removed = snap.categories.filter((c) => !kept.has(c.id));
-    const lostScores = snap.scores.filter((s) => removed.some((c) => c.id === s.category_id) && s.score !== null);
-    const was = new Set(snap.categories.map((c) => c.id));
-    const added = categories.filter((c) => !was.has(c.id));
-    const done = snap.gradings.filter((g) => g.done_at).length;
-    // Measured, and now a score alone: a number no longer stands in for a reason.
-    const unmeasured = categories.filter(
-      (c) => !isMeasured(c) && isMeasured(snap.categories.find((o) => o.id === c.id) ?? {}),
-    );
-    const reopened = snap.gradings.filter(
-      (g) =>
-        g.done_at &&
-        unmeasured.some((c) => {
-          const s = snap.scores.find((x) => x.team_id === g.team_id && x.slot === g.slot && x.category_id === c.id);
-          return !s?.reason.trim();
-        }),
-    ).length;
-    const lines: string[] = [];
-    if (lostScores.length) {
-      lines.push(
-        `Removing ${removed.map((c) => c.name || "a category").join(" and ")} deletes ${lostScores.length} ${
-          lostScores.length === 1 ? "score" : "scores"
-        } already given.`,
-      );
-    }
-    if (added.length && done) {
-      lines.push(
-        `${done} ${done === 1 ? "grading is" : "gradings are"} marked done. ${
-          done === 1 ? "It goes" : "They go"
-        } back to in progress until the new ${added.length === 1 ? "category is" : "categories are"} scored.`,
-      );
-    } else if (reopened) {
-      // (A new category already reopens every done grading.)
-      lines.push(
-        `${unmeasured.map((c) => c.name || "A category").join(" and ")} will need a reason again, not just a number. ${reopened} done ${
-          reopened === 1 ? "grading goes" : "gradings go"
-        } back to in progress until ${reopened === 1 ? "it has one" : "they have one"}.`,
-      );
-    }
-    return lines.length ? lines : null;
-  }, [snap, categories]);
+  /** What saving will do to grades already given; null when nothing. */
+  const consequences = useMemo(() => (snap ? rubricConsequences(snap, categories) : null), [snap, categories]);
 
   const setCat = (id: string, change: Partial<CategoryDraft>) =>
     setCategories((cs) => cs.map((c) => (c.id === id ? { ...c, ...change } : c)));
@@ -158,17 +125,19 @@ export function ProjectEditor({
     setCategories((cs) =>
       cs.map((c) => (c.id === id ? { ...c, levels: c.levels.map((l, i) => (i === score - 1 ? text : l)) } : c)),
     );
-  const save = async () => {
+  /** Saves, then leaves; "rubric": for the Rubric page. */
+  const save = async (then?: "rubric") => {
     if (problem || busy) return;
     setAsking(null);
     setBusy(true);
     try {
       if (fresh) {
+        // A project that takes a video gets its rubric on the page it goes to next.
         const p = await createProject(
           { courseId: data.course.id, title, gradersPerTeam: n, position: nextPosition, takesVideo },
-          categories,
+          rubricHere ? categories : [],
         );
-        onSaved(p.id);
+        onSaved(p.id, rubricHere ? undefined : "rubric");
         return;
       }
       await updateProject(snap.project.id, {
@@ -178,8 +147,8 @@ export function ProjectEditor({
         // database without 0065 as before.
         ...(takesVideo !== snap.project.takes_video ? { takes_video: takesVideo } : {}),
       });
-      await saveCategories(snap.project.id, categories, snap.categories);
-      onSaved(snap.project.id);
+      if (rubricHere) await saveCategories(snap.project.id, categories, snap.categories);
+      onSaved(snap.project.id, then);
     } catch (e) {
       onError(e);
       setBusy(false);
@@ -200,6 +169,13 @@ export function ProjectEditor({
   };
 
   const given = snap ? snap.scores.filter((s) => s.score !== null).length : 0;
+  const count = categories.length;
+  /** The rubric section, when the rubric is kept on its own page. */
+  const rubricElsewhere = !snap
+    ? "Once the project is made, you add its rubric on a page of its own: upload a PDF of it or write it there."
+    : count
+      ? `${count} ${count === 1 ? "category" : "categories"} · ${outOf(categories)} points in all, kept on a page of its own.`
+      : "No rubric yet. Upload a PDF of it or write it on its own page.";
 
   return (
     <div className="fv-panel te-fac pj">
@@ -207,7 +183,7 @@ export function ProjectEditor({
         onBack={onCancel}
         label={fresh ? "Back to projects" : "Back to the project"}
         title={fresh ? "New project" : "Edit project"}
-        sub={`Out of ${outOf(categories)}`}
+        sub={snap || rubricHere ? `Out of ${outOf(categories)}` : undefined}
       >
         <span className="te-problem">{problem}</span>
         <button type="button" className="fv-btn ghost sm" onClick={onCancel}>
@@ -252,7 +228,7 @@ export function ProjectEditor({
           </label>
         </div>
 
-        {snap && given > 0 ? (
+        {snap && given > 0 && rubricHere ? (
           <div className="pj-note" role="status">
             <FIcon name="assignment" size={15} />
             <span>Teams have been graded. Removing a category deletes its scores.</span>
@@ -269,15 +245,15 @@ export function ProjectEditor({
           <span>
             <strong>Teams hand in a video</strong>
             <span className="fv-sub" style={{ display: "block" }}>
-              Each team uploads one video on their Projects tab, and graders watch it here. Staff can ask for an AI draft
-              of each team&rsquo;s grading from it; a grader still gives every score.
+              Each team uploads one video on their Projects tab, and graders watch it here.
+              {aiOn ? " An AI watches each video first and suggests a score for each category; a grader still gives every score." : null}
             </span>
           </span>
         </label>
 
         <div className="pj-rubrichead">
           <h2 className="te-h2 pj-h2">Rubric</h2>
-          {canEdit ? (
+          {canEdit && rubricHere ? (
             <>
               <input
                 ref={picker}
@@ -303,111 +279,130 @@ export function ProjectEditor({
             </>
           ) : null}
         </div>
-        {importing !== null ? (
-          <p className="fv-sub" role="status">
-            Reading {importing}. This can take a minute.
-          </p>
-        ) : null}
-        {importError ? (
-          <p className="pj-miss" role="alert">
-            {importError}
-          </p>
-        ) : null}
-        {imported ? (
-          <div className="pj-note" role="status" style={{ flexDirection: "column" }}>
-            <span>
-              Drafted from <strong>{imported.file}</strong>. Read every level before you save: it is your rubric, and
-              the draft can be wrong.
-            </span>
-            {imported.notes.length ? (
-              <ul className="pj-importnotes">
-                {imported.notes.map((n, i) => (
-                  <li key={i}>{n}</li>
-                ))}
-              </ul>
+        {rubricHere ? (
+          <>
+            {importing !== null ? (
+              <p className="fv-sub" role="status">
+                Reading {importing}. This can take a minute.
+              </p>
+            ) : null}
+            {importError ? (
+              <p className="pj-miss" role="alert">
+                {importError}
+              </p>
+            ) : null}
+            {imported ? (
+              <div className="pj-note" role="status" style={{ flexDirection: "column" }}>
+                <span>
+                  Drafted from <strong>{imported.file}</strong>. Read every level before you save: it is your rubric, and
+                  the draft can be wrong.
+                </span>
+                {imported.notes.length ? (
+                  <ul className="pj-importnotes">
+                    {imported.notes.map((n, i) => (
+                      <li key={i}>{n}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="te-catgrid pj-catgrid">
+              {categories.map((c, i) => (
+                <div key={c.id} className="fv-card te-catcard">
+                  <div className="te-cathead">
+                    <AutoTextarea
+                      className="fv-in te-catname"
+                      rows={1}
+                      max={NAME_MAX}
+                      value={c.name}
+                      placeholder="Category"
+                      aria-label={`Category ${i + 1} name`}
+                      onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                      onChange={(v) => setCat(c.id, { name: v.replace(/\s*\n\s*/g, " ") })}
+                    />
+                    <button
+                      type="button"
+                      className="fv-iconbtn"
+                      aria-label={`Remove ${c.name || `category ${i + 1}`}`}
+                      title="Remove"
+                      onClick={() => setCategories((cs) => cs.filter((x) => x.id !== c.id))}
+                    >
+                      <FIcon name="close" size={14} />
+                    </button>
+                  </div>
+                  <div className="fv-seg pj-kindseg" role="group" aria-label={`${c.name || `Category ${i + 1}`}: what graders give`}>
+                    {KINDS.map(([kind, label]) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={c.kind === kind ? "on" : ""}
+                        aria-pressed={c.kind === kind}
+                        onClick={() => setCat(c.id, { kind })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {isMeasured(c) ? (
+                    <div className="pj-unitrow">
+                      <label className="pj-unitfield">
+                        <span className="fv-eyebrow">Unit</span>
+                        <input
+                          className="fv-in pj-unitin"
+                          value={c.unit}
+                          maxLength={UNIT_MAX}
+                          placeholder="seconds"
+                          aria-label={`${c.name || `Category ${i + 1}`}: unit`}
+                          onChange={(e) => setCat(c.id, { unit: e.target.value })}
+                        />
+                      </label>
+                      <p className="fv-sub pj-unithint">
+                        Graders type the number as well as picking a score. It counts as their reason.
+                      </p>
+                    </div>
+                  ) : null}
+                  <div className="te-levels">
+                    {SCORES.map((score) => (
+                      <label key={score} className="te-level">
+                        <span className={`te-score s${score}`}>{score}</span>
+                        <AutoTextarea
+                          className="fv-in te-levelin"
+                          rows={2}
+                          max={LEVEL_MAX}
+                          value={c.levels[score - 1] ?? ""}
+                          placeholder={score === 5 ? "What a 5 looks like" : score === 1 ? "What a 1 looks like" : ""}
+                          aria-label={`${c.name || `Category ${i + 1}`}: what ${score} means`}
+                          onChange={(v) => setLevel(c.id, score, v)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <button type="button" className="te-addcat" onClick={() => setCategories((cs) => [...cs, blankCategory()])}>
+                <span className="te-addcircle">
+                  <FIcon name="add" size={20} />
+                </span>
+                Add category
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="rb-elsewhere">
+            <p className="fv-sub">{rubricElsewhere}</p>
+            {snap ? (
+              <button
+                type="button"
+                className="fv-btn outline"
+                disabled={!!problem || busy || !canEdit}
+                title="Saves any changes here first."
+                onClick={() => void save("rubric")}
+              >
+                Open the rubric
+              </button>
             ) : null}
           </div>
-        ) : null}
-        <div className="te-catgrid pj-catgrid">
-          {categories.map((c, i) => (
-            <div key={c.id} className="fv-card te-catcard">
-              <div className="te-cathead">
-                <AutoTextarea
-                  className="fv-in te-catname"
-                  rows={1}
-                  max={NAME_MAX}
-                  value={c.name}
-                  placeholder="Category"
-                  aria-label={`Category ${i + 1} name`}
-                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-                  onChange={(v) => setCat(c.id, { name: v.replace(/\s*\n\s*/g, " ") })}
-                />
-                <button
-                  type="button"
-                  className="fv-iconbtn"
-                  aria-label={`Remove ${c.name || `category ${i + 1}`}`}
-                  title="Remove"
-                  onClick={() => setCategories((cs) => cs.filter((x) => x.id !== c.id))}
-                >
-                  <FIcon name="close" size={14} />
-                </button>
-              </div>
-              <div className="fv-seg pj-kindseg" role="group" aria-label={`${c.name || `Category ${i + 1}`}: what graders give`}>
-                {KINDS.map(([kind, label]) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={c.kind === kind ? "on" : ""}
-                    aria-pressed={c.kind === kind}
-                    onClick={() => setCat(c.id, { kind })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {isMeasured(c) ? (
-                <div className="pj-unitrow">
-                  <label className="pj-unitfield">
-                    <span className="fv-eyebrow">Unit</span>
-                    <input
-                      className="fv-in pj-unitin"
-                      value={c.unit}
-                      maxLength={UNIT_MAX}
-                      placeholder="seconds"
-                      aria-label={`${c.name || `Category ${i + 1}`}: unit`}
-                      onChange={(e) => setCat(c.id, { unit: e.target.value })}
-                    />
-                  </label>
-                  <p className="fv-sub pj-unithint">
-                    Graders type the number as well as picking a score. It counts as their reason.
-                  </p>
-                </div>
-              ) : null}
-              <div className="te-levels">
-                {SCORES.map((score) => (
-                  <label key={score} className="te-level">
-                    <span className={`te-score s${score}`}>{score}</span>
-                    <AutoTextarea
-                      className="fv-in te-levelin"
-                      rows={2}
-                      max={LEVEL_MAX}
-                      value={c.levels[score - 1] ?? ""}
-                      placeholder={score === 5 ? "What a 5 looks like" : score === 1 ? "What a 1 looks like" : ""}
-                      aria-label={`${c.name || `Category ${i + 1}`}: what ${score} means`}
-                      onChange={(v) => setLevel(c.id, score, v)}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-          <button type="button" className="te-addcat" onClick={() => setCategories((cs) => [...cs, blankCategory()])}>
-            <span className="te-addcircle">
-              <FIcon name="add" size={20} />
-            </span>
-            Add category
-          </button>
-        </div>
+        )}
 
         {snap && canEdit ? (
           <div className="pj-danger">
@@ -419,21 +414,9 @@ export function ProjectEditor({
       </div>
 
       {asking === "save" && consequences ? (
-        <ConfirmDialog
-          title="Save these changes?"
-          body={
-            <>
-              {consequences.map((l) => (
-                <p key={l} style={{ margin: "0 0 8px" }}>
-                  {l}
-                </p>
-              ))}
-            </>
-          }
-          confirmLabel="Save"
+        <ConsequencesDialog
+          consequences={consequences}
           busy={busy}
-          busyLabel="Saving…"
-          tone={consequences.some((l) => l.startsWith("Removing")) ? "danger" : "primary"}
           onConfirm={() => void save()}
           onCancel={() => setAsking(null)}
         />

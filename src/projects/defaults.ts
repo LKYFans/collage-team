@@ -69,10 +69,15 @@ export const blankCategory = (): CategoryDraft => ({
   unit: "",
 });
 
-/** The first thing stopping these from being saved, in words, or null. */
-export function problemWith(title: string, graders: number, categories: CategoryDraft[]): string | null {
+/**
+ * The first thing stopping these from being saved, in words, or null.
+ * Categories are null when the rubric is kept on its own page: only the title
+ * and graders are checked then.
+ */
+export function problemWith(title: string, graders: number, categories: CategoryDraft[] | null): string | null {
   if (!title.trim()) return "Give the project a title";
   if (!Number.isInteger(graders) || graders < 1 || graders > 8) return "Graders per team: 1 to 8";
+  if (categories === null) return null;
   if (categories.length === 0) return "Add a category";
   const unnamed = categories.findIndex((c) => !c.name.trim());
   if (unnamed >= 0) return `Category ${unnamed + 1} needs a name`;
