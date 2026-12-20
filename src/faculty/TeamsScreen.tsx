@@ -418,7 +418,10 @@ export function TeamsScreen(props: {
     [roster],
   );
 
-  const history = useMemo(() => (data.stints ? teammateHistory(data.stints, new Date()) : null), [data.stints]);
+  const history = useMemo(
+    () => (data.stints && logOpen.size ? teammateHistory(data.stints, new Date()) : null),
+    [data.stints, logOpen],
+  );
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
   const toggleLog = (id: string) =>
     setLogOpen((prev) => {
@@ -1963,7 +1966,7 @@ export function TeamsScreen(props: {
                     {teamOf.get(s.id) ?? "no team"}
                   </span>
 
-                  {history ? (
+                  {data.stints ? (
                     <button
                       type="button"
                       className="fv-teamlog-btn"

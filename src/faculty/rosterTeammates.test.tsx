@@ -155,6 +155,25 @@ describe("Teammates so far", () => {
     expect(host.textContent).not.toContain("with Ada Lovelace");
   });
 
+  it("counts time up to when the list is opened, not when the page loaded", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const loaded = new Date("2026-10-05T15:00:00Z");
+      vi.setSystemTime(loaded);
+      const since = new Date(loaded.getTime() - 60_000);
+      await mount([
+        stint("ben", "Team 4", "Set B", since, null),
+        stint("cat", "Team 4", "Set B", since, null),
+        stint("dee", "Team 4", "Set B", since, null),
+      ]);
+      vi.setSystemTime(loaded.getTime() + 11 * 60_000);
+
+      expect(await open("Ben Okafor")).toEqual([`Team 4 · Set B · since ${day(since)} · with Cat Tanaka, Dee Ruiz`]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("offers nothing to open when the log could not be read", async () => {
     await mount(null);
 
