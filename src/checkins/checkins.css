@@ -1,6 +1,4 @@
 /* Class Check-ins design system — ported from the validated prototype. */
-/* ===== Class Check-ins — self-contained team-based-learning tool =====
-   Paper/ink aesthetic. System fonts + inline SVG only. Light + dark. */
 :root{
   --paper:#fffcf2; --paper2:#fffcf2; --paper3:#fcf8ec; --canvas:#fbf9f3; --activeBg:#f5ead0;
   --ink:#002341; --ink2:#41637f; --ink3:#7d94a6;
@@ -14,18 +12,6 @@
   --hand:"Snell Roundhand","Segoe Script","Bradley Hand","Comic Sans MS",cursive;
   --shadowCard:0 1px 0 0 rgba(0,35,65,.05);
   --shadowFloat:0 1px 2px 0 rgba(0,35,65,.10);
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --paper:#00182a; --paper2:#063049; --paper3:#0e3354; --canvas:#002341; --activeBg:#0e3354;
-    --ink:#fcf8ec; --ink2:#b7c8d5; --ink3:#88a2b5;
-    --line:#12415f; --line2:#0d3450;
-    --blue:#79c0ff; --blueBg:#0b3a5c;
-    --amber:#e6b53c; --amberBg:#3a2f12;
-    --green:#5cc98e; --greenBg:#0f3a2a;
-    --shadowCard:0 1px 0 0 rgba(0,0,0,.25);
-    --shadowFloat:0 1px 3px 0 rgba(0,0,0,.35);
-  }
 }
 :root[data-theme="light"]{
   --paper:#fffcf2; --paper2:#fffcf2; --paper3:#fcf8ec; --canvas:#fbf9f3; --activeBg:#f5ead0;

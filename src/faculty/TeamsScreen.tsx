@@ -431,20 +431,6 @@ export function TeamsScreen(props: {
     return m;
   }, [tfs]);
 
-  // The builder is the original app's component and follows the OS colour
-  // scheme; the faculty view is always the cream one. Pin light while it is on
-  // screen so the two surfaces do not disagree mid-page.
-  useEffect(() => {
-    if (!builder) return;
-    const root = document.documentElement;
-    const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "light");
-    return () => {
-      if (prev) root.setAttribute("data-theme", prev);
-      else root.removeAttribute("data-theme");
-    };
-  }, [builder]);
-
   // A list from the assistant goes through the same door as a dropped file:
   // propose() parses it, reconciles it with the roster and plans the teams, and
   // the preview below is the one she already knows. Once per arrival — the key,
