@@ -318,42 +318,45 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
 
       <div className="fv-scroll lq-scroll">
         {step === 0 ? (
-          <div className="lq-bstep1">
-            <input
-              className="fv-display fv-titlein lq-titlein"
-              value={title}
-              placeholder="Title"
-              aria-label="Activity title"
-              autoFocus
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <DescriptionEditor key={descVersion} initial={desc} files={[]} onChange={setDesc} placeholder="Instructions" />
-            <div className="fv-fields">
-              <label className="fv-field">
-                <span className="fv-eyebrow">Week</span>
-                <select className="fv-in quiet" value={week ?? ""} onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}>
-                  {week === null ? <option value="">No week</option> : null}
-                  {weeks.map((w) => (
-                    <option key={w.id} value={w.week}>
-                      {w.title || `Week ${w.week}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fv-field">
-                <span className="fv-eyebrow">Due</span>
-                <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-              </label>
-            </div>
-
-            <div className="fv-editbar">
-              <button type="button" className="fv-btn primary sm" disabled={!title.trim() || busy} onClick={() => void saveBasics()}>
-                {basicsOnly ? "Save" : "Continue"}
-              </button>
-              <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
-                Cancel
-              </button>
-            </div>
+          <div className="lq-builder">
+            <section className="lq-bmain">
+              <input
+                className="fv-display fv-titlein lq-titlein"
+                value={title}
+                placeholder="Title"
+                aria-label="Activity title"
+                autoFocus
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <DescriptionEditor key={descVersion} initial={desc} files={[]} onChange={setDesc} placeholder="Instructions" />
+            </section>
+            <aside className="lq-bside" aria-label="Settings">
+              <div className="fv-card lq-bcard">
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Week</span>
+                  <select className="fv-in quiet" value={week ?? ""} onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}>
+                    {week === null ? <option value="">No week</option> : null}
+                    {weeks.map((w) => (
+                      <option key={w.id} value={w.week}>
+                        {w.title || `Week ${w.week}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Due</span>
+                  <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+                </label>
+              </div>
+              <div className="fv-sideactions">
+                <button type="button" className="fv-btn primary sm" disabled={!title.trim() || busy} onClick={() => void saveBasics()}>
+                  {basicsOnly ? "Save" : "Continue"}
+                </button>
+                <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
+                  Cancel
+                </button>
+              </div>
+            </aside>
           </div>
         ) : (
           <>

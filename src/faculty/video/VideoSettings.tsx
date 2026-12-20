@@ -92,65 +92,68 @@ export function VideoSettings({
         </div>
 
         <div className="fv-scroll lq-scroll">
-          <div className="lq-bstep1">
-            <input
-              className="fv-display fv-titlein lq-titlein"
-              value={title}
-              placeholder="Title"
-              aria-label="Activity title"
-              autoFocus
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <div className="lq-vis">
-              <button
-                type="button"
-                className={`fv-switch${visible ? " on" : ""}`}
-                role="switch"
-                aria-checked={visible}
-                aria-label="Open to students"
-                disabled={switching}
-                onClick={() => void setVisible(!visible)}
+          <div className="lq-builder">
+            <section className="lq-bmain">
+              <input
+                className="fv-display fv-titlein lq-titlein"
+                value={title}
+                placeholder="Title"
+                aria-label="Activity title"
+                autoFocus
+                onChange={(e) => setTitle(e.target.value)}
               />
-              <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
-                {visible ? "Open to students" : "Hidden from students"}
-              </span>
-            </div>
-            <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Description" />
-            <div className="fv-fields">
-              <label className="fv-field">
-                <span className="fv-eyebrow">Week</span>
-                <select
-                  className="fv-in quiet"
-                  value={week ?? ""}
-                  onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
+              <div className="lq-vis">
+                <button
+                  type="button"
+                  className={`fv-switch${visible ? " on" : ""}`}
+                  role="switch"
+                  aria-checked={visible}
+                  aria-label="Open to students"
+                  disabled={switching}
+                  onClick={() => void setVisible(!visible)}
+                />
+                <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
+                  {visible ? "Open to students" : "Hidden from students"}
+                </span>
+              </div>
+              <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Description" />
+            </section>
+            <aside className="lq-bside" aria-label="Settings">
+              <div className="fv-card lq-bcard">
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Week</span>
+                  <select
+                    className="fv-in quiet"
+                    value={week ?? ""}
+                    onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}
+                  >
+                    {week === null ? <option value="">No week</option> : null}
+                    {weeks.map((w) => (
+                      <option key={w.id} value={w.week}>
+                        {w.title || `Week ${w.week}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fv-field">
+                  <span className="fv-eyebrow">Due</span>
+                  <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+                </label>
+              </div>
+              <div className="fv-sideactions">
+                <button
+                  type="button"
+                  className="fv-btn primary sm"
+                  disabled={!title.trim() || busy}
+                  onClick={() => void save()}
                 >
-                  {week === null ? <option value="">No week</option> : null}
-                  {weeks.map((w) => (
-                    <option key={w.id} value={w.week}>
-                      {w.title || `Week ${w.week}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fv-field">
-                <span className="fv-eyebrow">Due</span>
-                <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-              </label>
-            </div>
-
-            <div className="fv-editbar">
-              <button
-                type="button"
-                className="fv-btn primary sm"
-                disabled={!title.trim() || busy}
-                onClick={() => void save()}
-              >
-                {busy ? "Saving…" : "Save"}
-              </button>
-              <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
-                Cancel
-              </button>
-            </div>
+                  {busy ? "Saving…" : "Save"}
+                </button>
+                <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
+                  Cancel
+                </button>
+              </div>
+            </aside>
           </div>
         </div>
       </div>
