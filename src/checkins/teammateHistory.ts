@@ -95,18 +95,24 @@ export function teammateHistory(stints: TeamStint[], now: Date): TeammateHistory
   }
 
   const stintsOf = new Map<string, LoggedStint[]>();
-  for (const s of stints) {
+  for (const s of [...stints].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())) {
     const span: Span = [s.joinedAt.getTime(), endOf(s)];
     const people = onTeam.get(s.teamId);
     const mates = [...(teammates.get(s.teamId)?.get(s.studentId) ?? [])].filter(
       (id) => together([span], people?.get(id) ?? []).ms > 0,
     );
     if (!mates.length) continue;
-    stintsOf.set(s.studentId, [...(stintsOf.get(s.studentId) ?? []), { stint: s, with: mates }]);
+    const list = stintsOf.get(s.studentId) ?? [];
+    stintsOf.set(s.studentId, list);
+    const prev = list[list.length - 1];
+    if (prev?.stint.teamId === s.teamId) {
+      list[list.length - 1] = {
+        stint: { ...s, joinedAt: prev.stint.joinedAt },
+        with: [...new Set([...prev.with, ...mates])],
+      };
+    } else list.push({ stint: s, with: mates });
   }
-  for (const list of stintsOf.values()) {
-    list.sort((a, b) => b.stint.joinedAt.getTime() - a.stint.joinedAt.getTime());
-  }
+  for (const list of stintsOf.values()) list.reverse();
 
   return { pairs, stintsOf };
 }
