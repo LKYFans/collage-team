@@ -65,6 +65,7 @@ const P: Record<string, string> = {
   repeat:
     '<path d="M16.5 3.5l3.5 3.5-3.5 3.5"/><path d="M4 11.5V11a4 4 0 0 1 4-4h12"/>' +
     '<path d="M7.5 20.5L4 17l3.5-3.5"/><path d="M20 12.5v.5a4 4 0 0 1-4 4H4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 
 export type IconName = keyof typeof P;

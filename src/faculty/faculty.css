@@ -2970,6 +2970,66 @@ button.fv-person-open:focus-visible {
   opacity: 0.5;
   cursor: default;
 }
+/* Form teams' activity pick, under "Just for one activity": one row each, in
+   week order. A locked one is greyed, with its lock, and cannot be pressed. */
+.fv-actpick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fv-actopt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--fv-r-md) - 3px);
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+}
+.fv-actopt:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+.fv-actopt.on,
+.fv-actopt.on:hover:not(:disabled) {
+  background: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fv-actopt.on .fv-badge {
+  border-color: transparent;
+}
+.fv-actopt:disabled {
+  color: var(--fv-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.fv-actopt:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 1px;
+}
+.fv-actopt-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-actopt-lock {
+  display: inline-flex;
+}
 .fv-switch:focus-visible {
   outline: 2px solid var(--fv-navy-700);
   outline-offset: 2px;
@@ -3057,6 +3117,41 @@ button.fv-person-open:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Under the class's teams: the activities running with teams of their own,
+   one line each, and the way back to the class's. */
+.fv-ownteams {
+  margin-top: 18px;
+}
+.fv-ownteams ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+}
+.fv-ownrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 8px 0 14px;
+  font-size: var(--fv-sm);
+}
+.fv-ownrow + .fv-ownrow {
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-ownrow-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-ownrow .fv-actopt-lock {
+  color: var(--fv-muted);
 }
 
 /* A team, as a card: its name, how many, and the names. */

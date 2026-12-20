@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TeamsPillar } from "@/checkins/TeamsPillar";
-import { addStudents, setStudentEmail, setStudentName } from "@/checkins/data";
+import { addStudents, setActivityTeamSet, setStudentEmail, setStudentName } from "@/checkins/data";
 import {
   clearRoster,
   previewRosterRemoval,
@@ -48,9 +48,9 @@ import {
 import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { undoNewSet } from "@/checkins/teamUndo";
-import type { Course, Student, TeamWithMembers } from "@/checkins/types";
+import type { Activity, Course, Student, TeamWithMembers } from "@/checkins/types";
 import type { SeatRecord } from "./assistant/seating";
-import { FormTeams, TeamCard, layoutText } from "./FormTeams";
+import { FormTeams, TeamCard, activityLabel, byWeek, layoutText } from "./FormTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -324,6 +324,10 @@ export function TeamsScreen(props: {
   /** What the last Apply did, with what Undo needs; record null once undone. */
   const [formed, setFormed] = useState<{ text: string; record: SeatRecord | null } | null>(null);
   const [undoingForm, setUndoingForm] = useState(false);
+  /** An activity just handed back to the class's teams, with the set Undo points it at again. */
+  const [handedBack, setHandedBack] = useState<{ text: string; undo: { activity: Activity; setId: string } | null } | null>(
+    null,
+  );
   /** window.confirm is suppressed here, so removals take two clicks. */
   const [armedRemove, setArmedRemove] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState<Set<string>>(new Set());
@@ -387,6 +391,7 @@ export function TeamsScreen(props: {
   useEffect(() => {
     setForming(false);
     setFormed(null);
+    setHandedBack(null);
   }, [course.id]);
   /** The import preview, scrolled to when a list arrives from the assistant. */
   const preview = useRef<HTMLDivElement | null>(null);
@@ -416,6 +421,16 @@ export function TeamsScreen(props: {
   const nextPosition = useMemo(
     () => roster.reduce((n, s) => Math.max(n, s.position), -1) + 1,
     [roster],
+  );
+
+  // Activities with something recorded on them keep the teams it was recorded
+  // with (0045), so their teams are not anyone's to change any more.
+  const locked = useMemo(() => new Set(data.frozenTeams?.keys() ?? []), [data.frozenTeams]);
+  // Activities running with teams of their own (0066), in week order.
+  const ownActivities = useMemo(
+    () =>
+      activities.filter((a) => a.team_set_id && a.team_set_id !== data.teamSetId).sort(byWeek),
+    [activities, data.teamSetId],
   );
 
   const history = useMemo(
@@ -1150,11 +1165,18 @@ export function TeamsScreen(props: {
     setError(null);
     try {
       const out = await undoNewSet(record);
+      const replaced = record.newSet?.replaced;
+      const back =
+        replaced?.kind === "activity"
+          ? activities.find((a) => a.id === replaced.activityId)
+          : undefined;
       setFormed({
         record: null,
         text:
           [
-            out.switchedBack ? "The class is back on the teams it had." : "",
+            out.switchedBack
+              ? `${replaced?.kind === "activity" ? (back ? activityLabel(back) : "The activity") : "The class"} is back on the teams it had.`
+              : "",
             out.removed ? `Removed the ${plural(out.removed, "team", "teams")} Apply made.` : "",
             ...out.notes,
           ]
@@ -1166,6 +1188,39 @@ export function TeamsScreen(props: {
       fail(e);
     } finally {
       setUndoingForm(false);
+    }
+  }
+
+  /** Put one activity back on the class's teams. Its own set is kept, for Undo. */
+  async function handBack(a: Activity) {
+    const setId = a.team_set_id;
+    if (!setId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await setActivityTeamSet(a.id, null);
+      setHandedBack({ text: `${activityLabel(a)} is back on the class's teams.`, undo: { activity: a, setId } });
+      onChanged();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undoHandBack() {
+    const undo = handedBack?.undo;
+    if (!undo) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await setActivityTeamSet(undo.activity.id, undo.setId);
+      setHandedBack({ text: `${activityLabel(undo.activity)} has its own teams again.`, undo: null });
+      onChanged();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1555,6 +1610,42 @@ export function TeamsScreen(props: {
             {unseated.length > 8 ? `, and ${unseated.length - 8} more` : ""}.
           </div>
         ) : null}
+        {ownActivities.length ? (
+          <div className="fv-ownteams">
+            <div className="fv-eyebrow" id="fv-own-h">
+              Activities with their own teams
+            </div>
+            <ul aria-labelledby="fv-own-h">
+              {ownActivities.map((a) => {
+                const isLocked = locked.has(a.id);
+                const sizes = (data.ownTeams?.get(a.id) ?? []).map((t) => t.members.length).filter((n) => n > 0);
+                const why = "Marks are recorded on it, so it keeps the teams they were recorded with.";
+                return (
+                  <li key={a.id} className="fv-ownrow">
+                    <span className="fv-ownrow-name">{activityLabel(a)}</span>
+                    <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
+                    {isLocked ? (
+                      <span className="fv-actopt-lock" role="img" aria-label="Locked" title={why}>
+                        <FIcon name="lock" size={14} />
+                      </span>
+                    ) : null}
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        className="fv-btn ghost sm"
+                        disabled={busy || isLocked}
+                        title={isLocked ? why : undefined}
+                        onClick={() => void handBack(a)}
+                      >
+                        Use class teams
+                      </button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
       </section>
     );
 
@@ -1630,6 +1721,26 @@ export function TeamsScreen(props: {
           </div>
         ) : null}
 
+        {handedBack ? (
+          <div role="status" className="fv-statusbar">
+            <span style={{ flex: 1 }}>{handedBack.text}</span>
+            {handedBack.undo ? (
+              <button type="button" className="fv-btn outline sm" disabled={busy} onClick={() => void undoHandBack()}>
+                Undo
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="fv-iconbtn"
+              style={{ width: 22, height: 22 }}
+              aria-label="Hide"
+              onClick={() => setHandedBack(null)}
+            >
+              <FIcon name="close" size={14} />
+            </button>
+          </div>
+        ) : null}
+
         {canEdit && lastImport ? (
           <ImportUndoBar
             last={lastImport}
@@ -1690,6 +1801,7 @@ export function TeamsScreen(props: {
             activities={activities}
             tfs={tfs}
             currentSetId={data.teamSetId ?? null}
+            locked={locked}
             inUseSize={data.teamSetSize ?? null}
             stints={data.stints ?? null}
             sections={props.sections ?? []}

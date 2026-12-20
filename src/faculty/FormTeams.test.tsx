@@ -3,8 +3,9 @@
 // Pinned here: the draft's sizes read the way the page says them, "avoid
 // repeat teammates" keeps apart everyone the team log says has worked
 // together and marks who it could not, a student can be moved without a
-// mouse, and Apply hands the whole draft — every student, the activity it is
-// for — to the one write that makes a new set.
+// mouse, and Apply hands the whole draft — every student, and who it is for:
+// the class, or one activity that is not locked — to the one write that makes
+// a new set.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -61,7 +62,12 @@ const together = (teamId: string, members: Student[]): TeamStint[] =>
 
 const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-const challenge = { id: "a2", course_id: "c1", week: 2, title: "Challenge 2" } as Activity;
+const activity = (id: string, week: number | null, title: string, teamSetId: string | null): Activity =>
+  ({ id, course_id: "c1", week, title, team_set_id: teamSetId }) as Activity;
+const challenge = activity("a2", 2, "Challenge 2", null);
+const lab = activity("a1", 1, "Lab 1", "own1");
+const quiz = activity("a3", 3, "Quiz 3", null);
+const reading = activity("a0", null, "Reading", null);
 
 let host: HTMLDivElement;
 let root: Root;
@@ -119,11 +125,21 @@ const markOn = (name: string) => {
 const marks = () => host.querySelectorAll('li [role="img"]').length;
 const repeatsPill = () =>
   Array.from(host.querySelectorAll("span")).find((x) => /^\d+ repeats?$/.test(x.textContent?.trim() ?? "")) ?? null;
-const avoidSwitch = () => {
-  const sw = host.querySelector<HTMLButtonElement>('[role="switch"]');
-  if (!sw) throw new Error("no Avoid repeat teammates switch");
+const switchFor = (labelId: string) => () => {
+  const sw = host.querySelector<HTMLButtonElement>(`[role="switch"][aria-labelledby="${labelId}"]`);
+  if (!sw) throw new Error(`no ${labelId} switch`);
   return sw;
 };
+const avoidSwitch = switchFor("fv-ft-avoid");
+const oneSwitch = switchFor("fv-ft-one");
+/** The activities on offer under "Just for one activity", as their rows read. */
+const picks = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-labelledby="fv-ft-one"] [role="radio"]'));
+const pick = (label: string) => {
+  const b = picks().find((x) => x.textContent?.startsWith(label));
+  if (!b) throw new Error(`no activity "${label}"`);
+  return b;
+};
+const draftTitle = () => host.querySelector(".fv-drafttitle")?.textContent;
 
 describe("layoutText", () => {
   it("says the sizes the way the page does, bigger teams first", () => {
@@ -261,32 +277,109 @@ describe("the draft", () => {
 });
 
 describe("Apply", () => {
-  it("writes the whole draft as a new set, for the activity picked", async () => {
+  it("writes the whole draft as a new set the class moves onto, by default", async () => {
     const roster = Array.from({ length: 9 }, (_, i) => student(i + 1));
     const { onApplied } = await mount(roster);
     await act(async () => button("3").click());
-    const select = host.querySelector<HTMLSelectElement>("#fv-ft-for");
-    if (!select) throw new Error("no Teams for field");
-    await act(async () => {
-      select.value = "a2";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
 
+    expect(oneSwitch().getAttribute("aria-checked")).toBe("false");
+    expect(picks()).toHaveLength(0);
+    expect(draftTitle()).toBe("Draft for AP50A");
     expect(applyNewSet).not.toHaveBeenCalled();
     await act(async () => button("Apply").click());
 
     expect(applyNewSet).toHaveBeenCalledTimes(1);
     const [courseId, input] = applyNewSet.mock.calls[0] as unknown as [
       string,
-      { size: number; previousSetId: string; activityId: string; baseName: string; groups: { name: string; studentIds: string[] }[] },
+      { size: number; target: unknown; baseName: string; groups: { name: string; studentIds: string[] }[] },
     ];
     expect(courseId).toBe("c1");
     expect(input.size).toBe(3);
-    expect(input.previousSetId).toBe("old");
-    expect(input.activityId).toBe("a2");
-    expect(input.baseName).toBe("Challenge 2 teams");
+    expect(input.target).toEqual({ kind: "class", currentSetId: "old" });
+    expect(input.baseName).toBe("Whole session · teams of 3");
     expect(input.groups.map((g) => g.name)).toEqual(["Team 1", "Team 2", "Team 3"]);
     expect(input.groups.flatMap((g) => g.studentIds).sort()).toEqual(roster.map((s) => s.id).sort());
     expect(onApplied).toHaveBeenCalledTimes(1);
+    expect(onApplied.mock.calls[0][0]).toContain("moved the class onto them");
+  });
+});
+
+describe("Just for one activity", () => {
+  const roster = Array.from({ length: 6 }, (_, i) => student(i + 1));
+  const four = { activities: [quiz, challenge, reading, lab], locked: new Set(["a3"]) };
+
+  it("offers every activity in week order, and says which already have teams of their own", async () => {
+    await mount(roster, four);
+    await act(async () => oneSwitch().click());
+
+    expect(oneSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(picks().map((b) => b.textContent)).toEqual([
+      "Week 1 · Lab 1Own teams",
+      "Week 2 · Challenge 2",
+      "Week 3 · Quiz 3",
+      "Reading",
+    ]);
+  });
+
+  it("greys out a locked activity with its lock, and it cannot be picked", async () => {
+    await mount(roster, four);
+    await act(async () => oneSwitch().click());
+
+    const locked = pick("Week 3 · Quiz 3");
+    expect(locked.disabled).toBe(true);
+    expect(locked.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Locked");
+    expect(locked.title).not.toBe("");
+    expect(pick("Week 2 · Challenge 2").disabled).toBe(false);
+    expect(pick("Week 2 · Challenge 2").querySelector('[role="img"]')).toBeNull();
+
+    await act(async () => locked.click());
+    expect(locked.getAttribute("aria-checked")).toBe("false");
+    expect(draftTitle()).toBe("Draft for one activity");
+    expect(button("Apply").disabled).toBe(true);
+  });
+
+  it("sends the activity picked as the target, and names it on the draft and after", async () => {
+    const { onApplied } = await mount(roster, four);
+    await act(async () => oneSwitch().click());
+    await act(async () => pick("Week 1 · Lab 1").click());
+
+    expect(pick("Week 1 · Lab 1").getAttribute("aria-checked")).toBe("true");
+    expect(draftTitle()).toBe("Draft for Week 1 · Lab 1");
+    await act(async () => button("Apply").click());
+
+    expect(applyNewSet).toHaveBeenCalledTimes(1);
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [
+      string,
+      { target: { kind: string; activity?: Activity; currentSetId?: string }; baseName: string },
+    ];
+    // The activity, with the teams it had for Undo to go back to; nothing about the class's set.
+    expect(input.target.kind).toBe("activity");
+    expect(input.target.activity?.id).toBe("a1");
+    expect(input.target.activity?.team_set_id).toBe("own1");
+    expect(input.target.currentSetId).toBeUndefined();
+    expect(input.baseName).toBe("Lab 1 teams");
+    expect(onApplied.mock.calls[0][0]).toContain("for Week 1 · Lab 1");
+    expect(onApplied.mock.calls[0][0]).toContain("The class's teams are as they were.");
+  });
+
+  it("goes back to the class when switched off again", async () => {
+    await mount(roster, four);
+    await act(async () => oneSwitch().click());
+    await act(async () => pick("Week 2 · Challenge 2").click());
+    await act(async () => oneSwitch().click());
+
+    expect(draftTitle()).toBe("Draft for AP50A");
+    await act(async () => button("Apply").click());
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [string, { target: unknown }];
+    expect(input.target).toEqual({ kind: "class", currentSetId: "old" });
+  });
+
+  it("cannot be switched on before the database has activity teams (0066)", async () => {
+    const before = { ...challenge } as Partial<Activity>;
+    delete before.team_set_id;
+    await mount(roster, { activities: [before as Activity] });
+
+    expect(oneSwitch().disabled).toBe(true);
+    expect(oneSwitch().title).toContain("0066");
   });
 });

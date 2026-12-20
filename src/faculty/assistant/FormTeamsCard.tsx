@@ -102,7 +102,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
         const formed = plan.result.teams;
         const out = await applyNewSet(props.courseId, {
           size: proposal.teamSize,
-          previousSetId: props.currentSetId,
+          target: { kind: "class", currentSetId: props.currentSetId },
           groups: formed.map((t, i) => ({ name: plan.targets[i]?.name ?? `Team ${i + 1}`, studentIds: t.members })),
         });
         props.onApplied(

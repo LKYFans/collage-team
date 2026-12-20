@@ -16,6 +16,11 @@
 // file on them. Undo moves the class back, and takes the new set away while
 // nothing has been recorded on it.
 //
+// JUST FOR ONE ACTIVITY makes the set that activity's own (0066) instead: it
+// runs with these teams and the class keeps the ones it has. An activity with
+// something recorded on it is locked — it keeps the teams it was recorded
+// with (0045) whatever it is pointed at — so it cannot be picked.
+//
 // AVOID REPEAT TEAMMATES reads the course's team log (0065,
 // teammateHistory.ts): everyone a student has worked with this term, on any
 // team, including teams since edited or deleted. The team-former keeps those
@@ -26,7 +31,7 @@ import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { pairWeights, teammateHistory, type TeamStint } from "@/checkins/teammateHistory";
 import type { Activity, Course, CourseTF, Student } from "@/checkins/types";
 import { formTeams } from "./assistant/formTeams";
-import { applyNewSet, type SeatRecord } from "./assistant/seating";
+import { applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
 import { FIcon } from "./icons";
 import { pairsSoFar, repeatsIn, repeatsText } from "./teammateLog";
 
@@ -44,9 +49,20 @@ export function layoutText(sizes: number[]): string {
   return parts.length ? parts.join(", ") : "No teams";
 }
 
+/** "Week 3 · Lab", or the title alone for an activity in no week. */
+export function activityLabel(a: Pick<Activity, "week" | "title">): string {
+  return a.week != null ? `Week ${a.week} · ${a.title}` : a.title;
+}
+
+/** Week order, then by title; activities in no week last. */
+export function byWeek(a: Pick<Activity, "week" | "title">, b: Pick<Activity, "week" | "title">): number {
+  return (a.week ?? Infinity) - (b.week ?? Infinity) || a.title.localeCompare(b.title);
+}
+
 /** The sizes on offer. The one in use joins them when it is not among them. */
 const SIZES = [2, 3, 4, 5];
 const DEFAULT_SIZE = 4;
+const NONE: ReadonlySet<string> = new Set();
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -181,6 +197,8 @@ export interface FormTeamsProps {
   tfs: CourseTF[];
   /** The set in use now — what Undo goes back to. */
   currentSetId: string | null;
+  /** Activities with something recorded on them: their teams are fixed (0045). */
+  locked?: ReadonlySet<string>;
   inUseSize: number | null;
   stints: TeamStint[] | null;
   /** Every section this account can switch between, for the Section field. */
@@ -194,7 +212,9 @@ export interface FormTeamsProps {
 export function FormTeams(props: FormTeamsProps): JSX.Element {
   const { course, roster, activities, tfs, sections } = props;
 
-  const [forId, setForId] = useState("");
+  // Who the draft is for: the class, or one activity once it is picked.
+  const [one, setOne] = useState(false);
+  const [pickId, setPickId] = useState<string | null>(null);
   const [size, setSize] = useState<number | null>(null);
   const [avoid, setAvoid] = useState(true);
   const [seed, setSeed] = useState(1);
@@ -261,33 +281,38 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     setPicked(null);
   };
 
-  const forActivity = activities.find((a) => a.id === forId) ?? null;
-  const sortedActivities = useMemo(
-    () =>
-      [...activities].sort(
-        (a, b) => (a.week ?? Infinity) - (b.week ?? Infinity) || a.title.localeCompare(b.title),
-      ),
-    [activities],
-  );
+  const sortedActivities = useMemo(() => [...activities].sort(byWeek), [activities]);
+  const locked = props.locked ?? NONE;
   const sectionName = course.code ?? course.name;
+  // A database without 0066 reads activities with no team_set_id at all.
+  const oneOffered = activities.some((a) => a.team_set_id !== undefined);
+  const picked1 = activities.find((a) => a.id === pickId && !locked.has(a.id)) ?? null;
+  const target: TeamsFor | null = !one
+    ? { kind: "class", currentSetId: props.currentSetId }
+    : picked1
+      ? { kind: "activity", activity: picked1 }
+      : null;
+  const targetName = !one ? sectionName : picked1 ? activityLabel(picked1) : "one activity";
 
   async function apply() {
-    if (!filled.length) return;
+    if (!filled.length || !target) return;
     setBusy(true);
     setError(null);
     try {
       const out = await applyNewSet(course.id, {
         size: teamSize,
-        previousSetId: props.currentSetId,
+        target,
         // Numbered in the order they are on screen, emptied ones left out: a
         // team nobody is on is not a team anyone can be called to.
         groups: filled.map((ids, i) => ({ name: `Team ${i + 1}`, studentIds: ids })),
-        activityId: forActivity?.id ?? null,
-        baseName: forActivity ? `${forActivity.title} teams` : `Whole session · teams of ${teamSize}`,
+        baseName: target.kind === "activity" && picked1 ? `${picked1.title} teams` : `Whole session · teams of ${teamSize}`,
       });
       props.onApplied(
-        `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto ` +
-          "them. The teams you had are kept exactly as they were, with every check-in and hand-in on them.",
+        target.kind === "activity"
+          ? `Made ${plural(out.created, "team", "teams")} for ${targetName}, in "${out.setName}". ` +
+              "The class's teams are as they were."
+          : `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto ` +
+              "them. The teams you had are kept exactly as they were, with every check-in and hand-in on them.",
         out.record,
       );
     } catch (e) {
@@ -302,24 +327,6 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     <div className="fv-tm-grid">
       <div className="fv-card fv-cardpad">
         <h2 className="fv-h2">Form teams</h2>
-
-        <label className="fv-flabel" htmlFor="fv-ft-for">
-          Teams for
-        </label>
-        <select
-          id="fv-ft-for"
-          className="fv-select"
-          value={forId}
-          disabled={busy}
-          onChange={(e) => setForId(e.target.value)}
-        >
-          <option value="">From now on — not tied to one activity</option>
-          {sortedActivities.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.week != null ? `Week ${a.week} · ${a.title}` : a.title}
-            </option>
-          ))}
-        </select>
 
         <label className="fv-flabel" htmlFor="fv-ft-section">
           Section
@@ -347,6 +354,60 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
             ),
           )}
         </select>
+
+        <div className="fv-optrow">
+          <span className="fv-opttitle" id="fv-ft-one">
+            Just for one activity
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={one}
+            aria-labelledby="fv-ft-one"
+            title={
+              !oneOffered
+                ? activities.length
+                  ? "Needs supabase/migrations/0066_activity_teams.sql on the database."
+                  : "No activities yet."
+                : undefined
+            }
+            className={`fv-switch${one ? " on" : ""}`}
+            disabled={busy || !oneOffered}
+            onClick={() => setOne(!one)}
+          />
+        </div>
+        {one ? (
+          <div className="fv-actpick" role="radiogroup" aria-labelledby="fv-ft-one">
+            {sortedActivities.map((a) => {
+              const isLocked = locked.has(a.id);
+              const on = picked1?.id === a.id;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`fv-actopt${on ? " on" : ""}`}
+                  disabled={busy || isLocked}
+                  title={isLocked ? "Marks are recorded on it, so it keeps the teams they were recorded with." : undefined}
+                  onClick={() => setPickId(a.id)}
+                >
+                  <span className="fv-actopt-name">{activityLabel(a)}</span>
+                  {a.team_set_id ? (
+                    <span className="fv-badge secondary" title="Has teams of its own now. Apply replaces them.">
+                      Own teams
+                    </span>
+                  ) : null}
+                  {isLocked ? (
+                    <span className="fv-actopt-lock" role="img" aria-label="Locked">
+                      <FIcon name="lock" size={14} />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         <div className="fv-flabel" id="fv-ft-size">
           Team size
@@ -403,7 +464,9 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
 
       <div className="fv-draft">
         <div className="fv-drafthead">
-          <h2 className="fv-h2 fv-drafttitle">Draft for {sectionName}</h2>
+          <h2 className="fv-h2 fv-drafttitle">
+            Draft for {targetName}
+          </h2>
           {repeats.length ? (
             <span className="fv-badge fv-repeats fv-num" title={repeatsText(repeats, nameOf, { unavoidable: !edited })}>
               <FIcon name="repeat" size={12} />
@@ -416,7 +479,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           <button
             type="button"
             className="fv-btn primary"
-            disabled={busy || !filled.length}
+            disabled={busy || !filled.length || !target}
+            title={target ? undefined : "Pick the activity first."}
             onClick={() => void apply()}
           >
             {busy ? "Applying…" : "Apply"}
