@@ -21,6 +21,7 @@ import type { SeatProposal } from "@/assistant/types";
 import {
   createTeam,
   createTeamSet,
+  deleteTeamSet,
   freshSetName,
   listTeamSets,
   moveStudents,
@@ -316,7 +317,12 @@ export async function applyNewSet(
     await setActivityTeamSet(target.activity.id, set.id);
     replaced = { kind: "activity", activityId: target.activity.id, previousSetId: target.activity.team_set_id ?? null };
   } else if (target.kind === "project") {
-    await setProjectTeamSet(target.project.id, set.id);
+    // Refused once the project is graded (0059), which can happen on another
+    // phone while the draft is open. The set made for it is then nobody's.
+    await setProjectTeamSet(target.project.id, set.id).catch(async (e: unknown) => {
+      await deleteTeamSet(set.id).catch(() => undefined);
+      throw e;
+    });
     replaced = { kind: "project", projectId: target.project.id, previousSetId: target.project.team_set_id };
   } else {
     await setCurrentTeamSet(courseId, set.id);

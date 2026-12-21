@@ -22,6 +22,7 @@ const listTeamSets = vi.fn(async () => [] as { id: string; activity_id: string |
 const setCurrentTeamSet = vi.fn(async () => undefined);
 const setActivityTeamSet = vi.fn(async () => undefined);
 const setProjectTeamSet = vi.fn(async () => undefined);
+const deleteTeamSet = vi.fn(async () => undefined);
 vi.mock("@/projects/data", () => ({ setProjectTeamSet }));
 
 vi.mock("@/checkins/data", async (importOriginal) => {
@@ -34,6 +35,7 @@ vi.mock("@/checkins/data", async (importOriginal) => {
     listTeamSets,
     setCurrentTeamSet,
     setActivityTeamSet,
+    deleteTeamSet,
     currentSetIdOf: vi.fn(async () => null),
     currentSetOf,
     freshSetName,
@@ -307,6 +309,19 @@ describe("applyNewSet", () => {
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
     expect(setActivityTeamSet).not.toHaveBeenCalled();
     expect(out.record.newSet?.replaced).toEqual({ kind: "project", projectId: "p1", previousSetId: null });
+  });
+
+  it("deletes the set it made when the project was graded meanwhile, and says why", async () => {
+    setProjectTeamSet.mockRejectedValueOnce(new Error("Robot fair keeps the teams it has"));
+    await expect(
+      applyNewSet("c1", {
+        size: 2,
+        target: { kind: "project", project: { id: "p1", team_set_id: null } },
+        groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
+        baseName: "Robot fair teams",
+      }),
+    ).rejects.toThrow("keeps the teams it has");
+    expect(deleteTeamSet).toHaveBeenCalledWith("set-made");
   });
 
   it("does not make a second set called New Set", async () => {

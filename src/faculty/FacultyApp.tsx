@@ -847,6 +847,22 @@ export function FacultyApp({
     refresh().catch(fail);
   }, [refresh]);
 
+  // Projects are made, graded and deleted on the Projects tab, which reads its
+  // own list. Form teams offers each one and locks a graded one, so Roster and
+  // teams re-reads them on the way in: one read, patched into what is on hand.
+  useEffect(() => {
+    if (screen !== "teams" || !courseId) return;
+    let alive = true;
+    listProjectTeams(courseId).then(
+      (projects) =>
+        alive && courseNow.current === courseId && setData((d) => (d && d.course.id === courseId ? { ...d, projects } : d)),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [screen, courseId]);
+
   const selected = useMemo(
     () => data?.activities.find((a) => a.id === selId) ?? null,
     [data, selId],
