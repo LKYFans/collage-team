@@ -181,7 +181,7 @@ export async function getEnrolment(courseId?: string | null): Promise<Enrolment 
     team = current
       ? rows.find((t) => t.team_set_id === current.id) ?? null
       // No whole-class set this student can see: whatever team they are on
-      // that was not made for one activity or one project.
+      // that was not made for chosen activities and projects.
       : rows.find((t) => !sets.some((s) => s.id === t.team_set_id && !isClassSet(s))) ?? null;
     teams = rows.map((t) => {
       const on = new Set(links.filter((l) => l.team_id === t.id).map((l) => l.student_id));

@@ -3820,6 +3820,11 @@ button.fv-steplabel:hover { text-decoration: underline; }
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The set it runs with, by name: rows that share one say the same name. */
+.fv-ownrow-set {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .fv-ownrow .fv-actopt-lock {
   color: var(--fv-muted);
 }
@@ -4298,4 +4303,16 @@ button.fv-steplabel:hover { text-decoration: underline; }
 }
 .fv-version-confirm > span {
   flex: 1 1 320px;
+}
+
+/* Form teams' tick list: a box on each, so several can plainly be ticked. */
+.fv-actopt-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
 }

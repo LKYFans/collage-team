@@ -124,8 +124,8 @@ export function TeamHistory(props: {
   const badges = (v: Version) => (
     <>
       {v.set.id === inUseId ? <span className="fv-badge secondary">In use now</span> : null}
-      {v.set.activity_id ? <span className="fv-badge">One activity</span> : null}
-      {v.set.project_id ? <span className="fv-badge">One project</span> : null}
+      {/* Made for chosen activities and projects (0068, 0073), not the class. */}
+      {!isClassSet(v.set) ? <span className="fv-badge">Own teams</span> : null}
     </>
   );
 

@@ -16,11 +16,13 @@ import {
   moveStudents,
   renameTeam,
   renameTeamSet,
-  setActivityTeamSet,
+  isClassSet,
   setCurrentTeamSet,
   setTeamSetLocked,
   setTeamSetSize,
 } from "./data";
+import type { ProjectTeams } from "@/projects/types";
+import { moveOf, pointAll } from "./ownSets";
 import { deleteTeamResourceObjects, deleteTeamStorage } from "./purge";
 import { countResourcesForTeams } from "./resources";
 import type { Activity, Student, TeamSet, TeamWithMembers } from "./types";
@@ -64,7 +66,11 @@ function shortCostPhrase(scores: number, photos: number): string {
 function labelForSet(s: TeamSet, activities: Activity[]): string {
   if (s.name) return s.name;
   const a = activities.find((x) => x.id === s.activity_id);
-  return a ? `${weekLabel(a)} · teams` : "All-class teams";
+  return a ? `${weekLabel(a)} · teams` : isClassSet(s) ? "All-class teams" : "Own teams";
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /**
@@ -83,9 +89,13 @@ export function TeamsPillar(
     currentSetId?: string | null;
     /** The set to open on, when the host came here for one (team history). */
     initialSetId?: string | null;
+    /** The course's projects: a project fair can share a set with activities (0073). */
+    projects?: Pick<ProjectTeams, "id" | "title" | "team_set_id" | "activity_id" | "graded">[];
   },
 ) {
   const { courseId, roster, activities, refresh } = props;
+  // A video activity is ticked as the activity; a project fair as itself.
+  const fairs = useMemo(() => (props.projects ?? []).filter((p) => p.activity_id === null), [props.projects]);
 
   const [sets, setSets] = useState<TeamSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(props.initialSetId ?? null);
@@ -94,7 +104,7 @@ export function TeamsPillar(
   const [queries, setQueries] = useState<Record<string, string>>({});
   const [sizeInput, setSizeInput] = useState(String(DEFAULT_SIZE));
   const [creatingSet, setCreatingSet] = useState(false);
-  /** The activities a new set is for; none means the whole class. */
+  /** The activities and projects a new set is for, by id; none means the whole class. */
   const [newSetActivities, setNewSetActivities] = useState<string[]>([]);
   const [newSetName, setNewSetName] = useState("");
   const [newSetStart, setNewSetStart] = useState<NewSetStart>("blank");
@@ -318,8 +328,11 @@ export function TeamsPillar(
   const onCreateSet = async () => {
     // In week order, whatever order they were ticked in.
     const forActivities = activities.filter((a) => newSetActivities.includes(a.id));
+    // A graded project keeps the teams it was graded in (0059).
+    const forProjects = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
     // The set's own column holds one activity; the rest are told by each
-    // activity pointing at the set (0068), which is also what makes them use it.
+    // activity or project pointing at the set (0068, 0073), which is also what
+    // makes them use it.
     const activityId = forActivities[0]?.id ?? null;
     const name = newSetName.trim() || freshSetName(sets);
     const copyFrom = newSetStart === "copy" ? inUse : null;
@@ -327,6 +340,7 @@ export function TeamsPillar(
       const created = await createTeamSet({
         courseId,
         activityId,
+        own: forActivities.length + forProjects.length > 0,
         name,
         teamSize: copyFrom?.team_size ?? DEFAULT_SIZE,
       });
@@ -339,7 +353,10 @@ export function TeamsPillar(
           if (t.members.length) await moveStudents(t.members.map((m) => m.id), team.id, []);
         }
       }
-      for (const a of forActivities) await setActivityTeamSet(a.id, created.id);
+      await pointAll([
+        ...forActivities.map((a) => moveOf({ kind: "activity", activity: a }, created.id)),
+        ...forProjects.map((p) => moveOf({ kind: "project", project: p }, created.id)),
+      ]);
       setSets(await listTeamSets(courseId));
       setCreatingSet(false);
       setNewSetActivities([]);
@@ -588,19 +605,27 @@ export function TeamsPillar(
     );
   }
 
-  // Several activities can share one set, so this is a list of ticks, not a
-  // pick of one. Nothing ticked is the whole class.
+  // Several activities and projects can share one set, so this is a list of
+  // ticks, not a pick of one. Nothing ticked is the whole class.
   const picked = activities.filter((a) => newSetActivities.includes(a.id));
+  const pickedFairs = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
   const setPicker = (
     <details className="t-multi">
-      <summary aria-label="Activities this team set is for">
-        {picked.length === 0
+      <summary aria-label="Activities and projects this team set is for">
+        {picked.length + pickedFairs.length === 0
           ? "Whole class"
-          : picked.length === 1
+          : picked.length === 1 && !pickedFairs.length
             ? `${weekLabel(picked[0])} · ${picked[0].title}`
-            : `${picked.length} activities`}
+            : picked.length === 0 && pickedFairs.length === 1
+              ? `Project · ${pickedFairs[0].title}`
+              : [
+                  picked.length ? plural(picked.length, "activity", "activities") : "",
+                  pickedFairs.length ? plural(pickedFairs.length, "project", "projects") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" and ")}
       </summary>
-      <div className="t-multi-list" role="group" aria-label="Activities this team set is for">
+      <div className="t-multi-list" role="group" aria-label="Activities and projects this team set is for">
         <label>
           <input
             type="checkbox"
@@ -621,6 +646,21 @@ export function TeamsPillar(
               }
             />
             {weekLabel(a)} · {a.title}
+          </label>
+        ))}
+        {fairs.map((p) => (
+          <label key={p.id} title={p.graded ? "Teams are graded on it, so it keeps the teams they were graded in." : undefined}>
+            <input
+              type="checkbox"
+              checked={!p.graded && newSetActivities.includes(p.id)}
+              disabled={p.graded}
+              onChange={(e) =>
+                setNewSetActivities((prev) =>
+                  e.target.checked ? [...prev, p.id] : prev.filter((id) => id !== p.id),
+                )
+              }
+            />
+            Project · {p.title}
           </label>
         ))}
       </div>
@@ -649,9 +689,20 @@ export function TeamsPillar(
     );
   }
 
-  /** Every activity on the open set: the one it was made for, and any pointed at it. */
-  const activeActivities = activeSet
-    ? activities.filter((a) => a.id === activeSet.activity_id || a.team_set_id === activeSet.id)
+  /**
+   * Everything on the open set: the activity it was made for, any activity
+   * pointed at it, and, on a set made for chosen work, the projects that grade
+   * it. A class set a graded project kept (0059) is still the class's.
+   */
+  const activeUsers = activeSet
+    ? [
+        ...activities
+          .filter((a) => a.id === activeSet.activity_id || a.team_set_id === activeSet.id)
+          .map((a) => `${weekLabel(a)} · ${a.title}`),
+        ...(isClassSet(activeSet) ? [] : fairs.filter((p) => p.team_set_id === activeSet.id)).map(
+          (p) => `Project · ${p.title}`,
+        ),
+      ]
     : [];
   const selIds = Array.from(sel);
 
@@ -691,9 +742,11 @@ export function TeamsPillar(
         </button>
         <span className="t-spacer" />
         <span style={{ fontSize: 14, color: "var(--ink)" }}>
-          {activeActivities.length
-            ? `Used by ${activeActivities.map((a) => `${weekLabel(a)} · ${a.title}`).join(", ")}`
-            : "Whole-session set"}
+          {activeUsers.length
+            ? `Used by ${activeUsers.join(", ")}`
+            : activeSet && !isClassSet(activeSet)
+              ? "Used by no activity or project now"
+              : "Whole-session set"}
         </span>
       </div>
 

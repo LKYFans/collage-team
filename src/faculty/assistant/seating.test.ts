@@ -245,7 +245,7 @@ describe("applyNewSet", () => {
         { name: "Team 2", studentIds: [alan.id, grace.id] },
       ],
     });
-    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: null, projectId: null, name: "New Set", teamSize: 2 });
+    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: null, own: false, name: "New Set", teamSize: 2 });
     // Into the new teams only: nobody is taken off their team in the old set.
     expect(moveStudents).toHaveBeenCalledWith([ada.id, kj.id], "new-Team 1", []);
     expect(moveStudents).toHaveBeenCalledWith([alan.id, grace.id], "new-Team 2", []);
@@ -271,15 +271,18 @@ describe("applyNewSet", () => {
     });
     const out = await applyNewSet("c1", {
       size: 2,
-      target: { kind: "activity", activity: { id: "a3", team_set_id: "set-before" } },
+      target: { kind: "own", work: [{ kind: "activity", activity: { id: "a3", team_set_id: "set-before" } }] },
       groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
       baseName: "Lab teams",
     });
-    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: "a3", projectId: null, name: "Lab teams", teamSize: 2 });
+    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: "a3", own: true, name: "Lab teams", teamSize: 2 });
     expect(order).toEqual(["team Team 1", "activity"]);
     expect(setActivityTeamSet).toHaveBeenCalledWith("a3", "set-made");
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
-    expect(out.record.newSet?.replaced).toEqual({ kind: "activity", activityId: "a3", previousSetId: "set-before" });
+    expect(out.record.newSet?.replaced).toEqual({
+      kind: "own",
+      moves: [{ work: { kind: "activity", id: "a3" }, from: "set-before", to: "set-made" }],
+    });
   });
 
   it("for one project, makes the set for it and points the project there, leaving the class's teams", async () => {
@@ -293,14 +296,14 @@ describe("applyNewSet", () => {
     });
     const out = await applyNewSet("c1", {
       size: 2,
-      target: { kind: "project", project: { id: "p1", team_set_id: null } },
+      target: { kind: "own", work: [{ kind: "project", project: { id: "p1", team_set_id: null, activity_id: null } }] },
       groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
       baseName: "Robot fair teams",
     });
     expect(createTeamSet).toHaveBeenCalledWith({
       courseId: "c1",
       activityId: null,
-      projectId: "p1",
+      own: true,
       name: "Robot fair teams",
       teamSize: 2,
     });
@@ -308,7 +311,51 @@ describe("applyNewSet", () => {
     expect(setProjectTeamSet).toHaveBeenCalledWith("p1", "set-made");
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
     expect(setActivityTeamSet).not.toHaveBeenCalled();
-    expect(out.record.newSet?.replaced).toEqual({ kind: "project", projectId: "p1", previousSetId: null });
+    expect(out.record.newSet?.replaced).toEqual({
+      kind: "own",
+      moves: [{ work: { kind: "project", id: "p1" }, from: null, to: "set-made" }],
+    });
+  });
+
+  it("makes ONE set for two activities and a project, and points all three at it", async () => {
+    createTeam.mockImplementation(async (_set: string, name: string, position: number) => ({
+      id: `new-${name}`,
+      team_set_id: "set-made",
+      name,
+      position,
+      created_at: "",
+    }));
+    setActivityTeamSet.mockClear();
+    setProjectTeamSet.mockClear();
+    const out = await applyNewSet("c1", {
+      size: 4,
+      target: {
+        kind: "own",
+        work: [
+          { kind: "activity", activity: { id: "a1", team_set_id: null } },
+          { kind: "activity", activity: { id: "a2", team_set_id: "set-quiz" } },
+          { kind: "project", project: { id: "p1", team_set_id: null, activity_id: null } },
+        ],
+      },
+      groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
+      baseName: "Lab, Quiz and Robot fair teams",
+    });
+    expect(createTeamSet).toHaveBeenCalledTimes(1);
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: "a1", own: true }));
+    expect(setProjectTeamSet.mock.calls).toEqual([["p1", "set-made"]]);
+    expect(setActivityTeamSet.mock.calls).toEqual([
+      ["a1", "set-made"],
+      ["a2", "set-made"],
+    ]);
+    expect(setCurrentTeamSet).not.toHaveBeenCalled();
+    expect(out.record.newSet?.replaced).toEqual({
+      kind: "own",
+      moves: [
+        { work: { kind: "activity", id: "a1" }, from: null, to: "set-made" },
+        { work: { kind: "activity", id: "a2" }, from: "set-quiz", to: "set-made" },
+        { work: { kind: "project", id: "p1" }, from: null, to: "set-made" },
+      ],
+    });
   });
 
   it("deletes the set it made when the project was graded meanwhile, and says why", async () => {
@@ -316,12 +363,20 @@ describe("applyNewSet", () => {
     await expect(
       applyNewSet("c1", {
         size: 2,
-        target: { kind: "project", project: { id: "p1", team_set_id: null } },
+        target: {
+          kind: "own",
+          work: [
+            { kind: "activity", activity: { id: "a1", team_set_id: null } },
+            { kind: "project", project: { id: "p1", team_set_id: null, activity_id: null } },
+          ],
+        },
         groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
-        baseName: "Robot fair teams",
+        baseName: "Lab and Robot fair teams",
       }),
     ).rejects.toThrow("keeps the teams it has");
     expect(deleteTeamSet).toHaveBeenCalledWith("set-made");
+    // The project is asked first, so the lab never ran with a set that goes.
+    expect(setActivityTeamSet).not.toHaveBeenCalledWith("a1", "set-made");
   });
 
   it("does not make a second set called New Set", async () => {

@@ -13,6 +13,7 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import {
   currentSetOf,
+  isClassSet,
   renameCourse,
   listCourses,
   listActivities,
@@ -690,9 +691,10 @@ export function FacultyApp({
       // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
       // The sets activities have of their own (0068), each read once.
-      // And the sets made for one project (0073) that the project grades.
-      const madeFor = new Map(sets.flatMap((s) => (s.project_id ? [[s.id, s.project_id] as const] : [])));
-      const ownProjects = projects.filter((p) => p.team_set_id && madeFor.get(p.team_set_id) === p.id);
+      // And the projects that grade a set made for chosen work (0073), which
+      // they may share with activities and with each other.
+      const forChosenWork = new Set(sets.filter((s) => !isClassSet(s)).map((s) => s.id));
+      const ownProjects = projects.filter((p) => p.team_set_id && forChosenWork.has(p.team_set_id));
       const ownSetIds = [
         ...new Set([
           ...activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : [])),

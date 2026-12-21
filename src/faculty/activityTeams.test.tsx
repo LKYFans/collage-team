@@ -40,7 +40,11 @@ const madeForLab: TeamChangeRecord = {
     { teamId: "n2", name: "Team 2" },
   ],
   renamed: [],
-  newSet: { setId: "new", name: "Lab 1 teams", replaced: { kind: "activity", activityId: "a1", previousSetId: null } },
+  newSet: {
+    setId: "new",
+    name: "Lab 1 teams",
+    replaced: { kind: "own", moves: [{ work: { kind: "activity", id: "a1" }, from: null, to: "new" }] },
+  },
 };
 const applyNewSet = vi.fn(async () => ({ moved: 4, created: 2, renamed: 0, setName: "Lab 1 teams", record: madeForLab }));
 vi.mock("./assistant/seating", () => ({ applyNewSet }));
@@ -160,9 +164,9 @@ afterEach(async () => {
   host.remove();
 });
 
-async function mount(): Promise<void> {
+async function mount(data: FacultyData = facultyData()): Promise<void> {
   await act(async () => {
-    root.render(<TeamsScreen data={facultyData()} onChanged={onChanged} onError={() => undefined} />);
+    root.render(<TeamsScreen data={data} onChanged={onChanged} onError={() => undefined} />);
   });
 }
 
@@ -239,18 +243,49 @@ describe("activities and projects with their own teams", () => {
   });
 });
 
-describe("Form teams, just for one activity", () => {
+describe("work that shares one set of its own", () => {
+  it("names the set on each row, and the rows that share it sit together", async () => {
+    const data = facultyData();
+    data.activities = [quiz, plain, lab, pitch];
+    data.projects = PROJECTS.map((p) => (p.id === "p1" ? { ...p, team_set_id: "own1" } : p));
+    data.projectTeams = new Map([...PROJECT_TEAMS, ["p1", OWN.get("a1") ?? []]]);
+    data.teamSets = [
+      { id: "own1", course_id: "c1", activity_id: "a1", own: true, name: "Lab 1 and Robot fair teams", team_size: 2, locked: false, created_at: "" },
+      { id: "own3", course_id: "c1", activity_id: "a3", own: true, name: "Quiz 3 teams", team_size: 4, locked: false, created_at: "" },
+    ];
+    await mount(data);
+
+    expect(rows().map((r) => r.querySelector(".fv-ownrow-name")?.textContent)).toEqual([
+      "Week 1 · Lab 1",
+      "Project · Robot fair",
+      "Week 3 · Quiz 3",
+      "Project · Bridge build",
+    ]);
+    expect(row("Week 1 · Lab 1").querySelector(".fv-ownrow-set")?.textContent).toBe("Lab 1 and Robot fair teams");
+    expect(row("Project · Robot fair").querySelector(".fv-ownrow-set")?.textContent).toBe("Lab 1 and Robot fair teams");
+    expect(row("Week 3 · Quiz 3").querySelector(".fv-ownrow-set")?.textContent).toBe("Quiz 3 teams");
+  });
+});
+
+/** Turn on "Just for chosen activities and projects" and tick each of these. */
+async function tick(...labels: string[]) {
+  const sw = host.querySelector<HTMLButtonElement>('[role="switch"][aria-labelledby="fv-ft-own"]');
+  if (!sw) throw new Error("no Just for chosen activities and projects switch");
+  await act(async () => sw.click());
+  for (const label of labels) {
+    const box = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')).find((b) =>
+      b.textContent?.startsWith(label),
+    );
+    if (!box) throw new Error(`no ${label} to tick`);
+    await act(async () => box.click());
+  }
+}
+
+describe("Form teams, just for chosen activities and projects", () => {
   it("applies for the activity, then Undo says that activity went back, not the class", async () => {
     await mount();
     await act(async () => button("Form teams").click());
-    const one = host.querySelector<HTMLButtonElement>('[role="switch"][aria-labelledby="fv-ft-one"]');
-    if (!one) throw new Error("no Just for one activity switch");
-    await act(async () => one.click());
-    const radio = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) =>
-      b.textContent?.startsWith("Week 1 · Lab 1"),
-    );
-    if (!radio) throw new Error("no Lab 1 to pick");
-    await act(async () => radio.click());
+    await tick("Week 1 · Lab 1");
     await act(async () => button("Apply").click());
 
     expect(status()[0]).toContain("for Week 1 · Lab 1");
@@ -264,19 +299,16 @@ describe("Form teams, just for one activity", () => {
   it("applies for a project, then Undo says that project went back", async () => {
     const madeForPoster: TeamChangeRecord = {
       ...madeForLab,
-      newSet: { setId: "new", name: "Poster teams", replaced: { kind: "project", projectId: "p4", previousSetId: null } },
+      newSet: {
+        setId: "new",
+        name: "Poster teams",
+        replaced: { kind: "own", moves: [{ work: { kind: "project", id: "p4" }, from: null, to: "new" }] },
+      },
     };
     applyNewSet.mockResolvedValueOnce({ moved: 4, created: 2, renamed: 0, setName: "Poster teams", record: madeForPoster });
     await mount();
     await act(async () => button("Form teams").click());
-    const one = host.querySelector<HTMLButtonElement>('[role="switch"][aria-labelledby="fv-ft-one"]');
-    if (!one) throw new Error("no Just for one activity or project switch");
-    await act(async () => one.click());
-    const radio = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) =>
-      b.textContent?.startsWith("Project · Poster"),
-    );
-    if (!radio) throw new Error("no Poster to pick");
-    await act(async () => radio.click());
+    await tick("Project · Poster");
     await act(async () => button("Apply").click());
 
     expect(status()[0]).toContain('for Project · Poster, in "Poster teams"');
@@ -284,5 +316,29 @@ describe("Form teams, just for one activity", () => {
 
     expect(undoNewSet).toHaveBeenCalledWith(madeForPoster);
     expect(status()[0]).toContain("Project · Poster is back on the teams it had.");
+  });
+
+  it("applies for two activities and a project at once, and Undo names all three", async () => {
+    const moves = [
+      { work: { kind: "activity" as const, id: "a2" }, from: null, to: "new" },
+      { work: { kind: "activity" as const, id: "a1" }, from: "own1", to: "new" },
+      { work: { kind: "project" as const, id: "p4" }, from: null, to: "new" },
+    ];
+    const madeForThree: TeamChangeRecord = {
+      ...madeForLab,
+      newSet: { setId: "new", name: "Lab 1, Challenge 2 and Poster teams", replaced: { kind: "own", moves } },
+    };
+    applyNewSet.mockResolvedValueOnce({ moved: 4, created: 2, renamed: 0, setName: "Lab 1, Challenge 2 and Poster teams", record: madeForThree });
+    await mount();
+    await act(async () => button("Form teams").click());
+    await tick("Week 1 · Lab 1", "Week 2 · Challenge 2", "Project · Poster");
+    await act(async () => button("Apply").click());
+
+    expect(applyNewSet).toHaveBeenCalledTimes(1);
+    expect(status()[0]).toContain('for 2 activities and 1 project, in "Lab 1, Challenge 2 and Poster teams"');
+    await act(async () => button("Undo").click());
+    expect(status()[0]).toContain(
+      "Week 2 · Challenge 2, Week 1 · Lab 1 and Project · Poster are back on the teams they had.",
+    );
   });
 });

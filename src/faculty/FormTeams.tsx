@@ -16,17 +16,18 @@
 // file on them. Undo moves the class back, and takes the new set away while
 // nothing has been recorded on it.
 //
-// JUST FOR ONE ACTIVITY OR PROJECT makes the set that activity's (0068) or that
-// project's (0073) own instead: it runs with these teams and the class keeps
-// the ones it has. An activity with something recorded on it is locked — it
-// keeps the teams it was recorded with (0045) whatever it is pointed at — and
-// so is a project with a grade on it (0059), so neither can be picked. What is
-// on offer, and how each is written, is ownTeams.ts.
+// JUST FOR CHOSEN ACTIVITIES AND PROJECTS makes the set theirs instead
+// (0068, 0073): any mix of activities and projects is ticked, ONE set is made,
+// and every one ticked is pointed at it, so they all run with the same teams
+// while the class keeps the ones it has. An activity with something recorded
+// on it is locked — it keeps the teams it was recorded with (0045) whatever it
+// is pointed at — and so is a project with a grade on it (0059), so neither
+// can be ticked. What is on offer, and how each is written, is ownTeams.ts.
 //
 // AVOID REPEAT TEAMMATES reads the course's team log (0067,
 // teammateHistory.ts): everyone a student has worked with this term, on any
 // team, including teams since edited or deleted, and every team an activity
-// was recorded with — one made for that activity alone included. The
+// was recorded with — one made for chosen activities alone included. The
 // team-former keeps those pairs apart, and when it cannot, it keeps the pair
 // who worked together least often and longest ago.
 //
@@ -35,7 +36,8 @@
 // themselves. A name can be moved between teams of its own section only. All
 // sections draws every one; picking one draws that section alone, and Apply
 // then leaves the other sections on the teams they have: in the set in use
-// (applyIntoSet) for the class, carried over as they are for one activity.
+// (applyIntoSet) for the class, carried over as they are for chosen work —
+// which they can only be when it all has the same teams now.
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { pairWeights, teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
@@ -50,7 +52,7 @@ import {
 import type { Activity, Course, CourseSection, CourseTF, Student, TeamWithMembers } from "@/checkins/types";
 import { applyIntoSet, applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
 import { FIcon } from "./icons";
-import type { OwnTeams } from "./ownTeams";
+import { pickedText, setNameFor, type OwnTeams } from "./ownTeams";
 import { pairsSoFar, repeatsIn, repeatsText } from "./teammateLog";
 
 function plural(n: number, one: string, many: string): string {
@@ -239,9 +241,9 @@ export interface FormTeamsProps {
 export function FormTeams(props: FormTeamsProps): JSX.Element {
   const { course, roster, activities, choices, tfs, sections } = props;
 
-  // Who the draft is for: the class, or one activity or project once it is picked.
-  const [one, setOne] = useState(false);
-  const [pickId, setPickId] = useState<string | null>(null);
+  // Who the draft is for: the class, or the activities and projects ticked.
+  const [own, setOwn] = useState(false);
+  const [pickIds, setPickIds] = useState<string[]>([]);
   const [size, setSize] = useState<number | null>(null);
   const [avoid, setAvoid] = useState(true);
   const [seed, setSeed] = useState(1);
@@ -335,34 +337,47 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   };
 
   const sectionName = course.code ?? course.name;
-  const oneOffered = choices.length > 0;
-  const picked1 = choices.find((c) => c.key === pickId && !c.locked) ?? null;
-  const target: TeamsFor | null = !one ? { kind: "class", currentSetId: props.currentSetId } : (picked1?.target ?? null);
+  const ownOffered = choices.length > 0;
+  // In list order, whatever order they were ticked in. A choice locked since
+  // it was ticked drops out.
+  const chosen = useMemo(
+    () => choices.filter((c) => pickIds.includes(c.key) && !c.locked),
+    [choices, pickIds],
+  );
+  const toggle = (key: string) =>
+    setPickIds((ids) => (ids.includes(key) ? ids.filter((k) => k !== key) : [...ids, key]));
   const scopeName = partial ? (scoped[0]?.name ?? null) : null;
-  const targetName =
-    (!one ? (scopeName ?? sectionName) : (picked1?.label ?? "one activity or project")) +
-    (one && scopeName ? ` · ${scopeName}` : "");
+  const chosenText = chosen.length ? pickedText(chosen) : "chosen activities and projects";
+  const targetName = (!own ? (scopeName ?? sectionName) : chosenText) + (own && scopeName ? ` · ${scopeName}` : "");
 
   // Where one section's draft lands. `others` is everyone it does not draw,
   // on the teams they have now: the other sections.
-  const { teams: classTeams } = props;
+  const { teams: classTeams, currentSetId } = props;
   const landing = useMemo(() => {
     const drawnIds = new Set(scopedRoster.map((s) => s.id));
-    const now = !partial || !target ? [] : target.kind === "class" ? (classTeams ?? []) : (picked1?.teams ?? []);
+    // Chosen work keeps its other sections' teams, which is only one thing
+    // to keep when it all runs with the same teams now: the class's, or one
+    // set of its own.
+    const mixed = own && partial && new Set(chosen.map((c) => c.ownSetId)).size > 1;
+    const now = !partial || mixed ? [] : !own ? (classTeams ?? []) : (chosen[0]?.teams ?? []);
     const others = now
       .map((t) => ({ name: t.name, studentIds: t.members.filter((m) => !drawnIds.has(m.id)).map((m) => m.id) }))
       .filter((t) => t.studentIds.length);
     // The class's other sections stay on their rows, so the new teams are made
     // beside them in the set in use. Nobody else seated: a new set, as ever.
-    const inSetId = target?.kind === "class" && others.length ? target.currentSetId : null;
-    // For one activity or project the other sections' teams come along as they
-    // are: it is the whole course's, and its set has to seat them too.
-    const carried = target && target.kind !== "class" ? others : [];
+    const inSetId = !own && others.length ? currentSetId : null;
+    // For chosen work the other sections' teams come along as they are: the
+    // work is the whole course's, and its set has to seat them too.
+    const carried = own ? others : [];
     // Every name the new teams must not take: each row of the set they join.
     const taken = inSetId ? now.map((t) => t.name) : carried.map((t) => t.name);
-    return { now, inSetId, carried, taken };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [partial, one, picked1, props.currentSetId, scopedRoster, classTeams]);
+    return { now, inSetId, carried, taken, mixed };
+  }, [partial, own, chosen, currentSetId, scopedRoster, classTeams]);
+  const target: TeamsFor | null = !own
+    ? { kind: "class", currentSetId }
+    : chosen.length && !landing.mixed
+      ? { kind: "own", work: chosen.map((c) => c.target) }
+      : null;
   const draftNames = freeTeamNames(draft.length, landing.taken);
 
   async function apply() {
@@ -392,10 +407,10 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         size: teamSize,
         target,
         groups: [...filled.map((t, i) => ({ name: names[i], studentIds: t.ids })), ...carried],
-        baseName: target.kind !== "class" && picked1 ? picked1.setName : `Whole session · teams of ${teamSize}`,
+        baseName: target.kind === "own" ? setNameFor(chosen) : `Whole session · teams of ${teamSize}`,
       });
       props.onApplied(
-        target.kind !== "class"
+        target.kind === "own"
           ? `Made ${plural(filled.length, "team", "teams")} for ${targetName}, in "${out.setName}".`
           : `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto them.`,
         out.record,
@@ -449,44 +464,47 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         </select>
 
         <div className="fv-optrow">
-          <span className="fv-opttitle" id="fv-ft-one">
-            Just for one activity or project
+          <span className="fv-opttitle" id="fv-ft-own">
+            Just for chosen activities and projects
           </span>
           <button
             type="button"
             role="switch"
-            aria-checked={one}
-            aria-labelledby="fv-ft-one"
+            aria-checked={own}
+            aria-labelledby="fv-ft-own"
             title={
-              !oneOffered
+              !ownOffered
                 ? activities.length
                   ? "Needs supabase/migrations/0068_activity_teams.sql on the database."
                   : "No activities or projects yet."
                 : undefined
             }
-            className={`fv-switch${one ? " on" : ""}`}
-            disabled={busy || !oneOffered}
-            onClick={() => setOne(!one)}
+            className={`fv-switch${own ? " on" : ""}`}
+            disabled={busy || !ownOffered}
+            onClick={() => setOwn(!own)}
           />
         </div>
-        {one ? (
-          <div className="fv-actpick" role="radiogroup" aria-labelledby="fv-ft-one">
+        {own ? (
+          <div className="fv-actpick" role="group" aria-labelledby="fv-ft-own">
             {choices.map((c) => {
-              const on = picked1?.key === c.key;
+              const on = !c.locked && pickIds.includes(c.key);
               return (
                 <button
                   key={c.key}
                   type="button"
-                  role="radio"
+                  role="checkbox"
                   aria-checked={on}
                   className={`fv-actopt${on ? " on" : ""}`}
                   disabled={busy || Boolean(c.locked)}
                   title={c.locked ?? undefined}
-                  onClick={() => setPickId(c.key)}
+                  onClick={() => toggle(c.key)}
                 >
+                  <span className="fv-actopt-box" aria-hidden="true">
+                    {on ? <FIcon name="check" size={12} /> : null}
+                  </span>
                   <span className="fv-actopt-name">{c.label}</span>
                   {c.ownSetId ? (
-                    <span className="fv-badge secondary" title="Has teams of its own now. Apply replaces them.">
+                    <span className="fv-badge secondary" title={`Runs with "${c.ownSetName}" now. Apply replaces them.`}>
                       Own teams
                     </span>
                   ) : null}
@@ -498,6 +516,12 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
                 </button>
               );
             })}
+          </div>
+        ) : null}
+        {landing.mixed ? (
+          <div className="fv-galert" role="alert" style={{ marginTop: 10 }}>
+            These have different teams now, so their other sections have no one set of teams to keep. Draw all
+            sections, or choose ones that have the same teams.
           </div>
         ) : null}
 
@@ -572,7 +596,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
             type="button"
             className="fv-btn primary"
             disabled={busy || !filled.length || !target}
-            title={target ? undefined : "Pick one first."}
+            title={target || landing.mixed ? undefined : "Choose at least one first."}
             onClick={() => void apply()}
           >
             {busy ? "Applying…" : "Apply"}

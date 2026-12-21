@@ -573,8 +573,8 @@ describe("a project with teams of its own (0073)", () => {
       projects: [{ id: "p1", title: "Project fair", activity_id: null, team_set_id: "robot", graded: false, individual: false }],
       projectTeams: new Map([["p1", pairs]]),
       teamSets: [
-        { id: "set1", course_id: "c1", activity_id: null, project_id: null, name: null, team_size: 2, locked: false, created_at: "" },
-        { id: "robot", course_id: "c1", activity_id: null, project_id: "p1", name: "Robot fair teams", team_size: 2, locked: false, created_at: "" },
+        { id: "set1", course_id: "c1", activity_id: null, own: false, name: null, team_size: 2, locked: false, created_at: "" },
+        { id: "robot", course_id: "c1", activity_id: null, own: true, name: "Robot fair teams", team_size: 2, locked: false, created_at: "" },
       ],
     }) as FacultyData;
   beforeEach(() => {

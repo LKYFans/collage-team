@@ -18,7 +18,6 @@ import { TeamsPillar } from "@/checkins/TeamsPillar";
 import {
   addSection,
   addStudents,
-  setActivityTeamSet,
   setStudentEmail,
   setStudentName,
   setStudentsSection,
@@ -65,10 +64,10 @@ import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
 import { TeamHistory } from "./TeamHistory";
 import type { Student, TeamWithMembers } from "@/checkins/types";
-import { setProjectTeamSet } from "@/projects/data";
+import { pointAt, workOf } from "@/checkins/ownSets";
 import type { SeatRecord } from "./assistant/seating";
 import { FormTeams, TeamCard, layoutText } from "./FormTeams";
-import { ownTeamsChoices, type OwnTeams } from "./ownTeams";
+import { andList, ownTeamsChoices, type OwnTeams } from "./ownTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -469,7 +468,12 @@ export function TeamsScreen(props: {
 
   // What can have teams of its own (0068, 0073), and the ones that do.
   const choices = useMemo(() => ownTeamsChoices(data), [data]);
-  const owned = useMemo(() => choices.filter((c) => c.ownSetId), [choices]);
+  // Work that shares a set sits together, in the order the first of each comes.
+  const owned = useMemo(() => {
+    const rows = choices.filter((c) => c.ownSetId);
+    const order = [...new Set(rows.map((c) => c.ownSetId))];
+    return rows.sort((a, b) => order.indexOf(a.ownSetId) - order.indexOf(b.ownSetId));
+  }, [choices]);
 
   const history = useMemo(
     () => (data.teamLog && logOpen.size ? teammateHistory(data.teamLog, new Date()) : null),
@@ -1159,6 +1163,7 @@ export function TeamsScreen(props: {
             initialSetId={builderSet}
             roster={roster}
             activities={activities}
+            projects={data.projects}
             refresh={async () => {
               onChanged();
             }}
@@ -1260,19 +1265,27 @@ export function TeamsScreen(props: {
       }
       const out = await undoNewSet(record);
       const replaced = record.newSet?.replaced;
+      const moved =
+        replaced?.kind === "own"
+          ? replaced.moves.map(
+              (m) =>
+                choices.find((c) => {
+                  const w = workOf(c.target);
+                  return w.kind === m.work.kind && w.id === m.work.id;
+                })?.label ?? (m.work.kind === "project" ? "A project" : "An activity"),
+            )
+          : [];
       const back =
-        replaced?.kind === "activity"
-          ? (choices.find((c) => c.target.kind === "activity" && c.target.activity.id === replaced.activityId)?.label ??
-            "The activity")
-          : replaced?.kind === "project"
-            ? (choices.find((c) => c.target.kind === "project" && c.target.project.id === replaced.projectId)?.label ??
-              "The project")
-            : "The class";
+        replaced?.kind !== "own"
+          ? "The class is back on the teams it had."
+          : moved.length === 1
+            ? `${moved[0]} is back on the teams it had.`
+            : `${andList(moved)} are back on the teams they had.`;
       setFormed({
         record: null,
         text:
           [
-            out.switchedBack ? `${back} is back on the teams it had.` : "",
+            out.switchedBack ? back : "",
             out.removed ? `Removed the ${plural(out.removed, "team", "teams")} Apply made.` : "",
             ...out.notes,
           ]
@@ -1287,10 +1300,6 @@ export function TeamsScreen(props: {
     }
   }
 
-  /** Point an activity or a project at a set: its own, or null for the class's. */
-  const pointAt = (c: OwnTeams, setId: string | null) =>
-    c.target.kind === "activity" ? setActivityTeamSet(c.target.activity.id, setId) : setProjectTeamSet(c.target.project.id, setId);
-
   /** Put one activity or project back on the class's teams. Its own set is kept, for Undo. */
   async function handBack(c: OwnTeams) {
     const setId = c.ownSetId;
@@ -1298,7 +1307,7 @@ export function TeamsScreen(props: {
     setBusy(true);
     setError(null);
     try {
-      await pointAt(c, null);
+      await pointAt(workOf(c.target), null);
       setHandedBack({ text: `${c.label} is back on the class's teams.`, undo: { choice: c, setId } });
       onChanged();
     } catch (e) {
@@ -1314,7 +1323,7 @@ export function TeamsScreen(props: {
     setBusy(true);
     setError(null);
     try {
-      await pointAt(undo.choice, undo.setId);
+      await pointAt(workOf(undo.choice.target), undo.setId);
       setHandedBack({ text: `${undo.choice.label} has its own teams again.`, undo: null });
       onChanged();
     } catch (e) {
@@ -1693,6 +1702,7 @@ export function TeamsScreen(props: {
                 return (
                   <li key={c.key} className="fv-ownrow">
                     <span className="fv-ownrow-name">{c.label}</span>
+                    <span className="fv-ownrow-set">{c.ownSetName}</span>
                     <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
                     {c.locked ? (
                       <span className="fv-actopt-lock" role="img" aria-label="Locked" title={c.locked}>

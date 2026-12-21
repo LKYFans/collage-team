@@ -1,10 +1,11 @@
--- What 0073 promises: an instructor gives a project its own teams before
--- anyone grades it, a different set from the class's and from another
--- project's, and everything that reads a project's teams reads that set:
+-- What 0073 promises: an instructor gives activities and projects teams of
+-- their own before anyone grades them, one set shared by several of them or a
+-- set each, and everything that reads a project's teams reads that set:
 -- grading, a student's team, their results and a video hand-in. Only the
--- instructor sets it, only to a set on the course, and a grade fixes it. A set
--- made for a project is never the class's teams. A project with no set of its
--- own still follows the class's, as 0059 has it.
+-- instructor points a project at a set, only a set on the course, and a grade
+-- fixes it. An own set is never the class's teams, and outlives any one
+-- activity or project that uses it. A project with no set of its own still
+-- follows the class's, as 0059 has it.
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0073_project_teams.sql
 --
@@ -13,9 +14,11 @@
 -- `authenticated` role with that person's JWT claims.
 --
 -- On course C, the class's teams: Team 1 (A, B) and Team 2 (C, D).
--- "Robot fair teams", made for project R: Pair 1 (A, C) and Pair 2 (B, D).
--- "Bridge teams", made for project BR: Trio (A, B, D) and Solo (C).
--- "Pitch teams", made for the video activity Pitch: Duo 1 (A, D), Duo 2 (B, C).
+-- Own sets: "Robot fair teams": Pair 1 (A, C) and Pair 2 (B, D).
+-- "Bridge teams": Trio (A, B, D) and Solo (C).
+-- "Pitch teams": Duo 1 (A, D), Duo 2 (B, C).
+-- "Lab and fair teams", for the activity Lab and the projects Poster and
+-- Expo together: Four (A, B, C, D).
 -- Project N has no teams of its own.
 
 \set ON_ERROR_STOP 1
@@ -118,26 +121,31 @@ insert into projects (id, course_id, title, position) values
   ('60000000-0000-4000-8000-0000000072f1', '20000000-0000-4000-8000-0000000072c1', 'Robot fair', 0),
   ('60000000-0000-4000-8000-0000000072f2', '20000000-0000-4000-8000-0000000072c1', 'Bridge build', 1),
   ('60000000-0000-4000-8000-0000000072f3', '20000000-0000-4000-8000-0000000072c1', 'No set', 2),
+  ('60000000-0000-4000-8000-0000000073f4', '20000000-0000-4000-8000-0000000072c1', 'Poster', 3),
+  ('60000000-0000-4000-8000-0000000073f5', '20000000-0000-4000-8000-0000000072c1', 'Expo', 4),
   ('60000000-0000-4000-8000-0000000072f8', '20000000-0000-4000-8000-0000000072c2', 'First', 0),
   ('60000000-0000-4000-8000-0000000072f9', '20000000-0000-4000-8000-0000000072c9', 'Theirs', 0);
 insert into project_categories (project_id, position, name) values
   ('60000000-0000-4000-8000-0000000072f1', 0, 'Build'),
-  ('60000000-0000-4000-8000-0000000072f3', 0, 'Build');
+  ('60000000-0000-4000-8000-0000000072f3', 0, 'Build'),
+  ('60000000-0000-4000-8000-0000000073f4', 0, 'Build');
 
 -- A video activity, open to students: the database makes its project (0066).
 insert into activities (id, course_id, title, week) values
   ('50000000-0000-4000-8000-0000000072e1', '20000000-0000-4000-8000-0000000072c1', 'Pitch', 2);
 update activities set type = 'video' where id = '50000000-0000-4000-8000-0000000072e1';
+insert into activities (id, course_id, title, week) values
+  ('50000000-0000-4000-8000-0000000073e3', '20000000-0000-4000-8000-0000000072c1', 'Lab', 1);
 
 insert into team_sets (id, course_id, name) values
   ('30000000-0000-4000-8000-0000000072d1', '20000000-0000-4000-8000-0000000072c1', 'Class');
-insert into team_sets (id, course_id, project_id, name) values
-  ('30000000-0000-4000-8000-0000000072d2', '20000000-0000-4000-8000-0000000072c1',
-   '60000000-0000-4000-8000-0000000072f1', 'Robot fair teams'),
-  ('30000000-0000-4000-8000-0000000072d3', '20000000-0000-4000-8000-0000000072c1',
-   '60000000-0000-4000-8000-0000000072f2', 'Bridge teams'),
-  ('30000000-0000-4000-8000-0000000072d4', '20000000-0000-4000-8000-0000000072c1',
-   (select id from projects where activity_id = '50000000-0000-4000-8000-0000000072e1'), 'Pitch teams');
+insert into team_sets (id, course_id, own, name) values
+  ('30000000-0000-4000-8000-0000000072d2', '20000000-0000-4000-8000-0000000072c1', true, 'Robot fair teams'),
+  ('30000000-0000-4000-8000-0000000072d3', '20000000-0000-4000-8000-0000000072c1', true, 'Bridge teams'),
+  ('30000000-0000-4000-8000-0000000072d4', '20000000-0000-4000-8000-0000000072c1', true, 'Pitch teams');
+insert into team_sets (id, course_id, activity_id, name) values
+  ('30000000-0000-4000-8000-0000000073d5', '20000000-0000-4000-8000-0000000072c1',
+   '50000000-0000-4000-8000-0000000073e3', 'Lab and fair teams');
 insert into team_sets (id, course_id, name) values
   ('30000000-0000-4000-8000-0000000072d9', '20000000-0000-4000-8000-0000000072c9', 'Their class');
 insert into teams (id, team_set_id, name, position) values
@@ -148,7 +156,8 @@ insert into teams (id, team_set_id, name, position) values
   ('40000000-0000-4000-8000-0000000072a1', '30000000-0000-4000-8000-0000000072d3', 'Trio', 0),
   ('40000000-0000-4000-8000-0000000072a2', '30000000-0000-4000-8000-0000000072d3', 'Solo', 1),
   ('40000000-0000-4000-8000-0000000072b1', '30000000-0000-4000-8000-0000000072d4', 'Duo 1', 0),
-  ('40000000-0000-4000-8000-0000000072b2', '30000000-0000-4000-8000-0000000072d4', 'Duo 2', 1);
+  ('40000000-0000-4000-8000-0000000072b2', '30000000-0000-4000-8000-0000000072d4', 'Duo 2', 1),
+  ('40000000-0000-4000-8000-0000000073c1', '30000000-0000-4000-8000-0000000073d5', 'Four', 0);
 insert into team_members (team_id, student_id) values
   ('40000000-0000-4000-8000-0000000072e1', '10000000-0000-4000-8000-0000000072b1'),
   ('40000000-0000-4000-8000-0000000072e1', '10000000-0000-4000-8000-0000000072b2'),
@@ -165,7 +174,11 @@ insert into team_members (team_id, student_id) values
   ('40000000-0000-4000-8000-0000000072b1', '10000000-0000-4000-8000-0000000072b1'),
   ('40000000-0000-4000-8000-0000000072b1', '10000000-0000-4000-8000-0000000072b4'),
   ('40000000-0000-4000-8000-0000000072b2', '10000000-0000-4000-8000-0000000072b2'),
-  ('40000000-0000-4000-8000-0000000072b2', '10000000-0000-4000-8000-0000000072b3');
+  ('40000000-0000-4000-8000-0000000072b2', '10000000-0000-4000-8000-0000000072b3'),
+  ('40000000-0000-4000-8000-0000000073c1', '10000000-0000-4000-8000-0000000072b1'),
+  ('40000000-0000-4000-8000-0000000073c1', '10000000-0000-4000-8000-0000000072b2'),
+  ('40000000-0000-4000-8000-0000000073c1', '10000000-0000-4000-8000-0000000072b3'),
+  ('40000000-0000-4000-8000-0000000073c1', '10000000-0000-4000-8000-0000000072b4');
 
 do $$
 declare
@@ -191,19 +204,26 @@ declare
   first_set uuid := '30000000-0000-4000-8000-0000000072d8';
   c2_set    uuid := '30000000-0000-4000-8000-0000000072d7';
   solo_act  uuid := '50000000-0000-4000-8000-0000000073e2';
+  lab       uuid := '50000000-0000-4000-8000-0000000073e3';
+  poster    uuid := '60000000-0000-4000-8000-0000000073f4';
+  expo      uuid := '60000000-0000-4000-8000-0000000073f5';
+  shared    uuid := '30000000-0000-4000-8000-0000000073d5';
+  four      uuid := '40000000-0000-4000-8000-0000000073c1';
   grade text := $q$insert into project_scores (project_id, team_id, slot, category_id, score, reason)
                    values (%L, %L, 1, (select id from project_categories where project_id = %L), 4, 'Solid')$q$;
   video text := $q$insert into project_videos (project_id, team_id, path, mime, size_bytes)
                    values (%L, %L, %L, 'video/mp4', 1000)$q$;
 begin
-  -- ---- a set made for a project is never the class's
+  -- ---- an own set is never the class's
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c), class_set::text,
-    'the class is on its own set, not a project''s');
-  perform pg_temp.eq((select count(*)::text from team_stints where set_id in (robot, bridge, pitch_set)), '0',
-    'a set made for a project logs no stints');
-  insert into team_sets (id, course_id, project_id, name) values (first_set, c2, first_p, 'First teams');
+    'the class is on its own set, not an own one');
+  perform pg_temp.eq((select count(*)::text from team_stints where set_id in (robot, bridge, pitch_set, shared)), '0',
+    'an own set logs no stints');
+  perform pg_temp.eq((select own::text from team_sets where id = shared), 'true',
+    'a set written with an activity alone, as an older app does, is own');
+  insert into team_sets (id, course_id, own, name) values (first_set, c2, true, 'First teams');
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2), null,
-    'on a course with no class teams, a set made for a project is not adopted as the class''s');
+    'on a course with no class teams, an own set is not adopted as the class''s');
   perform pg_temp.eq(project_current_set(c2)::text, null,
     'nor is it the teams a project with none of its own follows');
   -- 0072's rule holds beside this one: an individual video's set is no class's either.
@@ -212,16 +232,14 @@ begin
   perform pg_temp.ok(o, format('select set_video_individual(%L, true)', solo_act),
     '(the course also gets an individual video)');
   perform pg_temp.eq(project_current_set(c2)::text, null,
-    'with only a project''s set and an individual video''s, a project still follows no class teams');
+    'with only an own set and an individual video''s, a project still follows no class teams');
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2), null,
     'and the course has none in use');
   insert into team_sets (id, course_id, name) values (c2_set, c2, 'Whole class');
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2), c2_set::text,
     'a whole-session set is');
-  perform pg_temp.refused(o, format($q$insert into team_sets (course_id, project_id, name) values (%L, %L, 'X')$q$, c, theirs),
-    'a set can''t be made for another course''s project', 'another course');
-  perform pg_temp.refused(o, format($q$insert into team_sets (course_id, project_id, name) values (%L, %L, 'X')$q$, c, first_p),
-    'not even one of the same instructor''s', 'another course');
+  perform pg_temp.refused(o, format('update projects set team_set_id = %L where id = %L', first_set, r),
+    'a project can''t point at an own set on another of the instructor''s courses', 'this project''s course');
 
   -- ---- giving projects their own teams ahead of time
   perform pg_temp.eq(pg_temp.my_team(sa, r), 'Team 1', 'before, A is judged on R with their class team');
@@ -283,10 +301,33 @@ begin
   perform pg_temp.eq(pg_temp.val(sa, format($q$select project_results(%L)->'team'->>'name'$q$, r)), 'Pair 1',
     'A''s results on R are Pair 1''s');
 
-  -- ---- the project's set goes with it
+  -- ---- one set for an activity and two projects
+  perform pg_temp.ok(o, format('update activities set team_set_id = %L where id = %L', shared, lab),
+    'the owner gives Lab the Lab and fair teams');
+  perform pg_temp.ok(o, format('update projects set team_set_id = %L where id = %L', shared, poster),
+    'and Poster the same set');
+  perform pg_temp.ok(o, format('update projects set team_set_id = %L where id = %L', shared, expo),
+    'and Expo');
+  perform pg_temp.eq(pg_temp.my_team(sa, poster) || ' / ' || pg_temp.my_team(sa, expo), 'Four / Four',
+    'A is judged with Four on both projects');
+  perform pg_temp.ok(t, format(grade, poster, four, poster), 'the TF grades Four on Poster');
+  perform pg_temp.refused(o, format('update projects set team_set_id = null where id = %L', poster),
+    'graded, Poster keeps the shared set', 'keeps the teams it has');
+  perform pg_temp.ok(o, format('update projects set team_set_id = null where id = %L', expo),
+    'Expo, ungraded, goes back to the class''s teams');
+  perform pg_temp.eq(pg_temp.set_of(poster) || ' / ' || coalesce(pg_temp.set_of(expo), 'none'),
+    'Lab and fair teams / none', 'Poster is still on the shared set');
+
+  -- ---- an own set outlives the work that uses it
   perform pg_temp.ok(o, format('delete from projects where id = %L', br), 'the owner deletes BR');
-  perform pg_temp.eq((select count(*)::text from team_sets where id = bridge), '0', 'and the bridge teams with it');
-  perform pg_temp.eq((select count(*)::text from team_sets where id = class_set), '1', 'not the class''s');
+  perform pg_temp.eq((select own::text from team_sets where id = bridge), 'true',
+    'the bridge teams stay, still own');
+  perform pg_temp.ok(o, format('delete from activities where id = %L', lab), 'the owner deletes Lab');
+  perform pg_temp.eq((select own::text || ' / ' || coalesce(activity_id::text, 'no activity') from team_sets where id = shared),
+    'true / no activity', 'the shared set stays own with no activity named on it');
+  perform pg_temp.eq(pg_temp.set_of(poster), 'Lab and fair teams', 'and Poster keeps grading it');
+  perform pg_temp.eq((select current_team_set_id::text from courses where id = c), class_set::text,
+    'the class''s teams do not change');
 end $$;
 
 \echo 'All project team checks passed.'

@@ -1,5 +1,5 @@
 // Feature: teams-one-activity (features/roster-and-teams.md).
-// A class with teams → Form teams "Just for one activity or project" for Week 1 · Lab →
+// A class with teams → Form teams "Just for chosen activities and projects" for Week 1 · Lab →
 // Apply → the class's teams are unchanged → Lab's check-in sheet runs with its
 // own teams while Week 2 · Quiz runs with the class's → a mark on Lab → Lab is
 // locked on Teams and in Form teams → the teammate log counts Lab's pairs →
@@ -69,12 +69,12 @@ try {
   // ---- Form teams, just for Week 1 · Lab
   await f.getByRole("button", { name: "Form teams" }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Draft for VC-A" }), "draft for the class");
-  const one = f.getByRole("switch", { name: "Just for one activity or project" });
-  expect((await one.getAttribute("aria-checked")) === "false", "Just for one activity or project is off by default");
+  const one = f.getByRole("switch", { name: "Just for chosen activities and projects" });
+  expect((await one.getAttribute("aria-checked")) === "false", "Just for chosen activities and projects is off by default");
   await one.click();
-  await expectVisible(f, f.getByRole("radio", { name: /^Week 1 · Lab/ }), "Week 1 · Lab on offer");
-  await expectVisible(f, f.getByRole("radio", { name: /^Week 2 · Quiz/ }), "Week 2 · Quiz on offer");
-  await f.getByRole("radio", { name: /^Week 1 · Lab/ }).click();
+  await expectVisible(f, f.getByRole("checkbox", { name: /^Week 1 · Lab/ }), "Week 1 · Lab on offer");
+  await expectVisible(f, f.getByRole("checkbox", { name: /^Week 2 · Quiz/ }), "Week 2 · Quiz on offer");
+  await f.getByRole("checkbox", { name: /^Week 1 · Lab/ }).click();
   await f.getByRole("radio", { name: "2", exact: true }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Draft for Week 1 · Lab" }), "draft for Week 1 · Lab");
   await f.waitForTimeout(300); // the chips' colour transition, for the picture only
@@ -124,16 +124,16 @@ try {
   expect(await labRow.getByRole("button", { name: "Use class teams" }).isDisabled(), "Use class teams is disabled for locked Lab");
   await proof(f, "07-teams-lab-locked");
   await f.getByRole("button", { name: "Form teams" }).click();
-  await f.getByRole("switch", { name: "Just for one activity or project" }).click();
-  const labPick = f.getByRole("radio", { name: /^Week 1 · Lab/ });
+  await f.getByRole("switch", { name: "Just for chosen activities and projects" }).click();
+  const labPick = f.getByRole("checkbox", { name: /^Week 1 · Lab/ });
   await expectVisible(f, labPick, "Lab in the pick");
   expect(await labPick.isDisabled(), "Lab cannot be picked once locked");
   await expectVisible(f, labPick.getByRole("img", { name: "Locked" }), "Lab shows its lock");
-  expect(!(await f.getByRole("radio", { name: /^Week 2 · Quiz/ }).isDisabled()), "Quiz can still be picked");
+  expect(!(await f.getByRole("checkbox", { name: /^Week 2 · Quiz/ }).isDisabled()), "Quiz can still be picked");
   // The log counts Lab's three pairs (no ten minutes needed); the class's
   // teams were put in use a minute ago, so they add none.
   await expectVisible(f, f.getByText("3 past pairs", { exact: true }), "3 past pairs from Lab");
-  await f.getByRole("radio", { name: /^Week 1 · Lab/ }).hover();
+  await f.getByRole("checkbox", { name: /^Week 1 · Lab/ }).hover();
   await proof(f, "08-form-teams-lab-locked");
 
   // ---- Teammates so far: a line for Lab's team, by activity and team
@@ -148,8 +148,8 @@ try {
 
   // ---- Undo: teams for Week 2 · Quiz, then undone, put Quiz back on the class's
   await f.getByRole("button", { name: "Form teams" }).click();
-  await f.getByRole("switch", { name: "Just for one activity or project" }).click();
-  await f.getByRole("radio", { name: /^Week 2 · Quiz/ }).click();
+  await f.getByRole("switch", { name: "Just for chosen activities and projects" }).click();
+  await f.getByRole("checkbox", { name: /^Week 2 · Quiz/ }).click();
   await f.getByRole("button", { name: "Apply" }).click();
   await expectVisible(f, f.getByText(/^Made \d teams for Week 2 · Quiz, in "Quiz teams"/), "applied for Quiz");
   db("10-db-quiz-own.txt", `select a.title, s.name as own_set from activities a left join team_sets s on s.id = a.team_set_id where a.course_id = ${COURSE} order by a.week`);

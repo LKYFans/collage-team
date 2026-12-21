@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Student, TeamSet, TeamWithMembers } from "@/checkins/types";
 
 const setCurrentTeamSet = vi.fn(async () => undefined);
-const robot: TeamSet = { id: "robot", course_id: "c", activity_id: null, project_id: "p1", name: "Robot fair teams", team_size: 2, locked: false, created_at: "2026-02-20T00:00:00Z" };
+const robot: TeamSet = { id: "robot", course_id: "c", activity_id: null, own: true, name: "Robot fair teams", team_size: 2, locked: false, created_at: "2026-02-20T00:00:00Z" };
 let sets: TeamSet[] = [];
 const classSets: TeamSet[] = [
   { id: "old", course_id: "c", activity_id: null, name: "Weeks 1 to 4", team_size: 2, locked: false, created_at: "2026-01-10T00:00:00Z" },
@@ -33,7 +33,7 @@ vi.mock("@/checkins/data", () => ({
   setCurrentTeamSet: (...a: unknown[]) => setCurrentTeamSet(...(a as [])),
   currentSetOf: (c: { current_team_set_id: string | null }, ss: TeamSet[]) =>
     ss.find((s) => s.id === c.current_team_set_id) ?? null,
-  isClassSet: (s: TeamSet) => s.activity_id == null && s.project_id == null,
+  isClassSet: (s: TeamSet) => s.activity_id == null && !s.own,
 }));
 
 import { TeamHistory } from "./TeamHistory";
@@ -117,11 +117,11 @@ describe("TeamHistory", () => {
     expect(boxes()[0].textContent).toContain("Weeks 1 to 4");
   });
 
-  it("marks teams made for one project, and never offers them to the class", async () => {
+  it("marks teams made for chosen work, and never offers them to the class", async () => {
     sets = [...classSets, robot];
     await show();
     const box = boxes().find((b) => b.textContent?.includes("Robot fair teams"));
-    expect(box?.textContent).toContain("One project");
+    expect(box?.textContent).toContain("Own teams");
     expect(box?.textContent).not.toContain("In use now");
     await act(async () => button("Open Robot fair teams").click());
     expect(host.querySelector("h2")?.textContent).toContain("Robot fair teams");

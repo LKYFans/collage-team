@@ -1,6 +1,6 @@
 // Feature: teams-one-project (features/roster-and-teams.md).
 // A class of 8 on two teams of 4 → two project fairs, Robot fair and Bridge
-// build → Form teams "Just for one activity or project" gives Robot fair teams
+// build → Form teams "Just for chosen activities and projects" gives Robot fair teams
 // of 2 and Bridge build teams of 3, in advance → the class keeps its teams →
 // each project's card and page name and grade its own teams → a grader marks
 // Ada's Robot fair team done → Robot fair is locked, Bridge build is not → both
@@ -69,10 +69,10 @@ try {
   await f.getByRole("button", { name: "Teams", exact: true }).click();
   for (const [title, size, made] of [["Robot fair", "2", 4], ["Bridge build", "3", 3]]) {
     await f.getByRole("button", { name: "Form teams" }).click();
-    const one = f.getByRole("switch", { name: "Just for one activity or project" });
-    expect((await one.getAttribute("aria-checked")) === "false", "Just for one activity or project is off by default");
+    const one = f.getByRole("switch", { name: "Just for chosen activities and projects" });
+    expect((await one.getAttribute("aria-checked")) === "false", "Just for chosen activities and projects is off by default");
     await one.click();
-    const pick = f.getByRole("radio", { name: new RegExp(`^Project · ${title}`) });
+    const pick = f.getByRole("checkbox", { name: new RegExp(`^Project · ${title}`) });
     await expectVisible(f, pick, `Project · ${title} on offer`);
     await pick.click();
     await f.getByRole("radio", { name: size, exact: true }).click();
@@ -99,7 +99,7 @@ try {
   expect(after === before, "the class's set in use is the same row after both Applies");
   const sets = db(
     "03-db-project-sets.txt",
-    `select p.title, s.name as team_set, s.project_id = p.id as made_for_it, (select count(*) from teams t where t.team_set_id = s.id) as teams from projects p join team_sets s on s.id = p.team_set_id where p.course_id = ${COURSE} order by p.title`,
+    `select p.title, s.name as team_set, s.own as made_for_it, (select count(*) from teams t where t.team_set_id = s.id) as teams from projects p join team_sets s on s.id = p.team_set_id where p.course_id = ${COURSE} order by p.title`,
   );
   expect(/Bridge build \| Bridge build teams \| t \| 3/.test(sets) && /Robot fair \| Robot fair teams \| t \| 4/.test(sets), "each project points at a set made for it");
   // Who Ada is with in each arrangement, to check every screen against.
@@ -165,11 +165,11 @@ try {
   expect(await robotRow.getByRole("button", { name: "Use class teams" }).isDisabled(), "Use class teams is disabled for Robot fair");
   expect(!(await own.getByRole("listitem").filter({ hasText: "Project · Bridge build" }).getByRole("button", { name: "Use class teams" }).isDisabled()), "Bridge build can still go back to the class's teams");
   await f.getByRole("button", { name: "Form teams" }).click();
-  await f.getByRole("switch", { name: "Just for one activity or project" }).click();
-  const robotPick = f.getByRole("radio", { name: /^Project · Robot fair/ });
+  await f.getByRole("switch", { name: "Just for chosen activities and projects" }).click();
+  const robotPick = f.getByRole("checkbox", { name: /^Project · Robot fair/ });
   expect(await robotPick.isDisabled(), "Robot fair cannot be picked once graded");
   await expectVisible(f, robotPick.getByRole("img", { name: "Locked" }), "Robot fair shows its lock");
-  expect(!(await f.getByRole("radio", { name: /^Project · Bridge build/ }).isDisabled()), "Bridge build can still be picked");
+  expect(!(await f.getByRole("checkbox", { name: /^Project · Bridge build/ }).isDisabled()), "Bridge build can still be picked");
   await robotPick.hover();
   await proof(f, "07-form-teams-robot-locked");
   await f.getByRole("button", { name: "Discard" }).click();
