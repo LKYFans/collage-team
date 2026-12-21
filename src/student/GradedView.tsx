@@ -9,17 +9,30 @@
 // This replaces the hand-in screen once a result is RELEASED: the work is
 // locked then anyway, and what the student comes back for is not the upload
 // flow but "what did I get, and why, next to what I wrote".
+//
+// An Assignment can be handed in as any file (0070). A file with no pages —
+// the row carries a page count only for a PDF — sits in the same column as a
+// card with its name and a download, and the app's own preview under it,
+// rather than a page renderer failing on a .docx and calling the work lost.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Assignment, Enrolment } from "@/checkins/studentData";
 import { listMyMarks, listMyQuestions, listMyRubric } from "@/checkins/studentData";
-import { getSubmissionFile, listSubmissionPages, submissionUrl } from "@/checkins/submissions";
-import type { RubricItem, SubmissionMark } from "@/checkins/types";
+import {
+  getSubmissionFile,
+  listSubmissionPages,
+  submissionDownloadUrl,
+  submissionUrl,
+  type SubmissionFile,
+} from "@/checkins/submissions";
+import { HAND_IN, HAND_IN_NOUN, type RubricItem, type SubmissionMark } from "@/checkins/types";
 import type { PointedQuestion } from "@/faculty/model";
 import { gradedQuestions, type GradedQuestion } from "./gradedRubric";
 import { renderPdfPages } from "./pdfPages";
 import { SIcon } from "./icons";
 import { FeedbackImageGrid, useReleasedFeedbackImages } from "./FeedbackImages";
+import { FilePreview } from "./FileViewer";
+import { fileName, sizeLabel } from "./FileSubmit";
 
 const BACK_HIT = { padding: "14px 0", margin: "-14px 0" };
 
@@ -40,6 +53,8 @@ export function GradedView({
 
   const [pages, setPages] = useState<string[] | null>(null);
   const [pagesError, setPagesError] = useState<string | null>(null);
+  /** The handed-in file when it has no pages to draw. */
+  const [other, setOther] = useState<SubmissionFile | null>(null);
   const [rubric, setRubric] = useState<{
     questions: PointedQuestion[];
     items: RubricItem[];
@@ -73,7 +88,12 @@ export function GradedView({
     getSubmissionFile(resultId)
       .then(async (file) => {
         if (!file) {
-          if (alive) setPagesError("No PDF was handed in for this one.");
+          const noun = HAND_IN_NOUN[HAND_IN[activity.type] ?? "pdf-pages"];
+          if (alive) setPagesError(`No ${noun} was handed in for this one.`);
+          return;
+        }
+        if (file.page_count == null) {
+          if (alive) setOther(file);
           return;
         }
         const url = await submissionUrl(file.path);
@@ -87,7 +107,7 @@ export function GradedView({
     return () => {
       alive = false;
     };
-  }, [resultId, activity.id]);
+  }, [resultId, activity.id, activity.type]);
 
   const graded = gradedQuestions(activity, rubric.questions, rubric.items, rubric.marks);
 
@@ -101,6 +121,7 @@ export function GradedView({
       pages={pages}
       pagesError={pagesError}
       pagesFor={rubric.pagesFor}
+      handedIn={other ? <HandedInCard file={other} /> : null}
       onBack={onBack}
     />
   );
@@ -119,6 +140,7 @@ export function GradedWork({
   pages,
   pagesError,
   pagesFor,
+  handedIn = null,
   onBack,
 }: {
   title: string;
@@ -131,6 +153,8 @@ export function GradedWork({
   pages: string[] | null;
   pagesError: string | null;
   pagesFor: Map<string, number[]>;
+  /** A handed-in file with no pages, shown in the pages' place. */
+  handedIn?: ReactNode;
   onBack: () => void;
 }): JSX.Element {
   // One question's ladder open at a time, like Gradescope: all of them open
@@ -177,7 +201,9 @@ export function GradedWork({
       <div className="sv-scroll">
         <div className="sv-gsplit">
           <div className="sv-gpages">
-            {pagesError ? (
+            {handedIn ? (
+              handedIn
+            ) : pagesError ? (
               <div className="sv-card">
                 <div className="sv-sub" style={{ lineHeight: 1.6 }}>
                   {pagesError}
@@ -301,6 +327,68 @@ export function GradedWork({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * A file with no pages, where the pages would be: what it is, a download, and
+ * the app's own preview under it. The link is signed to be saved, never shown
+ * as a page — see submissionDownloadUrl.
+ */
+function HandedInCard({ file }: { file: SubmissionFile }): JSX.Element {
+  const [url, setUrl] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = fileName(file);
+  const size = sizeLabel(file.size_bytes);
+
+  useEffect(() => {
+    let alive = true;
+    submissionDownloadUrl(file)
+      .then((u) => alive && setUrl(u))
+      .catch(() => alive && setProblem("Your file could not be opened. Reload to try again."));
+    return () => {
+      alive = false;
+    };
+  }, [file]);
+
+  return (
+    <div className="sv-card">
+      <div className="sv-eyebrow">Your file</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
+        <span
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontWeight: "var(--weight-semibold)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+          title={name}
+        >
+          {name}
+        </span>
+        {size ? <span className="sv-num sv-sub">{size}</span> : null}
+        {url ? (
+          <a className="sv-btn outline sm" href={url} download={name}>
+            Download
+          </a>
+        ) : null}
+      </div>
+      {problem ? (
+        <div className="sv-sub" style={{ marginTop: 10, lineHeight: 1.6 }}>
+          {problem}
+        </div>
+      ) : (
+        <div style={{ marginTop: 12 }}>
+          <FilePreview
+            file={{ mime: file.mime ?? null, path: file.path }}
+            name={name}
+            url={url ?? undefined}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

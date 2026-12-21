@@ -492,6 +492,6 @@ describe("the Type picker", () => {
     await mount();
     await click([...host.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Edit activity"))!);
     const types = [...host.querySelectorAll<HTMLOptionElement>("#fv-ed-type option")].map((o) => o.value);
-    expect(types).toEqual(["challenge", "combo", "skills", "amplify"]);
+    expect(types).toEqual(["challenge", "combo", "skills", "amplify", "upload"]);
   });
 });

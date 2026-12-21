@@ -63,7 +63,7 @@ await proof(f, "01-activities");                // screenshot + ARIA snapshot in
 await b.close();
 ```
 
-`lib.mjs` exports: `launch()`, `open(browser, who)` (new context; logs page errors and console errors to `steps.log`), `email(role)` (unique per run), `PASSWORD`, `signUp(page, {side: "teach"|"join", name, address, code?})`, `setUpCourse(page, {name?, code?, term?})` (a just-signed-up teaching account names a course and opens it), `signIn(page, address)`, `proof(page, name)`, `expectVisible(page, locator, what)` (on failure saves a `FAILED-*` proof and throws), `step(msg)`, `BASE`, `EVIDENCE`.
+`lib.mjs` exports: `launch()`, `open(browser, who)` (new context; logs page errors and console errors to `steps.log`), `email(role)` (unique per run), `PASSWORD`, `signUp(page, {side: "teach"|"join", name, address, code?})`, `setUpCourse(page, {name?, code?, term?, ap50?})` (a just-signed-up teaching account names a course, ticks `AP 50 course` when `ap50`, and opens it), `signIn(page, address)`, `proof(page, name)`, `expectVisible(page, locator, what)` (on failure saves a `FAILED-*` proof and throws), `step(msg)`, `BASE`, `EVIDENCE`.
 
 Handles that hold in this app (verified against the running app):
 

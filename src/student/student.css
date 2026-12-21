@@ -2,7 +2,11 @@
    Tokens transcribed exactly from docs/team-module/design-handoff-student-view/README.md.
    Use the variables, never the literals. */
 
-.sv {
+/* The tokens on their own as well, for the one student-view component drawn
+   inside the faculty view: the file preview a marker reads a hand-in in
+   (FileViewer.tsx). Without them its every colour and size is unset there. */
+.sv,
+.sv-tokens {
   /* surfaces */
   --cream-100: var(--ct-card);
   --cream-200: var(--ct-panel);
@@ -58,7 +62,9 @@
   --radius-xl: 14px;
 
   --shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
 
+.sv {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: 1.45;

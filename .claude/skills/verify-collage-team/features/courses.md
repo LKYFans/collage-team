@@ -5,7 +5,7 @@ The faculty app opens on a Courses page: every course the account owns or helps 
 ## Sub-features
 
 - `no-provision` a new teaching account owns no course; nothing is made for it.
-- `course-create` names a course (required) with an optional section/code and term; it appears as a card.
+- `course-create` names a course (required) with an optional section/code and term, and a checkbox `AP 50 course` (`Adds the Combo, Challenge, Skills and Amplify activity types.`, unticked); it appears as a card. `courses.legacy_types` holds the box (0071).
 - `course-enter` opening a card enters that class on `Activities`; the URL carries `?c=<course id>`.
 - `course-leave` `All courses` returns to the Courses page; the URL drops `c`.
 - `course-history` Back and Forward walk between the Courses page and the classes entered; a reload stays in the class.

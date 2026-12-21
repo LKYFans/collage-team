@@ -18,9 +18,12 @@ import { pastDeadline } from "@/checkins/handIn";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isCompletionMet, isOpenToStudents } from "@/checkins/studentData";
 import {
+  HAND_IN,
+  HAND_IN_NOUN,
   HIDDEN_INSTANT,
   INDIV_ELSEWHERE,
   isCompletion,
+  offeredTypes,
   SCOPE_LABEL,
   SCOPE_OF,
   TYPE_ACCENT,
@@ -88,6 +91,12 @@ function dueOf(a: Activity): string | null {
 
 /** Types with a page of their own, made from "+ Activity": never one this page's type picker turns an activity into. */
 const OWN_PAGE: ActivityType[] = ["live", "teameval", "video"];
+
+/** The Type select's options: what the course offers, less OWN_PAGE, plus the activity's own. */
+function pickableTypes(course: FacultyData["course"] | undefined, own: ActivityType): ActivityType[] {
+  const types = offeredTypes(course).filter((t) => !OWN_PAGE.includes(t));
+  return types.includes(own) || OWN_PAGE.includes(own) ? types : [...types, own];
+}
 
 /**
  * Where one student's or team's work stands. Handed in, it is waiting on a
@@ -985,10 +994,12 @@ export function ActivityDetail(props: {
     return r && at ? { resultId: r.id, at } : null;
   };
 
+  // "PDF" for the scanned types, "file" for an Assignment, which takes any.
+  const handInNoun = HAND_IN_NOUN[HAND_IN[activity.type] ?? "pdf-pages"];
   const noteFor = (studentId: string): string => {
     const r = reopenedRows.get(studentId);
     if (r && isIn(r)) return "Handed in";
-    return uploadOf(studentId) ? "PDF uploaded" : "Nothing yet";
+    return uploadOf(studentId) ? `${handInNoun[0].toUpperCase()}${handInNoun.slice(1)} uploaded` : "Nothing yet";
   };
 
   // Hand the upload in for them and open it to grade. Stamped with the upload
@@ -1553,8 +1564,11 @@ export function ActivityDetail(props: {
                   {/* Live questions, a team evaluation and a video submission are made
                       from "+ Activity" and have their own pages; turning a
                       rubric-graded activity into one here would leave it with
-                      nothing to grade and no way to write it. */}
-                  {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => !OWN_PAGE.includes(t)).map((t) => (
+                      nothing to grade and no way to write it. The rest are the
+                      ones this course offers (0071) — and always this
+                      activity's own saved type, so the select never holds a
+                      value it has no option for. */}
+                  {pickableTypes(data.course, activity.type).map((t) => (
                     <option key={t} value={t}>
                       {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
                     </option>
@@ -1815,7 +1829,7 @@ export function ActivityDetail(props: {
                                 className="fv-btn outline sm"
                                 disabled={reopenBusy !== null || grading !== null}
                                 onClick={() => void gradeUpload(s.id)}
-                                title={`Hand in the PDF ${s.name} uploaded and open it to grade`}
+                                title={`Hand in the ${handInNoun} ${s.name} uploaded and open it to grade`}
                               >
                                 {grading === s.id ? "Opening…" : "Grade"}
                               </button>

@@ -141,7 +141,7 @@ describe("the two confirmations", () => {
     // Counted, not guessed: the numbers come from the database before asking.
     expect(previewRosterRemoval).toHaveBeenCalledWith("c1");
     expect(host.textContent).toContain("12 marks and submissions");
-    expect(host.textContent).toContain("4 recordings and PDFs");
+    expect(host.textContent).toContain("4 recordings and handed-in files");
     expect(clearRoster).not.toHaveBeenCalled();
   });
 

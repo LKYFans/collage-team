@@ -7,7 +7,7 @@
 // came out of statFor, which is the only place they are worked out.
 
 import { Fragment, type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
-import { createActivity, deleteActivity, updateActivity } from "@/checkins/data";
+import { createActivity, deleteActivity, setAP50Course, updateActivity } from "@/checkins/data";
 import { deleteActivityRecordings } from "@/checkins/audio";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isOpenToStudents } from "@/checkins/studentData";
@@ -27,7 +27,12 @@ import {
   setWeekDates,
 } from "./facultyData";
 import {
+  AP50_TYPES,
+  HAND_IN,
   HIDDEN_INSTANT,
+  isAP50Course,
+  newActivityType,
+  offeredTypes,
   SCOPE_LABEL,
   SCOPE_OF,
   workScope,
@@ -56,7 +61,7 @@ import { FAvatar, FIcon } from "./icons";
 import type { ResultRow } from "@/checkins/data";
 import { allTeamsOf } from "@/checkins/rosters";
 import type { FacultyData } from "./FacultyApp";
-import { AddActivityMenu, type NewKind } from "./live/AddActivityMenu";
+import { AddActivityMenu } from "./live/AddActivityMenu";
 
 
 const GLYPH: Record<CellState, string> = {
@@ -274,13 +279,19 @@ export function ActivitiesScreen(props: {
    * It is created HIDDEN. A draft that nobody has titled yet must not be on
    * sixteen students' assignment lists while it is being written, and the page
    * you land on is where you choose when it opens.
+   *
+   * With no type named — "Add the first activity", a week's own add — it is
+   * the course's ordinary hand-in: a Combo in an AP 50 course, an Assignment
+   * anywhere else (newActivityType).
    */
-  const startNewActivity = (atWeek?: number, kind: NewKind = "activity") =>
+  const startNewActivity = (atWeek?: number, type: ActivityType = newActivityType(data.course)) =>
     void run(async () => {
       const week = atWeek ?? weekNumbers[0];
       if (week == null) return;
 
-      if (kind !== "activity") {
+      // Nothing handed in as a file: live questions, a team evaluation, a
+      // video. Each has its own page and needs no check-in made here.
+      if (HAND_IN[type] === null) {
         // Each has its own page that asks for the title and the rest, and
         // setting the type is what makes the rows behind it: live questions'
         // live_state (0047), a team evaluation's te_settings (0058), a video
@@ -295,13 +306,13 @@ export function ActivitiesScreen(props: {
           title: "Untitled",
           opensAt: HIDDEN_INSTANT,
         });
-        await updateActivity(created.id, { type: kind, question_count: 0, points_total: 0 });
+        await updateActivity(created.id, { type, question_count: 0, points_total: 0 });
         await onChanged();
         onOpen(created.id, { fresh: true });
         return true;
       }
 
-      const type: ActivityType = "combo";
+      // Work handed in and graded on a rubric: a Combo, or an Assignment.
       const created = await createActivity({
         courseId: data.course.id,
         week,
@@ -397,7 +408,22 @@ export function ActivitiesScreen(props: {
               <AddActivityMenu
                 disabled={busy || weekNumbers.length === 0}
                 title={weekNumbers.length === 0 ? "Add a week first — every activity belongs to one." : undefined}
-                onPick={(kind) => startNewActivity(undefined, kind)}
+                offered={offeredTypes(data.course)}
+                onPick={(type) => startNewActivity(undefined, type)}
+                ap50={
+                  data.can.isOwner
+                    ? {
+                        checked: isAP50Course(data.course),
+                        // The database's own rule (0071), said before the press
+                        // rather than after it.
+                        lockedWhy: data.activities.some((a) => AP50_TYPES.includes(a.type))
+                          ? "This course has Combo, Challenge, Skills or Amplify activities, so it stays an AP 50 course."
+                          : null,
+                        busy,
+                        onChange: (next) => void run(() => setAP50Course(data.course.id, next)),
+                      }
+                    : undefined
+                }
               />
             </>
           ) : null}

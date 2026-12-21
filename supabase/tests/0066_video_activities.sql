@@ -112,6 +112,8 @@ insert into auth.users (id, email) values
 
 insert into courses (id, name, owner_id, tf_can_grade) values
   ('20000000-0000-4000-8000-0000000000c1', 'C1', '00000000-0000-4000-8000-0000000000a1', true);
+-- An AP 50 course (0071): the type changes below turn videos into Challenges.
+update courses set legacy_types = true where id = '20000000-0000-4000-8000-0000000000c1';
 insert into course_tfs (course_id, name, email, user_id) values
   ('20000000-0000-4000-8000-0000000000c1', 'T', 't@va.test', '00000000-0000-4000-8000-0000000000a2');
 insert into students (id, course_id, name, email, user_id, position) values

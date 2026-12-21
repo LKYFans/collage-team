@@ -497,26 +497,34 @@ export async function listArtifacts(
       });
     }
 
-    const pdfs = await selectAllIn<{
+    // Every handed-in file: a PDF says its pages, an Assignment's other files
+    // (0070) their original name, since the stored path is a uuid. The name
+    // and size are read through "*" so a database without 0070 still exports.
+    const handedIn = await selectAllIn<{
       result_id: string;
       path: string;
-      page_count: number;
+      page_count: number | null;
+      name?: string | null;
+      size_bytes?: number | null;
       created_at: string;
     }>(resultIds, (chunk, from, to) =>
       db()
         .from("submission_files")
-        .select("result_id,path,page_count,created_at")
+        .select("*")
         .in("result_id", chunk)
         .order("id")
         .range(from, to),
     );
-    for (const p of pdfs) {
+    for (const p of handedIn) {
       out.push({
         kind: "submission",
         ...place(p.result_id),
         path: p.path,
-        detail: `${p.page_count} page${p.page_count === 1 ? "" : "s"}`,
-        bytes: null,
+        detail:
+          p.page_count != null
+            ? `${p.page_count} page${p.page_count === 1 ? "" : "s"}`
+            : (p.name ?? ""),
+        bytes: p.size_bytes ?? null,
         createdAt: p.created_at,
       });
     }
