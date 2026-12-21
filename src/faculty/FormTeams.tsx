@@ -26,8 +26,9 @@
 //
 // AVOID REPEAT TEAMMATES reads the course's team log (0067,
 // teammateHistory.ts): everyone a student has worked with this term, on any
-// team, including teams since edited or deleted, and every team an activity
-// was recorded with — one made for chosen activities alone included. The
+// team, including teams since edited or deleted, every team an activity was
+// recorded with — one made for chosen activities alone included — and every
+// team a project grades in a set of its own, from Apply. The
 // team-former keeps those pairs apart, and when it cannot, it keeps the pair
 // who worked together least often and longest ago.
 //

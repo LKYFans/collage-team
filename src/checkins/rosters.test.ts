@@ -3,6 +3,7 @@ import { currentSetOf } from "./data";
 import {
   allTeamsOf,
   frozenAt,
+  projectSetLog,
   frozenLog,
   frozenTeams,
   offerResync,
@@ -85,7 +86,7 @@ describe("frozenLog", () => {
       row("w2", "t1", 1),
     ];
     const out = frozenLog(rows, [t1, t2], activities);
-    expect(out.map((f) => [f.activityName, f.teamName, f.studentIds, f.frozenAt.toISOString()])).toEqual([
+    expect(out.map((f) => [f.forName, f.teamName, f.studentIds, f.frozenAt.toISOString()])).toEqual([
       ["Week 1 · Lab", "Team 1", ["s1", "s2"], "2026-09-01T10:00:00.000Z"],
       ["Week 1 · Lab", "Team 2", ["s3"], "2026-09-01T10:00:00.000Z"],
       ["Reading", "Team 1", ["s1"], "2026-09-01T10:00:00.000Z"],
@@ -237,5 +238,32 @@ describe("currentSetOf", () => {
   it("is never a set made for one activity, and null when there are none", () => {
     expect(currentSetOf({}, [set("a", "x"), set("b", "y")])).toBeNull();
     expect(currentSetOf({}, [])).toBeNull();
+  });
+});
+
+describe("projectSetLog", () => {
+  const member = (id: string) => ({ id }) as Student;
+  const set = (id: string, name: string, over: Partial<TeamSet> = {}) =>
+    ({ id, name, created_at: "2026-12-21T09:00:00Z", activity_id: null, own: true, ...over }) as TeamSet;
+  const teamsBySet = new Map([
+    ["robot", [{ id: "r1", name: "Pair 1", members: [member("s1"), member("s2")] }, { id: "r2", name: "Pair 2", members: [member("s3"), member("s4")] }]],
+    ["class", [{ id: "c1", name: "Team 1", members: [member("s1"), member("s3")] }]],
+  ]);
+  const sets = [set("class", "Whole session", { own: false }), set("robot", "Robot fair and Expo teams")];
+
+  it("counts each team a project grades in a set of its own, from when the set was made, by the set's name", () => {
+    const out = projectSetLog([{ team_set_id: "robot" }], sets, teamsBySet);
+    expect(out.map((f) => [f.forName, f.teamName, f.studentIds, f.frozenAt.toISOString()])).toEqual([
+      ["Robot fair and Expo teams", "Pair 1", ["s1", "s2"], "2026-12-21T09:00:00.000Z"],
+      ["Robot fair and Expo teams", "Pair 2", ["s3", "s4"], "2026-12-21T09:00:00.000Z"],
+    ]);
+  });
+
+  it("counts a set two projects share once", () => {
+    expect(projectSetLog([{ team_set_id: "robot" }, { team_set_id: "robot" }], sets, teamsBySet)).toHaveLength(2);
+  });
+
+  it("adds nothing for a project on the class's teams, or one pointed back at them", () => {
+    expect(projectSetLog([{ team_set_id: "class" }, { team_set_id: null }], sets, teamsBySet)).toEqual([]);
   });
 });

@@ -25,7 +25,7 @@ import {
   listTeams,
   loadTeamStints,
 } from "@/checkins/data";
-import { frozenLog, frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
+import { frozenLog, frozenTeams, listRosters, listTeamsByIds, projectSetLog, teamsOf } from "@/checkins/rosters";
 import { listProjectTeams } from "@/projects/data";
 import type { ProjectTeams } from "@/projects/types";
 import type {
@@ -736,7 +736,12 @@ export function FacultyApp({
         [...new Set(rosters.map((r) => r.team_id))].filter((id) => !read.has(id)),
       );
       const frozen = frozenTeams(rosters, [...loaded, ...older], roster);
-      const teamLog = stints && { stints, frozen: frozenLog(rosters, [...loaded, ...older], activities) };
+      // Teams an activity was recorded with count once frozen; a project's own
+      // teams count from Apply. Each team once, whatever shares its set.
+      const teamLog = stints && {
+        stints,
+        frozen: [...frozenLog(rosters, [...loaded, ...older], activities), ...projectSetLog(projects, sets, bySet)],
+      };
 
       const stats = new Map<string, ActivityStat>();
       for (const a of activities) {

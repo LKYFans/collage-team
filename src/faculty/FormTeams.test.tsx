@@ -254,8 +254,8 @@ describe("the draft", () => {
   it("counts the pairs on a team an activity was recorded with, however briefly they shared it", async () => {
     const roster = Array.from({ length: 4 }, (_, i) => student(i + 1));
     const lab = {
-      activityId: "a1",
-      activityName: "Week 1 · Lab 1",
+      forId: "a1",
+      forName: "Week 1 · Lab 1",
       teamId: "own1",
       teamName: "Team 1",
       studentIds: ["s1", "s2"],
