@@ -26,7 +26,7 @@ import type { ProjectGrading, ProjectScore, ProjectSnapshot } from "@/projects/t
 import { nextToGrade, teamRows, type DraftIndex, type ProjectAiReview, type VideoIndex } from "@/projects/video";
 import { listDraftPaths, listVideoTeams } from "@/projects/videoData";
 import type { FacultyData } from "../FacultyApp";
-import { ProjectPage } from "./ProjectPage";
+import { ProjectPage, type HiddenFromStudents } from "./ProjectPage";
 import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
 import { GradingSheet } from "./GradingSheet";
@@ -63,8 +63,9 @@ export function ProjectView({
   go,
   back,
   editor,
-  notice,
-  landOnRubric = false,
+  hidden,
+  landOnEditor = false,
+  rubricSteps,
   onChanged,
   onError,
 }: {
@@ -78,10 +79,12 @@ export function ProjectView({
   back: { label: string; go: (mode?: "push" | "replace") => void };
   /** The page behind "Edit". */
   editor: (snap: ProjectSnapshot, exits: EditorExits) => JSX.Element;
-  /** Said above the team list. */
-  notice?: ReactNode;
-  /** Open the Rubric page once the project is read: a video activity just made. */
-  landOnRubric?: boolean;
+  /** A video activity students can't see yet, said on the team list. */
+  hidden?: HiddenFromStudents;
+  /** Open the editor once the project is read: a video activity just made. */
+  landOnEditor?: boolean;
+  /** Across the top of the Rubric page until the rubric is first saved. */
+  rubricSteps?: ReactNode;
   /** The rubric or the results changed what the host shows about this project. */
   onChanged?: () => void;
   onError: (e: unknown) => void;
@@ -258,15 +261,16 @@ export function ProjectView({
     setSnap((s) => (s && s.project.id === row.id ? { ...s, project: row } : s));
   };
 
-  // A video activity just made has nothing to grade against yet: its Rubric
-  // page is where it starts. Once, when it's first read — by then FacultyApp
-  // has put the activity's own page on the URL, so this replaces it.
+  // A video activity just made has no name yet: its editor is where it starts,
+  // and saving that goes on to the Rubric page. Once, when it's first read — by
+  // then FacultyApp has put the activity's own page on the URL, so this
+  // replaces it.
   const landed = useRef(false);
   useEffect(() => {
-    if (!landOnRubric || landed.current || !snap) return;
+    if (!landOnEditor || landed.current || !snap) return;
     landed.current = true;
-    if (data.can.author) go({ ...ON_TEAMS, edit: "rubric" }, "replace");
-  }, [landOnRubric, snap, data.can.author, go]);
+    if (data.can.author) go({ ...ON_TEAMS, edit: "edit" }, "replace");
+  }, [landOnEditor, snap, data.can.author, go]);
 
   // ------------------------------------------- videos and drafts (0065)
   // Only for a project that takes a video: any other makes no reads here.
@@ -386,6 +390,7 @@ export function ProjectView({
       <RubricPage
         data={data}
         snap={snap}
+        steps={rubricSteps}
         onBack={leaveEditor}
         onSaved={() => {
           void reread();
@@ -470,7 +475,7 @@ export function ProjectView({
       onGrade={(teamId, slot) => go({ ...ON_TEAMS, team: teamId, slot })}
       onRelease={release}
       onError={fail}
-      notice={notice}
+      hidden={hidden}
       videos={videos}
       drafts={drafts}
       me={myName}

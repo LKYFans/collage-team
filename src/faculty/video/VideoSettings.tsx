@@ -18,6 +18,7 @@ import { fromLocalInput, toLocalInput } from "../ActivityDetail";
 import { DescriptionEditor } from "../DescriptionEditor";
 import type { FacultyData } from "../FacultyApp";
 import { nextPositionIn } from "../model";
+import { NEW_VIDEO_STEPS, Steps } from "../Steps";
 import "@/live/live.css";
 
 export function VideoSettings({
@@ -31,14 +32,15 @@ export function VideoSettings({
   data: FacultyData;
   activity: Activity;
   onLeave: () => void;
-  /** Saved and read again: leave. */
-  onSaved: () => void;
+  /** Saved and read again. `named` when this save gave it its first title. */
+  onSaved: (named: boolean) => void;
   /** The activity changed. Done once the app has read it again. */
   onChanged: () => void | Promise<void>;
   onError: (e: unknown) => void;
 }) {
   // "Untitled" is the stand-in "+ Activity" wrote, not something anyone typed.
-  const [title, setTitle] = useState(activity.title === "Untitled" ? "" : activity.title);
+  const [unnamed] = useState(activity.title === "Untitled");
+  const [title, setTitle] = useState(unnamed ? "" : activity.title);
   const [week, setWeek] = useState<number | null>(activity.week);
   const dueWas = toLocalInput(activity.due_at ?? activity.individual_due_at);
   const [due, setDue] = useState(dueWas);
@@ -61,7 +63,7 @@ export function VideoSettings({
         ...(week !== activity.week ? { week, position: nextPositionIn(data.activities, week) } : {}),
       });
       await onChanged();
-      onSaved();
+      onSaved(unnamed);
     } catch (e) {
       onError(e);
       setBusy(false);
@@ -88,8 +90,12 @@ export function VideoSettings({
           <button type="button" className="fv-back" aria-label="Back" onClick={onLeave}>
             <Ic name="chevronLeft" size={16} />
           </button>
-          <span className="fv-sub">{activity.week === null ? "Video" : `Week ${activity.week} · Video`}</span>
+          <span className="fv-sub">
+            {unnamed ? "New video submission" : "Video"}
+            {activity.week === null ? "" : ` · Week ${activity.week}`}
+          </span>
         </div>
+        {unnamed ? <Steps steps={NEW_VIDEO_STEPS} current={0} /> : null}
 
         <div className="fv-scroll lq-scroll">
           <div className="lq-builder">
@@ -97,12 +103,12 @@ export function VideoSettings({
               <input
                 className="fv-display fv-titlein lq-titlein"
                 value={title}
-                placeholder="Title"
+                placeholder={unnamed ? "What are they handing in?" : "Title"}
                 aria-label="Activity title"
                 autoFocus
                 onChange={(e) => setTitle(e.target.value)}
               />
-              <div className="lq-vis">
+              <div className="lq-vis" style={{ marginTop: 12 }}>
                 <button
                   type="button"
                   className={`fv-switch${visible ? " on" : ""}`}
@@ -116,7 +122,7 @@ export function VideoSettings({
                   {visible ? "Open to students" : "Hidden from students"}
                 </span>
               </div>
-              <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Description" />
+              <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Add a description" />
             </section>
             <aside className="lq-bside" aria-label="Settings">
               <div className="fv-card lq-bcard">
@@ -147,7 +153,7 @@ export function VideoSettings({
                   disabled={!title.trim() || busy}
                   onClick={() => void save()}
                 >
-                  {busy ? "Saving…" : "Save"}
+                  {busy ? "Saving…" : unnamed ? "Save and continue" : "Save"}
                 </button>
                 <button type="button" className="fv-btn ghost sm" onClick={onLeave}>
                   Cancel
