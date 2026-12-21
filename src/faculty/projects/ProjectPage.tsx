@@ -454,9 +454,7 @@ export function ProjectPage({
         <>
           {rows && teams.length ? <TeamCounts rows={rows} /> : null}
           {notes}
-          {teams.length === 0 ? (
-            null
-          ) : !rows ? (
+          {teams.length === 0 ? null : !rows ? (
             <div className="fv-sub">Loading videos…</div>
           ) : (
             <div className="fv-scroll">
@@ -523,9 +521,7 @@ export function ProjectPage({
           {notes}
 
           <div className="fv-scroll">
-            {teams.length === 0 ? (
-              null
-            ) : (
+            {teams.length === 0 ? null : (
               <ul className="pj-teams" aria-label="Teams">
                 {teams.map((t) => {
                   const slots = slotsFor(project, snap.gradings, t.id);
