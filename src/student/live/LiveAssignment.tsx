@@ -63,14 +63,14 @@ export function LiveAssignment({ assignment, enrolment, onBack }: Props) {
   const inQuestions = phase === "individual" && cursor !== null;
 
   const body = () => {
-    if (loading) return <div className="lq-sscroll fv-sub">Loading…</div>;
+    if (loading) return <div className="lq-sscroll">Loading…</div>;
     if (!m) {
       // A failed read is already being tried again on its own (useLiveSession);
       // Retry just doesn't wait for it.
       return (
         <div className="lq-sscroll">
           <div className="lq-scard">
-            <p className="fv-sub">
+            <p>
               {failed ? "Couldn’t load this — check your connection." : "This isn’t ready yet. Check back soon."}
             </p>
             {failed ? (
@@ -104,7 +104,6 @@ export function LiveAssignment({ assignment, enrolment, onBack }: Props) {
           <div className="lq-sscroll">
             <div className="lq-scard">
               <h2 className="lq-h2">You’re not on a team for this one</h2>
-              <p className="fv-sub">Ask your instructor to add you.</p>
             </div>
           </div>
         );

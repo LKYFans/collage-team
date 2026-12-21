@@ -137,10 +137,8 @@ export function ImportCard({ courseId, activityId, onImported }: Props) {
       <div className="lq-importtext">
         <b>Start from a PDF</b>
         {stage.kind === "failed" ? (
-          <span className="fv-sub">
-            <span style={{ color: "var(--lq-wrong)" }}>
-              {stage.file}: {stage.message}
-            </span>
+          <span className="lq-err">
+            {stage.file}: {stage.message}
           </span>
         ) : null}
         <div className="lq-importbtns">

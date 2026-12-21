@@ -63,7 +63,6 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Activity</b>
-              <span className="fv-sub">Work they hand in</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("live")}>
@@ -72,7 +71,6 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Live questions</b>
-              <span className="fv-sub">On their own, then as teams</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("teameval")}>
@@ -81,7 +79,6 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Team evaluation</b>
-              <span className="fv-sub">Rate self and teammates</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("video")}>
@@ -90,7 +87,6 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Video submission</b>
-              <span className="fv-sub">One video per team</span>
             </span>
           </button>
         </div>

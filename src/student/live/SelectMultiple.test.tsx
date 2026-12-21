@@ -101,7 +101,7 @@ describe("before class", () => {
     expect(boxes()).toHaveLength(4);
     // The rule is said above the boxes, and the count follows the ticks.
     expect(host.querySelector(".lq-multitag")?.textContent).toContain("Select all that apply");
-    expect(host.querySelector(".lq-multicount")?.textContent).toBe("Pick one or more");
+    expect(host.querySelector(".lq-multicount")?.textContent).toBe("");
     await tick("Friction");
     expect(save).toHaveBeenLastCalledWith("q1", "C", true);
     await tick("Gravity");
@@ -153,7 +153,6 @@ describe("in class", () => {
     expect(voterIds(box("Normal"))).toBe(1);
     expect(voterIds(box("Friction"))).toBe(0);
     expect(foot().textContent).toContain("Bo on A, B · 1 undecided");
-    expect(foot().textContent).toContain("Tick all that apply");
 
     await tick("Friction");
     expect(castVote).toHaveBeenLastCalledWith("q1", "C");

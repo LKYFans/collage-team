@@ -117,7 +117,7 @@ export function Practice({ m, onDone }: Props) {
         <div ref={top}>
           <PracticePips m={m} verdicts={verdicts} current={at} onPick={go} />
         </div>
-        <div className="fv-eyebrow lq-sq">
+        <div className="lq-label lq-sq">
           Practice · Question {at + 1} of {N}
         </div>
         <p className="lq-sstem">{question.stem}</p>

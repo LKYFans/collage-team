@@ -91,7 +91,7 @@ const avgOwn = (m: LiveModel, t: TeamWithMembers): number | null => {
 export function Stat({ label, value, tone }: { label: string; value: string; tone?: "team" | "own" }) {
   return (
     <div className={`lq-stat${tone ? ` ${tone}` : ""}`}>
-      <span className="fv-eyebrow">{label}</span>
+      <span className="lq-label">{label}</span>
       <span className="lq-statnum fv-num">{value}</span>
     </div>
   );
@@ -110,7 +110,7 @@ export function TeamsLive({ m, reveal, onTeam }: { m: LiveModel; reveal: boolean
           <button key={t.id} type="button" className="lq-tcard" onClick={() => onTeam(t.id)}>
             <div className="lq-tcardhead">
               <span className="lq-tname">{t.name}</span>
-              <span className="fv-sub fv-num">
+              <span className="lq-meta fv-num">
                 {t.members.filter((s) => m.answered(s.id) === N).length}/{t.members.length} submitted
               </span>
             </div>
@@ -341,7 +341,7 @@ export function TeamResults({ m, onTeam, onExport }: { m: LiveModel; onTeam: (id
               {fmtPoints(r.score)}
               <small>/{N}</small>
             </span>
-            <span className="r fv-num fv-sub lq-hide-sm">{r.own === null ? "—" : r.own.toFixed(1)}</span>
+            <span className="r fv-num lq-hide-sm">{r.own === null ? "—" : r.own.toFixed(1)}</span>
             <span className="lq-hide-sm lq-qcells">
               {m.questions.map((_, q) => {
                 const tries = m.tries(r.team.id, q);
@@ -357,7 +357,7 @@ export function TeamResults({ m, onTeam, onExport }: { m: LiveModel; onTeam: (id
                 );
               })}
             </span>
-            <span className="r fv-num fv-sub lq-hide-xs">{r.time !== null ? mmss(r.time) : "Didn’t finish"}</span>
+            <span className="r fv-num lq-hide-xs">{r.time !== null ? mmss(r.time) : "Didn’t finish"}</span>
             <span className="lq-chev">
               <Ic name="chevronRight" size={16} />
             </span>
@@ -456,7 +456,7 @@ export function TeamDetail({
                 {l ? (
                   <>
                     {trail}
-                    <span className="lq-teammeta fv-sub fv-num">
+                    <span className="lq-teammeta fv-num">
                       {reveal && credit !== null ? `${fmtPoints(credit)} pt · ` : ""}
                       {mmss(lockSeconds(m, teamId, qi) ?? 0)}
                     </span>
@@ -472,14 +472,14 @@ export function TeamDetail({
                         </span>
                       ))}
                     </span>
-                    <span className="lq-teammeta fv-sub">
+                    <span className="lq-teammeta">
                       <LiveDot tone="team" /> {mmss(live.since)}
                     </span>
                   </>
                 ) : tries.length ? (
                   trail
                 ) : (
-                  <span className="fv-sub">{m.state.phase === "closed" ? "Not locked" : "—"}</span>
+                  <span>{m.state.phase === "closed" ? "Not locked" : "—"}</span>
                 )}
               </div>
             </div>
@@ -552,10 +552,10 @@ export function QuestionsView({ m, reveal }: { m: LiveModel; reveal: boolean }) 
                   {reveal && teamN ? <em className="fv-num"> · {Math.round((100 * rightOf(team)) / teamN)}% right</em> : null}
                 </span>
               ) : null}
-              {q.kind === "multi" ? <span className="fv-sub">Select all that apply</span> : null}
+              {q.kind === "multi" ? <span>Select all that apply</span> : null}
             </div>
             <div className="lq-opts">
-              {rows.length === 0 ? <div className="fv-sub">No answers yet.</div> : null}
+              {rows.length === 0 ? <div>No answers yet.</div> : null}
               {rows.map((a) => {
                 const right = reveal && (lettered ? optionRight(q, key, a) : m.right(qi, a) === true);
                 return (
@@ -570,7 +570,7 @@ export function QuestionsView({ m, reveal }: { m: LiveModel; reveal: boolean }) 
               {otherOwn + otherTeam > 0 ? (
                 <div className="lq-opt num">
                   <span className="lq-optl" />
-                  <span className="lq-opttext fv-sub">Other answers</span>
+                  <span className="lq-opttext">Other answers</span>
                   <Bars own={otherOwn} ownN={ownN} team={otherTeam} teamN={teamN} showTeams={showTeams} />
                 </div>
               ) : null}
@@ -651,7 +651,7 @@ export function StudentsView({ m, reveal, onStudent }: { m: LiveModel; reveal: b
                 {s.name}
                 {absent ? <span className="lq-absent">Absent</span> : null}
               </span>
-              <span className="fv-sub lq-hide-xs">{team?.name ?? "No team"}</span>
+              <span className="lq-hide-xs">{team?.name ?? "No team"}</span>
               <span className="r fv-num">{own === null ? "—" : `${own}/${N}`}</span>
               <span className={`r fv-num lq-teamnum${absent ? " absent" : ""}`}>
                 {scored && teamScore !== null ? `${fmtPoints(teamScore)}/${N}` : ""}
@@ -718,7 +718,7 @@ export function StudentDetail({
                 {team.name} <Ic name="chevronRight" size={13} />
               </button>
             ) : (
-              <span className="fv-sub">No team</span>
+              <span className="lq-meta">No team</span>
             )}
           </div>
         </div>
@@ -747,7 +747,6 @@ export function StudentDetail({
           <span />
           <span>
             {team?.name ?? "Team"}
-            {notYet ? <em className="lq-notyet">team mode not started</em> : null}
           </span>
           <span />
           <span />
@@ -861,7 +860,7 @@ export function StudentQuestion({
         <div className="lq-person">
           <Av p={s} size={32} />
           <div>
-            <div className="fv-eyebrow">
+            <div className="lq-meta">
               {s.name}
               {team ? ` · ${team.name}` : ""}
             </div>
@@ -896,7 +895,7 @@ export function StudentQuestion({
 
       <div className="lq-sqsum">
         <div className="lq-sqside">
-          <span className="fv-eyebrow">{name}, on their own</span>
+          <span className="lq-label">{name}, on their own</span>
           <span className="lq-sqpick">
             <Pick value={own} right={reveal && own ? m.right(q, own) : undefined} size="lg" />
             <span>{own ? text(own) : "No answer"}</span>
@@ -906,7 +905,7 @@ export function StudentQuestion({
           <Ic name="arrowRight" size={18} />
         </span>
         <div className="lq-sqside team">
-          <span className="fv-eyebrow">{team ? `${team.name}, together` : "No team"}</span>
+          <span className="lq-label">{team ? `${team.name}, together` : "No team"}</span>
           <span className="lq-sqpick">
             {team ? <Tries m={m} teamId={team.id} q={q} size="lg" reveal={reveal} /> : <Pick value={null} size="lg" />}
             <span>
