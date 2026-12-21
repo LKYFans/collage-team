@@ -222,10 +222,10 @@ describe("CheckInScreen", () => {
 
   it("groups the tiles by week", async () => {
     await mount();
-    const eyebrows = Array.from(
-      host.querySelectorAll(".fv-ckweek .fv-eyebrow"),
-    ).map((e) => e.textContent);
-    expect(eyebrows).toEqual(["Week 8", "Week 7"]);
+    const weeks = Array.from(host.querySelectorAll("section")).map((e) =>
+      e.getAttribute("aria-label"),
+    );
+    expect(weeks).toEqual(["Week 8", "Week 7"]);
   });
 
   it("clicking a tile opens that activity's sheet, headed Check-in 1 and Check-in 2", async () => {

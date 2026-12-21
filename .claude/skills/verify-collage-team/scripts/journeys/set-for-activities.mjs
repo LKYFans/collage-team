@@ -19,7 +19,7 @@ try {
     await f.getByRole("button", { name: "New week" }).click();
     await expectVisible(f, f.getByText(`Week ${week} added`), `Week ${week} added`);
     await f.getByRole("button", { name: "Activity", exact: true }).click();
-    await f.getByRole("menuitem", { name: /^Assignment / }).click();
+    await f.getByRole("menuitem", { name: "Assignment", exact: true }).click();
     await f.getByRole("textbox", { name: "Activity title" }).fill(title);
     await f.getByRole("combobox", { name: "Week" }).selectOption({ label: `Week ${week}` });
     await f.getByRole("button", { name: "Save and continue" }).click();

@@ -190,7 +190,7 @@ describe("a video activity on a student's Assignments list", () => {
     expect(r.textContent).not.toContain("Graded");
   });
 
-  it("still asks for the video once it's overdue, in amber", async () => {
+  it("still asks for the video once it's overdue, as a warning badge", async () => {
     tables.activities = [video("v1", "Bridge demo", PAST)];
     await showList();
     const status = row("Bridge demo").querySelector(".sv-rowstatus") as HTMLElement;

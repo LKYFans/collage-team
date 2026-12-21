@@ -16,11 +16,13 @@ import {
   moveStudents,
   renameTeam,
   renameTeamSet,
-  setActivityTeamSet,
+  isClassSet,
   setCurrentTeamSet,
   setTeamSetLocked,
   setTeamSetSize,
 } from "./data";
+import type { ProjectTeams } from "@/projects/types";
+import { moveOf, pointAll, type OwnTarget } from "./ownSets";
 import { deleteTeamResourceObjects, deleteTeamStorage } from "./purge";
 import { countResourcesForTeams } from "./resources";
 import type { Activity, Student, TeamSet, TeamWithMembers } from "./types";
@@ -64,7 +66,11 @@ function shortCostPhrase(scores: number, photos: number): string {
 function labelForSet(s: TeamSet, activities: Activity[]): string {
   if (s.name) return s.name;
   const a = activities.find((x) => x.id === s.activity_id);
-  return a ? `${weekLabel(a)} · teams` : "All-class teams";
+  return a ? `${weekLabel(a)} · teams` : isClassSet(s) ? "All-class teams" : "Own teams";
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /**
@@ -83,9 +89,30 @@ export function TeamsPillar(
     currentSetId?: string | null;
     /** The set to open on, when the host came here for one (team history). */
     initialSetId?: string | null;
+    /** The course's projects: a project fair can share a set with activities (0073). */
+    projects?: Pick<ProjectTeams, "id" | "title" | "team_set_id" | "activity_id" | "graded" | "individual">[];
   },
 ) {
-  const { courseId, roster, activities, refresh } = props;
+  const { courseId, roster, refresh } = props;
+  // A project fair is ticked as itself. A video activity is ticked as the
+  // activity, and its tick points its project, whose set its hand-in and
+  // grading read (0066); one each student hands in alone has no teams to give
+  // (0072) and is not offered. The same choices Form teams offers.
+  const fairs = useMemo(() => (props.projects ?? []).filter((p) => p.activity_id === null), [props.projects]);
+  const videoOf = useMemo(
+    () => new Map((props.projects ?? []).flatMap((p) => (p.activity_id ? [[p.activity_id, p] as const] : []))),
+    [props.projects],
+  );
+  const activities = useMemo(
+    () => props.activities.filter((a) => !videoOf.get(a.id)?.individual),
+    [props.activities, videoOf],
+  );
+  /** Graded: it keeps the teams it was graded in (0059). Only a video's project can be. */
+  const gradedVideo = (a: Activity) => Boolean(videoOf.get(a.id)?.graded);
+  const targetOf = (a: Activity): OwnTarget => {
+    const video = videoOf.get(a.id);
+    return video ? { kind: "project", project: video } : { kind: "activity", activity: a };
+  };
 
   const [sets, setSets] = useState<TeamSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(props.initialSetId ?? null);
@@ -94,7 +121,7 @@ export function TeamsPillar(
   const [queries, setQueries] = useState<Record<string, string>>({});
   const [sizeInput, setSizeInput] = useState(String(DEFAULT_SIZE));
   const [creatingSet, setCreatingSet] = useState(false);
-  /** The activities a new set is for; none means the whole class. */
+  /** The activities and projects a new set is for, by id; none means the whole class. */
   const [newSetActivities, setNewSetActivities] = useState<string[]>([]);
   const [newSetName, setNewSetName] = useState("");
   const [newSetStart, setNewSetStart] = useState<NewSetStart>("blank");
@@ -317,9 +344,12 @@ export function TeamsPillar(
    */
   const onCreateSet = async () => {
     // In week order, whatever order they were ticked in.
-    const forActivities = activities.filter((a) => newSetActivities.includes(a.id));
+    const forActivities = activities.filter((a) => newSetActivities.includes(a.id) && !gradedVideo(a));
+    // A graded project keeps the teams it was graded in (0059).
+    const forProjects = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
     // The set's own column holds one activity; the rest are told by each
-    // activity pointing at the set (0068), which is also what makes them use it.
+    // activity or project pointing at the set (0068, 0073), which is also what
+    // makes them use it.
     const activityId = forActivities[0]?.id ?? null;
     const name = newSetName.trim() || freshSetName(sets);
     const copyFrom = newSetStart === "copy" ? inUse : null;
@@ -327,6 +357,7 @@ export function TeamsPillar(
       const created = await createTeamSet({
         courseId,
         activityId,
+        own: forActivities.length + forProjects.length > 0,
         name,
         teamSize: copyFrom?.team_size ?? DEFAULT_SIZE,
       });
@@ -339,7 +370,10 @@ export function TeamsPillar(
           if (t.members.length) await moveStudents(t.members.map((m) => m.id), team.id, []);
         }
       }
-      for (const a of forActivities) await setActivityTeamSet(a.id, created.id);
+      await pointAll([
+        ...forActivities.map((a) => moveOf(targetOf(a), created.id)),
+        ...forProjects.map((p) => moveOf({ kind: "project", project: p }, created.id)),
+      ]);
       setSets(await listTeamSets(courseId));
       setCreatingSet(false);
       setNewSetActivities([]);
@@ -572,10 +606,7 @@ export function TeamsPillar(
         {header}
         <ErrorBanner error={error} />
         <div style={{ marginTop: 14 }}>
-          <EmptyState
-            title="No students to form teams from"
-            body="Add your students on the Roster screen first."
-          />
+          <EmptyState title="No students to form teams from" />
         </div>
       </section>
     );
@@ -591,32 +622,41 @@ export function TeamsPillar(
     );
   }
 
-  // Several activities can share one set, so this is a list of ticks, not a
-  // pick of one. Nothing ticked is the whole class.
-  const picked = activities.filter((a) => newSetActivities.includes(a.id));
+  // Several activities and projects can share one set, so this is a list of
+  // ticks, not a pick of one. Nothing ticked is the whole class.
+  const picked = activities.filter((a) => newSetActivities.includes(a.id) && !gradedVideo(a));
+  const pickedFairs = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
   const setPicker = (
     <details className="t-multi">
-      <summary aria-label="Activities this team set is for">
-        {picked.length === 0
+      <summary aria-label="Activities and projects this team set is for">
+        {picked.length + pickedFairs.length === 0
           ? "Whole class"
-          : picked.length === 1
+          : picked.length === 1 && !pickedFairs.length
             ? `${weekLabel(picked[0])} · ${picked[0].title}`
-            : `${picked.length} activities`}
+            : picked.length === 0 && pickedFairs.length === 1
+              ? `Project · ${pickedFairs[0].title}`
+              : [
+                  picked.length ? plural(picked.length, "activity", "activities") : "",
+                  pickedFairs.length ? plural(pickedFairs.length, "project", "projects") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" and ")}
       </summary>
-      <div className="t-multi-list" role="group" aria-label="Activities this team set is for">
+      <div className="t-multi-list" role="group" aria-label="Activities and projects this team set is for">
         <label>
           <input
             type="checkbox"
-            checked={picked.length === 0}
+            checked={picked.length + pickedFairs.length === 0}
             onChange={() => setNewSetActivities([])}
           />
           Whole class
         </label>
         {activities.map((a) => (
-          <label key={a.id}>
+          <label key={a.id} title={gradedVideo(a) ? "Teams are graded on it, so it keeps the teams they were graded in." : undefined}>
             <input
               type="checkbox"
-              checked={newSetActivities.includes(a.id)}
+              checked={!gradedVideo(a) && newSetActivities.includes(a.id)}
+              disabled={gradedVideo(a)}
               onChange={(e) =>
                 setNewSetActivities((prev) =>
                   e.target.checked ? [...prev, a.id] : prev.filter((id) => id !== a.id),
@@ -624,6 +664,21 @@ export function TeamsPillar(
               }
             />
             {weekLabel(a)} · {a.title}
+          </label>
+        ))}
+        {fairs.map((p) => (
+          <label key={p.id} title={p.graded ? "Teams are graded on it, so it keeps the teams they were graded in." : undefined}>
+            <input
+              type="checkbox"
+              checked={!p.graded && newSetActivities.includes(p.id)}
+              disabled={p.graded}
+              onChange={(e) =>
+                setNewSetActivities((prev) =>
+                  e.target.checked ? [...prev, p.id] : prev.filter((id) => id !== p.id),
+                )
+              }
+            />
+            Project · {p.title}
           </label>
         ))}
       </div>
@@ -639,7 +694,6 @@ export function TeamsPillar(
         </div>
         <EmptyState
           title="No team set yet"
-          body="Create the first set, then form teams."
           action={
             <div style={{ display: "flex", gap: 9, alignItems: "flex-end", flexWrap: "wrap" }}>
               {setPicker}
@@ -653,9 +707,26 @@ export function TeamsPillar(
     );
   }
 
-  /** Every activity on the open set: the one it was made for, and any pointed at it. */
-  const activeActivities = activeSet
-    ? activities.filter((a) => a.id === activeSet.activity_id || a.team_set_id === activeSet.id)
+  /**
+   * Everything on the open set: the activity it was made for, any activity
+   * pointed at it, and, on a set made for chosen work, the projects that grade
+   * it. A class set a graded project kept (0059) is still the class's.
+   */
+  const activeUsers = activeSet
+    ? [
+        ...activities
+          .filter((a) => {
+            if (a.id === activeSet.activity_id) return true;
+            const video = videoOf.get(a.id);
+            // A video's project points at the class's set too; only a set of
+            // its own is one it is "used by".
+            return video ? !isClassSet(activeSet) && video.team_set_id === activeSet.id : a.team_set_id === activeSet.id;
+          })
+          .map((a) => `${weekLabel(a)} · ${a.title}`),
+        ...(isClassSet(activeSet) ? [] : fairs.filter((p) => p.team_set_id === activeSet.id)).map(
+          (p) => `Project · ${p.title}`,
+        ),
+      ]
     : [];
   const selIds = Array.from(sel);
 
@@ -695,9 +766,11 @@ export function TeamsPillar(
         </button>
         <span className="t-spacer" />
         <span style={{ fontSize: 14, color: "var(--ink)" }}>
-          {activeActivities.length
-            ? `Used by ${activeActivities.map((a) => `${weekLabel(a)} · ${a.title}`).join(", ")}`
-            : "Whole-session set"}
+          {activeUsers.length
+            ? `Used by ${activeUsers.join(", ")}`
+            : activeSet && !isClassSet(activeSet)
+              ? "Used by no activity or project now"
+              : "Whole-session set"}
         </span>
       </div>
 
@@ -727,12 +800,10 @@ export function TeamsPillar(
           </label>
           <span className="t-spacer" />
           {activeInUse ? (
-            <span style={{ fontSize: 14, color: "var(--ink)", maxWidth: 420 }}>
-              <strong>In use.</strong>
-            </span>
+            <strong>In use.</strong>
           ) : confirmSwitch ? (
             <>
-              <span style={{ fontSize: 14, color: "var(--amber)", maxWidth: 460 }}>
+              <span className="t-caution">
                 Students will see these teams from now on. Check-ins already marked keep their teams.
               </span>
               <button className="t-btn primary" onClick={() => void onUseSet()} disabled={busy}>
@@ -784,7 +855,7 @@ export function TeamsPillar(
             className="t-fld"
             style={{ border: "none", padding: 0, margin: 0, display: "grid", gap: 4, textAlign: "left" }}
           >
-            <legend style={{ padding: 0, marginBottom: 4 }}>Start with</legend>
+            <legend style={{ padding: 0, marginBottom: 4, fontWeight: 600 }}>Start with</legend>
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
               <input
                 type="radio"
@@ -794,15 +865,7 @@ export function TeamsPillar(
               />
               No teams — everyone unassigned
             </label>
-            <label
-              style={{
-                display: "flex",
-                gap: 6,
-                alignItems: "center",
-                fontSize: 14,
-                color: inUse ? undefined : "var(--ink3)",
-              }}
-            >
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
               <input
                 type="radio"
                 name="new-set-start"
@@ -889,7 +952,7 @@ export function TeamsPillar(
           photographs must not be. */}
       {confirmReform ? (
         <div className="t-confirmbar">
-          <span style={{ fontSize: 14, color: "var(--amber)", flex: 1, minWidth: 240 }}>
+          <span style={{ flex: 1, minWidth: 240 }}>
             {confirmReform.counted
               ? `Re-forming deletes the current teams and ${costPhrase(
                   confirmReform.scores,
@@ -915,7 +978,7 @@ export function TeamsPillar(
         </div>
       ) : confirmDeleteSet ? (
         <div className="t-confirmbar">
-          <span style={{ fontSize: 14, color: "var(--amber)", flex: 1, minWidth: 240 }}>
+          <span style={{ flex: 1, minWidth: 240 }}>
             Delete this set and its {teams.length} team{teams.length === 1 ? "" : "s"}.{" "}
             {setCost ?? "Checking what would go with them…"}
           </span>
@@ -1076,6 +1139,7 @@ export function TeamsPillar(
                     <button
                       className="t-x"
                       title="Delete team"
+                      aria-label="Delete team"
                       onClick={() => {
                         setArmedTeam(t.id);
                         setTeamCost(null);
@@ -1236,7 +1300,7 @@ export function TeamsPillar(
               </label>
             ))
           ) : (
-            <span style={{ fontSize: 14, color: "var(--ink3)" }}>Every student is placed.</span>
+            <span>Every student is placed.</span>
           )}
         </div>
       </div>

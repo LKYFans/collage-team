@@ -32,7 +32,6 @@ export function Results({ m, team: onTeam, meId }: { m: LiveModel; team: TeamWit
       <div className="lq-sscroll">
         <div className="lq-scard">
           <h2 className="lq-h2">Session closed</h2>
-          <p className="fv-sub">Your results will show here soon.</p>
         </div>
       </div>
     );
@@ -51,7 +50,7 @@ export function Results({ m, team: onTeam, meId }: { m: LiveModel; team: TeamWit
       <div className="lq-sscroll">
         <div className="lq-sresults">
           <div className="lq-stat own">
-            <span className="fv-eyebrow">You, on your own</span>
+            <span className="lq-label">You, on your own</span>
             <span className="lq-statnum fv-num">
               {own}
               <small>/{N}</small>
@@ -59,7 +58,7 @@ export function Results({ m, team: onTeam, meId }: { m: LiveModel; team: TeamWit
           </div>
           {team && together !== null ? (
             <div className="lq-stat team">
-              <span className="fv-eyebrow">{absent ? `${team.name} · Absent` : `${team.name}, together`}</span>
+              <span className="lq-label">{absent ? `${team.name} · Absent` : `${team.name}, together`}</span>
               <span className="lq-statnum fv-num">
                 {fmtPoints(together)}
                 <small>/{N}</small>

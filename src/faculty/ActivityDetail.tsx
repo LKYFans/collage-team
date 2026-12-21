@@ -26,7 +26,6 @@ import {
   offeredTypes,
   SCOPE_LABEL,
   SCOPE_OF,
-  TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
   type ActivityType,
@@ -109,22 +108,23 @@ type Stage = "to_grade" | "in_review" | "released" | "missing";
 
 /**
  * Each stage's place on the handed-in list, and how the end of its row reads.
- * What is waiting on a grader sorts first. In review shows its mark beside the
- * pill in muted ink: the class cannot see that mark yet, so it must not look
- * like a released one.
+ * What is waiting on a grader sorts first. In review shows its mark beside its
+ * pill: the class cannot see that mark yet, so it must not look like a
+ * released one.
  */
 const STAGE: Record<
   Stage,
   {
     rank: number;
     pill: { text: string; tone: "amber" | "sky" } | null;
-    grade: "final" | "pending" | null;
+    /** Whether the row shows the mark. */
+    grade: boolean;
   }
 > = {
-  to_grade: { rank: 0, pill: { text: "To grade", tone: "amber" }, grade: null },
-  in_review: { rank: 1, pill: { text: "In review", tone: "sky" }, grade: "pending" },
-  released: { rank: 2, pill: null, grade: "final" },
-  missing: { rank: 3, pill: null, grade: null },
+  to_grade: { rank: 0, pill: { text: "To grade", tone: "amber" }, grade: false },
+  in_review: { rank: 1, pill: { text: "In review", tone: "sky" }, grade: true },
+  released: { rank: 2, pill: null, grade: true },
+  missing: { rank: 3, pill: null, grade: false },
 };
 
 /** One person or team in the right-hand lists. */
@@ -251,11 +251,7 @@ function HandEnd({ s }: { s: Subject }): JSX.Element {
     <>
       <Stamp s={s} />
       {pill ? <span className={`fv-hand-pill ${pill.tone}`}>{pill.text}</span> : null}
-      {grade && s.grade ? (
-        <span className={grade === "pending" ? "fv-hand-score pending" : "fv-hand-score"}>
-          {s.grade}
-        </span>
-      ) : null}
+      {grade && s.grade ? <span className="fv-hand-score">{s.grade}</span> : null}
     </>
   );
 }
@@ -270,7 +266,6 @@ function HandEnd({ s }: { s: Subject }): JSX.Element {
 function HandRow({
   name,
   note,
-  muted = false,
   onOpen,
   children,
 }: {
@@ -280,11 +275,9 @@ function HandRow({
    * column is narrow, and beside it the name and the row's buttons had no room.
    */
   note?: string;
-  muted?: boolean;
   onOpen?: () => void;
   children?: React.ReactNode;
 }): JSX.Element {
-  const cls = `fv-hand-row${muted ? " muted" : ""}`;
   const who = (
     <span className="fv-hand-who">
       <span className="fv-hand-name">{name}</span>
@@ -293,7 +286,7 @@ function HandRow({
   );
   if (!onOpen) {
     return (
-      <div className={cls}>
+      <div className="fv-hand-row">
         {who}
         {children}
       </div>
@@ -302,7 +295,7 @@ function HandRow({
   return (
     <button
       type="button"
-      className={cls}
+      className="fv-hand-row"
       onClick={onOpen}
       aria-label={`Open ${name}'s work`}
       title="Open on the grading page"
@@ -502,7 +495,7 @@ function ActivityFiles({
 
   return (
     <div className="fv-attach">
-      <div className="fv-eyebrow">
+      <div className="fv-label">
         {held.length === 0
           ? "Attachments"
           : held.length === 1
@@ -620,21 +613,18 @@ function ActivityFiles({
                 <FIcon name="fileUpload" size={22} />
               </span>
               <span style={{ fontWeight: 600 }}>Add a PDF, PNG or JPG</span>
-              <span className="fv-sub" style={{ fontSize: "var(--fv-xs)", lineHeight: 1.5 }}>
-                Drop files here or click to choose.
-              </span>
             </button>
           )}
 
           {going ? (
-            <div className="fv-attachgoing" role="status">
+            <div role="status">
               {going.of > 1
                 ? `Uploading ${going.at} of ${going.of} — ${going.name}`
                 : `Uploading ${going.name}`}
             </div>
           ) : null}
           {removing ? (
-            <div className="fv-attachgoing" role="status">
+            <div role="status">
               Removing…
             </div>
           ) : null}
@@ -705,7 +695,6 @@ export function ActivityDetail(props: {
     onError,
   } = props;
 
-  const accent = TYPE_ACCENT[activity.type];
   const scope = SCOPE_OF[activity.type];
 
   // Owned here rather than inside the attachment list, because the description
@@ -1222,7 +1211,7 @@ export function ActivityDetail(props: {
         <button type="button" className="fv-back" aria-label="Back to activities" onClick={onBack}>
           <FIcon name="chevronLeft" size={18} />
         </button>
-        <span className="fv-sub">{weekLine}</span>
+        <span>{weekLine}</span>
         <span style={{ flex: 1 }} />
         {/* The link this page now has. Built here rather than copied out of the
             address bar because the bar carries whatever else the session put
@@ -1275,7 +1264,7 @@ export function ActivityDetail(props: {
               this is the only place the type is stated, so it stays. */}
           {editing ? null : (
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span className="fv-type" style={{ width: "auto", color: accent }}>
+              <span className="fv-type" style={{ width: "auto" }}>
                 {TYPE_LABEL[activity.type]}
               </span>
               <span className="fv-badge">{SCOPE_LABEL[scope]}</span>
@@ -1304,7 +1293,7 @@ export function ActivityDetail(props: {
                   }
                 }}
               />
-              <div className="fv-sub" style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8 }}>
                 {fresh ? "New activity" : "Editing"} · {weekLine}
               </div>
             </>
@@ -1326,7 +1315,7 @@ export function ActivityDetail(props: {
                 </h1>
               )}
 
-              <div className="fv-sub" style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8 }}>
                 {/* "Individual work due", not "Due": on an activity with both
                     halves there are two hand-ins and only one of them is
                     measured against this date. */}
@@ -1384,10 +1373,7 @@ export function ActivityDetail(props: {
                 aria-hidden="true"
               />
             )}
-            <span
-              className="fv-sub"
-              style={{ color: visibility.open ? "var(--fv-muted)" : "var(--fv-amber)" }}
-            >
+            <span>
               {/* No "Saving…" — the switch has already moved, and the write it
                   is waiting on is one fast round trip. A word that appears for
                   fifty milliseconds and leaves is noise, not feedback. A
@@ -1444,7 +1430,6 @@ export function ActivityDetail(props: {
                 fontSize: 16,
                 lineHeight: 1.65,
                 maxWidth: "64ch",
-                color: "var(--fv-muted)",
               }}
             >
               No description yet.
@@ -1528,7 +1513,7 @@ export function ActivityDetail(props: {
           <aside className="fv-right13 fv-editside" aria-label="Settings">
             <div className="fv-fields">
               <div className="fv-field">
-                <label className="fv-eyebrow" htmlFor="fv-ed-week">
+                <label className="fv-label" htmlFor="fv-ed-week">
                   Week
                 </label>
                 <select
@@ -1552,7 +1537,7 @@ export function ActivityDetail(props: {
                     permanent. Changing it here adds whichever half is now
                     needed and leaves the other in place, since dropping a
                     check-in would cascade away everything submitted. */}
-                <label className="fv-eyebrow" htmlFor="fv-ed-type">
+                <label className="fv-label" htmlFor="fv-ed-type">
                   Type
                 </label>
                 <select
@@ -1577,7 +1562,7 @@ export function ActivityDetail(props: {
               </div>
 
               <div className="fv-field">
-                <label className="fv-eyebrow" htmlFor="fv-ed-due">
+                <label className="fv-label" htmlFor="fv-ed-due">
                   {SCOPE_OF[kind] === "team" ? "Due" : "Individual work due"}
                 </label>
                 <input
@@ -1594,7 +1579,7 @@ export function ActivityDetail(props: {
                   question — because those are separate facts and tying them
                   together could not describe a real assignment. */}
               <div className="fv-field fv-pointsfield">
-                <label className="fv-eyebrow" htmlFor="fv-ed-points">
+                <label className="fv-label" htmlFor="fv-ed-points">
                   Out of
                 </label>
                 <input
@@ -1605,24 +1590,16 @@ export function ActivityDetail(props: {
                   onChange={(e) => setPoints(e.target.value)}
                 />
               </div>
-              <span className="fv-sub" style={{ paddingBottom: 8 }}>
+              <span style={{ paddingBottom: 8 }}>
                 pts
                 {isCompletion(activity) ? " (marked for completion)" : ""}
               </span>
             </div>
 
             {kind !== activity.type ? (
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: "var(--fv-2xs)",
-                  color: "var(--fv-amber)",
-                  lineHeight: 1.5,
-                }}
-              >
+              <div className="fv-galert" style={{ marginTop: 8 }}>
                 Changing to {TYPE_LABEL[kind]} makes this{" "}
-                {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}. Work already submitted stays where
-                it is.
+                {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}.
               </div>
             ) : null}
 
@@ -1720,7 +1697,7 @@ export function ActivityDetail(props: {
               >
                 {stat.submitted}
               </span>
-              <span className="fv-sub" style={{ fontSize: "var(--fv-sm)" }}>
+              <span>
                 of {stat.total} submitted
               </span>
             </div>
@@ -1784,7 +1761,7 @@ export function ActivityDetail(props: {
                   items={missing}
                   empty="Everyone is in."
                   row={(s) => (
-                    <HandRow name={s.name} muted>
+                    <HandRow name={s.name}>
                       {!closedNow ? null : reopened.has(s.id) ? (
                         <span className="fv-hand-flag">Reopened</span>
                       ) : canReopen ? (

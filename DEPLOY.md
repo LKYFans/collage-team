@@ -174,6 +174,12 @@ handed in by each student instead of each team (`Handed in by` on the activity's
 Run it in Supabase → SQL Editor after `0071`; running it again is safe. Until it has run the
 app works as before, and choosing `Each student` says to run this file.
 
+**Teams for chosen activities and projects** (migration `0073_project_teams.sql`):
+**Form teams** can make one set of teams for any mix of activities and project fairs,
+which they all run with (and the projects grade) while the class keeps its own. Run it in
+Supabase → SQL Editor after `0072`; running it again is safe. Until it has run the app
+works as before, and applying teams to a project alone says to run this file.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

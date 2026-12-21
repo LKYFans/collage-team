@@ -82,7 +82,7 @@ export function LivePage(props: Props) {
         <button type="button" className="fv-back" aria-label="Back to Activities" onClick={onBack}>
           <Ic name="chevronLeft" size={16} />
         </button>
-        <span className="fv-sub">{activity.week === null ? "Live questions" : `Week ${activity.week} · Live questions`}</span>
+        <span className="lq-meta">{activity.week === null ? "Live questions" : `Week ${activity.week} · Live questions`}</span>
         <span style={{ flex: 1 }} />
         {m.state.phase === "team" && started !== null ? (
           <span className="lq-clock team" title="Time since team mode started">
@@ -221,11 +221,11 @@ function IndividualHalf({
           <span className="fv-type" style={{ width: "auto", color: "var(--lq-team)" }}>
             Live questions
           </span>
-          <span className="fv-badge">Individual + team</span>
+          <span className="lq-badge">Individual + team</span>
         </div>
         <h1 className="fv-display lq-pagetitle">{activity.title}</h1>
         {due ? (
-          <div className="fv-sub" style={{ marginTop: 8 }}>
+          <div className="lq-meta" style={{ marginTop: 8 }}>
             On their own by {due}
           </div>
         ) : null}
@@ -242,7 +242,7 @@ function IndividualHalf({
               disabled={visBusy || (visible && m.state.phase !== "individual")}
               onClick={() => void setVisible(!visible)}
             />
-            <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
+            <span className="lq-meta">
               {visible ? "Visible to students" : "Not visible to students"}
             </span>
           </div>
@@ -262,11 +262,11 @@ function IndividualHalf({
         ) : null}
 
         <div className="lq-badges">
-          <span className="fv-badge secondary">
+          <span className="lq-badge secondary">
             {N} question{N === 1 ? "" : "s"}
           </span>
-          <span className="fv-badge secondary">{activity.points_total} pts</span>
-          {m.state.grading === "team" ? <span className="fv-badge secondary">Team only</span> : null}
+          <span className="lq-badge secondary">{activity.points_total} pts</span>
+          {m.state.grading === "team" ? <span className="lq-badge secondary">Team only</span> : null}
         </div>
 
         {data.can.author ? (
@@ -287,7 +287,7 @@ function IndividualHalf({
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
           <div className="lq-bigcount">
             <span className="fv-display fv-num">{done.length}</span>
-            <span className="fv-sub">of {m.students.length} submitted</span>
+            <span className="lq-meta">of {m.students.length} submitted</span>
           </div>
           <div className="fv-track" style={{ marginTop: 12 }}>
             <i style={{ width: `${pct}%`, background: "var(--fv-emerald)" }} />
@@ -295,7 +295,7 @@ function IndividualHalf({
 
           <Pile label="Submitted" dot="var(--fv-emerald)" list={done} m={m} onOpen={open} first startOpen={done.length <= 8} />
           <Pile label="In progress" dot="var(--fv-amber)" list={partial} m={m} onOpen={open} />
-          <Pile label="Not started" dot="var(--fv-neutral-300)" list={none} m={m} onOpen={open} muted />
+          <Pile label="Not started" dot="var(--fv-neutral-300)" list={none} m={m} onOpen={open} />
         </div>
 
         <div className="lq-rightfoot">
@@ -330,7 +330,6 @@ function Pile({
   list,
   m,
   onOpen,
-  muted = false,
   first = false,
   startOpen = true,
 }: {
@@ -339,7 +338,6 @@ function Pile({
   list: Student[];
   m: LiveModel;
   onOpen: (id: string) => void;
-  muted?: boolean;
   first?: boolean;
   /** Until the instructor toggles it; an empty pile never opens on its own. */
   startOpen?: boolean;
@@ -357,7 +355,7 @@ function Pile({
       >
         <span className="fv-dot" style={{ background: dot }} />
         <span style={{ flex: 1, textAlign: "left", fontWeight: 600 }}>{label}</span>
-        <span className="fv-sub fv-num">{list.length}</span>
+        <span className="lq-meta fv-num">{list.length}</span>
         <span className={`fv-chev${open ? " open" : ""}`} style={{ color: "var(--fv-muted)" }}>
           <Ic name="chevronRight" size={16} />
         </span>
@@ -369,12 +367,11 @@ function Pile({
               key={s.id}
               type="button"
               className="fv-person lq-personbtn"
-              style={muted ? { color: "var(--fv-muted)" } : undefined}
               onClick={() => onOpen(s.id)}
             >
               <Av p={s} size={22} />
               <span className="lq-personname">{s.name}</span>
-              <span className="fv-sub fv-num">
+              <span className="lq-meta fv-num">
                 {m.answered(s.id)}/{m.questions.length}
               </span>
             </button>
@@ -608,7 +605,7 @@ function TeamHalf({ data, activity, m, reload, onError }: Props) {
           <QuestionsView m={m} reveal={reveal} />
         ) : tab === "teams" ? (
           m.teams.length === 0 ? (
-            <div className="fv-sub lq-empty">No teams yet. Form them on the Teams page.</div>
+            <div className="lq-empty">No teams yet. Form them on the Teams page.</div>
           ) : phase === "closed" ? (
             <TeamResults m={m} onTeam={(id) => setDrill({ kind: "team", id })} onExport={() => exportTeamCsv(activity.title, m)} />
           ) : (

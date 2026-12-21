@@ -61,7 +61,6 @@
   border: 1px solid var(--fv-neutral-200);
   font-size: var(--fv-xs);
   line-height: 1.5;
-  color: var(--fv-muted);
   flex: none;
 }
 .pj-empty {
@@ -71,10 +70,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-}
-.pj-empty .fv-sub {
-  line-height: 1.55;
-  margin: 0;
 }
 .pj-emptytitle {
   font-family: var(--fv-serif);
@@ -116,7 +111,6 @@
   transition: width 200ms ease;
 }
 .pj-outof {
-  color: var(--fv-muted);
   font-weight: 400;
   font-size: 0.8em;
 }
@@ -171,15 +165,6 @@
   font-size: var(--fv-xs);
   flex: none;
 }
-.pj-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--fv-muted);
-}
-.pj-legend .pj-dot:not(:first-child) {
-  margin-left: 8px;
-}
 .pj-teams {
   list-style: none;
   margin: 0;
@@ -194,7 +179,6 @@
   align-items: center;
   gap: 14px;
   padding: 10px 14px 10px 4px;
-  color: var(--fv-muted);
 }
 .pj-teamopen {
   display: flex;
@@ -220,7 +204,7 @@
   color: var(--fv-navy);
 }
 .pj-members {
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -272,7 +256,6 @@
   font-variant-numeric: tabular-nums;
 }
 .pj-teamscore.none {
-  color: var(--fv-muted);
   font-weight: 400;
 }
 
@@ -306,8 +289,7 @@
   gap: 2px;
 }
 .pj-avgs dt {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-xs);
 }
 .pj-avgs dd {
   margin: 0;
@@ -319,7 +301,6 @@
 .pj-avgs dd.pj-avgmeasure {
   font-weight: 600;
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 .pj-graders {
   list-style: none;
@@ -349,7 +330,7 @@
   padding: 12px 14px 12px 16px;
   font: inherit;
   text-align: left;
-  color: var(--fv-muted);
+  color: inherit;
   cursor: pointer;
 }
 .pj-grader:hover {
@@ -415,7 +396,7 @@
   gap: 12px;
   margin-bottom: 14px;
 }
-.pj-namerow .fv-eyebrow {
+.pj-namerow .te-label {
   flex: none;
   white-space: nowrap;
 }
@@ -492,7 +473,6 @@
 .pj-optdesc {
   font-size: var(--fv-xs);
   line-height: 1.35;
-  color: var(--fv-muted);
   overflow-wrap: anywhere;
 }
 /* The picked level: filled in its score's colour, outlined, its words dark. */
@@ -647,7 +627,6 @@
 }
 .pj-reuselbl {
   flex: none;
-  color: var(--fv-muted);
 }
 .pj-reusetext {
   overflow: hidden;
@@ -677,7 +656,6 @@
 }
 .pj-left {
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 .pj-left.warn {
   color: var(--te-s1);
@@ -698,7 +676,7 @@
   opacity: 0.6;
 }
 .pj-save {
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
 }
 .pj-save.failed {
   color: var(--te-s1);
@@ -722,6 +700,24 @@
   background: #fff6e6;
   border-color: #f3d6a2;
   color: var(--fv-ink, var(--fv-navy));
+}
+
+/* Which teams the project grades when they are its own (0073): a label read
+   as body text, not a caption. */
+.pj-note.pj-own {
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--fv-sm);
+}
+.pj-own-name {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pj-own-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 @media (max-width: 900px) {
@@ -774,7 +770,8 @@
 }
 .pj-kindseg > button {
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: var(--fv-2xs);
+  color: var(--fv-navy);
   white-space: nowrap;
 }
 .pj-kindseg > button.on {
@@ -792,11 +789,6 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-}
-.pj-unithint {
-  margin: 0;
-  font-size: var(--fv-2xs);
-  line-height: 1.4;
 }
 
 /* ---------------------------------------------------------- leaderboard */
@@ -1129,7 +1121,6 @@
   font-weight: 600;
 }
 .pj-setupline {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
   line-height: 1.45;
 }

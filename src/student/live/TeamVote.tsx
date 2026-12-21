@@ -418,7 +418,7 @@ export function TeamQuestion({
       <div className="lq-sscroll">
         <TeamPips m={m} team={team} current={q} onPick={onPick} />
         <div className="lq-sqrow">
-          <span className="fv-eyebrow lq-sq">
+          <span className="lq-label lq-sq">
             {team.name} · Question {q + 1} of {m.questions.length}
           </span>
           {done ? null : (
@@ -529,7 +529,7 @@ export function TeamQuestion({
           <>
             <span className="lq-footmsg">
               <b>All on {hasOptions(question) ? m.label(q, agreed) : text(agreed)}</b>
-              {leads ? null : <span className="fv-sub">{leaderLine}</span>}
+              {leads ? null : <span className="lq-meta">{leaderLine}</span>}
             </span>
             <span className="lq-footbtns">
               {leads ? (
@@ -548,19 +548,8 @@ export function TeamQuestion({
             <span className="lq-footmsg">
               {/* A set of letters is read out as "A, C", the way the Submit button names it. */}
               <b>{voteSummary(hereVotes.map((v) => (v !== null && question.kind === "multi" ? m.label(q, v) : v)), seats.map((x) => x.name))}</b>
-              <span className="fv-sub">
-                {!mine
-                  ? question.kind === "multi"
-                    ? "Tick all that apply"
-                    : "Pick one"
-                  : rule === "any"
-                    ? leads
-                      ? "Submit counts for the team"
-                      : leaderLine
-                    : holdout
-                      ? "You’re the holdout"
-                      : `Locks when all ${seats.length} agree`}
-              </span>
+              {mine && rule === "any" && !leads ? <span className="lq-meta">{leaderLine}</span> : null}
+              {rule !== "any" && holdout ? <span className="lq-meta">You’re the holdout</span> : null}
             </span>
             <span className="lq-footbtns">
               {moveOnButton}
@@ -778,7 +767,6 @@ export function TeamDone({ m, team, meId, onRoll, onLeader, onBack, onPick }: Te
               together
             </p>
           ) : null}
-          {finished ? <p className="fv-sub">Your own results show when the session closes.</p> : null}
         </div>
         <div className="lq-scard">
           <div className="lq-reviewlist">
@@ -790,10 +778,10 @@ export function TeamDone({ m, team, meId, onRoll, onLeader, onBack, onPick }: Te
                   <span className="lq-qn">Q{i + 1}</span>
                   <span className="lq-qshort">{q.stem}</span>
                   <span className="lq-youteam">
-                    <span className="fv-sub">You</span>
+                    <span>You</span>
                     <Pick value={own} right={own ? m.right(i, own) : undefined} size="sm" />
                     <Ic name="arrowRight" size={12} />
-                    <span className="fv-sub">Team</span>
+                    <span>Team</span>
                     <Tries m={m} teamId={team.id} q={i} />
                     {credit !== null ? <span className="lq-credit fv-num">{fmtPoints(credit)}</span> : null}
                   </span>

@@ -237,21 +237,15 @@ export function SubmitScreen({
             reopened case is said too: the student is about to hand in late,
             and should know it will show as late before they do, not after. */}
         {!locked && closed && dueLine ? (
-          <div
-            className="sv-sub"
-            style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
-          >
+          <div style={{ marginTop: 6 }}>
             {handedIn
               ? `Hand-ins closed ${dueLine}. It can no longer be changed.`
               : hasFile
-                ? `Hand-ins closed ${dueLine}. Your ${noun} was never submitted — ask your instructor to reopen it.`
-                : `Hand-ins closed ${dueLine}. To hand in late, ask your instructor to reopen it.`}
+                ? `Hand-ins closed ${dueLine}. Your ${noun} was never submitted.`
+                : `Hand-ins closed ${dueLine}.`}
           </div>
         ) : !locked && lateWindow && dueLine ? (
-          <div
-            className="sv-sub"
-            style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
-          >
+          <div style={{ marginTop: 6 }}>
             Your instructor reopened this for you. It will be marked late.
           </div>
         ) : null}
@@ -259,63 +253,27 @@ export function SubmitScreen({
         {/* Uploading is not handing in, and a student who stopped at the upload
             was left out of grading with nothing here saying so. */}
         {!handedIn && !locked && !closed && hasFile ? (
-          <div
-            className="sv-sub"
-            style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
-          >
-            Uploaded. Not handed in until you press Submit.
-          </div>
-        ) : null}
-
-        {/* Said, not enforced. A student who genuinely has nothing for question
-            4 must still be able to hand in what they do have — blocking that
-            would cost them the whole assignment over one blank. */}
-        {mapPages && !handedIn && !locked && !closed && hasFile && unmapped.length ? (
-          <div
-            className="sv-sub"
-            style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
-          >
-            No pages yet for {unmapped.map((q) => q.label).join(", ")}.
+          <div className="sv-caution" style={{ marginTop: 6 }}>
+            Uploaded. Not handed in yet.
           </div>
         ) : null}
       </div>
 
       <div className="sv-scroll">
         {error ? (
-          <div
-            role="alert"
-            style={{
-              marginTop: 12,
-              padding: "8px 10px",
-              border: "1px solid var(--cream-500)",
-              borderRadius: 8,
-              fontSize: "var(--text-xs)",
-              color: "var(--amber-700)",
-              lineHeight: 1.5,
-            }}
-          >
+          <div role="alert" className="sv-error" style={{ marginTop: 12 }}>
             {error}
           </div>
         ) : null}
 
         {!checkIn ? (
           <div className="sv-card" style={{ marginTop: 12 }}>
-            <div className="sv-eyebrow">Not open yet</div>
-            <p
-              style={{
-                margin: "8px 0 0",
-                fontSize: "var(--text-sm)",
-                color: "var(--muted-foreground)",
-                lineHeight: 1.6,
-              }}
-            >
+            <p style={{ margin: 0, lineHeight: 1.6 }}>
               Your instructor hasn&rsquo;t opened this activity for submissions.
             </p>
           </div>
         ) : !ready ? (
-          <div className="sv-sub" style={{ marginTop: 14 }}>
-            Opening your hand-in…
-          </div>
+          <div style={{ marginTop: 14 }}>Opening your hand-in…</div>
         ) : handIn === "file" ? (
           <FileSubmit
             resultId={resultId}

@@ -96,7 +96,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
   );
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
 
-  if (status === "dismissed") return <div className="fv-as-quiet">Draft discarded — nothing was changed.</div>;
+  if (status === "dismissed") return <div className="fv-as-msg">Draft discarded — nothing was changed.</div>;
   if (status === "applied" || status === "undone") {
     return (
       <AppliedCard
@@ -112,7 +112,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
   if (waiting) {
     return (
       <div className="fv-as-draft">
-        <span className="fv-eyebrow">New teams{table ? ` · from ${table.name}` : ""}</span>
+        <span className="fv-as-label">New teams{table ? ` · from ${table.name}` : ""}</span>
         <div role="status" style={{ marginTop: 6 }}>
           Waiting for the import: {missing} {missing === 1 ? "student in the list is" : "students in the list are"} not
           on the roster yet. This draft updates itself once they are.
@@ -131,7 +131,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
       </div>
     );
   }
-  if (!plan) return <div className="fv-as-quiet">Working out the teams…</div>;
+  if (!plan) return <div className="fv-as-msg">Working out the teams…</div>;
 
   async function apply() {
     if (!plan?.result) return;
@@ -171,7 +171,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
 
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">
+      <span className="fv-as-label">
         New teams{result ? ` · ${result.teams.length} teams` : ""}
         {table ? ` · from ${table.name}` : ""}
         {plan.intoNewSet ? " · as a new set" : ""}
@@ -197,7 +197,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
 
       {result && uneven ? (
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-          <span className="fv-as-quiet">Leftover teams</span>
+          <b>Leftover teams</b>
           {(
             [
               ["smaller", `Some of ${proposal.teamSize - 1}`],
@@ -221,7 +221,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
 
       {proposal.notApplied.length ? (
         <>
-          <span className="fv-eyebrow">Not applied</span>
+          <span className="fv-as-label">Not applied</span>
           <ul className="fv-as-warn">
             {proposal.notApplied.map((r) => (
               <li key={r}>{r} — the team-former has no setting for this; check it yourself.</li>
@@ -245,7 +245,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
               <strong>{plan.targets[i]?.name}</strong>
               {plan.targets[i]?.teamId ? "" : " (new)"} · {/* Full names: "Jon S." could be Jon Smith or Jon Silva. */}
               {t.members.map((id) => nameOf.get(id) ?? "?").join(", ")}
-              <div className="fv-as-quiet">
+              <div>
                 {[
                   ...Object.entries(t.categories).map(([col, counts]) =>
                     Object.entries(counts)
@@ -262,11 +262,6 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
         </ol>
       ) : null}
 
-      <div className="fv-as-quiet" style={{ marginTop: 10 }}>
-        {plan.intoNewSet
-          ? "Makes a new team set. Current teams are kept."
-          : "Fills the existing teams, then adds new ones."}
-      </div>
       {error ? <div className="fv-as-msg error" style={{ marginTop: 8 }}>{error}</div> : null}
       <div className="fv-as-btns">
         <button type="button" className="fv-btn primary sm" disabled={busy || reloading || blocked} onClick={() => void apply()}>

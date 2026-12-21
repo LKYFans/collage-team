@@ -188,7 +188,5 @@ describe("every other type is untouched", () => {
 
     // Deleting these for Amplify must not delete them where a hand-in is real.
     expect(host.textContent).toContain("Submitted");
-    expect(host.textContent).toContain("Open your work to replace it");
-    expect(host.textContent).toContain("plus the team discussion");
   });
 });

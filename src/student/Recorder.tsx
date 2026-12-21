@@ -482,9 +482,6 @@ export function Recorder({
   return (
     <div className="sv-card" style={{ marginTop: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div className="sv-eyebrow" style={{ flex: 1 }}>
-          Audio
-        </div>
         {!blocked && takes.length > 0 ? (
           <span className="sv-badge secondary">
             {takes.length} {takes.length === 1 ? "recording" : "recordings"}
@@ -503,13 +500,7 @@ export function Recorder({
 
       {blocked ? (
         <p
-          style={{
-            margin: "10px 0 0",
-            fontSize: "var(--text-sm)",
-            lineHeight: 1.6,
-            color: "var(--muted-foreground)",
-            maxWidth: "62ch",
-          }}
+          style={{ margin: "10px 0 0", lineHeight: 1.6, maxWidth: "62ch" }}
         >
           {reason}
         </p>
@@ -545,7 +536,7 @@ export function Recorder({
                 >
                   {clock(elapsed)}
                 </span>
-                <span className="sv-sub" style={{ flex: 1, minWidth: 220, lineHeight: 1.5 }}>
+                <span className="sv-caution" style={{ flex: 1, minWidth: 220 }}>
                   Closing the tab loses this take.
                 </span>
               </>
@@ -575,11 +566,6 @@ export function Recorder({
                         ? "Record another take"
                         : "Record the discussion"}
                 </button>
-                {phase === "saving" ? (
-                  <span className="sv-sub" style={{ flex: 1, minWidth: 220, lineHeight: 1.5 }}>
-                    Uploading — don&rsquo;t leave this page.
-                  </span>
-                ) : null}
               </>
             )}
           </div>
@@ -593,25 +579,15 @@ export function Recorder({
                 border: "1px solid var(--cream-500)",
                 background: "var(--cream-300)",
                 borderRadius: "var(--radius-md)",
-                fontSize: "var(--text-xs)",
                 color: "var(--navy)",
               }}
             >
-              Saving the recording…
+              Saving the recording — don&rsquo;t leave this page.
             </div>
           ) : null}
 
           {recordError ? (
-            <div
-              role="alert"
-              style={{
-                marginTop: 10,
-                fontSize: "var(--text-xs)",
-                color: "var(--amber-700)",
-                lineHeight: 1.5,
-                maxWidth: "68ch",
-              }}
-            >
+            <div role="alert" className="sv-error" style={{ marginTop: 10, maxWidth: "68ch" }}>
               {recordError}
             </div>
           ) : null}
@@ -631,7 +607,7 @@ export function Recorder({
               <div style={{ fontSize: "var(--text-sm)", fontWeight: 600 }}>
                 A {clock(pending.durationMs)} take is not saved yet
               </div>
-              <p className="sv-sub" style={{ margin: "6px 0 0", lineHeight: 1.6, maxWidth: "62ch" }}>
+              <p style={{ margin: "6px 0 0", lineHeight: 1.6, maxWidth: "62ch" }}>
                 {pending.error} Leaving the page loses it.
               </p>
               <div
@@ -653,7 +629,6 @@ export function Recorder({
                 <button
                   type="button"
                   className="sv-btn outline sm"
-                  style={armedDiscard ? { color: "var(--amber-700)" } : undefined}
                   onClick={() => {
                     if (!armedDiscard) {
                       setArmedDiscard(true);
@@ -667,10 +642,7 @@ export function Recorder({
                   {armedDiscard ? "Throw the take away?" : "Discard it"}
                 </button>
                 {armedDiscard ? (
-                  <span
-                    className="sv-sub"
-                    style={{ color: "var(--amber-700)", maxWidth: "40ch", lineHeight: 1.5 }}
-                  >
+                  <span className="sv-caution" style={{ maxWidth: "40ch" }}>
                     This cannot be undone.
                   </span>
                 ) : null}
@@ -682,23 +654,13 @@ export function Recorder({
           <div className="sv-rule" style={{ margin: "16px 0 12px" }} />
 
           {listError ? (
-            <div
-              role="alert"
-              style={{
-                fontSize: "var(--text-xs)",
-                color: "var(--amber-700)",
-                lineHeight: 1.5,
-                maxWidth: "68ch",
-              }}
-            >
+            <div role="alert" className="sv-error" style={{ maxWidth: "68ch" }}>
               {listError}
             </div>
           ) : loading ? (
-            <div className="sv-sub">Loading your team&rsquo;s recordings…</div>
+            <div>Loading your team&rsquo;s recordings…</div>
           ) : takes.length === 0 ? (
-            <div className="sv-sub" style={{ lineHeight: 1.6, maxWidth: "62ch" }}>
-              No recordings yet.
-            </div>
+            <div style={{ lineHeight: 1.6, maxWidth: "62ch" }}>No recordings yet.</div>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
               {takes.map(({ recording, n }) => {
@@ -734,12 +696,12 @@ export function Recorder({
                       >
                         Take {n}
                       </span>
-                      <span className="sv-sub sv-num">
+                      <span className="sv-num">
                         {recording.duration_ms === null
                           ? "length unknown"
                           : clock(recording.duration_ms)}
                       </span>
-                      <span className="sv-sub">· {stamp(recording.created_at)}</span>
+                      <span>· {stamp(recording.created_at)}</span>
                       <span style={{ flex: 1 }} />
                       {url ? null : (
                         <button
@@ -779,7 +741,7 @@ export function Recorder({
                       <button
                         type="button"
                         className="sv-btn link sm"
-                        style={{ ...DELETE_HIT, color: armed ? "var(--amber-700)" : undefined }}
+                        style={DELETE_HIT}
                         onClick={() => {
                           if (!armed) {
                             setArmedDelete(recording.id);
@@ -800,15 +762,7 @@ export function Recorder({
                     </div>
 
                     {armed && !busy ? (
-                      <div
-                        style={{
-                          marginTop: 8,
-                          fontSize: "var(--text-2xs)",
-                          color: "var(--amber-700)",
-                          lineHeight: 1.5,
-                          maxWidth: "62ch",
-                        }}
-                      >
+                      <div className="sv-caution" style={{ marginTop: 8, maxWidth: "62ch" }}>
                         This cannot be undone.
                       </div>
                     ) : null}
@@ -832,46 +786,19 @@ export function Recorder({
                     ) : null}
 
                     {urlError[recording.id] ? (
-                      <div
-                        role="alert"
-                        style={{
-                          marginTop: 8,
-                          fontSize: "var(--text-xs)",
-                          color: "var(--amber-700)",
-                          lineHeight: 1.5,
-                          maxWidth: "62ch",
-                        }}
-                      >
+                      <div role="alert" className="sv-error" style={{ marginTop: 8, maxWidth: "62ch" }}>
                         {urlError[recording.id]}
                       </div>
                     ) : null}
 
                     {deleteError[recording.id] ? (
-                      <div
-                        role="alert"
-                        style={{
-                          marginTop: 8,
-                          fontSize: "var(--text-xs)",
-                          color: "var(--amber-700)",
-                          lineHeight: 1.5,
-                          maxWidth: "62ch",
-                        }}
-                      >
+                      <div role="alert" className="sv-error" style={{ marginTop: 8, maxWidth: "62ch" }}>
                         {deleteError[recording.id]}
                       </div>
                     ) : null}
 
                     {keepError[recording.id] ? (
-                      <div
-                        role="alert"
-                        style={{
-                          marginTop: 8,
-                          fontSize: "var(--text-xs)",
-                          color: "var(--amber-700)",
-                          lineHeight: 1.5,
-                          maxWidth: "62ch",
-                        }}
-                      >
+                      <div role="alert" className="sv-error" style={{ marginTop: 8, maxWidth: "62ch" }}>
                         {keepError[recording.id]}
                       </div>
                     ) : null}

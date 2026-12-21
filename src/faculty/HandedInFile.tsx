@@ -39,14 +39,14 @@ export function HandedInFile({ file }: { file: SubmissionFile }): JSX.Element {
     <div className="fv-viewer fv-viewerdoc">
       <div className="fv-pagebar">
         <span
-          className="fv-eyebrow"
+          className="fv-label"
           style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           title={name}
         >
           {name}
         </span>
         {size ? (
-          <span className="fv-num" style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)" }}>
+          <span className="fv-num">
             {size}
           </span>
         ) : null}
@@ -57,7 +57,7 @@ export function HandedInFile({ file }: { file: SubmissionFile }): JSX.Element {
         ) : null}
       </div>
       {problem ? (
-        <div className="fv-sub" style={{ padding: 26 }}>
+        <div role="alert" style={{ padding: 26, color: "var(--fv-destructive)" }}>
           {problem}
         </div>
       ) : (

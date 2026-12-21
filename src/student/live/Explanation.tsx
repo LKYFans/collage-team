@@ -7,7 +7,7 @@ export function Explanation({ body }: { body: string | null }) {
   if (!text) return null;
   return (
     <section className="lq-swhy" aria-label="Explanation">
-      <span className="fv-eyebrow">Why</span>
+      <span className="lq-label">Why</span>
       <p>{text}</p>
     </section>
   );

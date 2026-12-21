@@ -97,12 +97,12 @@ export function TeamPage({
       <div className="fv-scroll">
         <div className="fv-card pj-teamtotal">
           <div>
-            <span className="fv-eyebrow">{project.individual ? "Score" : "Team score"}</span>
+            <span className="te-label">{project.individual ? "Score" : "Team score"}</span>
             <div className="pj-big">
               {fmt(result.total)}
               <span className="pj-outof"> / {max}</span>
             </div>
-            <div className="fv-sub">
+            <div>
               {result.graders
                 ? `Average of ${result.graders} ${result.graders === 1 ? "grader" : "graders"}`
                 : "No grader is done yet"}

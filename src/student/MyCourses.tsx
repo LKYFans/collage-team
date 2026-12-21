@@ -27,7 +27,7 @@ export function MyCourses({
               <span className="sv-coursecard-band" style={{ background: tintFor(c.name) }} aria-hidden="true" />
               <span className="sv-coursecard-body">
                 <span className="sv-coursecard-name">{c.name}</span>
-                <span className="sv-sub">{[c.code, c.term].filter(Boolean).join(" · ") || "\u00a0"}</span>
+                <span>{[c.code, c.term].filter(Boolean).join(" · ") || "\u00a0"}</span>
               </span>
             </button>
           ))}

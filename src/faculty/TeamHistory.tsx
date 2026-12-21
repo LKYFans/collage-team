@@ -10,7 +10,7 @@
 // it points the class at a set and moves no student and no mark.
 
 import { useEffect, useMemo, useState } from "react";
-import { currentSetOf, listTeamSets, listTeams, setCurrentTeamSet } from "@/checkins/data";
+import { currentSetOf, isClassSet, listTeamSets, listTeams, setCurrentTeamSet } from "@/checkins/data";
 import { teamSectionKeys, teamsIn, type SectionFilter } from "@/checkins/sections";
 import {
   activityLabel,
@@ -124,7 +124,8 @@ export function TeamHistory(props: {
   const badges = (v: Version) => (
     <>
       {v.set.id === inUseId ? <span className="fv-badge secondary">In use now</span> : null}
-      {v.set.activity_id ? <span className="fv-badge">One activity</span> : null}
+      {/* Made for chosen activities and projects (0068, 0073), not the class. */}
+      {!isClassSet(v.set) ? <span className="fv-badge">Own teams</span> : null}
     </>
   );
 
@@ -170,12 +171,12 @@ export function TeamHistory(props: {
         >
           <FIcon name="chevronLeft" size={18} />
         </button>
-        <span className="fv-sub">
+        <span className="fv-label">
           {open ? `Team history · ${labelOf(open.set)}` : `Roster and teams · team history${inSection}`}
         </span>
       </div>
       {problem ? (
-        <div className="fv-version-confirm" role="alert">
+        <div role="alert" style={{ color: "var(--fv-red, #b3261e)", marginBottom: 10 }}>
           {problem}
         </div>
       ) : null}
@@ -198,7 +199,7 @@ export function TeamHistory(props: {
                     <FIcon name="edit" size={15} />
                     Edit these teams
                   </button>
-                  {open.set.id !== inUseId && !open.set.activity_id && !confirming ? (
+                  {open.set.id !== inUseId && isClassSet(open.set) && !confirming ? (
                     <button type="button" className="fv-btn primary sm" disabled={busy} onClick={() => setConfirming(true)}>
                       Use these teams now
                     </button>
@@ -208,11 +209,7 @@ export function TeamHistory(props: {
             </div>
             {confirming ? (
               <div className="fv-version-confirm" role="group" aria-label="Switch the class to these teams">
-                <span>
-                  Students will see these teams from now on, and check-ins not yet marked will use them.
-                  Check-ins already marked keep the teams they were marked with. The teams in use now stay
-                  in this history.
-                </span>
+                <span>Students will see these teams from now on, and check-ins not yet marked will use them.</span>
                 <button type="button" className="fv-btn primary sm" disabled={busy} onClick={() => void useThese(open.set.id)}>
                   Switch the class
                 </button>

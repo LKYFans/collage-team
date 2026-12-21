@@ -12,15 +12,12 @@
 // re-scored. So can the explanation (ExplanationField.tsx).
 
 import { useRef, useState } from "react";
-import { normalizeNumber, optionLetter } from "@/live/answers";
+import { optionLetter } from "@/live/answers";
 import { Figure, uploadFigure } from "@/live/figure";
 import { Ic } from "@/live/ui";
-import { hasOptions, keyLabel, MAX_OPTIONS, withKind, type DraftQuestion } from "./draft";
+import { hasOptions, MAX_OPTIONS, withKind, type DraftQuestion } from "./draft";
 import { ExplanationField } from "./ExplanationField";
 import type { LiveKind } from "@/live/types";
-
-/** 1.1 − 0.05 without the floating-point tail. */
-const tidy = (x: number): string => String(Number(x.toPrecision(6)));
 
 const KINDS: [LiveKind, string][] = [
   ["mc", "Multiple choice"],
@@ -83,15 +80,12 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
   };
 
   const pick = !!src?.needsPick;
-  const key = keyLabel(q);
-  const answer = normalizeNumber(q.answer);
-  const tol = q.tolerance.trim() ? normalizeNumber(q.tolerance) : "0";
 
   return (
     <article className={`fv-card lq-bq${pick ? " attention" : ""}`}>
       <div className="lq-bqsrc">
         {locked ? (
-          <span className="fv-sub">{KINDS.find(([k]) => k === q.kind)?.[1]}</span>
+          <span className="lq-meta">{KINDS.find(([k]) => k === q.kind)?.[1]}</span>
         ) : (
           <div className="fv-seg lq-kindseg" role="group" aria-label={`Question ${n} type`}>
             {KINDS.map(([k, label]) => (
@@ -102,7 +96,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
           </div>
         )}
         {pick ? <span className="lq-srcstate pick">Needs an answer</span> : null}
-        {src ? <span className="fv-sub lq-srcpage">p.{src.page}</span> : null}
+        {src ? <span className="lq-srcpage">p.{src.page}</span> : null}
       </div>
 
       <div className="lq-bqhead">
@@ -198,7 +192,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
       ) : q.kind === "number" ? (
         <div className="lq-keybox">
           <label className="fv-field">
-            <span className="fv-eyebrow">Answer</span>
+            <span className="lq-label">Answer</span>
             <input
               className="fv-in fv-num"
               inputMode="decimal"
@@ -209,7 +203,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
             />
           </label>
           <label className="fv-field">
-            <span className="fv-eyebrow">Unit</span>
+            <span className="lq-label">Unit</span>
             <input
               className="fv-in"
               value={q.unit}
@@ -219,7 +213,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
             />
           </label>
           <label className="fv-field">
-            <span className="fv-eyebrow">Right within ±</span>
+            <span className="lq-label">Right within ±</span>
             <input
               className="fv-in fv-num"
               inputMode="decimal"
@@ -229,15 +223,10 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
               onChange={(e) => settle({ tolerance: e.target.value })}
             />
           </label>
-          <span className="lq-keyhint">
-            {key && answer !== null && tol !== null && Number(tol) > 0
-              ? `Accepts ${tidy(Number(answer) - Number(tol))} to ${tidy(Number(answer) + Number(tol))}${q.unit.trim() ? ` ${q.unit.trim()}` : ""}`
-              : null}
-          </span>
         </div>
       ) : (
         <div className="lq-keybox expr">
-          <span className="fv-eyebrow">Accepted answers</span>
+          <span className="lq-label">Accepted answers</span>
           <div className="lq-accept">
             {q.accept.map((a) => (
               <span key={a} className="lq-acceptchip">
@@ -265,18 +254,11 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
         </div>
       )}
 
-      {hasOptions(q) && (q.kind === "multi" || (q.options.length < MAX_OPTIONS && !locked)) ? (
+      {hasOptions(q) && q.options.length < MAX_OPTIONS && !locked ? (
         <div className="lq-bqfoot">
-          {q.options.length < MAX_OPTIONS && !locked ? (
-            <button type="button" className="lq-linkish" onClick={() => onChange({ ...q, options: [...q.options, ""] })}>
-              + Option
-            </button>
-          ) : null}
-          {q.kind === "multi" ? (
-            <span className="lq-keyhint">
-              {key ? `Right answer: ${key}` : "Tick every right option"}
-            </span>
-          ) : null}
+          <button type="button" className="lq-linkish" onClick={() => onChange({ ...q, options: [...q.options, ""] })}>
+            + Option
+          </button>
         </div>
       ) : null}
 

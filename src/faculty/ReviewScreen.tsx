@@ -129,7 +129,7 @@ export function ReviewScreen({
   };
 
   const noteBox = note ? (
-    <div role="status" className="fv-sub" style={{ marginBottom: 12, flex: "none" }}>
+    <div role="status" style={{ marginBottom: 12, flex: "none" }}>
       {note}
     </div>
   ) : null;
@@ -194,7 +194,7 @@ export function ReviewScreen({
         </button>
         <div style={{ minWidth: 0 }}>
           <h1 className="fv-h1">{activity.title}</h1>
-          <div className="fv-sub">
+          <div>
             {activity.week == null ? "Unscheduled" : `Week ${activity.week}`} · {waiting.length}{" "}
             waiting
             {releasedCount > 0 ? ` · ${releasedCount} released` : ""}

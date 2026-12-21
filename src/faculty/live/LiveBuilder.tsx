@@ -12,9 +12,7 @@
 import { useMemo, useState } from "react";
 import { updateActivity } from "@/checkins/data";
 import type { Activity } from "@/checkins/types";
-import { TRY_CREDIT } from "@/live/answers";
 import { loadLive, releaseLiveIndividual, saveLiveQuestions, scoreLive, setLiveSettings } from "@/live/data";
-import { fmtPoints } from "@/live/model";
 import type { LiveGrading, LiveSnapshot, LockRule, ShowAnswers } from "@/live/types";
 import { Ic } from "@/live/ui";
 import { fromLocalInput, toLocalInput } from "../ActivityDetail";
@@ -181,7 +179,7 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
         >
           <Ic name="chevronLeft" size={16} />
         </button>
-        <span className="fv-sub">
+        <span className="lq-meta">
           {step === 0 ? `${firstTime ? "New activity" : title || "Untitled"} · ${weekName(week)}` : `${title || "Untitled"} · ${weekName(week)}`}
         </span>
         {step === 1 ? (
@@ -245,7 +243,7 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
             <aside className="lq-bside" aria-label="Settings">
               <div className="fv-card lq-bcard">
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Week</span>
+                  <span className="lq-label">Week</span>
                   <select
                     className="fv-in quiet"
                     value={week ?? ""}
@@ -260,7 +258,7 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
                   </select>
                 </label>
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Answer on their own by</span>
+                  <span className="lq-label">Answer on their own by</span>
                   <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
                 </label>
               </div>
@@ -317,22 +315,17 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
               <aside className="lq-bside">
                 <div className="fv-card lq-bcard">
                   <div className="fv-field">
-                    <span className="fv-eyebrow">Team answer locks when</span>
+                    <span className="lq-label">Team answer locks when</span>
                     <Seg value={rule} disabled={frozen} onChange={setRule} options={[["any", "Anyone submits"], ["all", "Everyone agrees"]]} />
                   </div>
                   <div className="fv-field">
-                    <span className="fv-eyebrow">Show answers</span>
+                    <span className="lq-label">Show answers</span>
                     <Seg value={show} disabled={frozen} onChange={setShow} options={[["close", "When I close"], ["lock", "As teams finish each"]]} />
                   </div>
                   <div className="fv-field">
-                    <span className="fv-eyebrow">Grade</span>
+                    <span className="lq-label">Grade</span>
                     <Seg value={grading} disabled={frozen} onChange={setGrading} options={[["both", "Own + team"], ["team", "Team only"]]} />
                   </div>
-                  {/* The same either way: grading only decides what own answers count for (0049). */}
-                  <p className="lq-bnote">
-                    {grading === "both" ? "Own: 1 point each. " : "Own: completion only. "}
-                    Team: {TRY_CREDIT.map((c, i) => `${fmtPoints(c)} on try ${i + 1}`).join(", ")}.
-                  </p>
                 </div>
                 {firstTime || !canRelease(snapshot.state) ? null : (
                   <div className="fv-card lq-bcard">
@@ -341,14 +334,14 @@ export function LiveBuilder({ data, activity, snapshot, startStep, onLeave, onDo
                 )}
               </aside>
             </div>
-            <div className="fv-editbar lq-step2bar">
+            <div className="fv-editbar">
               <button type="button" className="fv-btn outline sm" onClick={firstTime ? () => setStep(0) : onLeave}>
                 <Ic name="chevronLeft" size={14} /> Back
               </button>
               <button type="button" className="fv-btn primary sm" disabled={!!problem || busy} title={problem ?? undefined} onClick={() => void finish()}>
                 {busy ? "Saving…" : firstTime ? "Finish" : "Save"}
               </button>
-              {problem ? <span className="fv-sub">{problem}</span> : null}
+              {problem ? <span className="lq-err">{problem}</span> : null}
             </div>
           </>
         )}

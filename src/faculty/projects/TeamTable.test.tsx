@@ -385,7 +385,10 @@ describe("the team list of a project that takes a video", () => {
     snapshot.categories = [];
     await mount();
     expect(requestReview).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("None yet. It is what each team is scored against.");
+    const rubric = [...host.querySelectorAll(".pj-setuprow")].find(
+      (r) => r.querySelector(".pj-setuplabel")?.textContent === "Rubric",
+    );
+    expect(rubric?.querySelector(".pj-setupline")?.textContent).toBe("None yet");
   });
 
   it("opens the Rubric page for the instructor", async () => {

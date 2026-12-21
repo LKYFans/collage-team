@@ -44,8 +44,8 @@ const ALERT = {
   padding: "8px 10px",
   border: "1px solid var(--cream-500)",
   borderRadius: 8,
-  fontSize: "var(--text-xs)",
-  color: "var(--amber-700)",
+  fontSize: "var(--text-sm)",
+  color: "var(--red-700)",
   lineHeight: 1.5,
 } as const;
 
@@ -186,7 +186,7 @@ export function FileSubmit({
   if (!resultId) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-sub" style={{ lineHeight: 1.6 }}>
+        <div style={{ lineHeight: 1.6 }}>
           {locked && lockedWhy ? lockedWhy : "This activity isn\u2019t open for submissions yet."}
         </div>
       </div>
@@ -199,8 +199,8 @@ export function FileSubmit({
   if (!file && locked && lockedWhy) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-eyebrow">Your file</div>
-        <div className="sv-sub" style={{ marginTop: 8, lineHeight: 1.6 }}>
+        <div className="sv-label">Your file</div>
+        <div style={{ marginTop: 8, lineHeight: 1.6 }}>
           {checkedFor === resultId && busy !== "loading" ? lockedWhy : "Checking for a submission\u2026"}
         </div>
       </div>
@@ -210,7 +210,7 @@ export function FileSubmit({
   if (!file) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-eyebrow">Upload</div>
+        <div className="sv-label">Upload</div>
         {error ? (
           <div role="alert" style={ALERT}>
             {error}
@@ -250,9 +250,7 @@ export function FileSubmit({
                 ? "Checking for a submission\u2026"
                 : "Upload your work"}
           </span>
-          <span className="sv-sub" style={{ fontSize: "var(--text-xs)" }}>
-            Choose a file or drop it here. Any kind, up to 50 MB.
-          </span>
+          <span>Any kind, up to 50 MB</span>
         </button>
       </div>
     );
@@ -264,7 +262,7 @@ export function FileSubmit({
 
   return (
     <div className="sv-card" style={{ marginTop: 12 }}>
-      <div className="sv-eyebrow">Your file</div>
+      <div className="sv-label">Your file</div>
       {error ? (
         <div role="alert" style={ALERT}>
           {error}
@@ -281,7 +279,7 @@ export function FileSubmit({
             height: 40,
             borderRadius: "var(--radius-md)",
             background: "var(--cream-300)",
-            color: "var(--muted-foreground)",
+            color: "var(--navy)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -298,7 +296,7 @@ export function FileSubmit({
             {shown}
           </span>
           {size || file.page_count ? (
-            <span className="sv-sub" style={{ fontSize: "var(--text-xs)" }}>
+            <span style={{ display: "block" }}>
               {[size, file.page_count ? `${file.page_count} ${file.page_count === 1 ? "page" : "pages"}` : ""]
                 .filter(Boolean)
                 .join(" · ")}
@@ -324,12 +322,11 @@ export function FileSubmit({
           </a>
         ) : null}
         {locked ? (
-          <span className="sv-sub">{lockedWhy ?? "Graded \u2014 it can no longer be changed."}</span>
+          <span>{lockedWhy ?? "Graded \u2014 it can no longer be changed."}</span>
         ) : armedRemove ? (
           <button
             type="button"
-            className="sv-btn"
-            style={{ color: "var(--amber-700)" }}
+            className="sv-btn danger"
             disabled={busy != null}
             onBlur={() => setArmedRemove(false)}
             onClick={() => void removeIt()}

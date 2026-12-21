@@ -213,7 +213,7 @@ export function ProjectEditor({
       <div className="fv-scroll">
         <div className="pj-editbasics">
           <label className="fv-field pj-titlefield">
-            <span className="fv-eyebrow">Title</span>
+            <span className="te-label">Title</span>
             <input
               className="fv-in"
               value={title}
@@ -225,7 +225,7 @@ export function ProjectEditor({
             />
           </label>
           <label className="fv-field pj-gradersfield">
-            <span className="fv-eyebrow">Graders per team</span>
+            <span className="te-label">Graders per team</span>
             <input
               className="fv-in"
               type="number"
@@ -277,7 +277,7 @@ export function ProjectEditor({
         {rubricHere ? (
           <>
             {importing !== null ? (
-              <p className="fv-sub" role="status">
+              <p role="status">
                 Reading {importing}…
               </p>
             ) : null}
@@ -340,7 +340,7 @@ export function ProjectEditor({
                   {isMeasured(c) ? (
                     <div className="pj-unitrow">
                       <label className="pj-unitfield">
-                        <span className="fv-eyebrow">Unit</span>
+                        <span className="te-label">Unit</span>
                         <input
                           className="fv-in pj-unitin"
                           value={c.unit}
@@ -380,7 +380,7 @@ export function ProjectEditor({
           </>
         ) : (
           <div className="rb-elsewhere">
-            <p className="fv-sub">{rubricElsewhere}</p>
+            <p>{rubricElsewhere}</p>
             {snap ? (
               <button
                 type="button"

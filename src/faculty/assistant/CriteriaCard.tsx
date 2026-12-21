@@ -96,7 +96,7 @@ export function CriteriaCard(props: {
 
   const toOpen = `Open the rubric for ${quote(title)} to`;
 
-  if (status === "dismissed") return <div className="fv-as-quiet">Draft discarded — nothing was changed.</div>;
+  if (status === "dismissed") return <div className="fv-as-msg">Draft discarded — nothing was changed.</div>;
   if (status === "applied" || status === "undone") {
     return (
       <AppliedCard
@@ -117,17 +117,17 @@ export function CriteriaCard(props: {
 
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">Rubric · {title}</span>
+      <span className="fv-as-label">Rubric · {title}</span>
 
       {plan.problems.length ? (
         <>
-          <span className="fv-eyebrow">Can't apply this draft</span>
+          <span className="fv-as-label">Can't apply this draft</span>
           <ul className="fv-as-warn">
             {plan.problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <div className="fv-as-quiet" style={{ marginTop: 4 }}>
+          <div style={{ marginTop: 4 }}>
             Nothing changed. Ask again, naming the question or criterion as the rubric shows it.
           </div>
         </>
@@ -137,7 +137,7 @@ export function CriteriaCard(props: {
 
       {plan.newQuestions.length ? (
         <>
-          <span className="fv-eyebrow">{plural(plan.newQuestions.length, "new question", "new questions")}</span>
+          <span className="fv-as-label">{plural(plan.newQuestions.length, "new question", "new questions")}</span>
           <ul>
             {plan.newQuestions.map((q) => (
               <li key={q.label}>
@@ -150,13 +150,13 @@ export function CriteriaCard(props: {
 
       {plan.questionEdits.length ? (
         <>
-          <span className="fv-eyebrow">Questions</span>
+          <span className="fv-as-label">Questions</span>
           <ul>
             {plan.questionEdits.map((q) => (
               <li key={q.id}>
                 {q.label ? (
                   <>
-                    {q.label.from} <span className="fv-as-arrow">→</span> <strong>{q.label.to}</strong>
+                    {q.label.from} → <strong>{q.label.to}</strong>
                   </>
                 ) : (
                   q.heading
@@ -164,7 +164,7 @@ export function CriteriaCard(props: {
                 {q.points ? (
                   <>
                     {" "}
-                    · <span className="fv-as-arrow">{outOf(q.points.from)} →</span> <strong>out of {q.points.to}</strong>
+                    · {outOf(q.points.from)} → <strong>out of {q.points.to}</strong>
                   </>
                 ) : null}
               </li>
@@ -175,12 +175,12 @@ export function CriteriaCard(props: {
 
       {plan.adds.length ? (
         <>
-          <span className="fv-eyebrow">{plural(plan.adds.length, "new criterion", "new criteria")}</span>
+          <span className="fv-as-label">{plural(plan.adds.length, "new criterion", "new criteria")}</span>
           <ul>
             {plan.adds.map((a, i) => (
               <li key={`${i}-${a.description}`}>
                 <strong>{award(a.award)}</strong> {quote(a.description)}{" "}
-                <span className="fv-as-arrow">· {a.heading}</span>
+                · {a.heading}
               </li>
             ))}
           </ul>
@@ -189,7 +189,7 @@ export function CriteriaCard(props: {
 
       {plan.itemEdits.length ? (
         <>
-          <span className="fv-eyebrow">{plural(plan.itemEdits.length, "criterion changes", "criteria change")}</span>
+          <span className="fv-as-label">{plural(plan.itemEdits.length, "criterion changes", "criteria change")}</span>
           <ul>
             {plan.itemEdits.map((e) => {
               const n = marked.get(e.id);
@@ -197,24 +197,24 @@ export function CriteriaCard(props: {
                 <li key={e.id}>
                   {e.description ? (
                     <>
-                      {quote(e.description.from)} <span className="fv-as-arrow">→</span>{" "}
+                      {quote(e.description.from)} →{" "}
                       <strong>{quote(e.description.to)}</strong>
                     </>
                   ) : (
                     quote(e.name)
                   )}{" "}
-                  <span className="fv-as-arrow">· {e.heading}</span>
+                  · {e.heading}
                   {e.award ? (
                     <>
                       {" "}
-                      · <span className="fv-as-arrow">{award(e.award.from)} →</span> <strong>{award(e.award.to)}</strong>
+                      · {award(e.award.from)} → <strong>{award(e.award.to)}</strong>
                     </>
                   ) : null}
                   {e.deduction && n !== undefined ? (
-                    <span className="fv-as-arrow">
+                    <>
                       {" "}
                       · {n ? `${plural(n, "submission is", "submissions are")} marked with it` : "nobody is marked with it yet"}
-                    </span>
+                    </>
                   ) : null}
                 </li>
               );
@@ -225,9 +225,9 @@ export function CriteriaCard(props: {
 
       {plan.total ? (
         <>
-          <span className="fv-eyebrow">Out of</span>
+          <span className="fv-as-label">Out of</span>
           <div>
-            The activity <span className="fv-as-arrow">— {plan.total.from} →</span> <strong>{plan.total.to}</strong> pts
+            The activity — {plan.total.from} → <strong>{plan.total.to}</strong> pts
           </div>
         </>
       ) : null}
@@ -242,7 +242,7 @@ export function CriteriaCard(props: {
 
       {plan.notApplied.length ? (
         <>
-          <span className="fv-eyebrow">Left out</span>
+          <span className="fv-as-label">Left out</span>
           <ul className="fv-as-warn">
             {plan.notApplied.map((n) => (
               <li key={n}>{n}</li>
@@ -251,7 +251,7 @@ export function CriteriaCard(props: {
         </>
       ) : null}
 
-      <div className="fv-as-quiet" style={{ marginTop: 10 }}>
+      <div style={{ marginTop: 10 }}>
         {rescored.length
           ? "Changing what a criterion awards re-scores every submission marked with it, released grades included. "
           : ""}
@@ -259,7 +259,7 @@ export function CriteriaCard(props: {
         Nothing else on the rubric is written, and nothing is deleted.
       </div>
       {!open && ready ? (
-        <div className="fv-as-quiet" style={{ marginTop: 6 }}>
+        <div style={{ marginTop: 6 }}>
           {toOpen} apply this — from Activities, then Rubric.
         </div>
       ) : null}

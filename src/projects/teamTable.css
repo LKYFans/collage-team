@@ -33,10 +33,6 @@
   justify-content: space-between;
   gap: 4px 16px;
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
-.pj-tt-counts b {
-  color: var(--fv-navy);
 }
 .pj-tt-bar {
   display: block;
@@ -82,7 +78,6 @@
   padding-bottom: 12px;
   font-size: var(--fv-2xs);
   font-weight: 500;
-  color: var(--fv-muted);
 }
 .pj-tt-teamcol {
   width: 44%;
@@ -136,7 +131,6 @@
 }
 .pj-tt-members {
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 
 .pj-tt-len,
@@ -150,9 +144,6 @@
 .pj-tt-graded {
   color: var(--te-s5);
   font-weight: 600;
-}
-.pj-tt-quiet {
-  color: var(--fv-muted);
 }
 /* "Ready to grade": a link to the sheet, as big a target as a button. */
 .pj-tt-ready {
@@ -173,10 +164,4 @@
 .pj-tt-ready:focus-visible {
   outline: 2px solid var(--fv-navy-700);
   outline-offset: 0;
-}
-
-.pj-tt-foot {
-  margin: 14px 0 0;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }

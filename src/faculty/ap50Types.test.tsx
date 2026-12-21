@@ -228,7 +228,7 @@ describe("+ Activity in an AP 50 course", () => {
     await activities(screenData(true));
     await openMenu();
     const items = menuItems();
-    expect(items[0]).toMatch(/^Activity\s*Work they hand in/);
+    expect(items[0]).toMatch(/^Activity\s*$/);
     expect(items[1]).toMatch(/^Assignment/);
     await click(host.querySelector("[role=menuitem]"));
     expect(updateActivity).toHaveBeenCalledWith("made", { type: "combo", question_count: 0, points_total: 0 });

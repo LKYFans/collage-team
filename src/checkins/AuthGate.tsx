@@ -133,7 +133,7 @@ export function AuthGate({
   if (!ready) {
     return (
       <Shell>
-        <div style={{ color: "var(--ink2)" }}>Loading…</div>
+        <div>Loading…</div>
       </Shell>
     );
   }
@@ -162,7 +162,7 @@ export function AuthGate({
         <div style={{ fontFamily: "var(--serif)", fontSize: 19, fontWeight: 700 }}>
           That reset link didn&rsquo;t work
         </div>
-        <div style={{ fontSize: 13, color: "var(--ink2)", marginTop: 6, lineHeight: 1.55 }}>
+        <div style={{ marginTop: 6, lineHeight: 1.55 }}>
           {linkError} You are still signed in.
         </div>
         <button className="t-btn primary" style={{ marginTop: 14 }} onClick={() => setLinkError(null)}>
@@ -196,38 +196,25 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Heading() {
   return (
-    <div style={{ marginBottom: 22 }}>
-      {/* The mark leads, because sign-in is the one screen with nothing else on
-          it to say what this is. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-        <Logo size={34} />
-        <div style={{ fontFamily: "var(--serif)", fontSize: 27, fontWeight: 700 }}>
-          Collage-Team
-        </div>
-      </div>
-      <div style={{ fontSize: 13, color: "var(--ink2)", marginTop: 7 }}>
-        Team-based learning prototype.
-      </div>
+    // The mark leads, because sign-in is the one screen with nothing else on
+    // it to say what this is.
+    <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 22 }}>
+      <Logo size={34} />
+      <div style={{ fontFamily: "var(--serif)", fontSize: 27, fontWeight: 700 }}>Collage-Team</div>
     </div>
   );
 }
 
 function ErrorLine({ text }: { text: string }) {
-  return <div style={{ fontSize: 12.5, color: "var(--amber)" }}>{text}</div>;
+  return <div style={{ color: "var(--red,#dc2626)" }}>{text}</div>;
 }
 
 function NoticeLine({ text }: { text: string }) {
   return (
-    <div
-      style={{
-        fontSize: 12.5,
-        color: "var(--green)",
-        display: "flex",
-        gap: 6,
-        alignItems: "flex-start",
-      }}
-    >
-      <Icon name="check" size={15} />
+    <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+      <span style={{ color: "var(--green)" }}>
+        <Icon name="check" size={15} />
+      </span>
       {text}
     </div>
   );
@@ -445,22 +432,14 @@ function SignIn({
             fontFamily: "var(--serif)",
             fontSize: 19,
             fontWeight: 700,
-            marginBottom: mode === "forgot" ? undefined : 14,
+            marginBottom: 14,
           }}
         >
           {mode === "in" ? "Sign in" : mode === "up" ? "Create an account" : "Reset your password"}
         </div>
-        {mode === "forgot" ? (
-          <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4, marginBottom: 14 }}>
-            We&apos;ll email you a link to set a new password.
-          </div>
-        ) : null}
-
-        {cameByClassLink && mode !== "forgot" && (
+        {cameByClassLink && mode === "in" && (
           <div
             style={{
-              fontSize: 12.5,
-              color: "var(--ink2)",
               lineHeight: 1.55,
               marginTop: -6,
               marginBottom: 14,
@@ -470,16 +449,14 @@ function SignIn({
               background: "var(--paper3)",
             }}
           >
-            {mode === "up"
-              ? "The class code from your link is filled in below."
-              : "The class code from your link is saved for after you sign in."}
+            The class code from your link is saved for after you sign in.
           </div>
         )}
 
         <div style={{ display: "grid", gap: 10 }}>
           {mode === "up" && (
             <div className="t-fld">
-              Which one are you?
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>Which one are you?</div>
               <div className="t-seg2" style={{ marginTop: 0 }}>
                 <button
                   type="button"
@@ -496,11 +473,6 @@ function SignIn({
                   I&rsquo;m teaching a course
                 </button>
               </div>
-              <span style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 4 }}>
-                {pick === "join"
-                  ? "Students and teaching fellows."
-                  : "Instructors setting up their own course."}
-              </span>
             </div>
           )}
 
@@ -596,7 +568,6 @@ function SignIn({
               <button
                 type="button"
                 className="t-textlink"
-                style={{ fontSize: 12 }}
                 onClick={() => goto("forgot")}
               >
                 Forgot your password?
@@ -607,30 +578,12 @@ function SignIn({
           {error && <ErrorLine text={error} />}
           {notice && <NoticeLine text={notice} />}
           {sent && (
-            <>
-              <NoticeLine
-                text={
-                  "If that address has an account, a reset link is on its way. " +
-                  "It expires in about an hour."
-                }
-              />
-              {/* For the person nothing ever arrives for. The built-in sender is
-                  heavily rate-limited and on most projects will only deliver to
-                  addresses on the project team, so a reset asked for a student
-                  address can go nowhere at all — and resetPasswordForEmail
-                  returns cleanly either way, so the app never learns of it.
-                  That is a dashboard fix, not a code one, and until it is done
-                  this is the only honest thing the screen can say.
-
-                  It says nothing about whether the address has an account: the
-                  line above is worded the way it is precisely to hide that, and
-                  this one sits directly underneath it. */}
-              <div
-                style={{ fontSize: 11.5, color: "var(--ink3)", lineHeight: 1.55, marginTop: -4 }}
-              >
-                Nothing arriving? Check spam, then ask your instructor.
-              </div>
-            </>
+            <NoticeLine
+              text={
+                "If that address has an account, a reset link is on its way. " +
+                "It expires in about an hour."
+              }
+            />
           )}
 
           {!sent && (
@@ -647,7 +600,7 @@ function SignIn({
         </div>
       </form>
 
-      <div style={{ marginTop: 14, fontSize: 12.5, color: "var(--ink2)" }}>
+      <div style={{ marginTop: 14 }}>
         {mode === "in" ? "No account yet?" : mode === "up" ? "Already have one?" : "Remembered it?"}{" "}
         <button
           className="t-textlink"
@@ -701,7 +654,7 @@ function RedeemCollectedCode({ code, onDone }: { code: string; onDone: () => voi
   if (!joined && !error) {
     return (
       <Shell>
-        <div style={{ color: "var(--ink2)" }}>Joining your course…</div>
+        <div>Joining your course…</div>
       </Shell>
     );
   }
@@ -713,7 +666,7 @@ function RedeemCollectedCode({ code, onDone }: { code: string; onDone: () => voi
           ? `You're on ${joined.course_name}${joined.course_code ? ` · ${joined.course_code}` : ""}`
           : "Your account is ready"}
       </div>
-      <div style={{ fontSize: 13, color: "var(--ink2)", marginTop: 6, lineHeight: 1.55 }}>
+      <div style={{ marginTop: 6, lineHeight: 1.55 }}>
         {joined ? (
           joined.kind === "tf" ? (
             "You joined as a teaching fellow."
@@ -820,7 +773,7 @@ function SetNewPassword({ onLeave }: { onLeave: () => void }) {
           skipping lands in the app, while an expired one leaves no session and
           lands on the sign-in form. Naming either destination would be wrong
           half the time. */}
-      <div style={{ marginTop: 14, fontSize: 12.5, color: "var(--ink2)" }}>
+      <div style={{ marginTop: 14 }}>
         Don&apos;t want to change it?{" "}
         <button
           className="t-textlink"

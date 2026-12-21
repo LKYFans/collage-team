@@ -86,7 +86,6 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
               </span>
               <span>
                 <b>Activity</b>
-                <span className="fv-sub">Work they hand in</span>
               </span>
             </button>
           ) : null}
@@ -97,7 +96,6 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
               </span>
               <span>
                 <b>Assignment</b>
-                <span className="fv-sub">Each student hands in a file</span>
               </span>
             </button>
           ) : null}
@@ -107,7 +105,6 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
             </span>
             <span>
               <b>Live questions</b>
-              <span className="fv-sub">On their own, then as teams</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("teameval")}>
@@ -116,7 +113,6 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
             </span>
             <span>
               <b>Team evaluation</b>
-              <span className="fv-sub">Rate self and teammates</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("video")}>
@@ -125,7 +121,6 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
             </span>
             <span>
               <b>Video submission</b>
-              <span className="fv-sub">One per team or per student</span>
             </span>
           </button>
           {ap50 ? (
@@ -145,7 +140,7 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
                 </span>
                 <span>
                   <b>AP 50 course</b>
-                  <span className="fv-sub">
+                  <span className="lq-newwhy">
                     {ap50.checked && ap50.lockedWhy
                       ? ap50.lockedWhy
                       : "Adds the Combo, Challenge, Skills and Amplify activity types"}

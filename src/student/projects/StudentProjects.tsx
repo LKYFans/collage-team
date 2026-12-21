@@ -13,8 +13,8 @@
 //
 // A project that takes a video (0065) has one more thing on its page, before
 // and after release: the team's video, to hand in and watch back (TeamVideo),
-// and under its title the team it is judged with, when that is the team the
-// student is on now. Since 0066 that is a video activity's page: it opens
+// and under its title the team it is judged with: the class's, or one made
+// for that project alone (0073). Since 0066 that is a video activity's page: it opens
 // from Assignments (VideoAssignment), on the project the database links to
 // it, which this list leaves out. Only a video project made before 0066 still
 // shows its video here.
@@ -128,7 +128,7 @@ export function StudentProjects({
           </button>
         </div>
         <div className="sv-scroll" style={{ paddingTop: 10 }}>
-          {!projects && !error ? <p className="sv-sub">Loading…</p> : null}
+          {!projects && !error ? <p>Loading…</p> : null}
           {error ? <Note>{error}</Note> : null}
           {projects && !p ? (
             <Note>That project isn&rsquo;t available.</Note>
@@ -155,7 +155,7 @@ export function StudentProjects({
       </div>
       <div className="sv-scroll">
         {error ? <Note>{error}</Note> : null}
-        {!projects && !error ? <p className="sv-sub">Loading…</p> : null}
+        {!projects && !error ? <p>Loading…</p> : null}
         {projects && projects.length === 0 ? (
           <div className="sv-card" style={{ padding: "34px 20px", textAlign: "center" }}>
             <div className="sv-h2">No projects yet</div>
@@ -229,14 +229,15 @@ export function ProjectDetail({
   const team = results?.released ? results.team : null;
   // Only a project that takes a video asks which team it is judged with.
   const myTeam = useProjectTeam(project.id, project.takes_video);
-  const members = myTeam.kind === "ready" ? teamLine(enrolment, myTeam.teamId) : null;
+  // A video each student hands in alone (0072) judges a team of one: no team to name.
+  const members = myTeam.kind === "ready" && !project.individual ? teamLine(enrolment, myTeam.teamId) : null;
   const instructions = brief?.trim();
 
   return (
     <div className="sv-pj">
       <h1 className="sv-h1">{project.title}</h1>
       {members ? <div className="sv-pjteam">{members}</div> : null}
-      <div className="sv-sub" style={{ marginTop: 5 }}>
+      <div style={{ marginTop: 5 }}>
         {[
           due ? `Due ${due}` : null,
           // Nothing of the rubric before release, not even its size.
@@ -250,7 +251,6 @@ export function ProjectDetail({
 
       {instructions ? (
         <div className="sv-card sv-pjbrief">
-          <div className="sv-eyebrow">Instructions</div>
           <p>
             <BriefText text={instructions} />
           </p>
@@ -264,7 +264,7 @@ export function ProjectDetail({
       ) : !results && failed !== null ? (
         <Note>Your results didn&rsquo;t load{failed ? `: ${failed}` : ""}. Try again in a moment.</Note>
       ) : !results ? (
-        <p className="sv-sub" style={{ marginTop: 16 }}>
+        <p style={{ marginTop: 16 }}>
           Loading your results…
         </p>
       ) : !results.released ? (
@@ -302,12 +302,12 @@ function Results({
   return (
     <>
       <div className="sv-card sv-pjtotal">
-        <div className="sv-eyebrow">{individual ? "Your score" : "Team score"}</div>
+        <b>{individual ? "Your score" : "Team score"}</b>
         <div className="sv-pjbig sv-num">
           {fmt(r.total)}
           <span className="sv-pjoutof"> / {r.outOf}</span>
         </div>
-        <div className="sv-sub">
+        <div>
           {r.graders === 1 ? "From 1 grader" : `Average of ${r.graders} graders`}
         </div>
       </div>
@@ -322,7 +322,7 @@ function Results({
             </span>
           </div>
           {isMeasured(category) && valueAverage !== null ? (
-            <div className="sv-sub sv-num">
+            <div className="sv-num">
               {r.graders > 1 ? "Average measurement: " : "Measurement: "}
               {fmtMeasure(valueAverage, category.unit)}
             </div>
@@ -379,10 +379,10 @@ function Rubric({ categories }: { categories: ProjectCategory[] }) {
         <section key={c.id} className="sv-card sv-pjcat" aria-label={c.name}>
           <div className="sv-pjcathead">
             <h3 className="sv-pjcatname">{c.name}</h3>
-            <span className="sv-sub">out of {POINTS_PER_CATEGORY}</span>
+            <span>out of {POINTS_PER_CATEGORY}</span>
           </div>
           {isMeasured(c) ? (
-            <div className="sv-sub">Measured{c.unit.trim() ? ` in ${c.unit.trim()}` : ""}, then scored</div>
+            <div>Measured{c.unit.trim() ? ` in ${c.unit.trim()}` : ""}, then scored</div>
           ) : null}
           <Levels category={c} />
         </section>

@@ -11,7 +11,7 @@ import { updateActivity } from "@/checkins/data";
 import { isOpenToStudents } from "@/checkins/studentData";
 import type { Activity } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
-import { ProjectView } from "../projects/ProjectView";
+import { ProjectView, type TeamsHost } from "../projects/ProjectView";
 import { ON_TEAMS, readProjectPlace, writeProjectPlace, type ProjectPlace } from "../projects/where";
 import { NEW_VIDEO_STEPS, Steps } from "../Steps";
 import { VideoSettings } from "./VideoSettings";
@@ -22,6 +22,7 @@ export function VideoActivity({
   me,
   fresh,
   onBack,
+  teamsHost,
   onChanged,
   onError,
 }: {
@@ -32,6 +33,8 @@ export function VideoActivity({
   /** Just made: it starts on its settings, to be named, and then its Rubric page. */
   fresh: boolean;
   onBack: () => void;
+  /** Roster and teams, for the page's Form teams and Use class teams. */
+  teamsHost?: TeamsHost;
   /** Something the activity list shows changed. Done once the app has read it again. */
   onChanged: () => void | Promise<void>;
   onError: (e: unknown) => void;
@@ -97,6 +100,7 @@ export function VideoActivity({
           onError={onError}
         />
       )}
+      teamsHost={teamsHost}
       onChanged={() => void onChanged()}
       onError={onError}
     />

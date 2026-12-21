@@ -39,6 +39,7 @@ import type {
   ProjectScore,
   ProjectSnapshot,
   ProjectsOverview,
+  ProjectTeams,
   ReleasedScore,
   StudentProject,
 } from "./types";
@@ -169,6 +170,11 @@ function byProject<Row>(table: string, projectId: string, order: string[]): Prom
  * without 0066, which has no activity_id to filter on.
  */
 async function courseProjects(courseId: string): Promise<Project[]> {
+  return (await everyProject(courseId)).filter((p) => p.activity_id === null);
+}
+
+/** Every project on the course, a video activity's included, in list order. */
+async function everyProject(courseId: string): Promise<Project[]> {
   const rows = await selectAll<Record<string, unknown>>(
     (from, to) =>
       db()
@@ -180,7 +186,45 @@ async function courseProjects(courseId: string): Promise<Project[]> {
         .order("id")
         .range(from, to) as unknown as Paged<Record<string, unknown>>,
   );
-  return rows.map(asProject).filter((p) => p.activity_id === null);
+  return rows.map(asProject);
+}
+
+/**
+ * Every project on the course, a video activity's included, with the set it
+ * grades and whether a grade has fixed it: what Roster and teams needs to give
+ * one its own teams (0073). Empty on a database without projects.
+ */
+export async function listProjectTeams(courseId: string): Promise<ProjectTeams[]> {
+  try {
+    const projects = await everyProject(courseId);
+    const graded = new Set(
+      (
+        await selectAllIn<{ project_id: string }>(
+          projects.map((p) => p.id),
+          (chunk, from, to) =>
+            db()
+              .from("project_gradings")
+              .select("project_id,team_id,slot")
+              .in("project_id", chunk)
+              .order("project_id")
+              .order("team_id")
+              .order("slot")
+              .range(from, to) as unknown as Paged<{ project_id: string }>,
+        )
+      ).map((g) => g.project_id),
+    );
+    return projects.map((p) => ({
+      id: p.id,
+      title: p.title,
+      activity_id: p.activity_id,
+      team_set_id: p.team_set_id,
+      graded: graded.has(p.id),
+      individual: p.individual,
+    }));
+  } catch (e) {
+    if (notInstalled(e)) return [];
+    throw e;
+  }
 }
 
 /** A course's projects, with what the list shows about each. */
@@ -427,6 +471,19 @@ export function updateProject(
     const { error } = await db().from("projects").update(patch).eq("id", projectId);
     if (error) throw dbError(error);
   });
+}
+
+/**
+ * Give a project teams of its own (0073), or null to have it follow the
+ * class's again. The instructor's alone, and only until a team is graded on
+ * it: the database refuses anything else (guard_project, 0059).
+ */
+export async function setProjectTeamSet(projectId: string, setId: string | null): Promise<void> {
+  const rows = unwrap(
+    await db().from("projects").update({ team_set_id: setId }).eq("id", projectId).select("id"),
+  ) as { id: string }[];
+  // RLS turns somebody else's update into no rows rather than an error.
+  if (!rows.length) throw new Error("Only the instructor can change a project's teams.");
 }
 
 /**

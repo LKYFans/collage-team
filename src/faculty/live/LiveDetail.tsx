@@ -149,7 +149,7 @@ export function LiveDetail({ data, activity, fresh, onBack, onChanged, onError }
   if (loaded.kind === "loading") {
     return (
       <div className="fv-panel lq-panel">
-        <div className="fv-sub">Loading…</div>
+        <div>Loading…</div>
       </div>
     );
   }
@@ -161,7 +161,7 @@ export function LiveDetail({ data, activity, fresh, onBack, onChanged, onError }
             ‹
           </button>
         </div>
-        <p className="fv-sub">
+        <p>
           Couldn’t load this activity.{" "}
           <button type="button" className="fv-btn ghost sm" onClick={() => void reload()}>
             Retry
@@ -178,7 +178,7 @@ export function LiveDetail({ data, activity, fresh, onBack, onChanged, onError }
             ‹
           </button>
         </div>
-        <p className="fv-sub">This database hasn’t been set up for live questions yet (migration 0047).</p>
+        <p>This database hasn’t been set up for live questions yet (migration 0047).</p>
       </div>
     );
   }

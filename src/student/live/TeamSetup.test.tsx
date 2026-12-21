@@ -224,10 +224,10 @@ describe("once everyone has voted the same", () => {
 });
 
 describe("marked absent", () => {
-  it("says so, names the leader to tell, and offers nothing to vote on", async () => {
+  it("says so, names the leader, and offers nothing to vote on", async () => {
     await session({ me: "s3", setups: [setup("s1", true)], absent: ["s3"] });
     expect(host.textContent).toContain("Marked absent for this session");
-    expect(host.textContent).toContain("Tell Ana");
+    expect(host.textContent).toContain("Ana submits for the team");
     expect(host.querySelector("button")).toBeNull();
   });
 });

@@ -25,10 +25,10 @@ import {
   deleteTeamSet,
   moveStudents,
   renameTeam,
-  setActivityTeamSet,
   setCurrentTeamSet,
 } from "./data";
 import { countResourcesForTeams } from "./resources";
+import { pointAll, type Move } from "./ownSets";
 import type { Student, TeamWithMembers } from "./types";
 
 /** What a team change wrote, kept so it can be put back. */
@@ -42,16 +42,17 @@ export interface TeamChangeRecord {
   /**
    * The change was a whole new team SET — the assistant's "make new teams", or
    * Form teams — rather than moves within the current one, for the class or
-   * for one activity (0068). Undo is then: put back the set it replaced, and
-   * remove the new one while nothing has been recorded on it.
+   * for chosen activities and projects (0068, 0073). Undo is then: put back
+   * the set it replaced, and remove the new one while nothing has been
+   * recorded on it.
    */
   newSet?: { setId: string; name: string; replaced: ReplacedSet };
 }
 
-/** What a new set replaced: the class's set in use, or one activity's own (null: the class's teams). */
+/** What a new set replaced: the class's set in use, or the sets the chosen activities and projects had (null: the class's teams). */
 export type ReplacedSet =
   | { kind: "class"; courseId: string; previousSetId: string | null }
-  | { kind: "activity"; activityId: string; previousSetId: string | null };
+  | { kind: "own"; moves: Move[] };
 
 export interface TeamUndoPlan {
   /** Students to put back, and the teams they were on (empty: no team). */
@@ -151,8 +152,8 @@ async function bare(teamId: string): Promise<boolean> {
 }
 
 /**
- * Undo a new set: switch the class (or the activity) back, then delete the set
- * if it is bare.
+ * Undo a new set: switch the class, or each activity and project it was made
+ * for, back, then delete the set if it is bare.
  *
  * Switching back comes first and always happens — that is the undo she asked
  * for. The delete is the part that could cost something, so it is checked team
@@ -163,9 +164,11 @@ export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutc
   const ns = record.newSet;
   if (!ns) throw new Error("This change did not make a new team set.");
   const { replaced } = ns;
-  if (replaced.kind === "activity") await setActivityTeamSet(replaced.activityId, replaced.previousSetId);
+  // The database refuses to move a project graded since Apply. The undo then
+  // moves nothing back and deletes nothing.
+  if (replaced.kind === "own") await pointAll(replaced.moves.map((m) => ({ work: m.work, from: m.to, to: m.from })));
   else if (replaced.previousSetId) await setCurrentTeamSet(replaced.courseId, replaced.previousSetId);
-  const switchedBack = replaced.kind === "activity" || Boolean(replaced.previousSetId);
+  const switchedBack = replaced.kind !== "class" || Boolean(replaced.previousSetId);
   const recorded: string[] = [];
   for (const t of record.created) if (!(await bare(t.teamId))) recorded.push(t.name);
   if (recorded.length) {

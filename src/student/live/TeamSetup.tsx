@@ -132,7 +132,7 @@ function LeaderVote({ m, team, meId, onError, onChanged }: SetupProps) {
   return (
     <>
       <div className="lq-sscroll">
-        <span className="fv-eyebrow lq-sq">{team.name} · Leader</span>
+        <span className="lq-label lq-sq">{team.name} · Leader</span>
         <h2 className="lq-setupq">Who submits for the team?</h2>
         <div className="lq-choices" role="radiogroup" aria-label="Team leader">
           {here.map((s) => {
@@ -163,7 +163,7 @@ function LeaderVote({ m, team, meId, onError, onChanged }: SetupProps) {
       <footer className={`lq-sfoot team${state.confirm ? " agreed" : ""}`}>
         <span className="lq-footmsg">
           <b>{state.title}</b>
-          <span className="fv-sub">{state.sub}</span>
+          <span className="lq-meta">{state.sub}</span>
         </span>
         {state.confirm ? (
           <span className="lq-footbtns">
@@ -207,7 +207,7 @@ function CurrentLeader({ m, team, meId, onError, onChanged, onBack }: SetupProps
   return (
     <>
       <div className="lq-sscroll">
-        <span className="fv-eyebrow lq-sq">{team.name} · Leader</span>
+        <span className="lq-label lq-sq">{team.name} · Leader</span>
         <h2 className="lq-setupq">Who submits for the team?</h2>
         <div className="lq-choices" role="list" aria-label="Team leader">
           {here.map((s) => (
@@ -223,7 +223,6 @@ function CurrentLeader({ m, team, meId, onError, onChanged, onBack }: SetupProps
         <BackButton onBack={onBack} label="Back to the questions" />
         <span className="lq-footmsg">
           <b>{who === "You" ? "You submit for the team" : `${who} submits for the team`}</b>
-          <span className="fv-sub">Changing it means voting again</span>
         </span>
         <span className="lq-footbtns">
           <button type="button" className="fv-btn outline lq-teambtn" disabled={busy} onClick={() => setAsking(true)}>
@@ -304,7 +303,7 @@ function RollCall({ m, team, meId, onError, onChanged, leaderId, leads, again, o
   return (
     <>
       <div className="lq-sscroll">
-        <span className="fv-eyebrow lq-sq">{team.name} · Roll</span>
+        <span className="lq-label lq-sq">{team.name} · Roll</span>
         <h2 className="lq-setupq">Who’s here?</h2>
         <div className="lq-choices" role="group" aria-label="Who’s here">
           {listed.map((s) => {
@@ -335,7 +334,7 @@ function RollCall({ m, team, meId, onError, onChanged, leaderId, leads, again, o
           <b>
             {here} of {team.members.length} here
           </b>
-          {leads ? null : <span className="fv-sub">{callName(team, meId, leaderId)} submits for the team</span>}
+          {leads ? null : <span className="lq-meta">{callName(team, meId, leaderId)} submits for the team</span>}
         </span>
         {leads ? (
           <span className="lq-footbtns">
@@ -355,7 +354,7 @@ function MarkedAbsent({ team, leaderId }: { team: TeamWithMembers; leaderId: str
     <div className="lq-sscroll lq-center">
       <div className="lq-scard lq-intro lq-wait">
         <h2 className="lq-h2">Marked absent for this session</h2>
-        <p className="fv-sub">Here after all? Tell {leader ? firstName(leader.name) : "your team’s leader"}.</p>
+        {leader ? <p>{firstName(leader.name)} submits for the team</p> : null}
       </div>
     </div>
   );

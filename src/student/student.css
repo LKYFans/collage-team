@@ -38,6 +38,7 @@
   /* Green as text: emerald-600 is 3.5:1 on cream, this passes 4.5:1. */
   --emerald-700: #047857;
   --amber-700: #b45309;
+  --red-700: var(--danger-fg, #b91c1c);
 
   /* type */
   --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -98,17 +99,17 @@
   font-family: var(--font-serif); font-size: var(--text-xl); line-height: 1.18;
   font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight);
 }
-.sv-meta { display: flex; gap: 6px; margin-top: 6px; font-size: var(--text-xs); color: var(--muted-foreground); }
+.sv-meta { display: flex; gap: 6px; margin-top: 6px; }
 /* Back to the course list, above the class it leaves. Only for a student on
    more than one; with one class there is nowhere else to go. */
 .sv-allcourses {
   display: inline-flex; align-items: center; gap: 4px;
   margin: 0 0 8px -4px; padding: 3px 6px 3px 2px;
   border: 0; border-radius: var(--radius-md); background: none;
-  font: inherit; font-size: var(--text-xs); font-weight: var(--weight-semibold);
-  color: var(--muted-foreground); cursor: pointer;
+  font: inherit; font-weight: var(--weight-semibold);
+  color: var(--navy); cursor: pointer;
 }
-.sv-allcourses:hover { color: var(--navy); background: var(--cream-200); }
+.sv-allcourses:hover { background: var(--cream-200); }
 .sv-allcourses:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; }
 
 /* --------------------------------------------------------- course list */
@@ -167,10 +168,10 @@
 .sv-acct { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .sv-pwlink {
   border: 0; background: none; padding: 0; font: inherit;
-  font-size: var(--text-2xs); color: var(--muted-foreground); cursor: pointer;
+  font-size: var(--text-xs); color: var(--navy); cursor: pointer;
   text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px;
 }
-.sv-pwlink:hover { color: var(--navy); text-decoration-color: currentColor; }
+.sv-pwlink:hover { text-decoration-color: currentColor; }
 .sv-pwlink:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 2px; }
 .sv-main { flex: 1; display: flex; padding: 12px 12px 12px 0; min-width: 0; min-height: 0; }
 .sv-panel {
@@ -209,10 +210,6 @@
   background: var(--cream-100); border: 1px solid var(--neutral-200);
   border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow);
 }
-.sv-eyebrow {
-  font-size: var(--text-2xs); letter-spacing: var(--tracking-wide);
-  text-transform: uppercase; color: var(--muted-foreground);
-}
 .sv-h1 {
   font-family: var(--font-serif); font-size: var(--text-2xl);
   font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); margin: 0;
@@ -221,7 +218,14 @@
   font-family: var(--font-serif); font-size: var(--text-xl);
   font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); margin: 0;
 }
-.sv-sub { font-size: var(--text-xs); color: var(--muted-foreground); }
+/* A label a section or field needs: body size, the normal colour, bold. */
+.sv-label { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--navy); }
+.sv-error { font-size: var(--text-sm); line-height: 1.6; color: var(--red-700); }
+/* Before something that cannot be taken back: a bordered box, ordinary text. */
+.sv-caution {
+  padding: 8px 10px; border: 1px solid var(--amber-700); border-radius: var(--radius-md);
+  font-size: var(--text-sm); line-height: 1.5; color: var(--navy);
+}
 .sv-num { font-variant-numeric: tabular-nums; }
 
 .sv-btn {
@@ -237,31 +241,32 @@
 .sv-btn.ghost { background: transparent; color: var(--muted-foreground); }
 .sv-btn.ghost:hover { background: var(--cream-300); color: var(--navy); }
 .sv-btn.link {
-  background: transparent; color: var(--muted-foreground); border: 0;
-  padding: 0; height: auto; font-size: var(--text-xs); font-weight: var(--weight-regular);
+  background: transparent; color: var(--navy); border: 0;
+  padding: 0; height: auto; font-weight: var(--weight-regular);
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px;
 }
-.sv-btn.link:hover { color: var(--navy); }
+.sv-btn.link:hover { text-decoration-color: currentColor; }
 .sv-btn.sm { height: 28px; padding: 0 10px; font-size: var(--text-xs); }
 .sv-btn.full { width: 100%; }
 .sv-btn:disabled { opacity: .55; cursor: default; }
 
 .sv-badge {
   display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px;
-  border-radius: 999px; font-size: var(--text-2xs); font-weight: var(--weight-semibold);
-  border: 1px solid transparent; white-space: nowrap;
+  border-radius: 999px; font-size: var(--text-xs); font-weight: var(--weight-semibold);
+  border: 1px solid transparent; white-space: nowrap; color: var(--navy);
 }
-.sv-badge.outline { border-color: var(--neutral-200); color: var(--muted-foreground); background: transparent; }
-.sv-badge.secondary { background: var(--neutral-100); color: var(--muted-foreground); }
-.sv-badge.success { background: #e7f6ef; color: var(--emerald-600); }
-.sv-badge.warning { background: #fdf1dc; color: var(--amber-700); }
+.sv-badge.outline { border-color: var(--neutral-200); background: transparent; }
+.sv-badge.secondary { background: var(--neutral-100); }
+.sv-badge.success { background: #e7f6ef; color: var(--emerald-700); }
+.sv-badge.warning { background: #fdf1dc; border-color: var(--cream-500); }
 .sv-badge.sky { background: var(--sky-100); color: var(--sky-700); }
-.sv-badge.orange { background: #ffe9dc; color: var(--orange-500); }
+.sv-badge.orange { background: #ffe9dc; }
 .sv-badge.lavender { background: #f4e4fd; color: var(--lavender-600); }
 /* For a badge carrying a sentence rather than a word. The due pill on the
    activity card says "Due Thu 9:00am · discussion Thu 5:00pm", which is wider
    than the card holding it once the phone is 320px — and nowrap with nowhere to
    go is exactly how a pill ends up painted over its neighbour. Costs nothing at
-   desktop: one line of 10px text still floors at min-height. */
+   desktop: one line of 12px text still floors at min-height. */
 .sv-badge.wrap {
   white-space: normal;
   height: auto;
@@ -285,7 +290,7 @@
   gap: 10px; min-height: 30px; margin: -8px 0 4px;
 }
 .sv-stackwrap { position: relative; }
-.sv-teamnote { font-size: var(--text-xs); color: var(--muted-foreground); }
+.sv-teamnote { color: var(--navy); }
 
 .sv-stackbtn {
   /* The ring colour tracks whatever is behind the faces, so they keep reading
@@ -329,7 +334,7 @@
 .sv-stacklist { list-style: none; margin: 7px 0 0; padding: 0; }
 .sv-stacklist li {
   display: flex; align-items: center; gap: 8px;
-  padding: 4px 0; font-size: var(--text-xs);
+  padding: 4px 0;
 }
 
 .sv-tabs {
@@ -337,7 +342,7 @@
   border: 1px solid var(--neutral-200); background: var(--cream-300); border-radius: var(--radius-md);
 }
 .sv-tab {
-  border: 0; background: transparent; color: var(--muted-foreground);
+  border: 0; background: transparent; color: var(--navy);
   font: inherit; font-size: var(--text-xs); padding: 5px 12px; border-radius: 6px; cursor: pointer;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -389,9 +394,8 @@
 }
 .sv-rowtype {
   flex: none; width: 82px;
-  font-size: var(--text-2xs); letter-spacing: var(--tracking-wide);
-  text-transform: uppercase; font-weight: var(--weight-semibold);
-  color: var(--row-accent);
+  font-size: var(--text-xs); font-weight: var(--weight-semibold);
+  color: var(--navy);
 }
 .sv-rowmain { flex: 1; min-width: 0; }
 .sv-rowhead { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
@@ -399,13 +403,10 @@
   font-family: var(--font-serif); font-size: var(--text-base);
   font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight);
 }
-.sv-rowdue {
-  display: block; margin-top: 3px;
-  font-size: var(--text-xs); color: var(--muted-foreground);
-}
+.sv-rowdue { display: block; margin-top: 3px; }
 .sv-rowgrade {
   width: 74px; flex: none; text-align: right;
-  font-size: var(--text-xs); color: var(--navy);
+  color: var(--navy);
 }
 .sv-rowchev { color: var(--muted-foreground); display: flex; align-items: center; }
 
@@ -521,7 +522,6 @@
 .sv-attachicon { color: var(--muted-foreground); display: flex; margin-top: 4px; }
 .sv-attachname {
   min-width: 0;
-  font-size: var(--text-xs);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -538,16 +538,10 @@
 .sv-attachlink:hover { color: var(--navy); }
 .sv-attachsize {
   margin-left: 8px;
-  font-size: var(--text-2xs);
-  color: var(--muted-foreground);
   white-space: nowrap;
 }
 /* Indented past the icon, so it reads as belonging to the name above it. */
-.sv-attachnote {
-  margin-left: 24px;
-  font-size: var(--text-2xs);
-  color: var(--muted-foreground);
-}
+.sv-attachnote { margin-left: 24px; }
 /* Bounded on BOTH axes. max-width alone lets a tall scan of a page run the
    card off the bottom of the screen; max-height alone lets a wide photograph
    push the brief sideways. width/height auto keep whichever limit bites from
@@ -618,7 +612,7 @@
   font: inherit;
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
-  color: var(--muted-foreground);
+  color: var(--navy);
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -686,9 +680,7 @@
 }
 .sv-dialogbody {
   margin-top: 8px;
-  font-size: var(--text-xs);
   line-height: 1.6;
-  color: var(--muted-foreground);
 }
 .sv-dialogbtns {
   display: flex;
@@ -708,7 +700,7 @@
 .sv-pwform { display: grid; gap: 12px; margin-top: 14px; }
 .sv-pwfld {
   display: grid; gap: 4px;
-  font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--muted-foreground);
+  font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--navy);
 }
 .sv-pw { position: relative; display: grid; }
 .sv-in {
@@ -722,11 +714,11 @@
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   min-width: 44px; min-height: 24px; padding: 4px 6px;
   border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer;
-  font: inherit; font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--muted-foreground);
+  font: inherit; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--navy);
 }
-.sv-pwbtn:hover { color: var(--navy); }
+.sv-pwbtn:hover { background: var(--cream-300); }
 .sv-pwbtn:focus-visible { outline: 2px solid var(--navy-700); outline-offset: 1px; }
-.sv-pwerr { margin-top: 10px; font-size: var(--text-xs); color: var(--amber-700); }
+.sv-pwerr { margin-top: 10px; font-size: var(--text-sm); color: var(--red-700); }
 .sv-pwerr:empty { margin-top: 0; }
 
 @keyframes svFade { from { opacity: 0; } to { opacity: 1; } }
@@ -772,8 +764,8 @@
   border-radius: 999px;
   background: var(--cream-300);
   border: 1px solid var(--cream-500);
-  font-size: var(--text-2xs);
-  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  color: var(--navy);
 }
 .sv-gside {
   flex: 0 0 300px;
@@ -805,11 +797,10 @@
 .sv-gqlabel {
   flex: 1;
   min-width: 0;
-  font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   line-height: 1.4;
 }
-.sv-gqpts { flex: none; font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+.sv-gqpts { flex: none; font-weight: var(--weight-semibold); }
 .sv-gqchev {
   flex: none;
   display: inline-flex;
@@ -830,14 +821,11 @@
   margin-top: 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  font-size: var(--text-2xs);
   line-height: 1.5;
-  color: var(--muted-foreground);
 }
 .sv-grung.picked {
   border-color: var(--navy);
   background: var(--cream-200);
-  color: inherit;
 }
 .sv-grungmark { flex: none; width: 12px; color: var(--emerald-600); font-weight: 700; }
 .sv-grungpts { flex: none; font-weight: var(--weight-semibold); white-space: nowrap; }
@@ -910,9 +898,8 @@
 }
 /* The team's video (0065): handed in here, watched back here. Under the
    title, the team it is judged with. */
-.sv-pjteam { margin-top: 4px; font-size: var(--text-sm); color: var(--muted-foreground); }
+.sv-pjteam { margin-top: 4px; font-size: var(--text-sm); }
 .sv-pjvideo { margin-top: 20px; display: flex; flex-direction: column; gap: 20px; }
-.sv-pjvideoline { margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--muted-foreground); max-width: 62ch; }
 .sv-pjvideoproblem { margin: 0; font-size: var(--text-sm); color: #b91c1c; }
 .sv-pjupload {
   width: 100%; height: 200px; padding: 0 16px;
@@ -941,7 +928,7 @@
   font-family: var(--font-serif); font-size: var(--text-3xl, 32px);
   font-weight: var(--weight-bold); line-height: 1.1; margin: 4px 0 2px;
 }
-.sv-pjoutof { font-size: .55em; color: var(--muted-foreground); font-weight: var(--weight-regular); }
+.sv-pjoutof { font-size: .55em; font-weight: var(--weight-regular); }
 .sv-pjcat { margin-top: 12px; }
 .sv-pjcathead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .sv-pjcatname {
@@ -963,8 +950,7 @@
 }
 .sv-pjreason.none { color: var(--muted-foreground); font-style: italic; }
 .sv-pjlevels { margin-top: 12px; font-size: var(--text-xs); }
-.sv-pjlevels summary { cursor: pointer; color: var(--muted-foreground); }
-.sv-pjlevels summary:hover { color: var(--navy); }
+.sv-pjlevels summary { cursor: pointer; color: var(--navy); }
 .sv-pjlevellist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sv-pjlevellist li {
   display: flex; gap: 10px; align-items: baseline;

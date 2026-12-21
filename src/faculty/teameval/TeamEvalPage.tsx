@@ -84,7 +84,7 @@ export function TeamEvalPage(props: Props) {
         <button type="button" className="fv-back" aria-label="Back to Activities" onClick={onBack}>
           <Ic name="chevronLeft" size={16} />
         </button>
-        <span className="fv-sub">{activity.week === null ? "Team evaluation" : `Week ${activity.week} · Team evaluation`}</span>
+        <span>{activity.week === null ? "Team evaluation" : `Week ${activity.week} · Team evaluation`}</span>
       </div>
 
       <div className="fv-scroll lq-scroll">
@@ -102,7 +102,7 @@ export function TeamEvalPage(props: Props) {
           <div className="te-pagemain">
             <h1 className="fv-display lq-pagetitle">{activity.title}</h1>
             {due ? (
-              <div className="fv-sub" style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8 }}>
                 Due {due}
               </div>
             ) : null}
@@ -117,9 +117,7 @@ export function TeamEvalPage(props: Props) {
                   disabled={busy}
                   onClick={() => void setVisible(!visible)}
                 />
-                <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
-                  {visible ? "Visible" : "Hidden"}
-                </span>
+                <span>{visible ? "Visible" : "Hidden"}</span>
               </div>
             ) : null}
             {brief ? (
@@ -157,7 +155,7 @@ export function TeamEvalPage(props: Props) {
           <div className="fv-card te-statcard">
             <div className="lq-bigcount">
               <span className="fv-display fv-num">{submitted}</span>
-              <span className="fv-sub">of {onTeams.length} submitted</span>
+              <span>of {onTeams.length} submitted</span>
             </div>
             <div className="fv-track" style={{ marginTop: 10 }}>
               <i style={{ width: `${pct}%`, background: "var(--fv-emerald)" }} />

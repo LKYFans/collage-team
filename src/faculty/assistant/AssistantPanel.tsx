@@ -61,23 +61,19 @@ interface AssistantPanelProps {
   onImport: (text: string, source: string) => void;
 }
 
-/** On a builder: what she is told it can do there, examples to start from, and what else is sent. */
-const ON_FORM: Record<FormKind, { intro: string; tries: string[]; placeholder: string; sent: string }> = {
+/** On a builder: examples to start from, what the box suggests, and what else is sent. */
+const ON_FORM: Record<FormKind, { tries: string[]; placeholder: string; sent: string }> = {
   teameval: {
-    intro: "Paste a rubric or a Google Doc link, or ask for a change.",
     tries: ["Fill this in from my Google Doc: ", "Set the late penalty to 2 points", "Turn off anonymity"],
     placeholder: "e.g. Fill this in from a Google Doc link — or set the late penalty to 2 points",
     sent: " A Google Doc must be viewable by anyone with the link.",
   },
   rubric: {
-    intro: "Ask for a change to this rubric, or paste one or a Google Doc link.",
     tries: ["Add a category for teamwork", "Make the top scores stricter", "Fill this in from my Google Doc: "],
     placeholder: "e.g. Add a category for teamwork — or make Design stricter",
     sent: " A Google Doc must be viewable by anyone with the link.",
   },
   criteria: {
-    intro:
-      "Ask for a change to this rubric: reword or re-point a criterion, add criteria or questions, or change what a question is out of.",
     tries: [
       "Add a criterion to every question: blank answer, 0 points",
       "Make question 2 out of 5",
@@ -311,12 +307,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
 
         <div className="fv-as-log" ref={log} aria-live="polite">
           {!entries.length ? (
-            <div className="fv-as-intro">
-              {onForm
-                ? onForm.intro
-                : data.sections
-                  ? "Describe a change to the teams or sections, or paste or attach a class list."
-                  : "Describe a team change, or paste or attach a class list."}
+            <div>
               <div className="fv-as-tries">
                 {(onForm?.tries ?? tries(data)).map((t) => (
                   <button

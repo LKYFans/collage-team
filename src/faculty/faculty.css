@@ -150,9 +150,9 @@
   padding: 0 8px;
   border-radius: 999px;
   border: 1px solid var(--fv-neutral-200);
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   font-weight: 600;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   white-space: nowrap;
 }
 .fv-badge.secondary {
@@ -160,11 +160,8 @@
   color: var(--fv-navy);
 }
 
-.fv-eyebrow {
-  font-size: var(--fv-2xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fv-muted);
+.fv-label {
+  font-size: var(--fv-sm);
   font-weight: 600;
 }
 
@@ -270,7 +267,7 @@
   padding: 5px 10px;
   font: inherit;
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -341,13 +338,12 @@
    it — a rename control that advertises itself turns a masthead into a form. */
 .fv-courserename {
   cursor: pointer;
-  color: var(--fv-muted);
   text-decoration: underline;
   text-decoration-style: dotted;
   text-underline-offset: 2px;
 }
 .fv-courserename:hover {
-  color: var(--fv-navy);
+  text-decoration-style: solid;
 }
 /* Wraps between its parts, never inside one: "CHEM 101-A ·" / "3 students"
    break as whole pieces when the sidebar is too narrow for the line. */
@@ -356,8 +352,6 @@
   flex-wrap: wrap;
   gap: 2px 6px;
   margin-top: 6px;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 .fv-meta > span {
   white-space: nowrap;
@@ -365,8 +359,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Back to the Courses page, above the course it leaves. Small and quiet: the
-   course name under it is the heading, and this is the way out of it. */
+/* Back to the Courses page, above the course it leaves: the course name under
+   it is the heading, and this is the way out of it. */
 .fv-allcourses {
   display: inline-flex;
   align-items: center;
@@ -377,13 +371,12 @@
   border-radius: var(--fv-r-md);
   background: none;
   font: inherit;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   font-weight: 600;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .fv-allcourses:hover {
-  color: var(--fv-navy);
   background: var(--fv-cream-300);
 }
 .fv-allcourses:focus-visible {
@@ -465,10 +458,6 @@
   letter-spacing: var(--fv-tight);
   overflow-wrap: anywhere;
 }
-.fv-coursecard-meta {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
 .fv-coursecard-foot {
   margin-top: auto;
   padding-top: 10px;
@@ -476,8 +465,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 .fv-coursemade {
   margin: 0 0 12px;
@@ -518,7 +505,6 @@
 }
 .fv-newcourse-opt {
   font-weight: 400;
-  color: var(--fv-muted);
 }
 .fv-newcourse-row {
   display: flex;
@@ -545,8 +531,7 @@
   gap: 2px;
 }
 .fv-newcourse-hint {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
   line-height: 1.45;
 }
 .fv-newcourse-err {
@@ -610,8 +595,7 @@
 }
 .fv-navcount {
   margin-left: auto;
-  font-size: var(--fv-2xs);
-  color: var(--fv-amber);
+  font-size: var(--fv-xs);
   font-variant-numeric: tabular-nums;
 }
 /* What a teaching fellow is allowed to do here. A class rather than an inline
@@ -623,8 +607,6 @@
   border: 1px solid var(--fv-neutral-200);
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-100);
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   line-height: 1.5;
 }
 .fv-sidefoot {
@@ -637,7 +619,7 @@
 .fv-btn.fv-signout {
   height: 26px;
   padding: 0 10px;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
 }
 /* Keeps the panel's inset on the three full-screen views, where the sidebar is
    not rendered at all. */
@@ -648,8 +630,6 @@
 .fv-email {
   flex: 1;
   min-width: 0;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -672,15 +652,14 @@
   background: none;
   padding: 0;
   font: inherit;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 .fv-pwlink:hover {
-  color: var(--fv-navy);
   text-decoration-color: currentColor;
 }
 .fv-pwlink:focus-visible {
@@ -726,10 +705,6 @@
   letter-spacing: var(--fv-tight);
   margin: 0;
 }
-.fv-sub {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
 .fv-head {
   display: flex;
   align-items: flex-start;
@@ -737,16 +712,11 @@
   flex-wrap: wrap;
   margin-bottom: 22px;
 }
-/* The line under a page's title: a sentence, read, not a caption. */
-.fv-head .fv-sub {
-  font-size: 13px;
-  margin-top: 6px;
-  line-height: 1.45;
-}
 .fv-headbtns {
   display: flex;
   gap: 10px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
 }
 /* A page's own actions are full-size, whatever size they are elsewhere. */
@@ -789,8 +759,6 @@
   background: var(--fv-neutral-200);
 }
 .fv-weeksum {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -843,9 +811,7 @@
 .fv-type {
   flex: none;
   width: 82px;
-  font-size: var(--fv-2xs);
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
+  font-size: var(--fv-xs);
   font-weight: 600;
 }
 .fv-title {
@@ -876,9 +842,36 @@
 }
 .fv-progcap {
   margin-top: 5px;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   font-variant-numeric: tabular-nums;
+}
+.fv-rowchev {
+  display: flex;
+  flex: none;
+  color: var(--fv-neutral-400);
+}
+/* A phone has no room for one line: the title gets its own, the labels and
+   the progress go under it. */
+@media (max-width: 700px) {
+  .fv-rowmain {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 12px 14px;
+  }
+  .fv-rowmain .fv-title {
+    order: -1;
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .fv-rowmain .fv-type {
+    width: auto;
+  }
+  .fv-rowmain .fv-prog {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .fv-rowchev {
+    display: none;
+  }
 }
 .fv-more {
   font-size: var(--fv-base);
@@ -898,7 +891,6 @@
   background: var(--fv-cream-100);
   border-radius: var(--fv-r-lg);
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
   align-items: center;
   margin-bottom: 12px;
 }
@@ -1013,18 +1005,18 @@
 }
 .fv-cell.late {
   background: var(--fv-cream-400);
-  color: var(--fv-amber);
+  box-shadow: inset 0 0 0 1px var(--fv-amber);
 }
 .fv-cell.complete {
   background: rgba(5, 150, 105, 0.1);
   color: var(--fv-emerald);
 }
-/* Amber, not red. A missed completion check is a thing to go and fix, not a
-   failure — and it has to be unmistakable against `complete`'s green, because
-   the two sit in the same column one row apart. */
+/* An amber edge, not red. A missed completion check is a thing to go and fix,
+   not a failure — and it has to be unmistakable against `complete`'s green,
+   because the two sit in the same column one row apart. */
 .fv-cell.not_complete {
   background: var(--fv-cream-400);
-  color: var(--fv-amber);
+  box-shadow: inset 0 0 0 1px var(--fv-amber);
 }
 .fv-cell.not_started,
 .fv-cell.excused {
@@ -1032,7 +1024,7 @@
 }
 .fv-cell.discussing {
   background: var(--fv-cream-400);
-  color: var(--fv-amber);
+  box-shadow: inset 0 0 0 1px var(--fv-amber);
   animation: fvPulse 1.4s ease-in-out infinite;
 }
 @keyframes fvPulse {
@@ -1138,7 +1130,6 @@
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 8px;
-  font-size: var(--fv-xs);
 }
 
 /* Who has handed an activity in: a card beside the brief, on the activity
@@ -1233,15 +1224,6 @@ button.fv-hand-row:focus-visible,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fv-hand-row.muted .fv-hand-name {
-  color: var(--fv-muted);
-}
-.fv-hand-note,
-.fv-hand-stamp,
-.fv-hand-flag {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
 .fv-hand-stamp,
 .fv-hand-score,
 .fv-hand-pill,
@@ -1255,15 +1237,11 @@ button.fv-hand-row:focus-visible,
 .fv-hand-count {
   font-variant-numeric: tabular-nums;
 }
-.fv-hand-stamp.late,
-.fv-hand-flag {
-  color: var(--fv-amber);
+.fv-hand-stamp.late {
+  font-weight: 600;
 }
 .fv-hand-score {
   font-weight: 600;
-}
-.fv-hand-score.pending {
-  color: var(--fv-muted);
 }
 .fv-hand-pill {
   display: inline-flex;
@@ -1271,14 +1249,13 @@ button.fv-hand-row:focus-visible,
   height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--fv-amber) 35%, transparent);
-  color: var(--fv-amber);
+  border: 1px solid var(--fv-amber);
+  color: var(--fv-navy);
   font-size: var(--fv-xs);
-  font-weight: 500;
+  font-weight: 600;
 }
 .fv-hand-pill.sky {
-  border-color: color-mix(in srgb, var(--fv-sky) 35%, transparent);
-  color: var(--fv-sky);
+  border-color: var(--fv-sky);
 }
 .fv-hand-acts {
   display: flex;
@@ -1287,7 +1264,6 @@ button.fv-hand-row:focus-visible,
 .fv-hand-empty {
   margin-top: 16px;
   padding-bottom: 12px;
-  color: var(--fv-muted);
 }
 /* Not submitted and Reopened: a quiet row over a hairline, folding what is
    under it. */
@@ -1317,10 +1293,6 @@ button.fv-hand-row:focus-visible,
   min-width: 0;
   font-weight: 600;
 }
-.fv-hand-count {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
 .fv-hand-group .fv-chev {
   color: var(--fv-muted);
 }
@@ -1332,15 +1304,14 @@ button.fv-hand-row:focus-visible,
 }
 .fv-hand-closed {
   padding: 0 0 8px;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   line-height: 1.5;
-  color: var(--fv-muted);
 }
 .fv-hand-error {
   padding-top: 8px;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   line-height: 1.5;
-  color: var(--fv-amber);
+  color: var(--fv-destructive);
 }
 .fv-hand-foot {
   flex: none;
@@ -1351,9 +1322,8 @@ button.fv-hand-row:focus-visible,
 .fv-hand-hint {
   margin-top: 8px;
   text-align: center;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--fv-muted);
 }
 @media (prefers-reduced-motion: reduce) {
   button.fv-hand-row,
@@ -1451,7 +1421,7 @@ button.fv-hand-row:focus-visible,
   min-height: 0;
 }
 .fv-subpane {
-  flex: 2;
+  flex: 5;
   min-width: 0;
   border: 1px solid var(--fv-neutral-200);
   background: var(--fv-cream-100);
@@ -1502,27 +1472,290 @@ button.fv-hand-row:focus-visible,
   height: 9px;
   border-radius: 3px;
 }
+/* The marking pane: a part that scrolls, and a footer that does not. */
 .fv-gradeside {
-  flex: 1;
-  min-width: 314px;
+  flex: 4;
+  min-width: 400px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
+  min-height: 0;
 }
-/* The column scrolls; its cards do not shrink to avoid it. Flex children
-   shrink by default, and the question list — a card with overflow hidden so
-   its rows can tint edge to edge — was the one that gave, crushed to a sliver
-   showing one of six questions and the first line of a ladder nobody could
-   reach. Marking IS this pane, so nothing here may be squeezed out of it. */
-.fv-gradeside > * {
+.fv-gscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+/* The part scrolls; its blocks do not shrink to avoid it. Flex children
+   shrink by default, and the question list was the one that gave, crushed to
+   a sliver showing one of six questions. Marking IS this pane, so nothing
+   here may be squeezed out of it. */
+.fv-gscroll > * {
   flex: none;
 }
-.fv-navgrid {
+
+.fv-ghead {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.fv-gheadmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fv-gback {
+  align-self: flex-start;
+  max-width: 100%;
+  display: inline-flex;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .fv-gback:hover {
+    text-decoration: underline;
+  }
+}
+.fv-gback:focus-visible,
+.fv-gqtitle:focus-visible,
+.fv-grung:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-gclip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-gname {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
+.fv-gmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  font-size: var(--fv-sm);
+}
+.fv-gmeta > * + *::before {
+  content: "·";
+  margin: 0 7px;
+  color: var(--fv-neutral-400);
+}
+.fv-gmeta > :empty {
+  display: none;
+}
+.fv-gstatus {
+  font-weight: 700;
+}
+.fv-gstatus.done {
+  color: var(--fv-emerald);
+}
+.fv-gnav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* One block per question, hairlines between. The current one, which the
+   pages on the left are open at, carries a rule down its left edge. */
+.fv-gq {
+  padding: 14px 14px 12px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-gq:first-child {
+  border-top: 0;
+}
+.fv-gq.on {
+  background: color-mix(in srgb, var(--fv-navy-700) 4%, transparent);
+  box-shadow: inset 3px 0 0 var(--fv-navy-700);
+}
+.fv-gqhead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.fv-gqtitle {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+}
+.fv-gqscore {
+  flex: none;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The rungs: equal widths, high to low, one row until there are too many to
+   fit and then a second. */
+.fv-grungs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.fv-grung {
+  height: 38px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-navy);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+@media (hover: hover) {
+  .fv-grung:hover {
+    border-color: var(--fv-navy-700);
+  }
+}
+.fv-grung[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fv-emerald) 14%, var(--fv-cream-100));
+  border-color: var(--fv-emerald);
+  box-shadow: inset 0 0 0 1px var(--fv-emerald);
+}
+.fv-glevels {
+  flex: none;
+  gap: 2px;
+  margin: -4px -6px -4px 0;
+}
+.fv-glevels svg {
+  transition: transform 120ms ease;
+}
+.fv-glevels[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.fv-glevellist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.fv-glabel {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+}
+.fv-gcomment {
+  padding: 14px 14px 0;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+/* A plain line of body text: an empty state, or a fact with live numbers. */
+.fv-gline {
+  margin: 10px 0 0;
+  font-size: var(--fv-sm);
+  line-height: 1.5;
+}
+/* A warning is a box, not coloured words. */
+.fv-galert {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--fv-amber);
+  border-radius: var(--fv-r-md);
+  font-size: var(--fv-sm);
+  line-height: 1.5;
+}
+
+/* The footer: the total on the left, the way to finish on the right. It
+   wraps rather than squeezes, so a narrow pane puts the buttons on a line of
+   their own. */
+.fv-gfoot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-gtotal {
+  flex: none;
+}
+.fv-gtotalnum {
+  font-family: var(--fv-serif);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: var(--fv-tight);
+  white-space: nowrap;
+}
+.fv-gtotalnum small {
+  font-size: var(--fv-base);
+  font-weight: 600;
+}
+.fv-gparts {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fv-gpart {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fv-sm);
+}
+.fv-gpart > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-gfootbtns {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fv-gnext {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .fv-ghead {
+    flex-wrap: wrap;
+  }
+  .fv-gname {
+    font-size: 22px;
+  }
+}
+
 .fv-arrow {
   width: 30px;
   height: 30px;
@@ -1606,9 +1839,7 @@ button.fv-hand-row:focus-visible,
 }
 .fv-dialogbody {
   margin-top: 8px;
-  font-size: var(--fv-xs);
   line-height: 1.6;
-  color: var(--fv-muted);
 }
 .fv-dialogbtns {
   display: flex;
@@ -1630,9 +1861,7 @@ button.fv-hand-row:focus-visible,
 .fv-pwfld {
   display: grid;
   gap: 4px;
-  font-size: var(--fv-2xs);
   font-weight: 600;
-  color: var(--fv-muted);
 }
 .fv-pw {
   position: relative;
@@ -1654,13 +1883,13 @@ button.fv-hand-row:focus-visible,
   background: transparent;
   padding: 4px 6px;
   font: inherit;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   font-weight: 600;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .fv-pwbtn:hover {
-  color: var(--fv-navy);
+  background: var(--fv-cream-300);
 }
 .fv-pwbtn:focus-visible {
   outline: 2px solid var(--fv-navy-700);
@@ -1668,8 +1897,7 @@ button.fv-hand-row:focus-visible,
 }
 .fv-pwerr {
   margin-top: 10px;
-  font-size: var(--fv-xs);
-  color: var(--fv-amber);
+  color: var(--fv-destructive);
 }
 .fv-pwerr:empty {
   margin-top: 0;
@@ -1808,14 +2036,14 @@ button.fv-hand-row:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 5px;
   margin-left: 2px;
   border-radius: 999px;
   background: var(--fv-cream-400);
   color: var(--fv-navy);
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   font-weight: 600;
 }
 
@@ -1873,8 +2101,8 @@ button.fv-hand-row:focus-visible,
 }
 .fv-kbd {
   font: inherit;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-xs);
+  color: inherit;
   border: 1px solid var(--fv-neutral-200);
   border-radius: 4px;
   padding: 0 4px;
@@ -1901,8 +2129,7 @@ button.fv-hand-row:focus-visible,
   gap: 8px;
   padding: 5px 8px;
   max-width: 100%;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-xs);
 }
 .fv-linkchipname {
   max-width: 22ch;
@@ -1920,7 +2147,6 @@ button.fv-hand-row:focus-visible,
   padding: 3px 6px;
   border-radius: 6px;
   font: inherit;
-  font-size: var(--fv-2xs);
   color: var(--brief-link);
   cursor: pointer;
 }
@@ -1943,10 +2169,9 @@ button.fv-hand-row:focus-visible,
   gap: 8px;
 }
 .fv-linkkey {
-  width: 34px;
+  width: 38px;
   flex: none;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-weight: 600;
 }
 .fv-linkrow .fv-in {
   flex: 1;
@@ -1968,7 +2193,7 @@ button.fv-hand-row:focus-visible,
   padding: 3px 9px 3px 7px;
   background: transparent;
   font: inherit;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   color: var(--fv-navy);
   cursor: pointer;
   overflow: hidden;
@@ -1988,8 +2213,7 @@ button.fv-hand-row:focus-visible,
   cursor: not-allowed;
 }
 .fv-linkbad {
-  font-size: var(--fv-2xs);
-  color: var(--fv-amber);
+  color: var(--fv-destructive);
 }
 .fv-linkactions {
   display: flex;
@@ -2161,7 +2385,7 @@ button.fv-hand-row:focus-visible,
   background: var(--fv-cream-300);
 }
 .fv-critpts {
-  width: 62px;
+  width: 72px;
   flex: none;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2207,6 +2431,12 @@ button.fv-hand-row:focus-visible,
   .fv-split > .fv-right13 {
     flex: none;
   }
+  /* Grading stacks the same way: the pages in a box of their own, then the
+     marking pane at its full height, footer last, the whole thing one scroll. */
+  .fv-gradebody > .fv-subpane {
+    flex: none;
+    height: min(62vh, 560px);
+  }
   /* The submissions card keeps its border and padding, under the brief. */
   .fv-handsplit {
     gap: 24px;
@@ -2216,7 +2446,11 @@ button.fv-hand-row:focus-visible,
     min-width: 0;
   }
   .fv-gradeside {
+    flex: none;
     min-width: 0;
+  }
+  .fv-gscroll {
+    overflow: visible;
   }
   /* The rubric builder stacks: the document first, its criteria under it. */
   .fv-rubric {
@@ -2249,8 +2483,7 @@ button.fv-hand-row:focus-visible,
   gap: 22px;
   padding-bottom: 8px;
 }
-.fv-ckweek .fv-eyebrow {
-  display: block;
+.fv-ckweek > .fv-label {
   padding: 0 2px 10px;
 }
 .fv-ckgrid {
@@ -2318,7 +2551,6 @@ button.fv-hand-row:focus-visible,
 }
 .fv-cktile-scope {
   align-self: flex-start;
-  font-size: var(--fv-2xs);
 }
 .fv-cksheet {
   flex: 1;
@@ -2478,12 +2710,10 @@ button.fv-hand-row:focus-visible,
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   cursor: pointer;
 }
 .fv-absentrow.away {
-  color: var(--fv-amber);
+  text-decoration: line-through;
 }
 .fv-absentrow.ro {
   cursor: default;
@@ -2501,7 +2731,7 @@ button.fv-hand-row:focus-visible,
   border: 1px solid var(--fv-neutral-200);
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-100);
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   font-size: var(--fv-xs);
   font-weight: 400;
   cursor: pointer;
@@ -2559,18 +2789,17 @@ button.fv-hand-row:focus-visible,
 .fv-steplabel {
   font: inherit;
   font-size: var(--fv-sm);
-  font-weight: 600;
-  color: var(--fv-muted);
+  font-weight: 400;
+  color: var(--fv-navy);
   text-align: left;
   padding: 0;
   border: 0;
   background: transparent;
-  transition: color 140ms ease;
 }
 button.fv-steplabel { cursor: pointer; }
-button.fv-steplabel:hover { color: var(--fv-navy); }
-.fv-steplabel.done { color: var(--fv-navy); }
-.fv-steplabel.on { color: var(--fv-navy); }
+button.fv-steplabel:hover { text-decoration: underline; }
+.fv-steplabel.done,
+.fv-steplabel.on { font-weight: 600; }
 .fv-stepbar {
   display: block;
   height: 6px;
@@ -2628,11 +2857,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   font-weight: 600;
   color: var(--fv-navy);
 }
-.fv-cihint {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
-  line-height: 1.45;
-}
 @media (max-width: 700px) {
   .fv-cipick { flex-direction: column; }
 }
@@ -2641,7 +2865,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   align-items: center;
   gap: 8px;
   padding: 9px 12px 9px 26px;
-  font-size: var(--fv-xs);
 }
 
 /* ------------------------------------------------- collapsing the sidebar
@@ -2788,8 +3011,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
    sitting in the bar, because with several on screen a single number in the
    header could only ever be right about one of them. */
 .fv-pagenum {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   font-variant-numeric: tabular-nums;
 }
 /* Holds the column's shape while a page is still rasterising, so the pages
@@ -2803,8 +3024,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   border: 1px dashed var(--fv-neutral-200);
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-200);
-  color: var(--fv-muted);
-  font-size: var(--fv-2xs);
 }
 /* Width-fit, not height-fit: handwriting is read across, and a page scaled to
    fit the pane's height is unreadable on a laptop. It scrolls instead. */
@@ -3102,12 +3321,9 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
      this screen can do. Three cues, because colour on its own is not one:
      Quality is round where Accuracy is square, it fills lavender where Accuracy
      fills navy, and its column is fenced off by a dashed rule that runs up into
-     the header, where the eyebrow is lavender too. */
+     the header. */
   .fv-cksheet .fv-ckdisc {
     border-left: 1px dashed var(--fv-neutral-300);
-  }
-  .fv-cksheet th.fv-ckdisc .fv-eyebrow {
-    color: var(--fv-lavender);
   }
   .fv-ckstack .fv-scale.disc .fv-scalebtn {
     border-radius: 999px;
@@ -3167,9 +3383,8 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   overflow-wrap: anywhere;
 }
 .fv-attachmeta {
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   line-height: 1.5;
-  color: var(--fv-muted);
 }
 .fv-attachopen,
 .fv-attachdrop {
@@ -3182,13 +3397,7 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   color: var(--fv-destructive);
 }
 .fv-attachnote {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   line-height: 1.5;
-}
-.fv-attachgoing {
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
 }
 /* Bounded on BOTH axes. max-width alone lets a tall scan of a page run the
    brief off the bottom of the screen; max-height alone lets a wide photograph
@@ -3210,7 +3419,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: var(--fv-2xs);
   line-height: 1.5;
   color: var(--fv-destructive);
 }
@@ -3225,7 +3433,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 }
 .fv-cimg-note {
   margin-top: 8px;
-  font-size: var(--fv-2xs);
   line-height: 1.5;
 }
 .fv-cimg-grid {
@@ -3247,15 +3454,12 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   border: 1px solid var(--fv-neutral-200);
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-200);
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
 }
 .fv-cimg-thumb.pending {
   border-style: dashed;
   padding: 4px;
   text-align: center;
-}
-.fv-cimg-thumb.pending .fv-sub {
-  font-size: var(--fv-2xs);
 }
 .fv-cimg-open {
   display: block;
@@ -3325,10 +3529,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
-.fv-sechead .fv-sub {
-  margin-top: 4px;
-  line-height: 1.45;
-}
 .fv-note {
   margin-top: 12px;
   line-height: 1.5;
@@ -3357,8 +3557,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   border: 1px dashed var(--fv-neutral-300);
   border-radius: var(--fv-r-lg);
   background: var(--fv-cream-100);
-  color: var(--fv-muted);
-  font-size: var(--fv-xs);
   line-height: 1.55;
 }
 
@@ -3367,8 +3565,7 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 .fv-flabel {
   display: block;
   margin: 18px 0 7px;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  font-weight: 600;
 }
 .fv-select {
   appearance: none;
@@ -3443,13 +3640,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   display: block;
   font-size: var(--fv-sm);
   font-weight: 600;
-}
-.fv-optdesc {
-  display: block;
-  margin-top: 3px;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-  line-height: 1.5;
 }
 .fv-switch:disabled {
   opacity: 0.5;
@@ -3556,16 +3746,14 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   flex: 1;
   min-width: 0;
 }
-/* Repeats are the one amber thing on the screen: this pill, the edge of a card
-   holding one, and the mark beside each name in it. */
+/* Repeats are marked in amber: the edge of this pill and the edge of a card
+   holding one. */
 .fv-badge.fv-repeats {
   gap: 4px;
   height: 24px;
   padding: 0 10px 0 8px;
-  border-color: transparent;
+  border-color: var(--fv-amber);
   background: var(--fv-cream-400);
-  font-size: var(--fv-xs);
-  color: var(--fv-amber);
 }
 
 .fv-teamlog-btn {
@@ -3574,8 +3762,8 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   background: none;
   padding: 0;
   font: inherit;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-xs);
+  color: var(--fv-navy);
   white-space: nowrap;
   text-decoration: underline;
   text-decoration-color: transparent;
@@ -3584,7 +3772,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 }
 .fv-teamlog-btn:hover,
 .fv-teamlog-btn[aria-expanded="true"] {
-  color: var(--fv-navy);
   text-decoration-color: currentColor;
 }
 .fv-teamlog-btn:focus-visible {
@@ -3594,8 +3781,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 .fv-teamlog {
   flex: 1 0 100%;
   margin: 0 0 4px 30px;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
   line-height: 1.6;
 }
 .fv-teamlog ul {
@@ -3604,8 +3789,9 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   padding: 0;
 }
 
-/* Under the class's teams: the activities running with teams of their own,
-   one line each, and the way back to the class's. */
+/* Under the class's teams: the activities and projects running with teams of
+   their own, one line each, and the way back to the class's. On a phone the
+   name keeps a line of its own rather than being cut short. */
 .fv-ownteams {
   margin-top: 18px;
 }
@@ -3619,21 +3805,25 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 }
 .fv-ownrow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-height: 42px;
-  padding: 0 8px 0 14px;
+  padding: 4px 8px 4px 14px;
   font-size: var(--fv-sm);
 }
 .fv-ownrow + .fv-ownrow {
   border-top: 1px solid var(--fv-neutral-200);
 }
 .fv-ownrow-name {
-  flex: 1;
+  flex: 1 1 12em;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+/* The set it runs with, by name: rows that share one say the same name. */
+.fv-ownrow-set {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .fv-ownrow .fv-actopt-lock {
   color: var(--fv-muted);
@@ -3698,8 +3888,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   white-space: nowrap;
 }
 .fv-tcard-count {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3711,7 +3899,7 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   background: var(--fv-navy);
   color: var(--fv-cream-100);
   font: inherit;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -3801,26 +3989,20 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   display: inline-flex;
   flex: none;
   vertical-align: -2px;
-  color: var(--fv-amber);
 }
 
 /* ------------------------------------------------- a plain list table
-   Uppercase tracked headers, a rule under each row, the first column set in
-   weight: the TFs and sections table, and any list that wants columns. */
+   Bold headers, a rule under each row, the first column set in weight: the
+   TFs and sections table, and any list that wants columns. */
 .fv-list {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fv-xs);
 }
 .fv-list th {
   padding: 0 12px 10px;
   border-bottom: 1px solid var(--fv-neutral-200);
   text-align: left;
-  font-size: var(--fv-2xs);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fv-muted);
   white-space: nowrap;
 }
 .fv-list td {
@@ -3854,7 +4036,7 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 /* Settings that apply to everyone, each a switch with its sentence. */
 .fv-permrow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 13px 0;
   border-top: 1px solid var(--fv-neutral-200);
@@ -3936,7 +4118,7 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 }
 .fv-secchip-n {
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+  font-weight: 400;
 }
 /* The Sections card: body-size text in the page's own colour throughout. */
 .fv-sections {
@@ -3947,6 +4129,9 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   margin: 0;
   font-size: var(--fv-base);
   font-weight: 700;
+}
+.fv-sections .fv-in {
+  font-size: var(--fv-sm);
 }
 .fv-sectionlist {
   list-style: none;
@@ -3994,19 +4179,20 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   height: 26px;
   padding: 0 26px 0 8px;
   background-position: right 9px center;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
 }
 .fv-select.fv-rowselect.unset {
-  color: var(--fv-amber);
+  border-color: var(--fv-amber);
 }
 .fv-tcard-tag {
   margin-left: 6px;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   font-weight: 400;
-  color: var(--fv-muted);
 }
 .fv-tcard-tag.warn {
-  color: var(--fv-amber);
+  padding: 0 6px;
+  border: 1px solid var(--fv-amber);
+  border-radius: 999px;
 }
 .fv-draftgroup + .fv-draftgroup {
   margin-top: 18px;
@@ -4026,8 +4212,8 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   border: 1px solid var(--fv-neutral-200);
   background: transparent;
   font: inherit;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-xs);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .fv-tfsec.on {
@@ -4117,4 +4303,16 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 }
 .fv-version-confirm > span {
   flex: 1 1 320px;
+}
+
+/* Form teams' tick list: a box on each, so several can plainly be ticked. */
+.fv-actopt-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
 }

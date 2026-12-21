@@ -21,16 +21,17 @@ import type { SeatProposal } from "@/assistant/types";
 import {
   createTeam,
   createTeamSet,
+  deleteTeamSet,
   freshSetName,
   listTeamSets,
   moveStudents,
   renameTeam,
-  setActivityTeamSet,
   setCurrentTeamSet,
 } from "@/checkins/data";
+import { moveOf, pointAll, type OwnTarget } from "@/checkins/ownSets";
 import { targetSet } from "@/checkins/teamImport";
 import type { ReplacedSet, TeamChangeRecord } from "@/checkins/teamUndo";
-import type { Activity, Student, TeamWithMembers } from "@/checkins/types";
+import type { Student, TeamWithMembers } from "@/checkins/types";
 import type { Refs } from "./snapshot";
 
 export interface SeatChange {
@@ -262,16 +263,17 @@ function describe(
 }
 
 /**
- * Who new teams are for: the class, from now on, or one activity alone
- * (0068), whose own teams they become while the class's stay as they are.
+ * Who new teams are for: the class, from now on, or chosen activities and
+ * projects together, whose own teams they become while the class's stay as
+ * they are.
  */
 export type TeamsFor =
   | { kind: "class"; currentSetId: string | null }
-  | { kind: "activity"; activity: Pick<Activity, "id" | "team_set_id"> };
+  | { kind: "own"; work: OwnTarget[] };
 
 /**
- * A whole new arrangement, written as a NEW team set the class (or the one
- * activity) is then moved onto — what "make new teams" means. The set in use
+ * A whole new arrangement, written as a NEW team set the class (or the chosen
+ * activities and projects) is then moved onto — what "make new teams" means. The set in use
  * stays exactly as it was: its rows, its members, and every check-in, hand-in,
  * photo and recording filed against them. Moving students between those rows
  * instead is what handed Kelly's earlier weeks to her new teams.
@@ -291,9 +293,13 @@ export async function applyNewSet(
 ): Promise<SeatOutcome & { setName: string }> {
   const { target } = input;
   const name = freshSetName(await listTeamSets(courseId), input.baseName?.trim() || undefined);
+  const firstActivity = target.kind === "own" ? target.work.find((t) => t.kind === "activity") : undefined;
   const set = await createTeamSet({
     courseId,
-    activityId: target.kind === "activity" ? target.activity.id : null,
+    // The set records its first activity, as the team builder's does (0068);
+    // the rest, and every project, say so by pointing at it.
+    activityId: firstActivity?.kind === "activity" ? firstActivity.activity.id : null,
+    own: target.kind === "own",
     name,
     teamSize: input.size,
   });
@@ -307,9 +313,15 @@ export async function applyNewSet(
     moved += g.studentIds.length;
   }
   let replaced: ReplacedSet;
-  if (target.kind === "activity") {
-    await setActivityTeamSet(target.activity.id, set.id);
-    replaced = { kind: "activity", activityId: target.activity.id, previousSetId: target.activity.team_set_id ?? null };
+  if (target.kind === "own") {
+    const moves = target.work.map((t) => moveOf(t, set.id));
+    // A project graded since the draft opened refuses, and nothing points at
+    // the set then: it is nobody's, so it goes.
+    await pointAll(moves).catch(async (e: unknown) => {
+      await deleteTeamSet(set.id).catch(() => undefined);
+      throw e;
+    });
+    replaced = { kind: "own", moves };
   } else {
     await setCurrentTeamSet(courseId, set.id);
     replaced = { kind: "class", courseId, previousSetId: target.currentSetId };

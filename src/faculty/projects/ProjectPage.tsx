@@ -104,6 +104,17 @@ function SetupRow({
 
 const STATE_WORD = { empty: "not started", started: "in progress", done: "done" } as const;
 
+/** What the project page can do about its teams while nothing is graded. */
+export interface TeamsControl {
+  /** Open Form teams on Roster and teams, this project already ticked. */
+  onForm: () => void;
+  /** Put it back on the class's teams. Present while it has its own. */
+  onClassTeams?: () => void;
+  /** The set it just left for the class's, and the way back to it. */
+  again?: { name: string; onAgain: () => void };
+  busy?: boolean;
+}
+
 export function ProjectPage({
   snap,
   teams,
@@ -111,7 +122,9 @@ export function ProjectPage({
   canGrade = canEdit,
   canRelease,
   postsGrades,
+  ownTeams,
   fixedToOtherSet,
+  teamsControl,
   board,
   onBoard,
   backLabel,
@@ -141,8 +154,16 @@ export function ProjectPage({
   canRelease: boolean;
   /** Releasing also posts each member's grade to the gradebook: a video activity (0066). */
   postsGrades: boolean;
+  /** The name of the set it grades when that set is its own (0073), or null when it has none. */
+  ownTeams?: string | null;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
+  /**
+   * Its teams can still change (no grade yet) and this person may form teams:
+   * the way to Form teams with this project ticked, and, with teams of its
+   * own, back to the class's. Absent otherwise.
+   */
+  teamsControl?: TeamsControl | null;
   /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
   board: boolean;
   onBoard: (open: boolean) => void;
@@ -291,7 +312,7 @@ export function ProjectPage({
               line={
                 categories.length
                   ? `${categories.length} ${categories.length === 1 ? "category" : "categories"}`
-                  : `None yet. It is what each ${solo ? "student" : "team"} is scored against.`
+                  : "None yet"
               }
               action={categories.length === 0 && canEdit ? { label: "Add rubric", go: onRubric } : undefined}
             />
@@ -302,17 +323,17 @@ export function ProjectPage({
                 solo
                   ? teams.length
                     ? `${teams.length} ${teams.length === 1 ? "student" : "students"}`
-                    : "None yet. Add students to the roster."
+                    : "None yet"
                   : teams.length
                     ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}`
-                    : "None yet. Form them on the Teams tab."
+                    : "None yet"
               }
             />
             {postsGrades ? (
               <SetupRow
                 done={!hidden}
                 label="Students"
-                line={hidden ? "Hidden from students. They can't see it or hand in a video." : "Open to students"}
+                line={hidden ? "Hidden from students" : "Open to students"}
                 action={
                   hidden?.open
                     ? { label: hidden.opening ? "Opening…" : "Open to students", go: hidden.open, busy: hidden.opening }
@@ -334,11 +355,57 @@ export function ProjectPage({
           ) : null}
         </div>
       ) : null}
-      {fixedToOtherSet && !solo ? (
+      {ownTeams ? (
+        <div className="pj-note pj-own" role="note">
+          <FIcon name="groups" size={15} />
+          <span className="pj-own-name">
+            <strong>Own teams</strong> · {ownTeams}
+          </span>
+          {teamsControl ? (
+            <span className="pj-own-acts">
+              <button type="button" className="fv-btn sm" disabled={teamsControl.busy} onClick={teamsControl.onForm}>
+                Change teams
+              </button>
+              {teamsControl.onClassTeams ? (
+                <button
+                  type="button"
+                  className="fv-btn ghost sm"
+                  disabled={teamsControl.busy}
+                  onClick={teamsControl.onClassTeams}
+                >
+                  Use class teams
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+      ) : fixedToOtherSet && !solo ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
           <span>
             Graded with an earlier set of teams.
+          </span>
+        </div>
+      ) : teamsControl && !solo ? (
+        <div className="pj-note pj-own" role="note">
+          <FIcon name="groups" size={15} />
+          <span className="pj-own-name">
+            <strong>Class teams</strong>
+          </span>
+          <span className="pj-own-acts">
+            <button type="button" className="fv-btn sm" disabled={teamsControl.busy} onClick={teamsControl.onForm}>
+              Form teams
+            </button>
+            {teamsControl.again ? (
+              <button
+                type="button"
+                className="fv-btn ghost sm"
+                disabled={teamsControl.busy}
+                onClick={teamsControl.again.onAgain}
+              >
+                Use {teamsControl.again.name} again
+              </button>
+            ) : null}
           </span>
         </div>
       ) : null}
@@ -461,7 +528,7 @@ export function ProjectPage({
           {rows && teams.length ? <TeamCounts rows={rows} /> : null}
           {notes}
           {teams.length === 0 ? null : !rows ? (
-            <div className="fv-sub">Loading videos…</div>
+            <div>Loading videos…</div>
           ) : (
             <div className="fv-scroll">
               <div className="pj-tt-card">
@@ -518,11 +585,6 @@ export function ProjectPage({
           <div className="pj-summary">
             <span>
               <b>{prog.teamsComplete}</b> of {teams.length} {solo ? "students" : "teams"} done
-            </span>
-            <span className="pj-legend" aria-hidden="true">
-              <span className="pj-dot done" /> done
-              <span className="pj-dot started" /> in progress
-              <span className="pj-dot empty" /> not started
             </span>
           </div>
 
@@ -670,8 +732,8 @@ function Status({
         </button>
       );
     case "watching":
-      return <span className="pj-tt-quiet">{watchingLabel(length)}</span>;
+      return <span>{watchingLabel(length)}</span>;
     case "waiting":
-      return <span className="pj-tt-quiet">Waiting for their video</span>;
+      return <span>Waiting for their video</span>;
   }
 }

@@ -95,7 +95,7 @@ export function AppliedCard(props: AppliedCardProps): JSX.Element {
         </div>
       ) : null}
       {blocked && !undo ? (
-        <div className="fv-as-quiet" style={{ marginTop: 8 }}>
+        <div style={{ marginTop: 8 }}>
           {blocked}
         </div>
       ) : null}

@@ -284,6 +284,6 @@ describe("RubricBuilder with the assistant", () => {
   it("is not offered a rubric its viewer may not edit", async () => {
     await mount(false);
     expect(host.textContent).not.toContain("Make question 2 out of 5");
-    expect(host.textContent).toContain("Describe a team change");
+    expect(host.textContent).toContain("Who isn't on a team yet?");
   });
 });

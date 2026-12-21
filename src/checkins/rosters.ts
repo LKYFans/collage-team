@@ -17,9 +17,9 @@
 // path that records a mark can forget to make it.
 
 import { requireSupabase } from "@/lib/supabaseClient";
-import { dbError, selectAll, selectAllIn } from "./data";
+import { dbError, isClassSet, selectAll, selectAllIn } from "./data";
 import type { FrozenTeam } from "./teammateHistory";
-import { activityLabel, type Activity, type Student, type Team, type TeamWithMembers } from "./types";
+import { activityLabel, type Activity, type Student, type Team, type TeamSet, type TeamWithMembers } from "./types";
 
 /** One student's team for one activity. */
 export interface ActivityRoster {
@@ -168,8 +168,8 @@ export function frozenLog(
     }
     const a = activity.get(r.activity_id);
     out.set(key, {
-      activityId: r.activity_id,
-      activityName: a ? activityLabel(a) : "An activity",
+      forId: r.activity_id,
+      forName: a ? activityLabel(a) : "An activity",
       teamId: r.team_id,
       teamName: teamName.get(r.team_id) ?? "Team",
       studentIds: [r.student_id],
@@ -177,6 +177,35 @@ export function frozenLog(
     });
   }
   return [...out.values()];
+}
+
+/**
+ * The teams projects grade in sets of their own (0073), as the team log reads
+ * them: each team once, however many projects and activities share its set,
+ * named by the set and dated when the set was made, which is Apply. They
+ * count from then, with nothing recorded yet: a project's own teams are the
+ * teams it is done in. A project on the class's teams adds nothing here, as
+ * time on those is in team_stints already, and one pointed back at the
+ * class's (Undo, "Use class teams") takes its entries with it.
+ */
+export function projectSetLog(
+  projects: { team_set_id: string | null }[],
+  sets: Pick<TeamSet, "id" | "name" | "created_at" | "activity_id" | "own">[],
+  teamsBySet: Map<string, Pick<TeamWithMembers, "id" | "name" | "members">[]>,
+): FrozenTeam[] {
+  const used = new Set(projects.flatMap((p) => (p.team_set_id ? [p.team_set_id] : [])));
+  return sets
+    .filter((s) => used.has(s.id) && !isClassSet(s))
+    .flatMap((s) =>
+      (teamsBySet.get(s.id) ?? []).map((t) => ({
+        forId: s.id,
+        forName: s.name ?? "Project teams",
+        teamId: t.id,
+        teamName: t.name,
+        studentIds: t.members.map((m) => m.id),
+        frozenAt: new Date(s.created_at),
+      })),
+    );
 }
 
 /**

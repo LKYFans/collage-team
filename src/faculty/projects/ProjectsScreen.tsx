@@ -19,9 +19,10 @@ import { listProjects, ProjectsNotInstalledError } from "@/projects/data";
 import { progressOf } from "@/projects/model";
 import type { ProjectsOverview } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
+import { projectOwnTeams } from "../ownTeams";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
-import { ProjectView } from "./ProjectView";
+import { ProjectView, type TeamsHost } from "./ProjectView";
 import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectPlace, type ProjectWhere } from "./where";
 import "@/projects/projects.css";
 
@@ -29,6 +30,7 @@ export function ProjectsScreen({
   data,
   me,
   home,
+  teamsHost,
   onError,
 }: {
   data: FacultyData;
@@ -36,6 +38,13 @@ export function ProjectsScreen({
   me: string;
   /** Bumped when the sidebar's Projects tab is pressed: back to the list. */
   home: number;
+  /**
+   * Roster and teams, for a project page's Form teams and Use class teams.
+   * Told when a project is made or deleted too: the course's own read of its
+   * projects is what the page offers Form teams from, and what counts a
+   * project's teams as past teammates.
+   */
+  teamsHost?: TeamsHost;
   onError: (e: unknown) => void;
 }): JSX.Element {
   const [where, setWhere] = useState<ProjectWhere>(AT_LIST);
@@ -127,6 +136,7 @@ export function ProjectsScreen({
         }}
         onSaved={(id, then) => {
           newOpened.current = false;
+          void teamsHost?.changed();
           go({ ...AT_LIST, project: id, edit: then === "rubric" ? "rubric" : null }, "replace");
         }}
         onDeleted={() => go(AT_LIST, "replace")}
@@ -144,6 +154,7 @@ export function ProjectsScreen({
         place={{ team: where.team, slot: where.slot, edit: where.edit, board: where.board }}
         go={goPlace}
         back={{ label: "Back to projects", go: (mode) => go(AT_LIST, mode) }}
+        teamsHost={teamsHost}
         editor={(snap, exits) => (
           <ProjectEditor
             data={data}
@@ -155,7 +166,10 @@ export function ProjectsScreen({
               if (then === "rubric") exits.rubric();
               else exits.leave();
             }}
-            onDeleted={() => go(AT_LIST, "replace")}
+            onDeleted={() => {
+              void teamsHost?.changed();
+              go(AT_LIST, "replace");
+            }}
             onError={fail}
           />
         )}
@@ -220,12 +234,11 @@ function ProjectList({
           </div>
         ) : null}
 
-        {!overview && !error ? <div className="fv-sub">Loading…</div> : null}
+        {!overview && !error ? <div>Loading…</div> : null}
 
         {overview && overview.projects.length === 0 ? (
           <div className="fv-card pj-empty">
             <div className="pj-emptytitle">No projects yet</div>
-            {data.can.author ? null : <p className="fv-sub">When the instructor makes one, you&rsquo;ll grade it here.</p>}
             {data.can.author ? (
               <button type="button" className="fv-btn primary sm" onClick={onNew}>
                 <FIcon name="add" size={15} /> New project
@@ -238,29 +251,35 @@ function ProjectList({
           <ul className="pj-cards">
             {overview.projects.map((p) => {
               const cats = overview.categoryCount.get(p.id) ?? 0;
-              // Progress against the class's teams, which is what a project
-              // grades until its first grade; one fixed to an older set just
-              // counts its done gradings.
-              const current = !p.team_set_id || p.team_set_id === data.teamSetId;
+              // Progress against the teams it grades: its own (0073), or the
+              // class's, which is what a project grades until its first grade;
+              // one fixed to an older set just counts its done gradings.
+              const own = projectOwnTeams(data, p);
+              const counted = own
+                ? own.teams.map((t) => t.id)
+                : !p.team_set_id || p.team_set_id === data.teamSetId
+                  ? teamIds
+                  : null;
               const prog = progressOf(
                 overview.gradings,
                 p,
-                current ? teamIds : overview.gradings.filter((g) => g.project_id === p.id).map((g) => g.team_id),
+                counted ?? overview.gradings.filter((g) => g.project_id === p.id).map((g) => g.team_id),
               );
               return (
                 <li key={p.id}>
                   <button type="button" className="fv-card pj-card" onClick={() => onOpen(p.id)}>
                     <span className="pj-cardtitle">{p.title}</span>
                     {p.released_at ? <span className="fv-badge secondary">Results released</span> : null}
+                    {own ? <span className="fv-badge">Own teams</span> : null}
                     {!cats ? (
-                      <span className="fv-sub">No rubric yet</span>
-                    ) : current && teamIds.length ? (
+                      <span>No rubric yet</span>
+                    ) : counted?.length ? (
                       <>
                         <span className="pj-cardprog">
-                          <b>{prog.teamsComplete}</b> of {teamIds.length} teams done
+                          <b>{prog.teamsComplete}</b> of {counted.length} teams done
                         </span>
                         <span className="pj-bar" aria-hidden="true">
-                          <span style={{ width: `${(100 * prog.teamsComplete) / teamIds.length}%` }} />
+                          <span style={{ width: `${(100 * prog.teamsComplete) / counted.length}%` }} />
                         </span>
                       </>
                     ) : (

@@ -270,7 +270,7 @@ export function SubmissionPages({
   if (state === "loading") {
     return (
       <div className="fv-viewer">
-        <div className="fv-sub" style={{ padding: 26 }}>
+        <div style={{ padding: 26 }}>
           Opening the submission…
         </div>
       </div>
@@ -281,8 +281,8 @@ export function SubmissionPages({
     return (
       <div className="fv-viewer">
         <div className="fv-sheet" style={{ padding: 26 }}>
-          <div className="fv-eyebrow">Could not open it</div>
-          <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
+          <div className="fv-label">Could not open it</div>
+          <p style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
             {message}
           </p>
           <button
@@ -304,10 +304,7 @@ export function SubmissionPages({
     return (
       <div className="fv-viewer">
         <div className="fv-sheet" style={{ padding: 26 }}>
-          <div className="fv-eyebrow">No {HAND_IN_NOUN[handIn]}</div>
-          <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-            This student hasn&rsquo;t uploaded a file.
-          </p>
+          <p style={{ margin: 0 }}>No {HAND_IN_NOUN[handIn]} handed in.</p>
         </div>
       </div>
     );
@@ -322,7 +319,7 @@ export function SubmissionPages({
   return (
     <div className="fv-viewer fv-viewerdoc">
       <div className="fv-pagebar">
-        <span className="fv-eyebrow" style={{ flex: 1 }}>
+        <span className="fv-label" style={{ flex: 1 }}>
           {unmapped
             ? mapped
               ? `Nothing marked for question ${questionLabel} — showing the whole PDF`
@@ -331,7 +328,7 @@ export function SubmissionPages({
                 showing.length === 1 ? "1 page" : `${showing.length} pages`
               }`}
         </span>
-        <span className="fv-num" style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)" }}>
+        <span className="fv-num">
           {loaded.pageCount === 1 ? "1 page in all" : `${loaded.pageCount} pages in all`}
         </span>
         {/* The whole file, for when the mapped pages are not enough — a marker

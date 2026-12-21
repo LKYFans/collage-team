@@ -9,21 +9,27 @@ export interface TeamStint {
 }
 
 /**
- * One team as it was frozen for one activity (0045). Everyone on it worked
- * together on that activity, however briefly they shared the team otherwise:
- * no ten-minute rule, and it counts from when it was frozen.
+ * One team that counts whole, without time on it: as it was frozen for one
+ * activity (0045), or a team a project grades in a set of its own (0073).
+ * Everyone on it worked together on that work, however briefly they shared
+ * the team otherwise: no ten-minute rule, and it counts from `frozenAt`.
  */
 export interface FrozenTeam {
-  activityId: string;
-  /** "Week 3 · Lab", as the log names it. */
-  activityName: string;
+  /** The activity it was frozen for, or the project's set. */
+  forId: string;
+  /** "Week 3 · Lab", or the set's name, "Robot fair teams", as the log names it. */
+  forName: string;
   teamId: string;
   teamName: string;
   studentIds: string[];
+  /** When it began to count: frozen, or the project's set made (Apply). */
   frozenAt: Date;
 }
 
-/** Everything the log reads: time on teams (0067), and the teams activities were recorded with. */
+/**
+ * Everything the log reads: time on teams (0067), the teams activities were
+ * recorded with, and the teams projects grade in sets of their own.
+ */
 export interface TeamLog {
   stints: TeamStint[];
   frozen: FrozenTeam[];
@@ -164,14 +170,25 @@ export function teammateHistory(log: TeamLog, now: Date): TeammateHistory {
     } else list.push({ kind: "stint", stint: s, with: mates });
   }
   // A frozen team is a line of its own only for someone with no stretch on
-  // it — a team made for one activity, which nobody has a stretch on.
+  // it — a team made for chosen work, which nobody has a stretch on. One line
+  // per team, however much work it counts for (a set shared by two
+  // activities and a project): named and dated by the first, with everyone
+  // any of them counted on it.
   const hadStint = new Set(stints.map((s) => `${s.studentId}|${s.teamId}`));
+  const byTeam = new Map<string, { first: FrozenTeam; ids: Set<string> }>();
   for (const f of frozen) {
-    const ids = [...new Set(f.studentIds)];
+    const had = byTeam.get(f.teamId);
+    if (!had) byTeam.set(f.teamId, { first: f, ids: new Set(f.studentIds) });
+    else {
+      if (f.frozenAt < had.first.frozenAt) had.first = f;
+      for (const id of f.studentIds) had.ids.add(id);
+    }
+  }
+  for (const { first, ids } of byTeam.values()) {
     for (const id of ids) {
-      if (hadStint.has(`${id}|${f.teamId}`)) continue;
-      const mates = ids.filter((m) => m !== id);
-      if (mates.length) listOf(id).push({ kind: "frozen", frozen: f, with: mates });
+      if (hadStint.has(`${id}|${first.teamId}`)) continue;
+      const mates = [...ids].filter((m) => m !== id);
+      if (mates.length) listOf(id).push({ kind: "frozen", frozen: first, with: mates });
     }
   }
   for (const list of stintsOf.values()) list.reverse().sort((a, b) => startOf(b) - startOf(a));

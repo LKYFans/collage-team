@@ -45,13 +45,17 @@ export function pairsSoFar(history: TeammateHistory, studentIds: string[]): numb
   return worked;
 }
 
-/** "Team 1 · Week 1 teams · Oct 1 – Oct 3 · with Ben", or for a frozen team "Team 2 · Week 3 · Lab · Oct 3 · with Cat". */
+/**
+ * "Team 1 · Week 1 teams · Oct 1 – Oct 3 · with Ben", or for a frozen team
+ * "Team 2 · Week 3 · Lab · Oct 3 · with Cat", and for a project's own team
+ * "Pair 1 · Robot fair teams · Dec 21 · with Ada".
+ */
 export function stintText(entry: LoggedStint, nameOf: Map<string, string>): string {
   const names = entry.with.flatMap((id) => nameOf.get(id) ?? []);
   const withWhom = names.length ? `with ${names.join(", ")}` : "";
   if (entry.kind === "frozen") {
     const { frozen } = entry;
-    return [frozen.teamName, frozen.activityName, day(frozen.frozenAt), withWhom].filter(Boolean).join(" · ");
+    return [frozen.teamName, frozen.forName, day(frozen.frozenAt), withWhom].filter(Boolean).join(" · ");
   }
   const { stint } = entry;
   const from = day(stint.joinedAt);
@@ -63,6 +67,6 @@ export function stintText(entry: LoggedStint, nameOf: Map<string, string>): stri
 /** A line's React key: which team, and since when. */
 export function stintKey(entry: LoggedStint): string {
   return entry.kind === "frozen"
-    ? `${entry.frozen.activityId}-${entry.frozen.teamId}`
+    ? `${entry.frozen.forId}-${entry.frozen.teamId}`
     : `${entry.stint.teamId}-${entry.stint.joinedAt.getTime()}`;
 }

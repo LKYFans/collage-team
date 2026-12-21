@@ -113,7 +113,6 @@ describe("PdfSubmit", () => {
     const text = await mount();
 
     expect(text).toContain("Step 2 of 2");
-    expect(text).toContain("Pick a question");
     expect(text).toContain("3 pages");
 
     // One chip per question, and the first is selected so the very first click

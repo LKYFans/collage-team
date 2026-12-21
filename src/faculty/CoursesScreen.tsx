@@ -145,9 +145,7 @@ export function CoursesScreen({
       <span className="fv-coursecard-band" style={{ background: tintFor(c.name) }} aria-hidden="true" />
       <span className="fv-coursecard-body">
         <span className="fv-coursecard-name">{c.name}</span>
-        <span className="fv-coursecard-meta">
-          {[c.code, c.term].filter(Boolean).join(" · ") || "\u00a0"}
-        </span>
+        <span>{[c.code, c.term].filter(Boolean).join(" · ") || "\u00a0"}</span>
         <span className="fv-coursecard-foot">
           <span className="fv-num">{students(counts.get(c.id))}</span>
           {theirs ? null : <span className="fv-badge secondary">Teaching fellow</span>}
@@ -273,33 +271,30 @@ export function CoursesScreen({
         {failed ? (
           <div className="fv-card fv-newcourse">
             <div className="fv-newcourse-title">Couldn&rsquo;t load your courses</div>
-            <p className="fv-sub" style={{ margin: "6px 0 14px", maxWidth: "60ch" }}>
-              Reload to try again.
-            </p>
-            <button type="button" className="fv-btn outline" onClick={() => location.reload()}>
+            <button type="button" className="fv-btn outline" style={{ marginTop: 14 }} onClick={() => location.reload()}>
               Reload
             </button>
           </div>
         ) : null}
 
-        {!courses.length && !failed && !creating ? <div className="fv-sub">No courses yet.</div> : null}
+        {!courses.length && !failed && !creating ? <div>No courses yet.</div> : null}
 
         {fresh && courses.some((c) => c.id === fresh.id) ? (
-          <div role="status" className="fv-sub fv-coursemade">
+          <div role="status" className="fv-coursemade">
             Created &ldquo;{fresh.name}&rdquo;.
           </div>
         ) : null}
 
         {mine.length ? (
           <section className="fv-coursegroup" aria-label="Your courses">
-            {helping.length ? <div className="fv-eyebrow fv-coursegroup-h">Your courses</div> : null}
+            {helping.length ? <div className="fv-label fv-coursegroup-h">Your courses</div> : null}
             <div className="fv-coursegrid">{mine.map((c) => card(c, true))}</div>
           </section>
         ) : null}
 
         {helping.length ? (
           <section className="fv-coursegroup" aria-label="Courses you help teach">
-            <div className="fv-eyebrow fv-coursegroup-h">Courses you help teach</div>
+            <div className="fv-label fv-coursegroup-h">Courses you help teach</div>
             <div className="fv-coursegrid">{helping.map((c) => card(c, false))}</div>
           </section>
         ) : null}

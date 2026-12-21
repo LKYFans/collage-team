@@ -79,7 +79,7 @@ export function Tries({
   const tries = m.tries(teamId, q);
   if (tries.length === 0) return <Pick value={null} size={size} />;
   if (!reveal) {
-    return <span className="lq-tries hidden fv-sub fv-num">{tries.length === 1 ? "1 try" : `${tries.length} tries`}</span>;
+    return <span className="lq-tries hidden fv-num">{tries.length === 1 ? "1 try" : `${tries.length} tries`}</span>;
   }
   return (
     <span className="lq-tries">
