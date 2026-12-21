@@ -169,6 +169,11 @@ the sections they lead. Run `0069` after `0068`. Running it again is safe, and
 `supabase/check_migrations.sql` reports it. Until it has run the app works as before and
 the **Sections** button on the roster is disabled.
 
+**Individual videos** (migration `0072_individual_videos.sql`): lets a Video submission be
+handed in by each student instead of each team (`Handed in by` on the activity's Edit page).
+Run it in Supabase → SQL Editor after `0071`; running it again is safe. Until it has run the
+app works as before, and choosing `Each student` says to run this file.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 
@@ -227,8 +232,3 @@ students will see the URL.
 - [ ] Migrations `0002`, `0003` and `0004` run in Supabase
 - [ ] Signed-out `curl` of the REST API returns `[]`
 - [ ] Accounts created (a second one makes a placeholder-data sandbox)
-
-**Individual videos** (migration `0072_individual_videos.sql`): lets a Video submission be
-handed in by each student instead of each team (`Handed in by` on the activity's Edit page).
-Run it in Supabase → SQL Editor after `0071`; running it again is safe. Until it has run the
-app works as before, and choosing `Each student` says to run this file.
