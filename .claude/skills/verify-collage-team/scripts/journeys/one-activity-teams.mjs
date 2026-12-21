@@ -32,7 +32,8 @@ await f.setViewportSize({ width: 1440, height: 900 });
 try {
   // ---- an instructor, two activities that are checked in on as teams
   await signUp(f, { side: "teach", name: "Verify Faculty", address: addr });
-  await setUpCourse(f, { name: "Verify Course", code: "VC-A" });
+  // An AP 50 course: the Challenge below is one of its types (0071).
+  await setUpCourse(f, { name: "Verify Course", code: "VC-A", ap50: true });
   await expectVisible(f, f.getByRole("heading", { name: "Activities", level: 1 }), "Activities");
 
   for (const [week, title] of [[1, "Lab"], [2, "Quiz"]]) {

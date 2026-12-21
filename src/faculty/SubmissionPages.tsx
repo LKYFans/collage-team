@@ -11,6 +11,12 @@
 // pdfjs is imported dynamically so it never reaches the server bundle, and its
 // worker is served from /public rather than a CDN — the same arrangement
 // PdfSubmit uses on the student side.
+//
+// An Assignment takes any file (0070), and most of those have no pages to
+// draw. The row says which it is: a PDF carries its page count, anything else
+// carries none. So the pane is chosen from the file that was handed in, not
+// from the activity — an Assignment handed in as a PDF still opens page by
+// page — and a file with no pages goes to HandedInFile instead.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -18,8 +24,11 @@ import {
   getSubmissionFile,
   listSubmissionPages,
   submissionUrl,
+  type SubmissionFile,
   type SubmissionPage,
 } from "@/checkins/submissions";
+import { HAND_IN_NOUN, type HandIn } from "@/checkins/types";
+import { HandedInFile } from "./HandedInFile";
 import { FIcon } from "./icons";
 
 interface Loaded {
@@ -85,22 +94,26 @@ export function SubmissionPages({
   resultId,
   questionId,
   questionLabel,
-  mapped = true,
+  handIn = "pdf-pages",
 }: {
   resultId: string;
   /** The question being marked, or null when the activity has no real questions. */
   questionId: string | null;
   questionLabel: string;
   /**
-   * Whether students were asked to say which pages answer this question.
-   * False for a combo, where the whole PDF is the answer to every question
-   * and "nothing marked" would read as the student having missed a step.
+   * What the activity hands in (HAND_IN). Only "pdf-pages" asks students to
+   * say which pages answer which question; for a combo or an Assignment the
+   * whole file is the answer to every question, and "nothing marked" would
+   * read as the student having missed a step.
    */
-  mapped?: boolean;
+  handIn?: HandIn;
 }): JSX.Element {
+  const mapped = handIn === "pdf-pages";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [pages, setPages] = useState<SubmissionPage[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "none" | "file" | "error">("loading");
+  /** A handed-in file with no pages to draw: an Assignment's .docx, .csv, image. */
+  const [other, setOther] = useState<SubmissionFile | null>(null);
   /** The signed URL, kept so the whole PDF can be opened in its own tab. */
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -148,6 +161,12 @@ export function SubmissionPages({
       if (!file) {
         setLoaded(null);
         setState("none");
+        return;
+      }
+      if (file.page_count == null) {
+        setLoaded(null);
+        setOther(file);
+        setState("file");
         return;
       }
       const [rows, url] = await Promise.all([
@@ -279,11 +298,13 @@ export function SubmissionPages({
     );
   }
 
+  if (state === "file" && other) return <HandedInFile file={other} />;
+
   if (state === "none" || !loaded) {
     return (
       <div className="fv-viewer">
         <div className="fv-sheet" style={{ padding: 26 }}>
-          <p style={{ margin: 0 }}>This student hasn&rsquo;t uploaded a file.</p>
+          <p style={{ margin: 0 }}>No {HAND_IN_NOUN[handIn]} handed in.</p>
         </div>
       </div>
     );

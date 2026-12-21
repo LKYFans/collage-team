@@ -221,6 +221,12 @@ export async function listCourses(): Promise<Course[]> {
  */
 export async function createCourse(input: {
   name: string; code?: string | null; term?: string | null;
+  /**
+   * The "AP 50 course" box (0071). Sent only when ticked: the column's own
+   * default is false, and a database without 0071 can still make an ordinary
+   * course this way.
+   */
+  legacyTypes?: boolean;
 }): Promise<Course> {
   const name = input.name.trim();
   if (!name) throw new Error("A course needs a name");
@@ -233,6 +239,7 @@ export async function createCourse(input: {
       name,
       code: input.code?.trim() || null,
       term: input.term?.trim() || null,
+      ...(input.legacyTypes ? { legacy_types: true } : {}),
       ...(owner ? { owner_id: owner } : {}),
     })
     .select().single();
@@ -303,6 +310,19 @@ export async function renameCourse(
     }
     throw dbError(error);
   }
+}
+
+/**
+ * Tick or untick "AP 50 course" (0071). The owner's alone: a TF's write is
+ * refused by 0010's guard, and anyone else's reaches no row, which is said
+ * rather than passed off as done. The database also refuses unticking while
+ * the course holds a Combo, Challenge, Skills or Amplify; its sentence is the
+ * one the instructor sees.
+ */
+export async function setAP50Course(id: string, on: boolean): Promise<void> {
+  const { data, error } = await db().from("courses").update({ legacy_types: on }).eq("id", id).select("id");
+  if (error) throw dbError(error);
+  if (!data?.length) throw new Error("Only the course's instructor can change this.");
 }
 
 export async function deleteCourse(id: string): Promise<void> {

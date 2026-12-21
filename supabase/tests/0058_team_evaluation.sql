@@ -108,6 +108,9 @@ insert into courses (id, name, owner_id, tf_can_grade, tf_can_release) values
   ('20000000-0000-4000-8000-000000000009', 'Other', '00000000-0000-4000-8000-000000000099', false, false);
 insert into course_tfs (course_id, name, email, user_id) values
   ('20000000-0000-4000-8000-000000000001', 'T', 't@te.test', '00000000-0000-4000-8000-000000000002');
+-- An AP 50 course (0071), so turning the evaluation into a Combo is refused by
+-- the evaluation's own guard, which is the one under test.
+update courses set legacy_types = true where id = '20000000-0000-4000-8000-000000000001';
 
 insert into students (id, course_id, name, email, user_id, position) values
   ('10000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000001', 'A1', 'a1@te.test', '00000000-0000-4000-8000-000000000011', 1),

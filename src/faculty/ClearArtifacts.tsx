@@ -4,7 +4,7 @@
 //
 // The most destructive control in this app, and the only one that is not about
 // a single thing you are looking at: it takes a year of recordings, handed-in
-// PDFs and team photos, permanently, and leaves the course itself standing.
+// files and team photos, permanently, and leaves the course itself standing.
 // Everything on this screen exists so the person pressing it knows which of
 // those two halves is which — the numbers are real, the list of what survives
 // is specific, and the confirmation is the course typed out by hand.
@@ -196,7 +196,7 @@ function sizeNote(b: BucketArtifacts): string {
 
 const BUCKET_LABEL: Record<ClearBucket, string> = {
   recordings: "recordings",
-  submissions: "handed-in PDFs",
+  submissions: "handed-in files",
   resources: "team photos",
 };
 
@@ -411,7 +411,8 @@ export function ClearArtifacts({
 
   // Said once the course is cleared, to anyone who can see the course — a TF
   // grading it needs this sentence as much as the instructor does, because the
-  // grading screen will say "No PDF" against work that was really handed in.
+  // grading screen will say "No PDF" (or "No file") against work that was
+  // really handed in.
   if (clearedAt && !open) {
     return (
       <div
@@ -686,7 +687,7 @@ function Ready({
             note={sizeNote(found.recordings)}
           />
           <Goes
-            what="Handed-in PDFs"
+            what="Handed-in files"
             files={n(found.submissions.objects)}
             note={sizeNote(found.submissions)}
           />
@@ -901,7 +902,7 @@ function Finished({ outcome }: { outcome: ClearOutcome }) {
     <>
       <p style={{ margin: 0 }}>
         This run removed {n(outcome.recordings)} recordings, {n(outcome.submissions)} handed-in
-        PDFs, {n(outcome.resources)} team photos and {n(outcome.submissionPages)} page mappings.
+        files, {n(outcome.resources)} team photos and {n(outcome.submissionPages)} page mappings.
       </p>
       <p style={{ marginTop: 10, marginBottom: 0 }}>
         Marked cleared as of {fmtDay(outcome.clearedAt)}. Grades and written work remain.

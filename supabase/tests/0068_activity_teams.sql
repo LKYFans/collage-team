@@ -101,6 +101,10 @@ insert into students (id, course_id, name, email, user_id, position) values
   ('10000000-0000-4000-8000-0000000066b3', '20000000-0000-4000-8000-0000000066c1', 'C', null, null, 3),
   ('10000000-0000-4000-8000-0000000066b4', '20000000-0000-4000-8000-0000000066c1', 'D', null, null, 4);
 
+-- Both AP 50 courses (0071): K and F below are Challenges.
+update courses set legacy_types = true
+ where id in ('20000000-0000-4000-8000-0000000066c1', '20000000-0000-4000-8000-0000000066c2');
+
 -- E, E3: evaluations with their own teams. E2: one with the class's. E4: one
 -- whose own set is deleted. L, L2: live sessions, own and class. K: a
 -- check-in sheet with its own teams. F: on the course with no class teams.

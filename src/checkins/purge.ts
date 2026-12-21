@@ -9,7 +9,7 @@
 // audio.ts already does this for `recordings`. This is the same job for the
 // three buckets added since:
 //
-//   submissions    (0015) the student's handed-in PDF
+//   submissions    (0015) the student's handed-in PDF, or any file for an Assignment (0070)
 //   resources      (0017) the team's photos
 //   activity-files (0012) the assignment document
 //   feedback       (0046) images a marker attached to a comment

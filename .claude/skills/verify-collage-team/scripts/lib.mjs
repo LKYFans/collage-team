@@ -82,7 +82,12 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Courses page, where the course is named and its card opened. Ends on the
  * course's `Activities` screen.
  */
-export async function setUpCourse(page, { name = "Verify Course", code = "", term = "" } = {}) {
+/**
+ * `ap50: true` ticks "AP 50 course" (0071), which is what offers Combo,
+ * Challenge, Skills and Amplify. Off, the course is an ordinary one whose
+ * hand-in type is the Assignment.
+ */
+export async function setUpCourse(page, { name = "Verify Course", code = "", term = "", ap50 = false } = {}) {
   await page.getByRole("button", { name: "Set up my course" }).click();
   await page.getByRole("heading", { name: "Courses", level: 1 }).waitFor();
   // An account with no course gets the popup already open; otherwise New course opens it.
@@ -90,12 +95,13 @@ export async function setUpCourse(page, { name = "Verify Course", code = "", ter
   await page.getByRole("textbox", { name: "Course name" }).fill(name);
   if (code) await page.getByRole("textbox", { name: /^Section or code/ }).fill(code);
   if (term) await page.getByRole("textbox", { name: /^Term/ }).fill(term);
+  if (ap50) await page.getByRole("checkbox", { name: /^AP 50 course/ }).check();
   await page.getByRole("button", { name: "Create course" }).click();
   // The card's accessible name starts with the course name, then its section,
   // term and headcount.
   await page.getByRole("button", { name: new RegExp(`^${escapeRe(name)}`) }).click();
   await page.getByRole("heading", { name: "Activities", level: 1 }).waitFor();
-  step(`set up course "${name}"${code ? ` (${code})` : ""} and opened it`);
+  step(`set up ${ap50 ? "AP 50 " : ""}course "${name}"${code ? ` (${code})` : ""} and opened it`);
 }
 
 export async function signIn(page, address) {

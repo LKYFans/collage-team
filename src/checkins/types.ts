@@ -30,6 +30,13 @@ export interface Course {
    * 0045 has no column; currentSetOf() then falls back to the old pick.
    */
   current_team_set_id?: string | null;
+  /**
+   * An AP 50 course: the instructor's "AP 50 course" box (0071), which is what
+   * offers Combo, Challenge, Skills and Amplify. Optional because a database
+   * without 0071 has no column — and there every course could make all four,
+   * so undefined reads as ticked (isAP50Course), which is the truth there.
+   */
+  legacy_types?: boolean;
   created_at: string;
 }
 
@@ -63,7 +70,23 @@ export interface Profile {
  * project the database links to it; release_video writes the team's total to
  * each member's individual half.
  */
-export type ActivityType = "challenge" | "combo" | "skills" | "amplify" | "live" | "teameval" | "video";
+/**
+ * "upload" is the ordinary assignment (0070): each student hands in one file,
+ * of any kind, and staff grade it against the rubric. It is what a course that
+ * is not AP 50 sets in place of a Combo or a Challenge, so a person reads it as
+ * "Assignment" (TYPE_LABEL). The id is not "assignment" because the student
+ * app already uses Assignment for any activity row it lists, and a type with
+ * the same name would make every `Assignment` in that code ambiguous.
+ */
+export type ActivityType =
+  | "challenge"
+  | "combo"
+  | "skills"
+  | "amplify"
+  | "upload"
+  | "live"
+  | "teameval"
+  | "video";
 export type Scope = "indiv" | "team" | "both";
 
 export const SCOPE_OF: Record<ActivityType, Scope> = {
@@ -76,6 +99,7 @@ export const SCOPE_OF: Record<ActivityType, Scope> = {
   // scope decides which check_ins must exist, and without that row the new
   // Individual tab has nothing to hand in to.
   amplify: "both",
+  upload: "indiv",
   live: "both",
   teameval: "indiv",
   // The team hands in one video, but each member gets the team's total as
@@ -116,10 +140,45 @@ export const INDIV_ELSEWHERE: Record<ActivityType, string | null> = {
   combo: null,
   skills: null,
   amplify: "Amplify",
+  upload: null,
   // Answered in the app, on its own screen — not a hand-in, and not elsewhere.
   live: null,
   teameval: null,
   video: null,
+};
+
+/**
+ * What a student hands in for an activity's individual half, and so which
+ * screen they hand it in on and which pane a marker reads it in.
+ *
+ *   pdf-pages  one PDF, and which of its pages answer which question (0015)
+ *   pdf        one PDF, read whole: a combo is the week's work in one file, and
+ *              asking which page answers which of six questions buys nothing
+ *   file       one file of any kind (0070), which may or may not be a PDF
+ *
+ * Null for the types that have screens of their own and no file at all. This
+ * is the one place that decides it: the hand-in screen, the grading pane and
+ * the copy that says "PDF" or "file" all read this table rather than asking
+ * what type an activity is.
+ */
+export type HandIn = "pdf-pages" | "pdf" | "file";
+
+export const HAND_IN: Record<ActivityType, HandIn | null> = {
+  challenge: "pdf-pages",
+  combo: "pdf",
+  skills: "pdf-pages",
+  amplify: "pdf-pages",
+  upload: "file",
+  live: null,
+  teameval: null,
+  video: null,
+};
+
+/** The hand-in as a sentence says it: "Upload a PDF first", "Your file was never submitted". */
+export const HAND_IN_NOUN: Record<HandIn, string> = {
+  "pdf-pages": "PDF",
+  pdf: "PDF",
+  file: "file",
 };
 
 export const TYPE_LABEL: Record<ActivityType, string> = {
@@ -127,10 +186,45 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   combo: "Combo",
   skills: "Skills",
   amplify: "Amplify",
+  upload: "Assignment",
   live: "Live questions",
   teameval: "Team evaluation",
   video: "Video",
 };
+
+/**
+ * AP 50's own types: offered only in a course marked as an AP 50 course.
+ *
+ * A Combo is AP 50's scanned write-up against AP 50's Combo rubric, a
+ * Challenge its page-mapped problem set, Skills and Amplify the two halves of
+ * its weekly rhythm. Any other course hands work in as an Assignment. The
+ * list mirrors ap50_type() in supabase/migrations/0071_ap50_types.sql, which
+ * refuses these four anywhere else: change the two together.
+ */
+export const AP50_TYPES: readonly ActivityType[] = ["combo", "challenge", "skills", "amplify"];
+
+/** Ticked, or a database without 0071 (see Course.legacy_types). */
+export function isAP50Course(course: Pick<Course, "legacy_types"> | null | undefined): boolean {
+  return course?.legacy_types !== false;
+}
+
+/**
+ * Every type this course may make, in TYPE_LABEL's order. Every picker reads
+ * this; nothing else decides which types a course offers.
+ */
+export function offeredTypes(course: Pick<Course, "legacy_types"> | null | undefined): ActivityType[] {
+  const ap50 = isAP50Course(course);
+  return (Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => ap50 || !AP50_TYPES.includes(t));
+}
+
+/**
+ * What a new piece of handed-in work is unless the instructor picks otherwise:
+ * a Combo in an AP 50 course, as it always was, and an Assignment anywhere
+ * else.
+ */
+export function newActivityType(course: Pick<Course, "legacy_types"> | null | undefined): ActivityType {
+  return isAP50Course(course) ? "combo" : "upload";
+}
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   both: "Individual + team",
@@ -461,6 +555,7 @@ export const IS_COMPLETION: Record<ActivityType, boolean> = {
   combo: false,
   amplify: true,
   skills: false,
+  upload: false,
   live: false,
   teameval: false,
   video: false,
@@ -471,6 +566,7 @@ export const TYPE_ACCENT: Record<ActivityType, string> = {
   combo: "var(--fv-navy-700)",
   amplify: "var(--fv-lavender)",
   skills: "var(--fv-sky)",
+  upload: "var(--fv-emerald)",
   live: "#7c3aed",
   teameval: "#0f766e",
   video: "#be185d",

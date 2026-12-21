@@ -1,14 +1,19 @@
-// Student submissions: one PDF, and which of its pages answer which question.
+// Student submissions: one file, and for a PDF which of its pages answer which
+// question.
 //
-// The Gradescope shape. Storage holds the pdf; two tables hold what it is and
-// what it says. Paths are {course}/{activity}/{result}/{uuid}.pdf — the same
+// The Gradescope shape. Storage holds the file; two tables hold what it is and
+// what it says. Paths are {course}/{activity}/{result}/{uuid}.{ext} — the same
 // convention 0013 uses for audio, so the storage policies authorise from
 // segment 3 and there is one answer to "whose submission is this".
 //
-// Needs supabase/migrations/0015_submission_pdfs.sql.
+// Which file an activity takes is HAND_IN in types.ts: a PDF for every type
+// but an Assignment, which takes any file (0070).
+//
+// Needs supabase/migrations/0015_submission_pdfs.sql, and 0070 for any file.
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { dbError } from "./data";
+import { isExecutableDocument } from "./fileSafety";
 import { put, remove, signedUrl } from "./storage";
 
 const BUCKET = "submissions";
@@ -21,7 +26,20 @@ export interface SubmissionFile {
   id: string;
   result_id: string;
   path: string;
-  page_count: number;
+  /**
+   * Read from the PDF at upload. Null means the file is not a PDF (0070), or is
+   * one an Assignment took that would not parse: either way there are no pages
+   * to show, only a file to open.
+   */
+  page_count: number | null;
+  /**
+   * The file as the student's browser named and typed it, and its size (0070).
+   * Null on a PDF, which is written without them so that a database without
+   * 0070 still takes one, and on every row written before.
+   */
+  name?: string | null;
+  mime?: string | null;
+  size_bytes?: number | null;
   created_by: string | null;
   created_at: string;
 }
@@ -42,7 +60,17 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   return res.data as T;
 }
 
-function storageError(error: { message: string }, op: "upload" | "read" | "delete"): Error {
+/**
+ * What is being handed in, for the words a failure is reported in: a PDF scan,
+ * or any file. Only a PDF hand-in has a type it can be refused for.
+ */
+type Kind = "pdf" | "file";
+
+function storageError(
+  error: { message: string },
+  op: "upload" | "read" | "delete",
+  kind: Kind = "pdf",
+): Error {
   const m = error.message;
   if (/bucket not found/i.test(m)) {
     return new Error(
@@ -50,13 +78,15 @@ function storageError(error: { message: string }, op: "upload" | "read" | "delet
         "supabase/migrations/0015_submission_pdfs.sql in the Supabase SQL editor.",
     );
   }
-  if (/mime type|content type/i.test(m)) {
+  if (kind === "pdf" && /mime type|content type/i.test(m)) {
     return new Error("Only a PDF can be handed in. Export or print your work to PDF first.");
   }
   if (/maximum allowed size|payload too large|entity too large|413/i.test(m)) {
     return new Error(
-      "That PDF is too big to upload — the limit is 50 MB. Scanning in black and white, " +
-        "or at a lower resolution, usually brings a scan well under it.",
+      kind === "pdf"
+        ? "That PDF is too big to upload — the limit is 50 MB. Scanning in black and white, " +
+            "or at a lower resolution, usually brings a scan well under it."
+        : "That file is too big to upload — the limit is 50 MB.",
     );
   }
   if (/row-level security|not authorized|unauthorized|permission|403/i.test(m)) {
@@ -96,11 +126,99 @@ export async function uploadSubmissionPdf(
   file: File,
   pageCount: number,
 ): Promise<SubmissionFile> {
-  const { courseId, activityId, resultId } = where;
-  const path = `${courseId}/${activityId}/${resultId}/${crypto.randomUUID()}.pdf`;
+  // The row 0015 wrote, and nothing 0070 added: a hand-in that has always been
+  // a PDF must not start failing on a database that has not run 0070 yet.
+  return store(where, file, "pdf", "application/pdf", { page_count: pageCount }, "pdf");
+}
 
-  const uploaded = await put(BUCKET, path, file, "application/pdf");
-  if (uploaded) throw storageError(uploaded, "upload");
+/**
+ * Upload any file for this submission — an Assignment's hand-in (0070) —
+ * replacing whatever was there.
+ *
+ * Refused before a byte moves when it is a web page or over the limit: the
+ * database refuses both too, but only after the whole file has crossed a room's
+ * wifi. A PDF has its pages counted, so the marker gets the same page pane a
+ * scan gets; one that will not parse is still the student's work, and is kept
+ * as a file to download rather than refused.
+ */
+export async function uploadSubmissionFile(
+  where: { courseId: string; activityId: string; resultId: string },
+  file: File,
+): Promise<SubmissionFile> {
+  const refused = refusedAsSubmission(file);
+  if (refused) throw new Error(refused);
+
+  const pdf = isPdf(file);
+  const pageCount = pdf ? await pdfPageCount(file).catch(() => null) : null;
+  const type = pdf ? "application/pdf" : file.type || null;
+  return store(
+    where,
+    file,
+    pdf ? "pdf" : extensionOf(file.name),
+    type ?? "application/octet-stream",
+    { page_count: pageCount, name: file.name, mime: type, size_bytes: file.size },
+    "file",
+  );
+}
+
+/** Why this file cannot be handed in as an Assignment, or null when it can. */
+export function refusedAsSubmission(file: File): string | null {
+  if (isExecutableDocument(file)) {
+    return (
+      `“${file.name}” is a web page, and a web page handed in here would run in the browser ` +
+      "of whoever opens it. Save it as a PDF, or zip it, and hand that in instead."
+    );
+  }
+  if (file.size > MAX_BYTES) {
+    return (
+      `“${file.name}” is ${Math.round(file.size / (1024 * 1024))} MB, over the ` +
+      `${MAX_BYTES / (1024 * 1024)} MB limit.`
+    );
+  }
+  return null;
+}
+
+function isPdf(file: File): boolean {
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+}
+
+/** The extension to store under. "bin" when the name has none: the path needs one. */
+function extensionOf(name: string): string {
+  return /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]?.toLowerCase() ?? "bin";
+}
+
+/** How many pages, read in the browser; pdfjs is imported here so no server bundle carries it. */
+async function pdfPageCount(file: File): Promise<number> {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  try {
+    return doc.numPages;
+  } finally {
+    await doc.destroy();
+  }
+}
+
+/**
+ * The one way a hand-in reaches storage, whatever kind it is.
+ *
+ * Stored before the old one goes, and the old one gone before the row: a
+ * failure at any step leaves the student with their previous submission or
+ * the new one, never neither and never two.
+ */
+async function store(
+  where: { courseId: string; activityId: string; resultId: string },
+  file: File,
+  ext: string,
+  contentType: string,
+  row: Pick<SubmissionFile, "page_count"> & Partial<Pick<SubmissionFile, "name" | "mime" | "size_bytes">>,
+  kind: Kind,
+): Promise<SubmissionFile> {
+  const { courseId, activityId, resultId } = where;
+  const path = `${courseId}/${activityId}/${resultId}/${crypto.randomUUID()}.${ext}`;
+
+  const uploaded = await put(BUCKET, path, file, contentType);
+  if (uploaded) throw storageError(uploaded, "upload", kind);
 
   // Old first, so a failure here leaves the student with their previous
   // submission intact rather than nothing at all.
@@ -113,10 +231,10 @@ export async function uploadSubmissionPdf(
 
   const rows = await db()
     .from("submission_files")
-    .insert({ result_id: resultId, path, page_count: pageCount })
+    .insert({ result_id: resultId, path, ...row })
     .select();
   if (rows.error) {
-    // The row is what makes the object findable; without it the pdf is
+    // The row is what makes the object findable; without it the file is
     // unreachable and would sit in the bucket forever.
     await remove(BUCKET, [path]);
     throw dbError(rows.error);
@@ -157,7 +275,7 @@ export async function markSubmitted(resultId: string, submitted: boolean): Promi
   if (error) throw dbError(error);
 }
 
-/** Remove the current pdf and its page mapping. */
+/** Remove the current file and its page mapping. */
 export async function clearSubmission(resultId: string): Promise<void> {
   const existing = await getSubmissionFile(resultId);
   if (!existing) return;
@@ -186,6 +304,23 @@ export async function submissionUrl(path: string): Promise<string> {
   const url = res.url;
   if (!url) throw new Error("That submission's file is missing from storage.");
   return url;
+}
+
+/**
+ * A short-lived URL that SAVES the file, under the name the student gave it.
+ *
+ * The way to open anything that is not a PDF. A link that renders is a link
+ * that can run something, and these objects come off the Supabase project's
+ * own origin (storage.ts); a download cannot. The app's own preview fetches
+ * the bytes from this same link and draws them itself (FileViewer).
+ */
+export async function submissionDownloadUrl(
+  file: Pick<SubmissionFile, "path" | "name">,
+): Promise<string> {
+  const res = await signedUrl(BUCKET, file.path, SIGNED_URL_SECONDS, file.name || true);
+  if (res.error) throw storageError(res.error, "read", "file");
+  if (!res.url) throw new Error("That submission's file is missing from storage.");
+  return res.url;
 }
 
 export async function listSubmissionPages(resultId: string): Promise<SubmissionPage[]> {
