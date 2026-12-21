@@ -604,7 +604,6 @@ export function TFsScreen(props: {
               ) : null}
               <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
                 Drop a <strong>.csv</strong> of names and emails here to invite several.
-                {sections?.length ? " Press a section to put a TF on it." : ""}
               </div>
               {note ? (
                 <div className="fv-sub fv-note" role="status">
@@ -627,11 +626,10 @@ export function TFsScreen(props: {
               />
             ) : sectionAsk ? (
               // A database without 0069 has nowhere to keep a section.
-              <div className="fv-card fv-cardpad" role="alert" style={{ marginBottom: 14 }}>
-                <div className="fv-eyebrow">Sections</div>
-                <div className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
-                  Sections are not set up on this database yet. Run
-                  supabase/migrations/0069_sections.sql in the Supabase SQL editor, then reload.
+              <div className="fv-card fv-cardpad fv-sections" role="alert" style={{ marginBottom: 14 }}>
+                <h2 className="fv-sections-h">Sections are not set up yet</h2>
+                <div style={{ marginTop: 8 }}>
+                  Run supabase/migrations/0069_sections.sql in the Supabase SQL editor, then reload.
                 </div>
               </div>
             ) : null}
