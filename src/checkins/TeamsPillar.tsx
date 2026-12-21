@@ -565,10 +565,7 @@ export function TeamsPillar(
         {header}
         <ErrorBanner error={error} />
         <div style={{ marginTop: 14 }}>
-          <EmptyState
-            title="No students to form teams from"
-            body="Add your students on the Roster screen first."
-          />
+          <EmptyState title="No students to form teams from" />
         </div>
       </section>
     );
@@ -579,7 +576,7 @@ export function TeamsPillar(
       <section>
         {header}
         <ErrorBanner error={error} />
-        <div style={{ color: "var(--ink2)", padding: 20 }}>Loading teams…</div>
+        <div style={{ padding: 20 }}>Loading teams…</div>
       </section>
     );
   }
@@ -614,7 +611,6 @@ export function TeamsPillar(
         </div>
         <EmptyState
           title="No team set yet"
-          body="Create the first set, then form teams."
           action={
             <div style={{ display: "flex", gap: 9, alignItems: "flex-end", flexWrap: "wrap" }}>
               {setPicker}
@@ -668,7 +664,7 @@ export function TeamsPillar(
           {creatingSet ? "Cancel" : "+ New set"}
         </button>
         <span className="t-spacer" />
-        <span style={{ fontSize: 11.5, color: "var(--ink2)" }}>
+        <span>
           {activeActivity
             ? `Used by ${weekLabel(activeActivity)} · ${activeActivity.title}`
             : "Whole-session set"}
@@ -701,12 +697,10 @@ export function TeamsPillar(
           </label>
           <span className="t-spacer" />
           {activeInUse ? (
-            <span style={{ fontSize: 12, color: "var(--ink2)", maxWidth: 420 }}>
-              <strong>In use.</strong>
-            </span>
+            <strong>In use.</strong>
           ) : confirmSwitch ? (
             <>
-              <span style={{ fontSize: 12, color: "var(--amber)", maxWidth: 460 }}>
+              <span className="t-caution">
                 Students will see these teams from now on. Check-ins already marked keep their teams.
               </span>
               <button className="t-btn primary" onClick={() => void onUseSet()} disabled={busy}>
@@ -723,7 +717,7 @@ export function TeamsPillar(
             </>
           ) : (
             <>
-              <span style={{ fontSize: 12, color: "var(--ink2)", maxWidth: 420 }}>
+              <span style={{ maxWidth: 420 }}>
                 Not in use{inUse ? ` — the class is on ${labelForSet(inUse, activities)}` : ""}.
               </span>
               <button className="t-btn line" onClick={() => setConfirmSwitch(true)} disabled={busy}>
@@ -758,8 +752,8 @@ export function TeamsPillar(
             className="t-fld"
             style={{ border: "none", padding: 0, margin: 0, display: "grid", gap: 4, textAlign: "left" }}
           >
-            <legend style={{ padding: 0, marginBottom: 4 }}>Start with</legend>
-            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
+            <legend style={{ padding: 0, marginBottom: 4, fontWeight: 600 }}>Start with</legend>
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input
                 type="radio"
                 name="new-set-start"
@@ -768,15 +762,7 @@ export function TeamsPillar(
               />
               No teams — everyone unassigned
             </label>
-            <label
-              style={{
-                display: "flex",
-                gap: 6,
-                alignItems: "center",
-                fontSize: 12.5,
-                color: inUse ? undefined : "var(--ink3)",
-              }}
-            >
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input
                 type="radio"
                 name="new-set-start"
@@ -837,7 +823,7 @@ export function TeamsPillar(
 
         <span className="t-spacer" />
 
-        <span className="t-num" style={{ fontSize: 11.5, color: "var(--ink2)" }}>
+        <span className="t-num">
           {status}
         </span>
         <button
@@ -863,7 +849,7 @@ export function TeamsPillar(
           photographs must not be. */}
       {confirmReform ? (
         <div className="t-confirmbar">
-          <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
+          <span style={{ flex: 1, minWidth: 240 }}>
             {confirmReform.counted
               ? `Re-forming deletes the current teams and ${costPhrase(
                   confirmReform.scores,
@@ -889,7 +875,7 @@ export function TeamsPillar(
         </div>
       ) : confirmDeleteSet ? (
         <div className="t-confirmbar">
-          <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
+          <span style={{ flex: 1, minWidth: 240 }}>
             Delete this set and its {teams.length} team{teams.length === 1 ? "" : "s"}.{" "}
             {setCost ?? "Checking what would go with them…"}
           </span>
@@ -924,8 +910,6 @@ export function TeamsPillar(
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
-              fontSize: 12,
-              color: "var(--ink2)",
             }}
           >
             Move to
@@ -961,7 +945,7 @@ export function TeamsPillar(
 
       {/* team cards */}
       {loadingTeams && teams.length === 0 ? (
-        <div style={{ color: "var(--ink2)", padding: "10px 2px" }}>Loading teams…</div>
+        <div style={{ padding: "10px 2px" }}>Loading teams…</div>
       ) : teams.length === 0 ? (
         <div
           style={{
@@ -1050,6 +1034,7 @@ export function TeamsPillar(
                     <button
                       className="t-x"
                       title="Delete team"
+                      aria-label="Delete team"
                       onClick={() => {
                         setArmedTeam(t.id);
                         setTeamCost(null);
@@ -1100,7 +1085,6 @@ export function TeamsPillar(
                       <Avatar name={m.name} tint={m.avatar_tint} size={20} />
                       <span
                         style={{
-                          fontSize: 12.5,
                           flex: 1,
                           minWidth: 0,
                           overflow: "hidden",
@@ -1139,7 +1123,6 @@ export function TeamsPillar(
                       className="t-btn ghost"
                       style={{
                         border: "1px dashed var(--line)",
-                        fontSize: 11.5,
                         padding: "2px 7px",
                         borderRadius: 12,
                       }}
@@ -1179,7 +1162,7 @@ export function TeamsPillar(
           }}
         >
           <span className="t-kicker">Unassigned roster</span>
-          <span className="t-num" style={{ fontSize: 11.5, color: "var(--ink2)" }}>
+          <span className="t-num">
             {unassigned.length} of {roster.length}
           </span>
         </div>
@@ -1206,11 +1189,11 @@ export function TeamsPillar(
                   onChange={(e) => toggleSel(s.id, e.target.checked)}
                 />
                 <Avatar name={s.name} tint={s.avatar_tint} size={18} />
-                <span style={{ fontSize: 12 }}>{s.name}</span>
+                <span>{s.name}</span>
               </label>
             ))
           ) : (
-            <span style={{ fontSize: 12, color: "var(--ink3)" }}>Every student is placed.</span>
+            <span>Every student is placed.</span>
           )}
         </div>
       </div>
