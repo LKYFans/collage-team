@@ -424,8 +424,6 @@ export function ClearArtifacts({
           border: "1px solid var(--fv-neutral-200)",
           borderRadius: "var(--fv-r-lg)",
           background: "var(--fv-cream-100)",
-          fontSize: "var(--fv-xs)",
-          color: "var(--fv-muted)",
           lineHeight: 1.6,
         }}
       >
@@ -482,12 +480,10 @@ export function ClearArtifacts({
           }}
         >
           <div style={{ flex: 1, minWidth: 300 }}>
-            <div className="fv-eyebrow">The year looks finished</div>
+            <div className="fv-label">The year looks finished</div>
             <p
               style={{
                 margin: "6px 0 0",
-                fontSize: "var(--fv-xs)",
-                color: "var(--fv-muted)",
                 lineHeight: 1.6,
                 maxWidth: "72ch",
               }}
@@ -640,21 +636,12 @@ function Goes({ what, files, note }: { what: string; files: string; note: string
       }}
     >
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span
-          style={{
-            display: "block",
-            fontSize: "var(--fv-xs)",
-            fontWeight: 600,
-            color: "var(--fv-navy)",
-          }}
-        >
-          {what}
-        </span>
-        <span style={{ display: "block", fontSize: "var(--fv-2xs)" }}>{note}</span>
+        <span style={{ display: "block", fontWeight: 600 }}>{what}</span>
+        <span style={{ display: "block" }}>{note}</span>
       </span>
       <span
         className="fv-num"
-        style={{ flex: "none", fontSize: "var(--fv-sm)", color: "var(--fv-navy)" }}
+        style={{ flex: "none" }}
       >
         {files}
       </span>
@@ -742,7 +729,7 @@ function Ready({
           background: "var(--fv-cream-300)",
         }}
       >
-        <div className="fv-eyebrow">What stays</div>
+        <div className="fv-label">What stays</div>
         <ul style={{ margin: "7px 0 0", paddingLeft: 17, lineHeight: 1.6 }}>
           <li>Grades and marks.</li>
           <li>Typed answers and your feedback.</li>
@@ -808,7 +795,7 @@ function Exports({
         background: "var(--fv-cream-100)",
       }}
     >
-      <div className="fv-eyebrow">Take the record first</div>
+      <div className="fv-label">Take the record first</div>
       <p style={{ margin: "7px 0 0", lineHeight: 1.6 }}>
         The manifest lists every uploaded file — not the files themselves. No backup holds them.
       </p>
@@ -882,8 +869,7 @@ function Running({ progress }: { progress: ClearProgress | null }) {
               display: "flex",
               alignItems: "center",
               gap: 5,
-              fontSize: "var(--fv-2xs)",
-              color: i <= at ? "var(--fv-navy)" : "var(--fv-neutral-400)",
+              fontSize: "var(--fv-xs)",
             }}
           >
             <span

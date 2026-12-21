@@ -601,7 +601,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         </div>
 
         {error ? (
-          <div className="fv-sub" role="alert" style={{ color: "var(--fv-destructive)", marginBottom: 10 }}>
+          <div role="alert" style={{ color: "var(--fv-destructive)", marginBottom: 10 }}>
             {error}
           </div>
         ) : null}
@@ -609,7 +609,7 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         {scoped.map((g) => (
           <div key={g.key} className="fv-draftgroup">
             {scoped.length > 1 ? (
-              <div className="fv-eyebrow fv-draftgroup-h">
+              <div className="fv-label fv-draftgroup-h">
                 {g.name} · {plural(g.students.length, "student", "students")}
               </div>
             ) : null}

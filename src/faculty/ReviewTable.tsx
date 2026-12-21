@@ -23,13 +23,13 @@ export function ReviewTable({ rows, onOpen }: ReviewTableProps): JSX.Element {
         <thead>
           <tr>
             <th>
-              <span className="fv-eyebrow">Who</span>
+              <span className="fv-label">Who</span>
             </th>
             <th>
-              <span className="fv-eyebrow">They will see</span>
+              <span className="fv-label">They will see</span>
             </th>
             <th>
-              <span className="fv-eyebrow">Note to them</span>
+              <span className="fv-label">Note to them</span>
             </th>
             <th />
           </tr>
@@ -44,7 +44,7 @@ export function ReviewTable({ rows, onOpen }: ReviewTableProps): JSX.Element {
                   ) : (
                     <FAvatar name={r.subject.name} tint={r.subject.tint} size={20} />
                   )}
-                  <span style={{ fontSize: "var(--fv-xs)", fontWeight: 600 }}>{r.subject.name}</span>
+                  <span style={{ fontWeight: 600 }}>{r.subject.name}</span>
                   {r.released ? (
                     <span
                       className="fv-badge"
@@ -57,13 +57,12 @@ export function ReviewTable({ rows, onOpen }: ReviewTableProps): JSX.Element {
                 </div>
               </td>
               <td className="fv-rvcell" style={{ whiteSpace: "nowrap" }}>
-                <span className="fv-num" style={{ fontSize: "var(--fv-xs)", fontWeight: 600 }}>
+                <span className="fv-num" style={{ fontWeight: 600 }}>
                   {r.grade}
                 </span>
                 {r.pending ? (
                   <span
-                    className="fv-sub"
-                    style={{ marginLeft: 8, fontSize: "var(--fv-2xs)", color: "var(--fv-amber)" }}
+                    style={{ marginLeft: 8 }}
                     title={`Not marked yet: ${r.unmarked.join(", ")}`}
                   >
                     not final
@@ -72,11 +71,9 @@ export function ReviewTable({ rows, onOpen }: ReviewTableProps): JSX.Element {
               </td>
               <td className="fv-rvcell" style={{ width: "100%" }}>
                 <span
-                  className="fv-sub"
                   style={{
                     display: "block",
                     maxWidth: "64ch",
-                    fontSize: "var(--fv-2xs)",
                     lineHeight: 1.5,
                     whiteSpace: "pre-wrap",
                     overflowWrap: "anywhere",

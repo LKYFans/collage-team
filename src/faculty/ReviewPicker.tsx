@@ -23,7 +23,7 @@ export function ReviewPicker({
     <div className="fv-ckdrive">
       {weeks.map((w) => (
         <section key={String(w.week)} className="fv-ckweek" aria-label={w.label}>
-          <div className="fv-eyebrow">
+          <div className="fv-label">
             {w.label}
             {w.dates ? <span style={{ fontWeight: 400 }}> · {w.dates}</span> : null}
           </div>
@@ -58,7 +58,7 @@ function Tile({ group, onOpen }: { group: ReviewGroup; onOpen: () => void }) {
           {waiting} waiting
         </span>
         {released > 0 || stillMarking > 0 ? (
-          <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)" }}>
+          <span>
             {[
               released > 0 ? `${released} released` : null,
               stillMarking > 0 ? `${stillMarking} still being marked` : null,

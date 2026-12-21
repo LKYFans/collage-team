@@ -22,10 +22,7 @@ export function CheckInPicker({
 }): JSX.Element {
   if (groups.length === 0) {
     return (
-      <p
-        className="fv-sub"
-        style={{ lineHeight: 1.55, padding: "4px 2px", maxWidth: "56ch" }}
-      >
+      <p style={{ lineHeight: 1.55, padding: "4px 2px", maxWidth: "56ch" }}>
         No team activities yet.
       </p>
     );
@@ -35,7 +32,7 @@ export function CheckInPicker({
     <div className="fv-ckdrive">
       {groups.map((g) => (
         <section key={g.label} className="fv-ckweek" aria-label={g.label}>
-          <div className="fv-eyebrow">
+          <div className="fv-label">
             {g.label}
             {g.dates ? (
               <span style={{ fontWeight: 400 }}> · {g.dates}</span>

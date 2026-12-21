@@ -868,9 +868,6 @@ export function GradingScreen({
           <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
             Grading is turned off for teaching fellows
           </div>
-          <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-            Ask the instructor to turn on <strong>Grading</strong>.
-          </p>
         </div>
       </div>
     );
@@ -899,13 +896,10 @@ export function GradingScreen({
         {head(null, halfToggle)}
         <div className="fv-card" style={{ padding: 26, maxWidth: 520 }}>
           <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
-            Nothing to grade yet
-          </div>
-          <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
             {elsewhere
-              ? "Nobody is on the roster yet."
-              : `No ${half === "team" ? "team has" : "student has"} handed this in.`}
-          </p>
+              ? "Nobody is on the roster yet"
+              : `No ${half === "team" ? "team has" : "student has"} handed this in yet`}
+          </div>
         </div>
       </div>
     );
@@ -1018,10 +1012,7 @@ export function GradingScreen({
               tell: the rows this screen opens have none. */}
           {elsewhere && !subject.result.submitted_at ? (
             <div className="fv-card" style={{ padding: 20, margin: 14, maxWidth: 560 }}>
-              <div className="fv-eyebrow">Answered in {elsewhere}</div>
-              <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "58ch" }}>
-                Mark from the {elsewhere} report.
-              </p>
+              <div className="fv-label">Answered in {elsewhere}</div>
             </div>
           ) : (
           <SubmissionPages
@@ -1044,10 +1035,7 @@ export function GradingScreen({
                  reading "no deduction" over an activity that is not out of points
                  is a whole column of numbers that mean nothing. */
               <div className="fv-card" style={{ padding: "14px 16px" }}>
-                <div className="fv-eyebrow" style={{ marginBottom: 8 }}>
-                  Complete?
-                </div>
-                <div className="fv-cipick">
+                <div className="fv-cipick" role="radiogroup" aria-label="Complete?">
                   <button
                     type="button"
                     role="radio"
@@ -1287,13 +1275,8 @@ export function GradingScreen({
             {/* Where the class stands. Everything from here down is about the
                 other eleven, not the person on screen. */}
             <div className="fv-card" style={{ padding: "12px 14px" }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span className="fv-eyebrow" style={{ flex: 1 }}>
-                  Progress
-                </span>
-                <span className="fv-num" style={{ fontSize: "var(--fv-xs)", color: "var(--fv-muted)" }}>
-                  {stat ? `${stat.graded} of ${stat.total} ${stat.verb}` : "—"}
-                </span>
+              <div className="fv-num" style={{ fontWeight: 600 }}>
+                {stat ? `${stat.graded} of ${stat.total} ${stat.verb}` : "—"}
               </div>
               <div className="fv-track" style={{ height: 8, marginTop: 8 }}>
                 <i
@@ -1787,7 +1770,7 @@ function ReleaseMany({
       >
         <span>{mode === "release" ? "Release grades" : "Send for review"}</span>
         {/* Counts THIS list, which is only the people who handed in. */}
-        <span className="fv-sub fv-num" style={{ fontSize: "var(--fv-2xs)" }}>
+        <span className="fv-num" style={{ fontWeight: 400 }}>
           {ready.length
             ? `${ready.length} ready`
             : unready.length
@@ -1827,29 +1810,17 @@ function ReleaseMany({
                     : `Release all ${ready.length} graded`}
           </button>
 
-          {unready.length && !forCompletion ? (
-            <div
-              className="fv-sub"
-              style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-            >
-              {unready.length} {unready.length === 1 ? noun : `${noun}s`} left out — not fully
-              marked.
-            </div>
-          ) : null}
-
           <div
             style={{
               display: "flex",
               alignItems: "center",
+              justifyContent: "flex-end",
               gap: 8,
               margin: "12px 0 4px",
               borderTop: "1px solid var(--fv-neutral-200)",
               paddingTop: 10,
             }}
           >
-            <span className="fv-eyebrow" style={{ flex: 1 }}>
-              Or pick who goes
-            </span>
             {picked.size ? (
               <button
                 type="button"
@@ -1897,10 +1868,7 @@ function ReleaseMany({
                     gap: 8,
                     padding: "5px 6px",
                     borderRadius: "var(--fv-r-md)",
-                    fontSize: "var(--fv-xs)",
                     cursor: busy || !pickable ? "default" : "pointer",
-                    opacity: pickable ? 1 : 0.55,
-                    color: at === "released" ? "var(--fv-muted)" : "var(--fv-navy)",
                   }}
                 >
                   <input
@@ -1913,16 +1881,7 @@ function ReleaseMany({
                   <span className="fv-ellip" style={{ flex: 1, minWidth: 0 }}>
                     {s.name}
                   </span>
-                  <span
-                    className="fv-sub"
-                    style={{
-                      fontSize: "var(--fv-2xs)",
-                      whiteSpace: "nowrap",
-                      color: at === "none" || at === "partial" ? "var(--fv-amber)" : undefined,
-                    }}
-                  >
-                    {why}
-                  </span>
+                  <span style={{ whiteSpace: "nowrap" }}>{why}</span>
                 </label>
               );
             })}
@@ -1945,11 +1904,7 @@ function ReleaseMany({
           </button>
 
           {note ? (
-            <div
-              role="status"
-              className="fv-sub"
-              style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-            >
+            <div role="status" style={{ marginTop: 8, lineHeight: 1.5 }}>
               {note}
             </div>
           ) : null}

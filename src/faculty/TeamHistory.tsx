@@ -170,18 +170,18 @@ export function TeamHistory(props: {
         >
           <FIcon name="chevronLeft" size={18} />
         </button>
-        <span className="fv-sub">
+        <span className="fv-label">
           {open ? `Team history · ${labelOf(open.set)}` : `Roster and teams · team history${inSection}`}
         </span>
       </div>
       {problem ? (
-        <div className="fv-sub" role="alert" style={{ color: "var(--fv-red, #b3261e)", marginBottom: 10 }}>
+        <div role="alert" style={{ color: "var(--fv-red, #b3261e)", marginBottom: 10 }}>
           {problem}
         </div>
       ) : null}
       <div className="fv-scroll">
         {versions === null ? (
-          problem ? null : <div className="fv-sub">Loading teams…</div>
+          problem ? null : <div>Loading teams…</div>
         ) : open ? (
           <section className="fv-version open" aria-labelledby="fv-version-open-h">
             <div className="fv-version-h">
@@ -189,7 +189,7 @@ export function TeamHistory(props: {
                 <h2 className="fv-h2" id="fv-version-open-h">
                   {labelOf(open.set)} {badges(open)}
                 </h2>
-                <div className="fv-sub">{metaOf(open)}</div>
+                <div>{metaOf(open)}</div>
               </div>
               <div style={{ flex: 1 }} />
               {canEdit ? (
@@ -208,11 +208,7 @@ export function TeamHistory(props: {
             </div>
             {confirming ? (
               <div className="fv-version-confirm" role="group" aria-label="Switch the class to these teams">
-                <span>
-                  Students will see these teams from now on, and check-ins not yet marked will use them.
-                  Check-ins already marked keep the teams they were marked with. The teams in use now stay
-                  in this history.
-                </span>
+                <span>Students will see these teams from now on, and check-ins not yet marked will use them.</span>
                 <button type="button" className="fv-btn primary sm" disabled={busy} onClick={() => void useThese(open.set.id)}>
                   Switch the class
                 </button>
@@ -240,7 +236,7 @@ export function TeamHistory(props: {
                   <span className="fv-version-meta">{metaOf(v)}</span>
                   <FIcon name="chevronRight" size={16} />
                 </button>
-                {v.teams.length ? grid(v) : <div className="fv-sub">No teams yet.</div>}
+                {v.teams.length ? grid(v) : <div>No teams yet.</div>}
               </li>
             ))}
           </ol>

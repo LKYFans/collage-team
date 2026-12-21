@@ -942,7 +942,7 @@ export function FacultyApp({
         <div className="fv-main">
           <div className="fv-panel">
             <h1 className="fv-h1">Connect your database</h1>
-            <p className="fv-sub" style={{ marginTop: 8, maxWidth: "60ch" }}>
+            <p style={{ marginTop: 8, maxWidth: "60ch" }}>
               Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
               <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in <code>.env.local</code>, then restart
               the dev server. See <code>supabase/SETUP.md</code>.
@@ -1004,7 +1004,7 @@ export function FacultyApp({
       if (!ready) {
         return (
           <div className="fv-panel">
-            <div className="fv-sub">Loading…</div>
+            <div>Loading…</div>
           </div>
         );
       }
@@ -1022,7 +1022,7 @@ export function FacultyApp({
       return (
         <div className="fv-panel">
           {banner}
-          <div className="fv-sub">{error ? "" : "Loading…"}</div>
+          <div>{error ? "" : "Loading…"}</div>
         </div>
       );
     }
@@ -1073,7 +1073,7 @@ export function FacultyApp({
         if (!selected && fresh && fresh === selId) {
           return (
             <div className="fv-panel">
-              <div className="fv-sub">Opening the new activity…</div>
+              <div>Opening the new activity…</div>
             </div>
           );
         }

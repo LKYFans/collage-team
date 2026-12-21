@@ -92,11 +92,7 @@ export function SectionsPanel(props: {
 
   return (
     <div className="fv-card fv-sections" style={{ padding: 16, marginBottom: 14 }}>
-      <div className="fv-eyebrow">Sections</div>
-      <div className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
-        Teams are formed inside a section, never across two. Put each student in one with the
-        Section pick on their row, or import a class list with a Section column.
-      </div>
+      <div className="fv-label">Sections</div>
 
       {sections.length ? (
         <ul className="fv-sectionlist">
@@ -116,8 +112,8 @@ export function SectionsPanel(props: {
                     if (e.key === "Escape") setNames((prev) => ({ ...prev, [s.id]: s.name }));
                   }}
                 />
-                <span className="fv-sub fv-num">{plural(countOf(s.id), "student", "students")}</span>
-                <span className="fv-sub fv-sectionlist-tfs">{led.length ? led.join(", ") : "No TF yet"}</span>
+                <span className="fv-num">{plural(countOf(s.id), "student", "students")}</span>
+                <span className="fv-sectionlist-tfs">{led.length ? led.join(", ") : "No TF yet"}</span>
                 {armed === s.id ? (
                   <button
                     type="button"
@@ -168,7 +164,7 @@ export function SectionsPanel(props: {
           not placed yet, at once. */}
       {fillTarget && loose.length ? (
         <div className="fv-sectionadd">
-          <span className="fv-sub" style={{ flex: 1, minWidth: 160 }}>
+          <span style={{ flex: 1, minWidth: 160 }}>
             {plural(loose.length, "student is", "students are")} in no section.
           </span>
           <select
@@ -201,7 +197,7 @@ export function SectionsPanel(props: {
       ) : null}
 
       {note ? (
-        <div className="fv-sub fv-note" role="status">
+        <div className="fv-note" role="status">
           {note}
         </div>
       ) : null}

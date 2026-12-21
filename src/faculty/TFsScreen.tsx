@@ -300,11 +300,10 @@ export function TFsScreen(props: {
     }
   }
 
-  const permRow = (label: string, description: string, on: boolean, toggle: () => void) => (
+  const permRow = (label: string, on: boolean, toggle: () => void) => (
     <div className="fv-permrow">
       <span className="fv-opttext">
         <span className="fv-opttitle">{label}</span>
-        <span className="fv-optdesc">{description}</span>
       </span>
       <button
         type="button"
@@ -482,8 +481,6 @@ export function TFsScreen(props: {
                             <span
                               style={{
                                 display: "block",
-                                fontSize: "var(--fv-2xs)",
-                                color: "var(--fv-muted)",
                                 overflow: "hidden",
                                 textOverflow: "ellipsis",
                                 whiteSpace: "nowrap",
@@ -500,7 +497,7 @@ export function TFsScreen(props: {
                           round to it" from "said no" — the same silence, and
                           opposite problems. */}
                       <td>
-                        <span className="fv-badge" style={{ color: st.tone }} title={st.title}>
+                        <span className="fv-badge" style={st.tone ? { borderColor: st.tone } : undefined} title={st.title}>
                           {st.label.toLowerCase()}
                         </span>
                       </td>
@@ -539,7 +536,7 @@ export function TFsScreen(props: {
                 {tfs.length === 0 ? (
                   <tr>
                     <td className="strong">{section}</td>
-                    <td colSpan={2} style={{ color: "var(--fv-muted)" }}>
+                    <td colSpan={2}>
                       No teaching fellows yet
                     </td>
                     <td className="num">{roster.length}</td>
@@ -594,12 +591,8 @@ export function TFsScreen(props: {
                   ) : null}
                 </div>
               ) : null}
-              <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
-                Drop a <strong>.csv</strong> of names and emails here to invite several.
-                {sections?.length ? " Press a section to put a TF on it." : ""}
-              </div>
               {note ? (
-                <div className="fv-sub fv-note" role="status">
+                <div className="fv-note" role="status">
                   {note}
                 </div>
               ) : null}
@@ -608,30 +601,24 @@ export function TFsScreen(props: {
 
           <div className="fv-tf-side">
             <section className="fv-card fv-cardpad" aria-labelledby="fv-perm-h">
-              <div className="fv-eyebrow" id="fv-perm-h">
+              <div className="fv-label" id="fv-perm-h" style={{ marginBottom: 6 }}>
                 Permissions
-              </div>
-              <div className="fv-sub" style={{ marginTop: 6, marginBottom: 6, lineHeight: 1.5 }}>
-                Applies to every TF on this course.
               </div>
 
               {permRow(
                 "Grading",
-                "Score submissions and edit rubrics.",
                 grading,
                 () => void setPerm("tf_can_grade", !grading),
               )}
               {grading
                 ? permRow(
                     "Release grades",
-                    "Off: you release from Review.",
                     releasing,
                     () => void setPerm("tf_can_release", !releasing),
                   )
                 : null}
               {permRow(
                 "Check-in",
-                "Post check-ins and set the live week.",
                 checkin,
                 () => void setPerm("tf_can_checkin", !checkin),
               )}

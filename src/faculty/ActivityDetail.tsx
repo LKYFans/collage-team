@@ -22,7 +22,6 @@ import {
   isCompletion,
   SCOPE_LABEL,
   SCOPE_OF,
-  TYPE_ACCENT,
   TYPE_LABEL,
   type Activity,
   type ActivityType,
@@ -193,11 +192,7 @@ function Stamp({ s }: { s: Subject }): JSX.Element | null {
   return (
     <span
       className="fv-num"
-      style={{
-        fontSize: "var(--fv-2xs)",
-        color: s.late ? "var(--fv-amber)" : "var(--fv-muted)",
-        whiteSpace: "nowrap",
-      }}
+      style={{ fontWeight: s.late ? 600 : 400, whiteSpace: "nowrap" }}
     >
       {s.late ? `Late · ${s.stamp}` : s.stamp}
     </span>
@@ -234,7 +229,7 @@ function PileHeader({
     >
       <span className="fv-dot" style={{ background: dot }} />
       <span style={{ flex: 1, textAlign: "left", fontWeight: 600 }}>{label}</span>
-      <span className="fv-sub fv-num">{count}</span>
+      <span className="fv-num">{count}</span>
       <span className={`fv-chev${open ? " open" : ""}`} style={{ color: "var(--fv-muted)" }}>
         <FIcon name="chevronRight" size={16} />
       </span>
@@ -251,16 +246,11 @@ function PileHeader({
 function PersonRows({
   list,
   empty,
-  gradeColor = "var(--fv-navy)",
-  muted = false,
   onOpen,
   action,
 }: {
   list: Subject[];
   empty: string;
-  /** Navy where the grade is settled; muted where it is still waiting. */
-  gradeColor?: string;
-  muted?: boolean;
   /**
    * Open this one's work on the grading page. Given on the piles that have
    * work to open and to someone allowed to grade; a row without it is text.
@@ -276,12 +266,12 @@ function PersonRows({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 1, paddingLeft: 2 }}>
       {list.length === 0 ? (
-        <div className="fv-sub" style={{ padding: "4px 8px" }}>
+        <div style={{ padding: "4px 8px" }}>
           {empty}
         </div>
       ) : (
         list.map((s) => (
-          <PersonRow key={s.id} s={s} muted={muted} onOpen={onOpen} action={action}>
+          <PersonRow key={s.id} s={s} onOpen={onOpen} action={action}>
             <FAvatar name={s.name} tint={s.tint} size={22} />
             {/* The note goes under the name: the column is narrow, and beside it
                 the name and the row's buttons had no room left. */}
@@ -291,9 +281,7 @@ function PersonRows({
               </span>
               {s.note ? (
                 <span
-                  className="fv-sub"
                   style={{
-                    fontSize: "var(--fv-2xs)",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -307,12 +295,7 @@ function PersonRows({
             {s.grade ? (
               <span
                 className="fv-num"
-                style={{
-                  fontSize: "var(--fv-2xs)",
-                  color: gradeColor,
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                }}
+                style={{ fontWeight: 600, whiteSpace: "nowrap" }}
               >
                 {s.grade}
               </span>
@@ -330,21 +313,18 @@ function PersonRows({
  */
 function PersonRow({
   s,
-  muted,
   onOpen,
   action,
   children,
 }: {
   s: Subject;
-  muted: boolean;
   onOpen?: (s: Subject) => void;
   action?: (s: Subject) => React.ReactNode;
   children: React.ReactNode;
 }): JSX.Element {
-  const style = muted ? { color: "var(--fv-muted)" } : undefined;
   if (!onOpen) {
     return (
-      <div className="fv-person" style={style}>
+      <div className="fv-person">
         {children}
         {action?.(s)}
       </div>
@@ -354,7 +334,6 @@ function PersonRow({
     <button
       type="button"
       className="fv-person fv-person-open"
-      style={style}
       onClick={() => onOpen(s)}
       aria-label={`Open ${s.name}'s work`}
       title="Open on the grading page"
@@ -507,7 +486,7 @@ function ActivityFiles({
 
   return (
     <div className="fv-attach">
-      <div className="fv-eyebrow">
+      <div className="fv-label">
         {held.length === 0
           ? "Attachments"
           : held.length === 1
@@ -624,21 +603,18 @@ function ActivityFiles({
                 <FIcon name="fileUpload" size={22} />
               </span>
               <span style={{ fontWeight: 600 }}>Add a PDF, PNG or JPG</span>
-              <span className="fv-sub" style={{ fontSize: "var(--fv-xs)", lineHeight: 1.5 }}>
-                Drop files here or click to choose.
-              </span>
             </button>
           )}
 
           {going ? (
-            <div className="fv-attachgoing" role="status">
+            <div role="status">
               {going.of > 1
                 ? `Uploading ${going.at} of ${going.of} — ${going.name}`
                 : `Uploading ${going.name}`}
             </div>
           ) : null}
           {removing ? (
-            <div className="fv-attachgoing" role="status">
+            <div role="status">
               Removing…
             </div>
           ) : null}
@@ -709,7 +685,6 @@ export function ActivityDetail(props: {
     onError,
   } = props;
 
-  const accent = TYPE_ACCENT[activity.type];
   const scope = SCOPE_OF[activity.type];
 
   // Owned here rather than inside the attachment list, because the description
@@ -1222,7 +1197,7 @@ export function ActivityDetail(props: {
         <button type="button" className="fv-back" aria-label="Back to activities" onClick={onBack}>
           <FIcon name="chevronLeft" size={18} />
         </button>
-        <span className="fv-sub">{weekLine}</span>
+        <span>{weekLine}</span>
         <span style={{ flex: 1 }} />
         {/* The link this page now has. Built here rather than copied out of the
             address bar because the bar carries whatever else the session put
@@ -1275,7 +1250,7 @@ export function ActivityDetail(props: {
               this is the only place the type is stated, so it stays. */}
           {editing ? null : (
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span className="fv-type" style={{ width: "auto", color: accent }}>
+              <span className="fv-type" style={{ width: "auto" }}>
                 {TYPE_LABEL[activity.type]}
               </span>
               <span className="fv-badge">{SCOPE_LABEL[scope]}</span>
@@ -1304,7 +1279,7 @@ export function ActivityDetail(props: {
                   }
                 }}
               />
-              <div className="fv-sub" style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8 }}>
                 {fresh ? "New activity" : "Editing"} · {weekLine}
               </div>
             </>
@@ -1326,7 +1301,7 @@ export function ActivityDetail(props: {
                 </h1>
               )}
 
-              <div className="fv-sub" style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8 }}>
                 {/* "Individual work due", not "Due": on an activity with both
                     halves there are two hand-ins and only one of them is
                     measured against this date. */}
@@ -1384,10 +1359,7 @@ export function ActivityDetail(props: {
                 aria-hidden="true"
               />
             )}
-            <span
-              className="fv-sub"
-              style={{ color: visibility.open ? "var(--fv-muted)" : "var(--fv-amber)" }}
-            >
+            <span>
               {/* No "Saving…" — the switch has already moved, and the write it
                   is waiting on is one fast round trip. A word that appears for
                   fifty milliseconds and leaves is noise, not feedback. A
@@ -1444,7 +1416,6 @@ export function ActivityDetail(props: {
                 fontSize: 16,
                 lineHeight: 1.65,
                 maxWidth: "64ch",
-                color: "var(--fv-muted)",
               }}
             >
               No description yet.
@@ -1528,7 +1499,7 @@ export function ActivityDetail(props: {
           <aside className="fv-right13 fv-editside" aria-label="Settings">
             <div className="fv-fields">
               <div className="fv-field">
-                <label className="fv-eyebrow" htmlFor="fv-ed-week">
+                <label className="fv-label" htmlFor="fv-ed-week">
                   Week
                 </label>
                 <select
@@ -1552,7 +1523,7 @@ export function ActivityDetail(props: {
                     permanent. Changing it here adds whichever half is now
                     needed and leaves the other in place, since dropping a
                     check-in would cascade away everything submitted. */}
-                <label className="fv-eyebrow" htmlFor="fv-ed-type">
+                <label className="fv-label" htmlFor="fv-ed-type">
                   Type
                 </label>
                 <select
@@ -1574,7 +1545,7 @@ export function ActivityDetail(props: {
               </div>
 
               <div className="fv-field">
-                <label className="fv-eyebrow" htmlFor="fv-ed-due">
+                <label className="fv-label" htmlFor="fv-ed-due">
                   {SCOPE_OF[kind] === "team" ? "Due" : "Individual work due"}
                 </label>
                 <input
@@ -1591,7 +1562,7 @@ export function ActivityDetail(props: {
                   question — because those are separate facts and tying them
                   together could not describe a real assignment. */}
               <div className="fv-field fv-pointsfield">
-                <label className="fv-eyebrow" htmlFor="fv-ed-points">
+                <label className="fv-label" htmlFor="fv-ed-points">
                   Out of
                 </label>
                 <input
@@ -1602,24 +1573,16 @@ export function ActivityDetail(props: {
                   onChange={(e) => setPoints(e.target.value)}
                 />
               </div>
-              <span className="fv-sub" style={{ paddingBottom: 8 }}>
+              <span style={{ paddingBottom: 8 }}>
                 pts
                 {isCompletion(activity) ? " (marked for completion)" : ""}
               </span>
             </div>
 
             {kind !== activity.type ? (
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: "var(--fv-2xs)",
-                  color: "var(--fv-amber)",
-                  lineHeight: 1.5,
-                }}
-              >
+              <div className="fv-galert" style={{ marginTop: 8 }}>
                 Changing to {TYPE_LABEL[kind]} makes this{" "}
-                {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}. Work already submitted stays where
-                it is.
+                {SCOPE_LABEL[SCOPE_OF[kind]].toLowerCase()}.
               </div>
             ) : null}
 
@@ -1717,7 +1680,7 @@ export function ActivityDetail(props: {
               >
                 {stat.submitted}
               </span>
-              <span className="fv-sub" style={{ fontSize: "var(--fv-sm)" }}>
+              <span>
                 of {stat.total} submitted
               </span>
             </div>
@@ -1765,7 +1728,6 @@ export function ActivityDetail(props: {
               <PersonRows
                 list={inReview}
                 empty="Nothing waiting on review."
-                gradeColor="var(--fv-muted)"
                 onOpen={openWork}
               />
             ) : null}
@@ -1791,24 +1753,19 @@ export function ActivityDetail(props: {
             {notOpen ? (
               <>
                 {closedNow && dueLine ? (
-                  <div className="fv-sub" style={{ padding: "2px 8px 6px", lineHeight: 1.5 }}>
+                  <div style={{ padding: "2px 8px 6px", lineHeight: 1.5 }}>
                     Hand-ins closed {dueLine}.
                   </div>
                 ) : null}
                 <PersonRows
                   list={missing}
                   empty="Everyone is in."
-                  muted
                   action={
                     closedNow
                       ? (s) =>
                           reopened.has(s.id) ? (
                             <span
-                              style={{
-                                fontSize: "var(--fv-2xs)",
-                                color: "var(--fv-amber)",
-                                whiteSpace: "nowrap",
-                              }}
+                              style={{ whiteSpace: "nowrap" }}
                             >
                               Reopened
                             </span>
@@ -1887,8 +1844,7 @@ export function ActivityDetail(props: {
             {reopenError ? (
               <div
                 role="alert"
-                className="fv-sub"
-                style={{ padding: "8px 8px 0", color: "var(--fv-amber)", lineHeight: 1.5 }}
+                style={{ padding: "8px 8px 0", color: "var(--fv-destructive)", lineHeight: 1.5 }}
               >
                 {reopenError}
               </div>
@@ -1918,12 +1874,7 @@ export function ActivityDetail(props: {
             </button>
             <div
               className="fv-num"
-              style={{
-                marginTop: 8,
-                textAlign: "center",
-                fontSize: "var(--fv-2xs)",
-                color: "var(--fv-muted)",
-              }}
+              style={{ marginTop: 8, textAlign: "center" }}
             >
               {gradeHint}
             </div>
