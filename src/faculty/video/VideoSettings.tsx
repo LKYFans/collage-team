@@ -31,14 +31,15 @@ export function VideoSettings({
   data: FacultyData;
   activity: Activity;
   onLeave: () => void;
-  /** Saved and read again: leave. */
-  onSaved: () => void;
+  /** Saved and read again. `named` when this save gave it its first title. */
+  onSaved: (named: boolean) => void;
   /** The activity changed. Done once the app has read it again. */
   onChanged: () => void | Promise<void>;
   onError: (e: unknown) => void;
 }) {
   // "Untitled" is the stand-in "+ Activity" wrote, not something anyone typed.
-  const [title, setTitle] = useState(activity.title === "Untitled" ? "" : activity.title);
+  const [unnamed] = useState(activity.title === "Untitled");
+  const [title, setTitle] = useState(unnamed ? "" : activity.title);
   const [week, setWeek] = useState<number | null>(activity.week);
   const dueWas = toLocalInput(activity.due_at ?? activity.individual_due_at);
   const [due, setDue] = useState(dueWas);
@@ -61,7 +62,7 @@ export function VideoSettings({
         ...(week !== activity.week ? { week, position: nextPositionIn(data.activities, week) } : {}),
       });
       await onChanged();
-      onSaved();
+      onSaved(unnamed);
     } catch (e) {
       onError(e);
       setBusy(false);

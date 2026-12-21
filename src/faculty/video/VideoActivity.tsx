@@ -29,7 +29,7 @@ export function VideoActivity({
   activity: Activity;
   /** The signed-in person's name, to put on a grading they start. "" when unknown. */
   me: string;
-  /** Just made: it starts on its Rubric page. */
+  /** Just made: it starts on its settings, to be named, and then its Rubric page. */
   fresh: boolean;
   onBack: () => void;
   /** Something the activity list shows changed. Done once the app has read it again. */
@@ -92,16 +92,17 @@ export function VideoActivity({
       place={place}
       go={go}
       back={{ label: "Back to Activities", go: onBack }}
-      landOnRubric={fresh}
+      landOnEditor={fresh}
       notice={notice}
       editor={(_snap, exits) => (
         <VideoSettings
           data={data}
           activity={activity}
           onLeave={exits.leave}
-          onSaved={() => {
+          onSaved={(named) => {
             exits.reread();
-            exits.leave();
+            if (named) exits.rubric();
+            else exits.leave();
           }}
           onChanged={onChanged}
           onError={onError}

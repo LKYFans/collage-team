@@ -104,6 +104,9 @@ const updateActivity = vi.fn(async (id: string, patch: Partial<Activity>) => {
   Object.assign(a, patch);
   // The database makes a video activity's project when its type is set (0066).
   if (patch.type === "video" && !projects.has(id)) projects.set(id, projectFor(id));
+  // ...and its project's title follows the activity's.
+  const p = projects.get(id);
+  if (p && patch.title !== undefined) projects.set(id, { ...p, project: { ...p.project, title: patch.title } });
 });
 const deleteActivity = vi.fn(async (id: string) => {
   calls.push(`deleteActivity ${id}`);
@@ -288,7 +291,7 @@ afterEach(() => {
 });
 
 describe("making a video activity", () => {
-  it("is on + Activity, makes a hidden activity of type video, and lands on its Rubric page", async () => {
+  it("is on + Activity, makes a hidden activity of type video, and asks its name before its rubric", async () => {
     await mount();
     await click(button("Activity"));
     await click(button(/Video submission/));
@@ -296,12 +299,23 @@ describe("making a video activity", () => {
     expect(createActivity).toHaveBeenCalledWith({ courseId: "c1", week: 1, title: "Untitled", opensAt: HIDDEN_INSTANT });
     const id = activities[0].id;
     expect(updateActivity).toHaveBeenCalledWith(id, { type: "video", question_count: 0, points_total: 0 });
+
+    // It opens on its settings, with the title to type.
+    expect([query().get("s"), query().get("a"), query().get("edit")]).toEqual(["detail", id, "edit"]);
+    const title = named("Activity title") as HTMLInputElement;
+    expect(title.value).toBe("");
+    expect(host.textContent).not.toContain("Upload your rubric");
+    await typeInto(title, "Bridge video");
+    await click(button("Save"));
+
+    // Named, it goes on to its Rubric page.
+    expect(updateActivity).toHaveBeenCalledWith(id, expect.objectContaining({ title: "Bridge video" }));
     expect(host.querySelector(".rb-h1")?.textContent).toBe("Rubric");
     expect(host.textContent).toContain("Upload your rubric");
-    expect([query().get("s"), query().get("a"), query().get("edit")]).toEqual(["detail", id, "rubric"]);
+    expect(query().get("edit")).toBe("rubric");
 
     // Back from the rubric is the activity's team list.
-    await click(named("Back to Untitled"));
+    await click(named("Back to Bridge video"));
     expect(query().get("edit")).toBeNull();
     expect(teamNames()).toEqual(["Team 1", "Team 2"]);
   });
