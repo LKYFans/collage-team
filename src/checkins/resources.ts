@@ -17,6 +17,7 @@
 
 import { requireSupabase } from "@/lib/supabaseClient";
 import { countAllIn, dbError } from "./data";
+import { isExecutableDocument } from "./fileSafety";
 import { put, remove, signedUrl, signedUrls } from "./storage";
 
 const BUCKET = "resources";
@@ -250,24 +251,9 @@ export async function countResourcesForTeams(teamIds: string[]): Promise<number>
   }
 }
 
-/**
- * File types a browser runs as a document, which this drive will not hold.
- *
- * Storage objects are served from the Supabase project's own origin. An .html
- * page or an .svg carrying a script is therefore a page executing on that
- * origin the moment anybody opens the link — and the app hands that link to
- * every teammate and to course staff. 0017's images-only rule made this
- * impossible by accident; taking the rule off for a drive puts it back, so it
- * is refused on purpose here.
- *
- * Everything else a class actually shares is unaffected: PDFs, images, data,
- * documents, archives, and anything with no registered type at all.
- */
-const EXECUTABLE_TYPE = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml)$/i;
-const EXECUTABLE_EXT = /\.(html?|xhtml|shtml|svgz?|mht|mhtml|xml)$/i;
-
+/** The drive's refusal, in its own words. Which files it covers: fileSafety.ts. */
 function refusedForSafety(file: File): string | null {
-  if (EXECUTABLE_TYPE.test(file.type) || EXECUTABLE_EXT.test(file.name)) {
+  if (isExecutableDocument(file)) {
     return (
       `“${file.name}” is a web page, and a web page kept here would run in the browser of ` +
       `everyone you shared it with. Put it in a PDF, or paste a link to it instead.`
