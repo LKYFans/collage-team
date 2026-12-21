@@ -38,7 +38,12 @@ export function ProjectsScreen({
   me: string;
   /** Bumped when the sidebar's Projects tab is pressed: back to the list. */
   home: number;
-  /** Roster and teams, for a project page's Form teams and Use class teams. */
+  /**
+   * Roster and teams, for a project page's Form teams and Use class teams.
+   * Told when a project is made or deleted too: the course's own read of its
+   * projects is what the page offers Form teams from, and what counts a
+   * project's teams as past teammates.
+   */
   teamsHost?: TeamsHost;
   onError: (e: unknown) => void;
 }): JSX.Element {
@@ -131,6 +136,7 @@ export function ProjectsScreen({
         }}
         onSaved={(id, then) => {
           newOpened.current = false;
+          void teamsHost?.changed();
           go({ ...AT_LIST, project: id, edit: then === "rubric" ? "rubric" : null }, "replace");
         }}
         onDeleted={() => go(AT_LIST, "replace")}
@@ -160,7 +166,10 @@ export function ProjectsScreen({
               if (then === "rubric") exits.rubric();
               else exits.leave();
             }}
-            onDeleted={() => go(AT_LIST, "replace")}
+            onDeleted={() => {
+              void teamsHost?.changed();
+              go(AT_LIST, "replace");
+            }}
             onError={fail}
           />
         )}

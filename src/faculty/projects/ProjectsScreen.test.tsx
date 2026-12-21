@@ -75,12 +75,16 @@ const setProjectReleased = vi.fn(async (_id: string, on: boolean) => ({
 const setProjectTeamSet = vi.fn(async (_id: string, setId: string | null) => {
   snapshot.project.team_set_id = setId;
 });
+const createProject = vi.fn(async () => snapshot.project);
+const deleteProject = vi.fn(async () => undefined);
 
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
   return {
     ...real,
     setProjectTeamSet,
+    createProject,
+    deleteProject,
     listProjects,
     loadProject,
     saveGraderName,
@@ -673,6 +677,31 @@ describe("a project with teams of its own (0073)", () => {
     await click(button(/Project fair/));
 
     expect(noteButtons()).toEqual([]);
+  });
+
+  // The course's own read of its projects is what the page finds this
+  // project's choice in, and what counts its teams as past teammates.
+  it("has the course read a project it has just made, so its page can offer Form teams", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&edit=new");
+    const th = teamsHost();
+    await mountWith(facultyData(), th);
+    await typeInto(host.querySelector('input[aria-label="Project title"]') as HTMLInputElement, "Robot fair");
+    await click(button("Create"));
+
+    expect(createProject).toHaveBeenCalledTimes(1);
+    expect(th.changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the course read its projects again once one is deleted", async () => {
+    window.history.replaceState(null, "", "/ck?s=projects&proj=p1&edit=edit");
+    const th = teamsHost();
+    await mountWith(ownData(), th);
+    await click(button("Delete project"));
+    // The dialog's, which comes after the editor's own.
+    await click(buttons().filter((b) => b.textContent?.trim() === "Delete project").at(-1)!);
+
+    expect(deleteProject).toHaveBeenCalledWith("p1");
+    expect(th.changed).toHaveBeenCalledTimes(1);
   });
 
   it("is the class's again once it points back at the class's teams", async () => {
