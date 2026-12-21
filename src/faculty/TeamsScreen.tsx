@@ -66,6 +66,7 @@ import {
 import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
+import { TeamHistory } from "./TeamHistory";
 import { activityLabel, type Activity, type Student, type TeamWithMembers } from "@/checkins/types";
 import type { SeatRecord } from "./assistant/seating";
 import { FormTeams, TeamCard, byWeek, layoutText } from "./FormTeams";
@@ -336,6 +337,10 @@ export function TeamsScreen(props: {
    *  one click, beside the list of exactly which names would change. */
   const [fixNames, setFixNames] = useState(true);
   const [builder, setBuilder] = useState(false);
+  /** The set the builder opens on, when it was reached from team history. */
+  const [builderSet, setBuilderSet] = useState<string | null>(null);
+  /** Team history: every arrangement the course has had, each in its own box. */
+  const [showHistory, setShowHistory] = useState(false);
   /** A draft of new teams is open (FormTeams). Nothing is written until Apply. */
   const [forming, setForming] = useState(false);
   /** What the last Apply did, with what Undo needs; record null once undone. */
@@ -522,6 +527,7 @@ export function TeamsScreen(props: {
   useEffect(() => {
     if (!incoming || !data.can.manageRoster) return;
     setBuilder(false);
+    setShowHistory(false);
     setForming(false);
     setPanel("import");
     setArrived(incoming.key);
@@ -1168,7 +1174,10 @@ export function TeamsScreen(props: {
             type="button"
             className="fv-back"
             aria-label="Back to roster and teams"
-            onClick={() => setBuilder(false)}
+            onClick={() => {
+              setBuilder(false);
+              setBuilderSet(null);
+            }}
           >
             <FIcon name="chevronLeft" size={18} />
           </button>
@@ -1180,6 +1189,7 @@ export function TeamsScreen(props: {
           <TeamsPillar
             courseId={course.id}
             currentSetId={course.current_team_set_id}
+            initialSetId={builderSet}
             roster={roster}
             activities={activities}
             refresh={async () => {
@@ -1188,6 +1198,28 @@ export function TeamsScreen(props: {
           />
         </div>
       </div>
+    );
+  }
+
+  if (showHistory) {
+    return (
+      <TeamHistory
+        courseId={course.id}
+        currentSetId={course.current_team_set_id}
+        roster={roster}
+        activities={activities}
+        section={section}
+        sectionName={sectionName.get(section)}
+        knownSections={known}
+        sectionNames={sectionName}
+        canEdit={data.can.manageRoster}
+        onBack={() => setShowHistory(false)}
+        onEdit={(setId) => {
+          setBuilderSet(setId);
+          setBuilder(true);
+        }}
+        onChanged={onChanged}
+      />
     );
   }
 
@@ -1685,6 +1717,11 @@ export function TeamsScreen(props: {
           <div style={{ flex: 1 }} />
           {/* The builder: renames, moves, deletes and the earlier sets. Form
               teams draws a whole new arrangement; this edits the one there. */}
+          {/* Every arrangement so far, one box each; a TF can look too. */}
+          <button type="button" className="fv-btn outline sm" onClick={() => setShowHistory(true)}>
+            <FIcon name="copy" size={15} />
+            Team history
+          </button>
           {canEdit ? (
             <button type="button" className="fv-btn outline sm" onClick={() => setBuilder(true)}>
               <FIcon name="edit" size={15} />
