@@ -50,6 +50,8 @@ export function CoursesScreen({
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [term, setTerm] = useState("");
+  /** "AP 50 course": off unless the instructor ticks it (0071). */
+  const [ap50, setAp50] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   /** The course just made, so its card can be pointed at and focused. */
@@ -85,11 +87,14 @@ export function CoursesScreen({
     setBusy(true);
     setErr(null);
     try {
-      const made = await createCourse({ name, code, term });
+      // The flag only when ticked, so an ordinary course is made exactly as
+      // one always was.
+      const made = await createCourse({ name, code, term, ...(ap50 ? { legacyTypes: true } : {}) });
       await onCreated(made);
       setName("");
       setCode("");
       setTerm("");
+      setAp50(false);
       setCreating(false);
       setFresh(made);
     } catch (e2) {
@@ -200,6 +205,18 @@ export function CoursesScreen({
                 />
               </label>
             </div>
+            {/* Which types the course offers. Off by default: Combo, Challenge,
+                Skills and Amplify are AP 50's own, and any other course hands
+                work in as an Assignment. Changed later from "+ Activity". */}
+            <label className="fv-newcourse-check">
+              <input type="checkbox" checked={ap50} onChange={(e) => setAp50(e.target.checked)} />
+              <span>
+                <span className="fv-newcourse-lbl">AP 50 course</span>
+                <span className="fv-newcourse-hint">
+                  Adds the Combo, Challenge, Skills and Amplify activity types.
+                </span>
+              </span>
+            </label>
             {err ? (
               <div role="alert" className="fv-newcourse-err">
                 {err}

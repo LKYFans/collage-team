@@ -525,6 +525,30 @@
   gap: 12px;
   margin-top: 12px;
 }
+.fv-newcourse-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 14px;
+  cursor: pointer;
+}
+.fv-newcourse-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--fv-navy);
+}
+.fv-newcourse-check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fv-newcourse-hint {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  line-height: 1.45;
+}
 .fv-newcourse-err {
   margin-top: 12px;
   font-size: var(--fv-xs);

@@ -2152,6 +2152,42 @@ button.lq-reviewrow {
   background: #ccfbf1;
   color: #0f766e;
 }
+/* The owner's "AP 50 course" box at the foot of the menu. Disabled reads as a
+   reason, not as greyed-out noise: the line under it says why. */
+.lq-newsep {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--fv-neutral-200);
+}
+.lq-newcheck {
+  align-items: flex-start;
+}
+.lq-newcheck:disabled {
+  opacity: 1;
+}
+.lq-newcheck:disabled b {
+  color: var(--fv-muted);
+}
+.lq-newbox {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 1px 7px 0;
+  border: 1.5px solid var(--fv-neutral-400);
+  border-radius: 4px;
+  background: #fff;
+  color: #fff;
+}
+.lq-newbox.on {
+  border-color: var(--fv-navy);
+  background: var(--fv-navy);
+}
+.lq-newcheck:disabled .lq-newbox.on {
+  opacity: 0.55;
+}
 
 .lq-titlein {
   font-size: 30px;

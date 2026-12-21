@@ -30,6 +30,13 @@ export interface Course {
    * 0045 has no column; currentSetOf() then falls back to the old pick.
    */
   current_team_set_id?: string | null;
+  /**
+   * An AP 50 course: the instructor's "AP 50 course" box (0071), which is what
+   * offers Combo, Challenge, Skills and Amplify. Optional because a database
+   * without 0071 has no column — and there every course could make all four,
+   * so undefined reads as ticked (isAP50Course), which is the truth there.
+   */
+  legacy_types?: boolean;
   created_at: string;
 }
 
@@ -184,6 +191,40 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   teameval: "Team evaluation",
   video: "Video",
 };
+
+/**
+ * AP 50's own types: offered only in a course marked as an AP 50 course.
+ *
+ * A Combo is AP 50's scanned write-up against AP 50's Combo rubric, a
+ * Challenge its page-mapped problem set, Skills and Amplify the two halves of
+ * its weekly rhythm. Any other course hands work in as an Assignment. The
+ * list mirrors ap50_type() in supabase/migrations/0071_ap50_types.sql, which
+ * refuses these four anywhere else: change the two together.
+ */
+export const AP50_TYPES: readonly ActivityType[] = ["combo", "challenge", "skills", "amplify"];
+
+/** Ticked, or a database without 0071 (see Course.legacy_types). */
+export function isAP50Course(course: Pick<Course, "legacy_types"> | null | undefined): boolean {
+  return course?.legacy_types !== false;
+}
+
+/**
+ * Every type this course may make, in TYPE_LABEL's order. Every picker reads
+ * this; nothing else decides which types a course offers.
+ */
+export function offeredTypes(course: Pick<Course, "legacy_types"> | null | undefined): ActivityType[] {
+  const ap50 = isAP50Course(course);
+  return (Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => ap50 || !AP50_TYPES.includes(t));
+}
+
+/**
+ * What a new piece of handed-in work is unless the instructor picks otherwise:
+ * a Combo in an AP 50 course, as it always was, and an Assignment anywhere
+ * else.
+ */
+export function newActivityType(course: Pick<Course, "legacy_types"> | null | undefined): ActivityType {
+  return isAP50Course(course) ? "combo" : "upload";
+}
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   both: "Individual + team",

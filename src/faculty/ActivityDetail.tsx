@@ -22,6 +22,7 @@ import {
   HIDDEN_INSTANT,
   INDIV_ELSEWHERE,
   isCompletion,
+  offeredTypes,
   SCOPE_LABEL,
   SCOPE_OF,
   TYPE_ACCENT,
@@ -82,6 +83,12 @@ function dueOf(a: Activity): string | null {
 
 /** Types with a page of their own, made from "+ Activity": never one this page's type picker turns an activity into. */
 const OWN_PAGE: ActivityType[] = ["live", "teameval", "video"];
+
+/** The Type select's options: what the course offers, less OWN_PAGE, plus the activity's own. */
+function pickableTypes(course: FacultyData["course"] | undefined, own: ActivityType): ActivityType[] {
+  const types = offeredTypes(course).filter((t) => !OWN_PAGE.includes(t));
+  return types.includes(own) || OWN_PAGE.includes(own) ? types : [...types, own];
+}
 
 /** One person or team in the right-hand lists. */
 interface Subject {
@@ -1568,8 +1575,11 @@ export function ActivityDetail(props: {
                   {/* Live questions, a team evaluation and a video submission are made
                       from "+ Activity" and have their own pages; turning a
                       rubric-graded activity into one here would leave it with
-                      nothing to grade and no way to write it. */}
-                  {(Object.keys(TYPE_LABEL) as ActivityType[]).filter((t) => !OWN_PAGE.includes(t)).map((t) => (
+                      nothing to grade and no way to write it. The rest are the
+                      ones this course offers (0071) — and always this
+                      activity's own saved type, so the select never holds a
+                      value it has no option for. */}
+                  {pickableTypes(data.course, activity.type).map((t) => (
                     <option key={t} value={t}>
                       {TYPE_LABEL[t]} · {SCOPE_LABEL[SCOPE_OF[t]]}
                     </option>
