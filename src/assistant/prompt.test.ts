@@ -130,6 +130,9 @@ describe("systemPrompt — team evaluation builder", () => {
     expect(out).toContain("Grade: out of 5 (5 per category)");
     expect(out).toContain("Late penalty off (late students are still marked late).");
     expect(out).toContain("LOCKED: students have submitted");
+    // She can ask for a scale to be written, not only copied from a document.
+    expect(out).toContain("use category_edits");
+    expect(out).toContain("write the words yourself");
     expect(out).toContain("Anonymize cannot be turned off");
   });
 
