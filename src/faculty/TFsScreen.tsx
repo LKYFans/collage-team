@@ -300,11 +300,11 @@ export function TFsScreen(props: {
     }
   }
 
-  const permRow = (label: string, description: string, on: boolean, toggle: () => void) => (
+  // The label is the whole of it: a switch that needs a caption needs a better name.
+  const permRow = (label: string, on: boolean, toggle: () => void) => (
     <div className="fv-permrow">
       <span className="fv-opttext">
         <span className="fv-opttitle">{label}</span>
-        <span className="fv-optdesc">{description}</span>
       </span>
       <button
         type="button"
@@ -634,34 +634,16 @@ export function TFsScreen(props: {
               </div>
             ) : null}
 
-            <section className="fv-card fv-cardpad" aria-labelledby="fv-perm-h">
-              <div className="fv-eyebrow" id="fv-perm-h">
-                Permissions
-              </div>
-              <div className="fv-sub" style={{ marginTop: 6, marginBottom: 6, lineHeight: 1.5 }}>
-                Applies to every TF on this course.
-              </div>
+            <section className="fv-card fv-cardpad fv-sections" aria-labelledby="fv-perm-h">
+              <h2 className="fv-sections-h" id="fv-perm-h" style={{ marginBottom: 12 }}>
+                What TFs can do
+              </h2>
 
-              {permRow(
-                "Grading",
-                "Score submissions and edit rubrics.",
-                grading,
-                () => void setPerm("tf_can_grade", !grading),
-              )}
+              {permRow("Grade and edit rubrics", grading, () => void setPerm("tf_can_grade", !grading))}
               {grading
-                ? permRow(
-                    "Release grades",
-                    "Off: you release from Review.",
-                    releasing,
-                    () => void setPerm("tf_can_release", !releasing),
-                  )
+                ? permRow("Release grades", releasing, () => void setPerm("tf_can_release", !releasing))
                 : null}
-              {permRow(
-                "Check-in",
-                "Post check-ins and set the live week.",
-                checkin,
-                () => void setPerm("tf_can_checkin", !checkin),
-              )}
+              {permRow("Run check-ins", checkin, () => void setPerm("tf_can_checkin", !checkin))}
             </section>
 
             {/* The code admits somebody already on the list beside it, to

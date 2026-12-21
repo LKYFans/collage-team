@@ -13,7 +13,7 @@ An instructor creates a student invite code for a section, a student enters it (
 
 ## How to get to it (user POV)
 
-- Instructor: `Teams` in the sidebar, then `Class code`, then `Create one` (or read the existing code).
+- Instructor: `Teams` in the sidebar, then `Class code`, then `Create code` (or read the existing code).
 - Student, new account: `Create one` on the sign-in screen, `I have a class code`, fill `Class code (optional)`.
 - Student, existing account with no course: the `Join your course` screen, `Class code`, `Join course`.
 - A link `http://localhost:5181/ck?join=<CODE>` pre-fills the code on the sign-up form.
@@ -28,8 +28,8 @@ Preconditions:
 The whole flow is the ready-made journey: `ck drive join-with-code`. Its steps:
 
 - **Instructor sets up.** `signUp(f, { side: "teach", name: "Verify Faculty", address: facultyEmail })`, then `setUpCourse(f, { name: "Verify Course", code: "VC-A", term: "Fall" })`. The screen first says `Before we set up a course`; `Set up my course` leads to the Courses page, where the course is named and its card opened; the `Activities` heading (level 1) shows.
-- **Open the code card.** `f.getByRole("button", { name: "Teams", exact: true }).click()`, then `f.getByRole("button", { name: "Class code" }).click()`. The card reads `Student invite code` and, on a new section, `This course has no student code yet.` with a `Create one` button.
-- **Create the code.** `f.getByRole("button", { name: "Create one" }).click()`. The code appears as its own text matching `/^[A-Z0-9]{4}-[A-Z0-9]{4}$/`, with `for VC-A`, `Code created.`, and buttons `Copy code`, `Copy message`, `Replace this code`.
+- **Open the code card.** `f.getByRole("button", { name: "Teams", exact: true }).click()`, then `f.getByRole("button", { name: "Class code" }).click()`. The card's heading reads `Student invite code · <section>` and, on a new section, it has a `Create code` button.
+- **Create the code.** `f.getByRole("button", { name: "Create code" }).click()`. The code appears as its own text matching `/^[A-Z0-9]{4}-[A-Z0-9]{4}$/`, with `Code created.`, and buttons `Copy code`, `Copy message`, `Replace this code`.
 - **Student signs up with it.** In a second context: `signUp(s, { side: "join", name: studentName, address: studentEmail, code })`. The student sees `You're on Verify Course · VC-A` and `Your name and email are on the roster.` with a `Continue` button.
 - **Student app.** `s.getByRole("button", { name: "Continue" }).click()`. The sidebar reads `Verify Course VC-A · Fall` with `Assignments`, `Team files`, `Projects`, and the student's email; the main pane says `You’re not on a team yet` and `Nothing assigned yet`.
 - **Instructor's roster.** `f.reload()`, then `Teams` again. The roster shows `VC-A · 1 student`, a textbox `Name for <studentName>` whose value is the name, `Email for <studentName>` holding the student's address, and `signed in` / `no team`.

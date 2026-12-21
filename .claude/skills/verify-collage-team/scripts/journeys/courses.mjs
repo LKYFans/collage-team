@@ -23,7 +23,7 @@ async function codeFor(f, courseName) {
   await f.getByRole("button", { name: new RegExp(`^${courseName}`) }).click();
   await f.getByRole("button", { name: "Teams", exact: true }).click();
   await f.getByRole("button", { name: "Class code" }).click();
-  const create = f.getByRole("button", { name: "Create one" });
+  const create = f.getByRole("button", { name: "Create code" });
   await expectVisible(f, create.or(f.getByRole("button", { name: "Copy code" })), `the code card for ${courseName}`);
   if (await create.count()) await create.click();
   const codeEl = f.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);

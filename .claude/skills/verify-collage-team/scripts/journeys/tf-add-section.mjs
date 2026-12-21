@@ -31,6 +31,13 @@ try {
   writeFileSync(join(EVIDENCE, "02-db-sections.txt"), `-- ${sql}\n${out}`);
   if (!/Section A/.test(out)) throw new Error("Expected Section A in course_sections");
   step("ok: Section A is in course_sections");
+  // The other two cards: switches named for what they allow, and the TF code.
+  await f.getByRole("switch", { name: "Run check-ins" }).click();
+  await expectVisible(f, f.getByRole("switch", { name: "Run check-ins", checked: true }), "Run check-ins switched on");
+  await f.getByRole("button", { name: "Create code" }).click();
+  await expectVisible(f, f.getByText("Code created."), "a TF code");
+  await expectVisible(f, f.getByRole("heading", { name: "Teaching fellow code · VC-T" }), "the code card names the section");
+  await proof(f, "03-cards");
   step("PASS tf-add-section");
 } finally {
   await b.close();
