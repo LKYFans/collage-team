@@ -189,7 +189,7 @@ export function TeamHistory(props: {
                 <h2 className="fv-h2" id="fv-version-open-h">
                   {labelOf(open.set)} {badges(open)}
                 </h2>
-                <div>{metaOf(open)}</div>
+                <div className="fv-version-meta">{metaOf(open)}</div>
               </div>
               <div style={{ flex: 1 }} />
               {canEdit ? (

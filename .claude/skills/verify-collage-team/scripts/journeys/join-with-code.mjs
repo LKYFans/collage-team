@@ -25,11 +25,11 @@ try {
   await expectVisible(f, f.getByRole("heading", { name: "Activities", level: 1 }), "the faculty Activities screen");
   await proof(f, "01-faculty-course-ready");
 
-  // 2. Roster and teams → Class code → Create one.
+  // 2. Roster and teams → Class code → Create code.
   await f.getByRole("button", { name: "Teams", exact: true }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Roster and teams" }), "the Roster and teams screen");
   await f.getByRole("button", { name: "Class code" }).click();
-  const create = f.getByRole("button", { name: "Create one" });
+  const create = f.getByRole("button", { name: "Create code" });
   await expectVisible(f, create.or(f.getByRole("button", { name: "Copy code" })), "the student invite code card");
   if (await create.count()) await create.click();
   const codeEl = f.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);

@@ -300,6 +300,7 @@ export function TFsScreen(props: {
     }
   }
 
+  // The label is the whole of it: a switch that needs a caption needs a better name.
   const permRow = (label: string, on: boolean, toggle: () => void) => (
     <div className="fv-permrow">
       <span className="fv-opttext">
@@ -317,6 +318,8 @@ export function TFsScreen(props: {
   );
 
   const section = course.code ?? course.name;
+  /** Bumped by the header's Add section button; the Sections card's name box takes the cursor. */
+  const [sectionAsk, setSectionAsk] = useState(0);
   const sections = data.sections ?? null;
   const known = new Set((sections ?? []).map((s) => s.id));
   /** The sections this TF leads that the course still has. */
@@ -383,6 +386,12 @@ export function TFsScreen(props: {
             onClick={() => file.current?.click()}
           >
             Upload a TF roster
+          </button>
+          {/* Teams are only formed inside a section, so making one is a
+              first step here, not something to find in a side card. */}
+          <button type="button" className="fv-btn outline" onClick={() => setSectionAsk((n) => n + 1)}>
+            <FIcon name="add" size={15} />
+            Add section
           </button>
           <button
             type="button"
@@ -600,30 +609,6 @@ export function TFsScreen(props: {
           </section>
 
           <div className="fv-tf-side">
-            <section className="fv-card fv-cardpad" aria-labelledby="fv-perm-h">
-              <div className="fv-label" id="fv-perm-h" style={{ marginBottom: 6 }}>
-                Permissions
-              </div>
-
-              {permRow(
-                "Grading",
-                grading,
-                () => void setPerm("tf_can_grade", !grading),
-              )}
-              {grading
-                ? permRow(
-                    "Release grades",
-                    releasing,
-                    () => void setPerm("tf_can_release", !releasing),
-                  )
-                : null}
-              {permRow(
-                "Check-in",
-                checkin,
-                () => void setPerm("tf_can_checkin", !checkin),
-              )}
-            </section>
-
             {sections ? (
               <SectionsPanel
                 courseId={course.id}
@@ -632,8 +617,29 @@ export function TFsScreen(props: {
                 tfs={tfs}
                 onChanged={onChanged}
                 onError={onError}
+                focusKey={sectionAsk}
               />
+            ) : sectionAsk ? (
+              // A database without 0069 has nowhere to keep a section.
+              <div className="fv-card fv-cardpad fv-sections" role="alert" style={{ marginBottom: 14 }}>
+                <h2 className="fv-sections-h">Sections are not set up yet</h2>
+                <div style={{ marginTop: 8 }}>
+                  Run supabase/migrations/0069_sections.sql in the Supabase SQL editor, then reload.
+                </div>
+              </div>
             ) : null}
+
+            <section className="fv-card fv-cardpad fv-sections" aria-labelledby="fv-perm-h">
+              <h2 className="fv-sections-h" id="fv-perm-h" style={{ marginBottom: 12 }}>
+                What TFs can do
+              </h2>
+
+              {permRow("Grade and edit rubrics", grading, () => void setPerm("tf_can_grade", !grading))}
+              {grading
+                ? permRow("Release grades", releasing, () => void setPerm("tf_can_release", !releasing))
+                : null}
+              {permRow("Run check-ins", checkin, () => void setPerm("tf_can_checkin", !checkin))}
+            </section>
 
             {/* The code admits somebody already on the list beside it, to
                 exactly what the switches above allow. This whole screen is

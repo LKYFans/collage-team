@@ -11,9 +11,9 @@ import { updateActivity } from "@/checkins/data";
 import { isOpenToStudents } from "@/checkins/studentData";
 import type { Activity } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
-import { FIcon } from "../icons";
 import { ProjectView } from "../projects/ProjectView";
 import { ON_TEAMS, readProjectPlace, writeProjectPlace, type ProjectPlace } from "../projects/where";
+import { NEW_VIDEO_STEPS, Steps } from "../Steps";
 import { VideoSettings } from "./VideoSettings";
 
 export function VideoActivity({
@@ -29,7 +29,7 @@ export function VideoActivity({
   activity: Activity;
   /** The signed-in person's name, to put on a grading they start. "" when unknown. */
   me: string;
-  /** Just made: it starts on its Rubric page. */
+  /** Just made: it starts on its settings, to be named, and then its Rubric page. */
   fresh: boolean;
   onBack: () => void;
   /** Something the activity list shows changed. Done once the app has read it again. */
@@ -69,19 +69,6 @@ export function VideoActivity({
       setOpening(false);
     }
   };
-  const notice = hidden ? (
-    <div className="pj-note pj-clash" role="note">
-      <span>
-        <strong>Hidden from students.</strong>
-      </span>
-      {data.can.author ? (
-        <button type="button" className="fv-btn primary sm" disabled={opening} onClick={() => void open()}>
-          <FIcon name="eye" size={14} /> {opening ? "Opening…" : "Open to students"}
-        </button>
-      ) : null}
-    </div>
-  ) : null;
-
   if (!ready) return <div className="fv-panel te-fac pj" />;
 
   return (
@@ -92,16 +79,18 @@ export function VideoActivity({
       place={place}
       go={go}
       back={{ label: "Back to Activities", go: onBack }}
-      landOnRubric={fresh}
-      notice={notice}
+      landOnEditor={fresh}
+      rubricSteps={fresh ? <Steps steps={NEW_VIDEO_STEPS} current={1} /> : undefined}
+      hidden={hidden ? { open: data.can.author ? () => void open() : undefined, opening } : undefined}
       editor={(_snap, exits) => (
         <VideoSettings
           data={data}
           activity={activity}
           onLeave={exits.leave}
-          onSaved={() => {
+          onSaved={(named) => {
             exits.reread();
-            exits.leave();
+            if (named) exits.rubric();
+            else exits.leave();
           }}
           onChanged={onChanged}
           onError={onError}

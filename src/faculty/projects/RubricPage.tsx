@@ -10,7 +10,7 @@
 // categories, one open at a time. Nothing is saved until "Save rubric", which
 // says first what the change does to grades already given, as the editor does.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { saveCategories } from "@/projects/data";
 import { blankCategory, problemWith, type CategoryDraft } from "@/projects/defaults";
@@ -41,12 +41,15 @@ const categoriesWord = (n: number) => (n === 1 ? "category" : "categories");
 export function RubricPage({
   data,
   snap,
+  steps,
   onBack,
   onSaved,
   onError,
 }: {
   data: FacultyData;
   snap: ProjectSnapshot;
+  /** The strip across the top while this is a step of making something. Gone once the rubric is saved. */
+  steps?: ReactNode;
   onBack: () => void;
   /** The rubric is saved: the project is read again and the page is left. */
   onSaved: () => void;
@@ -158,6 +161,7 @@ export function RubricPage({
         }}
       />
 
+      {snap.categories.length === 0 ? steps : null}
       <div className="rb-head">
         <div className="rb-titles">
           <button type="button" className="rb-back" aria-label={`Back to ${project.title}`} onClick={onBack}>
@@ -192,8 +196,11 @@ export function RubricPage({
                 </svg>
                 <span className="rb-uploadtitle">Upload your rubric PDF</span>
               </button>
-              <button type="button" className="fv-btn outline rb-write" disabled={importing !== null} onClick={add}>
-                Or write it here
+              <button type="button" className="rb-upload" disabled={importing !== null} onClick={add}>
+                <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" className="rb-icon">
+                  <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+                </svg>
+                <span className="rb-uploadtitle">Write it here</span>
               </button>
             </div>
           ) : null}

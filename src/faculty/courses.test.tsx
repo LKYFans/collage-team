@@ -118,6 +118,8 @@ describe("the Courses page", () => {
     await mount();
     expect(h1()).toBe("Courses");
     expect(host.textContent).toContain("Create your first course");
+    // In the same popup a later course gets, open already.
+    expect(host.querySelector("[role=dialog]")?.textContent).toContain("Create your first course");
     expect(host.textContent).not.toContain("Applied Physics 50");
     expect(createCourse).not.toHaveBeenCalled();
     // Not inside a class: none of a class's tabs.
@@ -148,6 +150,29 @@ describe("the Courses page", () => {
     // Still on the list: opening it is the next press, not this one.
     expect(h1()).toBe("Courses");
     expect(document.activeElement).toBe(made);
+  });
+
+  it("asks for another course in a popup over the list, closed by Cancel or Escape", async () => {
+    all = [mk("chem", "Chemistry")];
+    await mount();
+    expect(host.querySelector("[role=dialog]")).toBeNull();
+
+    await click(button("New course"));
+    const dialog = host.querySelector<HTMLElement>("[role=dialog]");
+    expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(dialog?.textContent).toContain("New course");
+    expect(document.activeElement).toBe(field("Course name"));
+    // The list is still there behind it.
+    expect(card("Chemistry")).toBeDefined();
+
+    await click(button("Cancel"));
+    expect(host.querySelector("[role=dialog]")).toBeNull();
+
+    await click(button("New course"));
+    await act(async () => {
+      field("Course name")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector("[role=dialog]")).toBeNull();
   });
 
   it("enters a class from its card, and leaves it by All courses", async () => {

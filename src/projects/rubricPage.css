@@ -118,32 +118,34 @@
   font-size: 14px;
 }
 
-/* Empty: upload, or write it here. */
+/* Empty: upload, or write it here. Two ways in, side by side. */
 .rb-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
 }
 .rb-upload {
-  width: 100%;
-  min-height: 220px;
+  min-height: 176px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 22px;
   border-radius: var(--fv-r-xl);
-  border: 2px dashed var(--fv-neutral-400);
+  border: 1px solid var(--fv-neutral-300);
   background: var(--fv-cream-100);
   font: inherit;
   color: var(--fv-navy);
-  text-align: center;
+  text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .rb-upload:hover:not(:disabled) {
-  border-color: var(--fv-muted);
+  border-color: var(--fv-navy);
+  box-shadow: 0 1px 0 var(--fv-navy);
 }
 .rb-upload:disabled {
   cursor: default;
@@ -151,18 +153,11 @@
 }
 .rb-upload .rb-icon {
   stroke-width: 1.8;
+  margin-bottom: auto;
 }
 .rb-uploadtitle {
   font-size: 18px;
   font-weight: 600;
-}
-.rb .fv-btn.rb-write {
-  width: 100%;
-  height: auto;
-  min-height: 48px;
-  border-radius: var(--fv-r-lg);
-  border-color: var(--fv-neutral-300);
-  font-size: 14px;
 }
 
 /* The file the categories were read from. */
@@ -432,4 +427,10 @@
 .rb-elsewhere .fv-btn {
   height: auto;
   min-height: 44px;
+}
+
+/* The steps strip, while the rubric is a step of making something: the same
+   column as the page under it. */
+.rb .fv-steps {
+  max-width: 860px;
 }

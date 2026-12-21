@@ -166,7 +166,7 @@ describe("the Rubric page", () => {
     // Nothing to save yet.
     expect(hasButton("Save rubric")).toBe(false);
 
-    await click(button("Or write it here"));
+    await click(button("Write it here"));
     const [name] = nameBoxes();
     expect(nameBoxes()).toHaveLength(1);
     expect(name.value).toBe("");

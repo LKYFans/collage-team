@@ -20,6 +20,8 @@ const addTF = vi.fn(async () => undefined);
 const countWorkForStudent = vi.fn(async () => 0);
 
 vi.mock("@/checkins/purge", () => ({ removeStudentWithStorage }));
+const addSection = vi.fn(async () => undefined);
+vi.mock("@/checkins/data", () => ({ addSection }));
 
 vi.mock("./facultyData", () => ({
   addTF,
@@ -195,5 +197,31 @@ describe("the Release grades switch", () => {
   it("is not offered while TFs cannot grade", async () => {
     await mount({ ...facultyData([]), course: { ...course, tf_can_grade: false, tf_can_release: true } });
     expect(sw()).toBeNull();
+  });
+});
+
+describe("Add section in the header", () => {
+  const press = async (label: string) => {
+    const b = Array.from(host.querySelectorAll("button")).find((x) => x.textContent?.trim() === label);
+    if (!b) throw new Error(`no ${label} button`);
+    await act(async () => b.click());
+  };
+  const nameBox = () => host.querySelector<HTMLInputElement>('input[aria-label="New section name"]');
+
+  it("puts the cursor in the new section's name, and adds it", async () => {
+    await mount({ ...facultyData([]), sections: [] });
+    await press("Add section"); // the header's; the card's own is disabled while the name is empty
+    expect(document.activeElement).toBe(nameBox());
+    await act(async () => typeInto(nameBox()!, "Section A"));
+    const add = Array.from(host.querySelectorAll("button")).filter((x) => x.textContent?.trim() === "Add section");
+    await act(async () => add[add.length - 1].click());
+    expect(addSection).toHaveBeenCalledWith("c1", "Section A", 0);
+  });
+
+  it("says what is missing on a database without sections", async () => {
+    await mount(facultyData([]));
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await press("Add section");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("0069_sections.sql");
   });
 });

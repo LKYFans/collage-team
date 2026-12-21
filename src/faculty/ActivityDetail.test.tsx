@@ -1,11 +1,11 @@
 // A name on the activity page opens that student's work.
 //
-// The piles on the right were a read-only list: to reach one student's
-// submission, faculty pressed Grade now and stepped through the roster until
-// they found them. Now a row on Released, Sent for review or To grade hands
-// its student to onGrade, and the grading page lands there. Not submitted
-// has nothing behind it, so its rows stay plain text; a TF who cannot grade
-// gets plain text everywhere.
+// The list on the right was read-only: to reach one student's submission,
+// faculty pressed Grade now and stepped through the roster until they found
+// them. Now a handed-in row (to grade, in review or released) hands its
+// student to onGrade, and the grading page lands there. Not submitted has
+// nothing behind it, so its rows stay plain text; a TF who cannot grade gets
+// plain text everywhere.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -114,10 +114,15 @@ async function mount(d: FacultyData = data(), activity: Activity = combo) {
 }
 
 const rowFor = (name: string) =>
-  [...host.querySelectorAll<HTMLElement>(".fv-person")].find((el) => el.textContent?.includes(name))!;
+  [...host.querySelectorAll<HTMLElement>(".fv-hand-row")].find((el) => el.textContent?.includes(name))!;
 const click = async (el: HTMLElement) => {
   await act(async () => el.click());
 };
+/** The handed-in rows, top to bottom, by the name each one is announced with. */
+const opened = () =>
+  [...host.querySelectorAll("button")]
+    .map((b) => b.getAttribute("aria-label"))
+    .filter((l) => l?.startsWith("Open "));
 
 describe("opening one student's work from the activity page", () => {
   it("a released, in-review or to-grade row opens that student on the grading page", async () => {
@@ -132,7 +137,7 @@ describe("opening one student's work from the activity page", () => {
 
   it("a not-submitted row has nothing to open", async () => {
     await mount();
-    // That pile starts folded.
+    // That group starts folded.
     await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Not submitted"))!);
     expect(rowFor("Di").tagName).toBe("DIV");
   });
@@ -148,6 +153,115 @@ describe("opening one student's work from the activity page", () => {
     await mount(data({ can: { grade: false, author: false, rubric: false, release: false, runCheckIns: true } } as Partial<FacultyData>));
     expect(rowFor("Ada").tagName).toBe("DIV");
     expect(rowFor("Cy").tagName).toBe("DIV");
+  });
+});
+
+// Everyone who handed in is one list. Each row ends with what it waits on or
+// what it got: To grade, In review beside a mark the class cannot see yet, or
+// the released mark alone.
+describe("where each handed-in row stands", () => {
+  it("lists what waits on a grader first, then in review, then released", async () => {
+    await mount();
+    expect(opened()).toEqual(["Open Cy Ng's work", "Open Ben Bo's work", "Open Ada Lovelace's work"]);
+  });
+
+  it("a to-grade row says To grade and has no mark", async () => {
+    await mount();
+    expect(rowFor("Cy").textContent).toContain("To grade");
+    expect(rowFor("Cy").textContent).not.toContain("/ 20");
+  });
+
+  it("an in-review row says In review beside its mark", async () => {
+    await mount();
+    expect(rowFor("Ben").textContent).toContain("In review");
+    expect(rowFor("Ben").textContent).toContain("14 / 20");
+  });
+
+  it("a released row shows its mark and nothing waiting", async () => {
+    await mount();
+    expect(rowFor("Ada").textContent).toContain("18 / 20");
+    expect(rowFor("Ada").textContent).not.toMatch(/To grade|In review/);
+  });
+});
+
+// Sections (0069). A chip per section narrows the lists to its students; the
+// count and the bar stay course-wide, and the line under Grade now speaks for
+// the section on screen. A TF who leads one section opens on it.
+describe("the section chips over the list", () => {
+  const sectioned = (over: Partial<FacultyData> = {}) => {
+    const d = data(over);
+    const inSection: Record<string, string> = { s1: "sec1", s2: "sec1", s3: "sec2", s4: "sec2" };
+    return {
+      ...d,
+      roster: d.roster.map((st) => ({ ...st, section_id: inSection[st.id] })),
+      sections: [
+        { id: "sec1", course_id: "c1", name: "Section 1", position: 0 },
+        { id: "sec2", course_id: "c1", name: "Section 2", position: 1 },
+      ],
+      tfs: [{ id: "tf1", name: "Hannah Liu", section_ids: ["sec1"] }],
+      mySectionIds: [],
+      ...over,
+    } as unknown as FacultyData;
+  };
+  const chips = () => [
+    ...host.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Section"] [role="radio"]'),
+  ];
+  const chip = (label: string) => chips().find((c) => c.textContent === label)!;
+  const hint = () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Grade now")!.nextElementSibling
+      ?.textContent;
+
+  it("shows no chips on a course without sections", async () => {
+    await mount();
+    expect(chips()).toEqual([]);
+  });
+
+  it("names each section with its TFs, and starts on all of them for the owner", async () => {
+    await mount(sectioned());
+    expect(chips().map((c) => c.textContent)).toEqual([
+      "Section 1 · Hannah Liu",
+      "Section 2",
+      "All sections",
+    ]);
+    expect(chip("All sections").getAttribute("aria-checked")).toBe("true");
+    expect(hint()).toBe("1 of 3 already graded");
+  });
+
+  it("picking a section narrows the rows and speaks for it under Grade now", async () => {
+    await mount(sectioned());
+
+    await click(chip("Section 2"));
+    expect(chip("Section 2").getAttribute("aria-checked")).toBe("true");
+    expect(opened()).toEqual(["Open Cy Ng's work"]);
+    expect(hint()).toBe("0 of 1 graded in this section");
+
+    await click(chip("Section 1 · Hannah Liu"));
+    expect(opened()).toEqual(["Open Ben Bo's work", "Open Ada Lovelace's work"]);
+    expect(hint()).toBe("1 of 2 graded in this section");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Not submitted"))!);
+    expect(host.textContent).toContain("Everyone is in.");
+    expect(rowFor("Di")).toBeUndefined();
+
+    await click(chip("All sections"));
+    expect(opened()).toHaveLength(3);
+    expect(rowFor("Di")).toBeDefined();
+    expect(hint()).toBe("1 of 3 already graded");
+  });
+
+  it("says so when nothing from the section is in yet", async () => {
+    const d = sectioned();
+    d.results = d.results.filter((r) => r.student_id !== "s3");
+    await mount(d);
+    await click(chip("Section 2"));
+    expect(opened()).toEqual([]);
+    expect(host.textContent).toContain("Nothing handed in from this section yet.");
+    expect(hint()).toBe("Nothing handed in from this section yet");
+  });
+
+  it("a TF who leads one section opens on it", async () => {
+    await mount(sectioned({ mySectionIds: ["sec2"] } as Partial<FacultyData>));
+    expect(chip("Section 2").getAttribute("aria-checked")).toBe("true");
+    expect(opened()).toEqual(["Open Cy Ng's work"]);
   });
 });
 
@@ -188,9 +302,9 @@ describe("what the activity is out of, on the read-only header", () => {
 });
 
 // A student's hand-in closes at the deadline (0044). The instructor reopens it
-// for one student at a time from the Not submitted pile, and closes it again
-// from the Reopened pile — which lists every reopen that stands, including a
-// student who has since handed in and left Not submitted.
+// for one student at a time from Not submitted, and closes it again from
+// Reopened — which lists every reopen that stands, including a student who has
+// since handed in and left Not submitted.
 describe("reopening a hand-in for one student", () => {
   const DAY = 24 * 60 * 60 * 1000;
   const dueIn = (ms: number) =>
@@ -203,8 +317,8 @@ describe("reopening a hand-in for one student", () => {
     [...(el?.querySelectorAll("button") ?? [])].find((b) => b.textContent?.trim() === text);
   const openNotSubmitted = () =>
     click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Not submitted"))!);
-  const pile = (label: string) =>
-    [...host.querySelectorAll<HTMLElement>(".fv-group")].find((b) => b.textContent?.includes(label));
+  const group = (label: string) =>
+    [...host.querySelectorAll<HTMLElement>(".fv-hand-group")].find((b) => b.textContent?.includes(label));
 
   beforeEach(() => {
     reopens.value = [];
@@ -221,14 +335,14 @@ describe("reopening a hand-in for one student", () => {
     expect(reopenHandIn).toHaveBeenCalledWith("combo", "s4");
     expect(rowFor("Di").textContent).toContain("Reopened");
     expect(buttonIn(rowFor("Di"), "Reopen")).toBeFalsy();
-    expect(pile("Reopened")?.textContent).toContain("1");
+    expect(group("Reopened")?.textContent).toContain("1");
   });
 
-  it("closes it again from the Reopened pile", async () => {
+  it("closes it again from Reopened", async () => {
     reopens.value = ["s4"];
     await mount(owner(), dueIn(-DAY));
 
-    const rows = [...host.querySelectorAll<HTMLElement>(".fv-person")].filter((el) =>
+    const rows = [...host.querySelectorAll<HTMLElement>(".fv-hand-row")].filter((el) =>
       el.textContent?.includes("Di Ott"),
     );
     const close = rows.map((r) => buttonIn(r, "Close")).find(Boolean);
@@ -236,15 +350,15 @@ describe("reopening a hand-in for one student", () => {
     await click(close!);
 
     expect(closeHandIn).toHaveBeenCalledWith("combo", "s4");
-    expect(pile("Reopened")).toBeFalsy();
+    expect(group("Reopened")).toBeFalsy();
   });
 
   it("lists a reopened student who has since handed in, so it can still be closed", async () => {
-    // Cy (s3) is on To grade, a pile of buttons, so the Close lives here.
+    // Cy (s3) has handed in, so their row there is a button and the Close lives here.
     reopens.value = ["s3"];
     await mount(owner(), dueIn(-DAY));
-    expect(pile("Reopened")).toBeTruthy();
-    const closes = [...host.querySelectorAll<HTMLElement>(".fv-person")]
+    expect(group("Reopened")).toBeTruthy();
+    const closes = [...host.querySelectorAll<HTMLElement>(".fv-hand-row")]
       .filter((el) => el.tagName === "DIV" && el.textContent?.includes("Cy Ng"))
       .map((r) => buttonIn(r, "Close"));
     expect(closes.some(Boolean)).toBe(true);
@@ -273,7 +387,7 @@ describe("reopening a hand-in for one student", () => {
   });
 
   // A reopened student who uploaded and never pressed Submit has a draft row,
-  // which no pile counted as handed in. They sat under Reopened with nothing to
+  // which no list counted as handed in. They sat under Reopened with nothing to
   // press, and the grading page never listed them.
   describe("what a reopened student has handed in", () => {
     const UPLOADED = "2026-09-14T08:30:00Z";
@@ -284,10 +398,10 @@ describe("reopening a hand-in for one student", () => {
         { id: "r4", check_in_id: "ci", student_id: "s4", team_id: null, status: "draft", score: null, is_ci: false, submitted_at: null },
       ],
     }) as unknown as FacultyData;
-    // Reopened is the last pile, so its rows are the ones after its header.
+    // Reopened is the last group, so its rows are the ones after its header.
     const reopenedRow = (name: string) => {
-      const head = pile("Reopened");
-      return [...host.querySelectorAll<HTMLElement>(".fv-person")].find(
+      const head = group("Reopened");
+      return [...host.querySelectorAll<HTMLElement>(".fv-hand-row")].find(
         (el) =>
           head !== undefined &&
           Boolean(head.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
@@ -364,7 +478,7 @@ describe("reopening a hand-in for one student", () => {
     );
     await openNotSubmitted();
 
-    expect(pile("Reopened")).toBeTruthy();
+    expect(group("Reopened")).toBeTruthy();
     expect([...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Reopen")).toBe(false);
     expect([...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Close")).toBe(false);
   });

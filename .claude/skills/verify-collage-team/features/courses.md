@@ -31,7 +31,7 @@ Preconditions:
 
 The whole flow is the ready-made journey: `ck drive courses`. Its steps:
 
-- **No course yet.** `signUp(f, { side: "teach", ... })`, then `Set up my course`. Heading `Courses` (level 1), a card `Create your first course` with textboxes `Course name`, `Section or code optional`, `Term optional`, and `Create course` (disabled while the name is empty). No `New course` button and no `Cancel` while there are no courses.
+- **No course yet.** `signUp(f, { side: "teach", ... })`, then `Set up my course`. Heading `Courses` (level 1), a popup (`dialog`) `Create your first course`, already open, with textboxes `Course name`, `Section or code optional`, `Term optional`, `Cancel` and `Create course` (disabled while the name is empty). Closed, the page reads `No courses yet.` and `New course` opens it again.
 - **Create.** Fill `Course name` (`Introduction to Chemistry`), `Section or code` (`CHEM 101-A`), `Term` (`Spring 2027`), press `Create course`. A card button whose name starts `Introduction to Chemistry` and reads `CHEM 101-A · Spring 2027` and `No students yet`; a status `Created “Introduction to Chemistry”. Open it to add students, form teams and post activities.`; focus is on the new card. Still on the Courses page.
 - **Enter.** Click the card. Heading `Activities` (level 1); the sidebar has `All courses` above the course name and the class tabs; the URL is `/ck?c=<id>`.
 - **Leave.** `All courses`. Heading `Courses`; the URL is a bare `/ck`. `New course` opens the form again, now with `Cancel`.
