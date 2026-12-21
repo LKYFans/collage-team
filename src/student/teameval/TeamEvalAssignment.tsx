@@ -199,12 +199,12 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
 
   // ------------------------------------------------------------- the body
   const body = () => {
-    if (loaded.kind === "loading") return <div className="lq-sscroll fv-sub">Loading…</div>;
+    if (loaded.kind === "loading") return <div className="lq-sscroll">Loading…</div>;
     if (loaded.kind === "failed" || loaded.kind === "missing" || !ev) {
       return (
         <div className="lq-sscroll">
           <div className="lq-scard">
-            <p className="fv-sub">{loaded.kind === "failed" ? "Couldn’t load." : "Not ready yet."}</p>
+            <p>{loaded.kind === "failed" ? "Couldn’t load." : "Not ready yet."}</p>
             {loaded.kind === "failed" ? (
               <button type="button" className="fv-btn outline sm" onClick={() => void load()}>
                 Retry
@@ -219,7 +219,6 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
         <div className="lq-sscroll">
           <div className="lq-scard">
             <h2 className="lq-h2">Not on a team</h2>
-            <p className="fv-sub">Ask your instructor to add you.</p>
           </div>
         </div>
       );
@@ -239,7 +238,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
         <div className="lq-sscroll" ref={scrollRef}>
           <div className="lq-scard te-intro">
             <h2 className="lq-h2">{activity.title}</h2>
-            {due ? <p className="fv-sub">Due {due}</p> : null}
+            {due ? <p>Due {due}</p> : null}
             {brief ? (
               <p className="te-brief">
                 <BriefText text={brief} />
@@ -258,7 +257,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
                   <div className="te-progress" aria-hidden="true">
                     <span style={{ width: `${pages.length ? (100 * donePages) / pages.length : 0}%` }} />
                   </div>
-                  <span className="fv-sub">
+                  <span>
                     {donePages} of {pages.length} done
                   </span>
                 </div>
@@ -297,7 +296,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
           <div className="te-progress" aria-hidden="true">
             <span style={{ width: `${(100 * (at + 1)) / pages.length}%` }} />
           </div>
-          <span className="fv-sub">
+          <span>
             {at + 1} of {pages.length}
           </span>
         </div>
@@ -351,7 +350,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
             </div>
             {ro ? (
               // Submitting took the student's name off it, so it can't be shown back to them.
-              <p className="fv-sub">Sent anonymously — not shown here.</p>
+              <p>Sent anonymously</p>
             ) : (
               notes.map((q) => (
                 <label key={q.id} className="te-qfield">
@@ -382,7 +381,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
           <button type="button" className="fv-btn outline sm" onClick={() => (at === 0 ? setScreen(home) : go(at - 1))}>
             <Ic name="chevronLeft" size={14} /> {at === 0 ? "Overview" : pageName(pages[at - 1])}
           </button>
-          <span className="te-savestate fv-sub" aria-live="polite">
+          <span className="te-savestate" aria-live="polite">
             {!editable ? "Submitted · read only" : save === "saving" ? "Saving…" : save === "saved" ? "Saved" : save === "failed" ? "Not saved" : ""}
           </span>
           {last ? (
@@ -590,7 +589,7 @@ function Results({ ev, results, title }: { ev: StudentTeamEval; results: TeamEva
     <>
       <div className="te-who">
         <h2 className="lq-h2">{title}</h2>
-        <p className="fv-sub">
+        <p className="te-ratedby">
           Rated by {raters} of {teammates} teammate{teammates === 1 ? "" : "s"}
         </p>
       </div>
@@ -603,7 +602,7 @@ function Results({ ev, results, title }: { ev: StudentTeamEval; results: TeamEva
       {results.comments_shown && ev.settings.peer_comments ? (
         <section className="lq-scard te-qbox">
           <h3 className="te-boxtitle">Comments</h3>
-          {comments.length === 0 ? <p className="fv-sub">None yet</p> : null}
+          {comments.length === 0 ? <p>None yet</p> : null}
           {[...byQuestion.entries()].map(([qid, list]) => (
             <div key={qid} className="te-cq">
               <span className="te-prompt">{prompts.get(qid) ?? "Question"}</span>

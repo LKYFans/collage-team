@@ -490,8 +490,6 @@ export function TFsScreen(props: {
                             <span
                               style={{
                                 display: "block",
-                                fontSize: "var(--fv-2xs)",
-                                color: "var(--fv-muted)",
                                 overflow: "hidden",
                                 textOverflow: "ellipsis",
                                 whiteSpace: "nowrap",
@@ -508,7 +506,7 @@ export function TFsScreen(props: {
                           round to it" from "said no" — the same silence, and
                           opposite problems. */}
                       <td>
-                        <span className="fv-badge" style={{ color: st.tone }} title={st.title}>
+                        <span className="fv-badge" style={st.tone ? { borderColor: st.tone } : undefined} title={st.title}>
                           {st.label.toLowerCase()}
                         </span>
                       </td>
@@ -547,7 +545,7 @@ export function TFsScreen(props: {
                 {tfs.length === 0 ? (
                   <tr>
                     <td className="strong">{section}</td>
-                    <td colSpan={2} style={{ color: "var(--fv-muted)" }}>
+                    <td colSpan={2}>
                       No teaching fellows yet
                     </td>
                     <td className="num">{roster.length}</td>
@@ -602,11 +600,8 @@ export function TFsScreen(props: {
                   ) : null}
                 </div>
               ) : null}
-              <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
-                Drop a <strong>.csv</strong> of names and emails here to invite several.
-              </div>
               {note ? (
-                <div className="fv-sub fv-note" role="status">
+                <div className="fv-note" role="status">
                   {note}
                 </div>
               ) : null}

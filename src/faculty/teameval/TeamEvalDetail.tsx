@@ -86,7 +86,7 @@ export function TeamEvalDetail({ data, activity, fresh, onBack, onChanged, onErr
   if (loaded.kind === "loading") {
     return (
       <div className="fv-panel lq-panel">
-        <div className="fv-sub">Loading…</div>
+        <div>Loading…</div>
       </div>
     );
   }
@@ -94,7 +94,7 @@ export function TeamEvalDetail({ data, activity, fresh, onBack, onChanged, onErr
     return (
       <div className="fv-panel lq-panel">
         {back}
-        <p className="fv-sub">
+        <p>
           Couldn’t load this evaluation.{" "}
           <button type="button" className="fv-btn ghost sm" onClick={() => void reload()}>
             Retry
@@ -107,7 +107,7 @@ export function TeamEvalDetail({ data, activity, fresh, onBack, onChanged, onErr
     return (
       <div className="fv-panel lq-panel">
         {back}
-        <p className="fv-sub">This database hasn’t been set up for team evaluations yet (migration 0058).</p>
+        <p>This database hasn’t been set up for team evaluations yet (migration 0058).</p>
       </div>
     );
   }

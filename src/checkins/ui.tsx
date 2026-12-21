@@ -65,9 +65,8 @@ export function ErrorBanner({ error }: { error: string | null }) {
       style={{
         padding: "10px 14px",
         marginBottom: 14,
-        borderColor: "var(--amber)",
-        color: "var(--amber)",
-        fontSize: 12.5,
+        borderColor: "var(--red,#dc2626)",
+        color: "var(--red,#dc2626)",
       }}
     >
       {error}
@@ -75,15 +74,7 @@ export function ErrorBanner({ error }: { error: string | null }) {
   );
 }
 
-export function EmptyState({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body: string;
-  action?: React.ReactNode;
-}) {
+export function EmptyState({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <div
       style={{
@@ -98,11 +89,8 @@ export function EmptyState({
         boxShadow: "var(--shadowCard)",
       }}
     >
-      <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ fontFamily: "var(--serif)", fontSize: 18, fontWeight: 700 }}>{title}</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4, maxWidth: "58ch" }}>
-          {body}
-        </div>
+      <div style={{ flex: 1, minWidth: 220, fontFamily: "var(--serif)", fontSize: 18, fontWeight: 700 }}>
+        {title}
       </div>
       {action}
     </div>

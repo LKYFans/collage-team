@@ -48,7 +48,7 @@ export function ExplanationField({ q, n, activityId, onChange, onPatch }: Props)
   return (
     <div className="lq-explain">
       <label className="fv-field">
-        <span className="fv-eyebrow">Explanation</span>
+        <span className="lq-label">Explanation</span>
         <textarea
           className="fv-ta lq-explainta"
           rows={3}

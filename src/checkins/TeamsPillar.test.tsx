@@ -52,6 +52,8 @@ const autoFormTeams = vi.fn(async () => undefined);
 const setCurrentTeamSet = vi.fn(async () => undefined);
 const renameTeamSet = vi.fn(async () => undefined);
 const setActivityTeamSet = vi.fn(async () => undefined);
+const setProjectTeamSet = vi.fn(async () => undefined);
+vi.mock("@/projects/data", () => ({ setProjectTeamSet }));
 
 vi.mock("./data", async (importOriginal) => {
   const real = await importOriginal<typeof import("./data")>();
@@ -223,6 +225,132 @@ describe("TeamsPillar · a set for several activities", () => {
     await click(tick("Whole class"));
     await click(button("Create team set"));
     expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: null }));
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
+  });
+
+  const fair = { id: "p1", title: "Robot fair", activity_id: null, team_set_id: null, graded: false, individual: false };
+  const bridge = { id: "p2", title: "Bridge build", activity_id: null, team_set_id: "fall", graded: true, individual: false };
+  const pitch = { id: "p3", title: "Pitch", activity_id: "a3", team_set_id: null, graded: false, individual: false };
+
+  it("offers project fairs beside the activities, and ties the one set to both", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(
+        <TeamsPillar
+          courseId="c1"
+          roster={roster}
+          activities={acts}
+          projects={[fair, bridge, pitch]}
+          refresh={refresh}
+          currentSetId={null}
+        />,
+      );
+    });
+    const labels = Array.from(host.querySelectorAll(".t-multi-list label")).map((l) => l.textContent);
+    // A video activity is ticked as the activity; it is not offered twice.
+    expect(labels).toEqual([
+      "Whole class",
+      "Week 1 · Report",
+      "Week 2 · Build",
+      "Week 3 · Lecture",
+      "Project · Robot fair",
+      "Project · Bridge build",
+    ]);
+    expect(tick("Bridge build").disabled).toBe(true);
+    await click(tick("Build"));
+    await click(tick("Robot fair"));
+    expect(host.querySelector(".t-multi summary")?.textContent).toBe("1 activity and 1 project");
+    await click(button("Create team set"));
+
+    expect(createTeamSet).toHaveBeenCalledTimes(1);
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: "a2", own: true }));
+    expect(setProjectTeamSet.mock.calls).toEqual([["p1", "made"]]);
+    expect(setActivityTeamSet.mock.calls).toEqual([["a2", "made"]]);
+  });
+
+  // A video activity's hand-in and grading read its project's set (0066), so
+  // that is the one its tick points.
+  it("gives a ticked video activity's teams to its project", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(
+        <TeamsPillar courseId="c1" roster={roster} activities={acts} projects={[fair, pitch]} refresh={refresh} currentSetId={null} />,
+      );
+    });
+    await click(tick("Lecture"));
+    expect(host.querySelector(".t-multi summary")?.textContent).toBe("Week 3 · Lecture");
+    await click(button("Create team set"));
+
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: "a3", own: true }));
+    expect(setProjectTeamSet.mock.calls).toEqual([["p3", "made"]]);
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
+  });
+
+  it("does not offer a video each student hands in alone, and locks a graded one", async () => {
+    sets = [];
+    const solo = { ...pitch, individual: true };
+    const gradedVideo = { id: "p4", title: "Build video", activity_id: "a2", team_set_id: "fall", graded: true, individual: false };
+    await act(async () => {
+      root.render(
+        <TeamsPillar
+          courseId="c1"
+          roster={roster}
+          activities={acts}
+          projects={[solo, gradedVideo]}
+          refresh={refresh}
+          currentSetId={null}
+        />,
+      );
+    });
+    const labels = Array.from(host.querySelectorAll(".t-multi-list label")).map((l) => l.textContent);
+    expect(labels).toEqual(["Whole class", "Week 1 · Report", "Week 2 · Build"]);
+    expect(tick("Build").disabled).toBe(true);
+  });
+
+  it("names a video activity among the users of the set its project grades", async () => {
+    sets = [set("fall", "Fall teams", "2026-09-01"), { ...set("own1", "Pitch teams", "2026-10-01"), own: true }];
+    teamsOf.own1 = [];
+    await act(async () => {
+      root.render(
+        <TeamsPillar
+          courseId="c1"
+          roster={roster}
+          activities={acts}
+          projects={[{ ...pitch, team_set_id: "own1" }]}
+          refresh={refresh}
+          currentSetId="fall"
+          initialSetId="own1"
+        />,
+      );
+    });
+    expect(host.textContent).toContain("Used by Week 3 · Lecture");
+  });
+
+  it("leaves Whole class unticked while a project alone is ticked", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(
+        <TeamsPillar courseId="c1" roster={roster} activities={acts} projects={[fair]} refresh={refresh} currentSetId={null} />,
+      );
+    });
+    expect(tick("Whole class").checked).toBe(true);
+    await click(tick("Robot fair"));
+    expect(tick("Whole class").checked).toBe(false);
+  });
+
+  it("makes a set for a project alone its own, never the class's", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(
+        <TeamsPillar courseId="c1" roster={roster} activities={acts} projects={[fair]} refresh={refresh} currentSetId={null} />,
+      );
+    });
+    await click(tick("Robot fair"));
+    expect(host.querySelector(".t-multi summary")?.textContent).toBe("Project · Robot fair");
+    await click(button("Create team set"));
+
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: null, own: true }));
+    expect(setProjectTeamSet.mock.calls).toEqual([["p1", "made"]]);
     expect(setActivityTeamSet).not.toHaveBeenCalled();
   });
 });

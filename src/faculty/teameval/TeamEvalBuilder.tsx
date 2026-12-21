@@ -302,7 +302,7 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
         >
           <Ic name="chevronLeft" size={16} />
         </button>
-        <span className="fv-sub">
+        <span>
           {title || "Untitled"} · {weekName(week)}
         </span>
         {step === 1 ? (
@@ -333,7 +333,7 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
             <aside className="lq-bside" aria-label="Settings">
               <div className="fv-card lq-bcard">
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Week</span>
+                  <span className="te-label">Week</span>
                   <select className="fv-in quiet" value={week ?? ""} onChange={(e) => setWeek(e.target.value === "" ? null : Number(e.target.value))}>
                     {week === null ? <option value="">No week</option> : null}
                     {weeks.map((w) => (
@@ -344,7 +344,7 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
                   </select>
                 </label>
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Due</span>
+                  <span className="te-label">Due</span>
                   <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
                 </label>
               </div>
@@ -452,7 +452,7 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
                   <Switch on={lateOn} label="Late penalty" onChange={setLateOn} />
                   {lateOn ? (
                     <label className="fv-field">
-                      <span className="fv-eyebrow">Points off</span>
+                      <span className="te-label">Points off</span>
                       <span className="te-pct">
                         <input
                           className="fv-in"
@@ -468,7 +468,6 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
                       </span>
                     </label>
                   ) : null}
-                  <p className="lq-bnote">Not submitted: 0</p>
                 </div>
               </aside>
             </div>

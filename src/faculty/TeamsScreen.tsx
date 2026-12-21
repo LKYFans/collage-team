@@ -18,12 +18,10 @@ import { TeamsPillar } from "@/checkins/TeamsPillar";
 import {
   addSection,
   addStudents,
-  setActivityTeamSet,
   setStudentEmail,
   setStudentName,
   setStudentsSection,
 } from "@/checkins/data";
-import { teamsOf } from "@/checkins/rosters";
 import { applySectionPlan, planSectionImport, type SectionPlan } from "@/checkins/sectionImport";
 import {
   NO_SECTION,
@@ -65,9 +63,11 @@ import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
 import { TeamHistory } from "./TeamHistory";
-import { activityLabel, type Activity, type Student, type TeamWithMembers } from "@/checkins/types";
+import type { Student, TeamWithMembers } from "@/checkins/types";
+import { pointAt, workOf } from "@/checkins/ownSets";
 import type { SeatRecord } from "./assistant/seating";
-import { FormTeams, TeamCard, byWeek, layoutText } from "./FormTeams";
+import { FormTeams, TeamCard, layoutText } from "./FormTeams";
+import { andList, ownTeamsChoices, type OwnTeams } from "./ownTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -175,10 +175,10 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
 
   return (
     <>
-      <div className="fv-eyebrow" style={{ marginTop: 12 }}>
+      <div className="fv-label" style={{ marginTop: 12 }}>
         Teams
       </div>
-      <div style={{ fontSize: "var(--fv-xs)", marginTop: 4, lineHeight: 1.6 }}>
+      <div style={{ marginTop: 4, lineHeight: 1.6 }}>
         {plural(named.length, "team", "teams")} ·{" "}
         {plural(plan.placements.length, "student placed", "students placed")}
         {byName ? ` · ${byName} matched on name, not email` : ""}
@@ -187,7 +187,6 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
         style={{
           margin: "6px 0 0",
           paddingLeft: 18,
-          fontSize: "var(--fv-2xs)",
           lineHeight: 1.6,
         }}
       >
@@ -204,15 +203,7 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
         ))}
       </ul>
       {plan.unplaced.length ? (
-        <ul
-          style={{
-            margin: "6px 0 0",
-            paddingLeft: 18,
-            fontSize: "var(--fv-2xs)",
-            color: "var(--fv-amber)",
-            lineHeight: 1.6,
-          }}
-        >
+        <ul className="fv-galert" style={{ paddingLeft: 28, lineHeight: 1.6 }}>
           {plan.unplaced.slice(0, SHOW_MISSES).map((u, i) => (
             <li key={`${i}-${u.row.name}`}>{missReason(u)}</li>
           ))}
@@ -228,8 +219,6 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
           style={{
             margin: "6px 0 0",
             paddingLeft: 18,
-            fontSize: "var(--fv-2xs)",
-            color: "var(--fv-muted)",
             lineHeight: 1.6,
           }}
         >
@@ -317,8 +306,12 @@ export function TeamsScreen(props: {
   incoming?: Incoming | null;
   /** Called once the incoming list is in the importer, so it is not taken twice. */
   onIncomingTaken?: () => void;
+  /** Open Form teams with this choice ticked (a project page's button); `at` tells one press from the next. */
+  formFor?: { key: string; at: number } | null;
+  /** Called once Form teams is open on it, so it is not opened twice. */
+  onFormForTaken?: () => void;
 }): JSX.Element {
-  const { data, onChanged, onError, incoming, onIncomingTaken } = props;
+  const { data, onChanged, onError, incoming, onIncomingTaken, formFor, onFormForTaken } = props;
   const { course, roster, activities, checkIns, results, teams, tfs } = data;
 
   const [error, setError] = useState<string | null>(null);
@@ -341,8 +334,8 @@ export function TeamsScreen(props: {
   /** What the last Apply did, with what Undo needs; record null once undone. */
   const [formed, setFormed] = useState<{ text: string; record: SeatRecord | null } | null>(null);
   const [undoingForm, setUndoingForm] = useState(false);
-  /** An activity just handed back to the class's teams, with the set Undo points it at again. */
-  const [handedBack, setHandedBack] = useState<{ text: string; undo: { activity: Activity; setId: string } | null } | null>(
+  /** An activity or project just handed back to the class's teams, with the set Undo points it at again. */
+  const [handedBack, setHandedBack] = useState<{ text: string; undo: { choice: OwnTeams; setId: string } | null } | null>(
     null,
   );
   /** window.confirm is suppressed here, so removals take two clicks. */
@@ -477,15 +470,14 @@ export function TeamsScreen(props: {
     [roster],
   );
 
-  // Activities with something recorded on them keep the teams it was recorded
-  // with (0045), so their teams are not anyone's to change any more.
-  const locked = useMemo(() => new Set(data.frozenTeams?.keys() ?? []), [data.frozenTeams]);
-  // Activities running with teams of their own (0068), in week order.
-  const ownActivities = useMemo(
-    () =>
-      activities.filter((a) => a.team_set_id && a.team_set_id !== data.teamSetId).sort(byWeek),
-    [activities, data.teamSetId],
-  );
+  // What can have teams of its own (0068, 0073), and the ones that do.
+  const choices = useMemo(() => ownTeamsChoices(data), [data]);
+  // Work that shares a set sits together, in the order the first of each comes.
+  const owned = useMemo(() => {
+    const rows = choices.filter((c) => c.ownSetId);
+    const order = [...new Set(rows.map((c) => c.ownSetId))];
+    return rows.sort((a, b) => order.indexOf(a.ownSetId) - order.indexOf(b.ownSetId));
+  }, [choices]);
 
   const history = useMemo(
     () => (data.teamLog && logOpen.size ? teammateHistory(data.teamLog, new Date()) : null),
@@ -531,6 +523,24 @@ export function TeamsScreen(props: {
     // propose reads the roster and teams of THIS render, which is the point.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming?.key]);
+
+  // A project page's Form teams or Change teams: the draft, that project
+  // ticked. The same Form teams as the header's button, nothing more.
+  const [openPicks, setOpenPicks] = useState<{ keys: string[]; at: number } | null>(null);
+  useEffect(() => {
+    if (!formFor || !data.can.manageRoster) return;
+    setBuilder(false);
+    setShowHistory(false);
+    if (importOpen) {
+      closePanel();
+      setPending(null);
+    }
+    setFormed(null);
+    setOpenPicks({ keys: [formFor.key], at: formFor.at });
+    setForming(true);
+    onFormForTaken?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formFor?.at]);
 
   // The importer sits under the roster, which for a class of eighty is a long
   // way down — so the list she just sent would otherwise be off the screen.
@@ -1164,7 +1174,7 @@ export function TeamsScreen(props: {
           >
             <FIcon name="chevronLeft" size={18} />
           </button>
-          <span className="fv-sub">
+          <span>
             Roster and teams · editing teams for {plural(roster.length, "student", "students")}
           </span>
         </div>
@@ -1175,6 +1185,7 @@ export function TeamsScreen(props: {
             initialSetId={builderSet}
             roster={roster}
             activities={activities}
+            projects={data.projects}
             refresh={async () => {
               onChanged();
             }}
@@ -1247,6 +1258,7 @@ export function TeamsScreen(props: {
   };
 
   const toggleForming = () => {
+    setOpenPicks(null);
     if (forming) {
       setForming(false);
       return;
@@ -1276,17 +1288,27 @@ export function TeamsScreen(props: {
       }
       const out = await undoNewSet(record);
       const replaced = record.newSet?.replaced;
+      const moved =
+        replaced?.kind === "own"
+          ? replaced.moves.map(
+              (m) =>
+                choices.find((c) => {
+                  const w = workOf(c.target);
+                  return w.kind === m.work.kind && w.id === m.work.id;
+                })?.label ?? (m.work.kind === "project" ? "A project" : "An activity"),
+            )
+          : [];
       const back =
-        replaced?.kind === "activity"
-          ? activities.find((a) => a.id === replaced.activityId)
-          : undefined;
+        replaced?.kind !== "own"
+          ? "The class is back on the teams it had."
+          : moved.length === 1
+            ? `${moved[0]} is back on the teams it had.`
+            : `${andList(moved)} are back on the teams they had.`;
       setFormed({
         record: null,
         text:
           [
-            out.switchedBack
-              ? `${replaced?.kind === "activity" ? (back ? activityLabel(back) : "The activity") : "The class"} is back on the teams it had.`
-              : "",
+            out.switchedBack ? back : "",
             out.removed ? `Removed the ${plural(out.removed, "team", "teams")} Apply made.` : "",
             ...out.notes,
           ]
@@ -1301,15 +1323,15 @@ export function TeamsScreen(props: {
     }
   }
 
-  /** Put one activity back on the class's teams. Its own set is kept, for Undo. */
-  async function handBack(a: Activity) {
-    const setId = a.team_set_id;
+  /** Put one activity or project back on the class's teams. Its own set is kept, for Undo. */
+  async function handBack(c: OwnTeams) {
+    const setId = c.ownSetId;
     if (!setId) return;
     setBusy(true);
     setError(null);
     try {
-      await setActivityTeamSet(a.id, null);
-      setHandedBack({ text: `${activityLabel(a)} is back on the class's teams.`, undo: { activity: a, setId } });
+      await pointAt(workOf(c.target), null);
+      setHandedBack({ text: `${c.label} is back on the class's teams.`, undo: { choice: c, setId } });
       onChanged();
     } catch (e) {
       fail(e);
@@ -1324,8 +1346,8 @@ export function TeamsScreen(props: {
     setBusy(true);
     setError(null);
     try {
-      await setActivityTeamSet(undo.activity.id, undo.setId);
-      setHandedBack({ text: `${activityLabel(undo.activity)} has its own teams again.`, undo: null });
+      await pointAt(workOf(undo.choice.target), undo.setId);
+      setHandedBack({ text: `${undo.choice.label} has its own teams again.`, undo: null });
       onChanged();
     } catch (e) {
       fail(e);
@@ -1337,7 +1359,7 @@ export function TeamsScreen(props: {
   const gradesPanel =
     data.can.grade && gradeWeek != null ? (
           <div className="fv-card" style={{ padding: 16, marginBottom: 14 }}>
-            <div className="fv-eyebrow">Grades out</div>
+            <div className="fv-label">Grades out</div>
 
             <div
               style={{
@@ -1349,7 +1371,7 @@ export function TeamsScreen(props: {
               }}
             >
               <div className="fv-field" style={{ width: 130 }}>
-                <label className="fv-eyebrow" htmlFor="fv-grade-week">
+                <label className="fv-label" htmlFor="fv-grade-week">
                   Week
                 </label>
                 <select
@@ -1393,7 +1415,7 @@ export function TeamsScreen(props: {
             </div>
 
             {gradeCols.length ? (
-              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
+              <div style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
                 Week {gradeWeek} is <strong>{gradeTotal} points</strong>:{" "}
                 {gradeCols.map((c, i) => (
                   <span key={c.activity.id}>
@@ -1403,32 +1425,26 @@ export function TeamsScreen(props: {
                 ))}
               </div>
             ) : (
-              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
+              <div style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
                 Week {gradeWeek} has no individual marks to export.
               </div>
             )}
 
             {unpriced.length ? (
-              <div
-                className="fv-sub"
-                style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6, color: "var(--fv-amber)" }}
-              >
+              <div className="fv-galert" style={{ maxWidth: "72ch", marginTop: 6 }}>
                 {unpriced.map((c) => c.label).join(", ")}: no points set, so exported as zeros.
               </div>
             ) : null}
 
-            <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6 }}>
-              Canvas matches rows on <strong>email</strong>.{" "}
-              {withoutEmail > 0
-                ? `${plural(withoutEmail, "student has", "students have")} no address and will not match.`
-                : null}
-            </div>
+            {withoutEmail > 0 ? (
+              <div className="fv-galert" style={{ maxWidth: "72ch", marginTop: 6 }}>
+                {plural(withoutEmail, "student has", "students have")} no email address and will not match
+                in Canvas.
+              </div>
+            ) : null}
 
             {exportProblem ? (
-              <div
-                className="fv-sub"
-                style={{ marginTop: 8, lineHeight: 1.55, color: "var(--fv-destructive)" }}
-              >
+              <div style={{ marginTop: 8, lineHeight: 1.55, color: "var(--fv-destructive)" }}>
                 {exportProblem}
               </div>
             ) : null}
@@ -1477,22 +1493,9 @@ export function TeamsScreen(props: {
             >
               {roster.length === 0 ? "Add students in advance" : "Add students, or upload teams"}
             </span>
-            <span
-              style={{
-                fontSize: "var(--fv-xs)",
-                color: "var(--fv-muted)",
-                maxWidth: "46ch",
-                lineHeight: 1.5,
-              }}
-            >
-              Drop a <strong>.csv</strong>, <strong>.tsv</strong> or <strong>.txt</strong>, or click
-              to choose. Columns: name, email, <strong>team number</strong>.
-            </span>
           </button>
 
           <div className="fv-divider" style={{ margin: "16px 0 12px" }}>
-            <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
-            <span className="fv-eyebrow">or paste them</span>
             <span style={{ flex: 1, height: 1, background: "var(--fv-neutral-200)" }} />
           </div>
 
@@ -1529,8 +1532,8 @@ export function TeamsScreen(props: {
                 background: "var(--fv-cream-300)",
               }}
             >
-              <div className="fv-eyebrow">From {pending.source}</div>
-              <div style={{ fontSize: "var(--fv-xs)", marginTop: 6, lineHeight: 1.6 }}>
+              <div className="fv-label">From {pending.source}</div>
+              <div style={{ marginTop: 6, lineHeight: 1.6 }}>
                 {plural(pending.fresh.length, "new student", "new students")} ·{" "}
                 {plural(pending.emailFills.length, "row gains", "rows gain")} an email ·{" "}
                 {pending.nameFixes.length
@@ -1539,7 +1542,7 @@ export function TeamsScreen(props: {
                 {pending.unchanged} already correct
               </div>
               {pending.sections ? (
-                <div style={{ fontSize: "var(--fv-xs)", marginTop: 4, lineHeight: 1.6 }}>
+                <div style={{ marginTop: 4, lineHeight: 1.6 }}>
                   {plural(pending.sections.place.length, "student goes", "students go")} into the section
                   the file gives them
                   {pending.sections.create.length
@@ -1561,7 +1564,6 @@ export function TeamsScreen(props: {
                       display: "flex",
                       alignItems: "center",
                       gap: 7,
-                      fontSize: "var(--fv-xs)",
                       cursor: "pointer",
                     }}
                   >
@@ -1577,8 +1579,6 @@ export function TeamsScreen(props: {
                     style={{
                       margin: "4px 0 0",
                       paddingLeft: 18,
-                      fontSize: "var(--fv-2xs)",
-                      color: fixNames ? "var(--fv-ink)" : "var(--fv-muted)",
                       lineHeight: 1.6,
                     }}
                   >
@@ -1594,15 +1594,7 @@ export function TeamsScreen(props: {
                 </div>
               ) : null}
               {pending.warnings.length ? (
-                <ul
-                  style={{
-                    margin: "6px 0 0",
-                    paddingLeft: 18,
-                    fontSize: "var(--fv-2xs)",
-                    color: "var(--fv-muted)",
-                    lineHeight: 1.6,
-                  }}
-                >
+                <ul className="fv-galert" style={{ paddingLeft: 28, lineHeight: 1.6 }}>
                   {pending.warnings.map((w, i) => (
                     <li key={`${i}-${w}`}>{w}</li>
                   ))}
@@ -1674,9 +1666,9 @@ export function TeamsScreen(props: {
             <h2 className="fv-h2" id="fv-teams-h">
               Teams
             </h2>
-            <div className="fv-sub">
-              {shownTeams.length ? `${layoutText(inUseSizes)}${inSection}.` : `No teams yet${inSection}.`}
-            </div>
+            {shownTeams.length ? (
+              <div style={{ marginTop: 4 }}>{`${layoutText(inUseSizes)}${inSection}.`}</div>
+            ) : null}
           </div>
           <div style={{ flex: 1 }} />
           {/* The builder: renames, moves, deletes and the earlier sets. Form
@@ -1700,25 +1692,20 @@ export function TeamsScreen(props: {
             ))}
           </div>
         ) : (
-          <div className="fv-emptybox">
-            {canEdit
-              ? "Press Form teams to draw teams."
-              : `No teams have been formed yet${inSection}.`}
-          </div>
+          <div className="fv-emptybox">No teams have been formed yet{inSection}.</div>
         )}
         {mixed.length ? (
-          <div className="fv-sub" role="status" style={{ marginTop: 10, lineHeight: 1.5, color: "var(--fv-amber)" }}>
+          <div className="fv-galert" role="status" style={{ marginTop: 10 }}>
             {mixed.length === 1
               ? `${mixed[0].name} has people from more than one section.`
               : `${plural(mixed.length, "team", "teams")} have people from more than one section: ${mixed
                   .slice(0, 8)
                   .map((t) => t.name)
-                  .join(", ")}${mixed.length > 8 ? ", …" : ""}.`}{" "}
-            {canEdit ? "Move them with Edit teams, or draw that section again with Form teams." : ""}
+                  .join(", ")}${mixed.length > 8 ? ", …" : ""}.`}
           </div>
         ) : null}
         {shownTeams.length && unseated.length ? (
-          <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
+          <div style={{ marginTop: 10, lineHeight: 1.5 }}>
             {plural(unseated.length, "student is", "students are")} on no team:{" "}
             {unseated
               .slice(0, 8)
@@ -1727,22 +1714,21 @@ export function TeamsScreen(props: {
             {unseated.length > 8 ? `, and ${unseated.length - 8} more` : ""}.
           </div>
         ) : null}
-        {ownActivities.length ? (
+        {owned.length ? (
           <div className="fv-ownteams">
-            <div className="fv-eyebrow" id="fv-own-h">
-              Activities with their own teams
+            <div className="fv-label" id="fv-own-h">
+              Activities and projects with their own teams
             </div>
             <ul aria-labelledby="fv-own-h">
-              {ownActivities.map((a) => {
-                const isLocked = locked.has(a.id);
-                const sizes = (data.ownTeams?.get(a.id) ?? []).map((t) => t.members.length).filter((n) => n > 0);
-                const why = "Marks are recorded on it, so it keeps the teams they were recorded with.";
+              {owned.map((c) => {
+                const sizes = c.teams.map((t) => t.members.length).filter((n) => n > 0);
                 return (
-                  <li key={a.id} className="fv-ownrow">
-                    <span className="fv-ownrow-name">{activityLabel(a)}</span>
+                  <li key={c.key} className="fv-ownrow">
+                    <span className="fv-ownrow-name">{c.label}</span>
+                    <span className="fv-ownrow-set">{c.ownSetName}</span>
                     <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
-                    {isLocked ? (
-                      <span className="fv-actopt-lock" role="img" aria-label="Locked" title={why}>
+                    {c.locked ? (
+                      <span className="fv-actopt-lock" role="img" aria-label="Locked" title={c.locked}>
                         <FIcon name="lock" size={14} />
                       </span>
                     ) : null}
@@ -1750,9 +1736,9 @@ export function TeamsScreen(props: {
                       <button
                         type="button"
                         className="fv-btn ghost sm"
-                        disabled={busy || isLocked}
-                        title={isLocked ? why : undefined}
-                        onClick={() => void handBack(a)}
+                        disabled={busy || Boolean(c.locked)}
+                        title={c.locked ?? undefined}
+                        onClick={() => void handBack(c)}
                       >
                         Use class teams
                       </button>
@@ -1771,7 +1757,7 @@ export function TeamsScreen(props: {
       <div className="fv-head">
         <div>
           <h1 className="fv-h1">Roster and teams</h1>
-          <div className="fv-sub">
+          <div>
             {course.code ?? course.name} · {plural(roster.length, "student", "students")}
             {sections?.length ? ` in ${plural(sections.length, "section", "sections")}` : ""}
           </div>
@@ -1903,7 +1889,7 @@ export function TeamsScreen(props: {
               </button>
             </div>
             {importUi}
-            {note ? <div className="fv-sub fv-note">{note}</div> : null}
+            {note ? <div className="fv-note">{note}</div> : null}
           </section>
         ) : null}
 
@@ -1931,19 +1917,19 @@ export function TeamsScreen(props: {
 
         {forming && canEdit && roster.length > 0 ? (
           <FormTeams
-            key={`${course.id}:${section}`}
+            key={`${course.id}:${section}:${openPicks?.at ?? ""}`}
             course={course}
             roster={roster}
             activities={activities}
+            choices={choices}
             tfs={tfs}
             currentSetId={data.teamSetId ?? null}
-            locked={locked}
             inUseSize={data.teamSetSize ?? null}
             log={data.teamLog ?? null}
             sections={sections ?? []}
             initialScope={section}
             teams={teams}
-            activityTeams={(id) => teamsOf(data, id)}
+            initialPicks={openPicks?.keys}
             onApplied={(text, record) => {
               setForming(false);
               setFormed({ text, record });
@@ -1962,7 +1948,7 @@ export function TeamsScreen(props: {
               <h2 className="fv-h2" id="fv-roster-h">
                 Roster
               </h2>
-              <div className="fv-sub">
+              <div style={{ marginTop: 4 }}>
                 {section === "all"
                   ? plural(roster.length, "student", "students")
                   : `${shownRoster.length} of ${plural(roster.length, "student", "students")} · ${sectionName.get(section) ?? ""}`}
@@ -2131,8 +2117,7 @@ export function TeamsScreen(props: {
                       style={{
                         width: 208,
                         flex: "none",
-                        fontSize: "var(--fv-2xs)",
-                        color: s.email ? "var(--fv-muted)" : "var(--fv-amber)",
+                        fontSize: "var(--fv-xs)",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -2148,7 +2133,6 @@ export function TeamsScreen(props: {
                       flex: "none",
                       height: 26,
                       padding: "0 8px",
-                      fontSize: "var(--fv-2xs)",
                     }}
                     type="email"
                     placeholder="no address — cannot be matched"
@@ -2197,7 +2181,7 @@ export function TeamsScreen(props: {
                       <button
                         type="button"
                         className="fv-btn outline sm"
-                        style={{ flex: "none", color: "var(--fv-amber)" }}
+                        style={{ flex: "none", borderColor: "var(--fv-amber)" }}
                         disabled={roleBusy === s.user_id}
                         onClick={() => void fixRole(s.user_id as string, "student")}
                         title={
@@ -2224,7 +2208,7 @@ export function TeamsScreen(props: {
                   {alsoTF ? (
                     <span
                       className="fv-badge"
-                      style={{ flex: "none", color: "var(--fv-amber)" }}
+                      style={{ flex: "none", borderColor: "var(--fv-amber)" }}
                       title={
                         `${alsoTF} is on this course's TF roster under the same address. At sign-in ` +
                         `the TF list wins: they get the teaching-fellow view of this course — ` +
@@ -2256,18 +2240,12 @@ export function TeamsScreen(props: {
                       ))}
                     </select>
                   ) : (
-                    <span style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: "var(--fv-xs)", whiteSpace: "nowrap" }}>
                       {sectionName.get(sectionKey(s, known)) ?? "No section"}
                     </span>
                   )}
 
-                  <span
-                    style={{
-                      fontSize: "var(--fv-2xs)",
-                      color: "var(--fv-muted)",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
+                  <span style={{ fontSize: "var(--fv-xs)", whiteSpace: "nowrap" }}>
                     {teamOf.get(s.id) ?? "no team"}
                   </span>
 
@@ -2353,16 +2331,13 @@ export function TeamsScreen(props: {
                 to wait for; the import is offered second, as the thing it now
                 is. */}
             {roster.length === 0 ? (
-              <div className="fv-sub" style={{ padding: "10px 4px", lineHeight: 1.5 }}>
-                No students yet. Names appear as students enter the class code.
-              </div>
+              <div style={{ padding: "10px 4px", lineHeight: 1.5 }}>No students yet.</div>
             ) : null}
           </div>
 
           {withoutEmail > 0 ? (
-            <div className="fv-sub" style={{ margin: "0 4px 12px", lineHeight: 1.5 }}>
-              {plural(withoutEmail, "student has", "students have")} no address. Add one so their
-              account links to this row.
+            <div className="fv-galert" style={{ margin: "0 4px 12px" }}>
+              {plural(withoutEmail, "student has", "students have")} no email address.
             </div>
           ) : null}
 
@@ -2375,7 +2350,7 @@ export function TeamsScreen(props: {
               address, one already on another row, a TF's — used to be set into
               state and then never rendered, so pressing Enter looked like it
               had simply done nothing. */}
-          {note && !importOnTop ? <div className="fv-sub fv-note">{note}</div> : null}
+          {note && !importOnTop ? <div className="fv-note">{note}</div> : null}
         </section>
       </div>
 

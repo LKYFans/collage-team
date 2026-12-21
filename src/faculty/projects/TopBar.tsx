@@ -24,7 +24,7 @@ export function TopBar({
       </button>
       <div className="pj-titles">
         <h1 className="fv-h1 pj-h1">{title}</h1>
-        {sub ? <div className="fv-sub pj-sub">{sub}</div> : null}
+        {sub ? <div className="pj-sub">{sub}</div> : null}
       </div>
       {children ? <div className="pj-topacts">{children}</div> : null}
     </div>

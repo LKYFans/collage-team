@@ -85,7 +85,7 @@ export function SeatingCard(props: {
     }
   }
 
-  if (status === "dismissed") return <div className="fv-as-quiet">Draft discarded — nothing was changed.</div>;
+  if (status === "dismissed") return <div className="fv-as-msg">Draft discarded — nothing was changed.</div>;
   // Not the plan again: it is redrawn from the refreshed class, where everyone
   // is already in place, and would read as a draft with nothing in it.
   if (status === "applied" || status === "undone") {
@@ -106,15 +106,12 @@ export function SeatingCard(props: {
     <div className="fv-as-draft">
       {seating.problems.length ? (
         <>
-          <span className="fv-eyebrow">Can't apply this draft</span>
+          <span className="fv-as-label">Can't apply this draft</span>
           <ul className="fv-as-warn">
             {seating.problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <div className="fv-as-quiet" style={{ marginTop: 4 }}>
-            Nothing changed. Ask again with exact names.
-          </div>
         </>
       ) : null}
 
@@ -124,11 +121,11 @@ export function SeatingCard(props: {
 
       {seating.changes.length ? (
         <>
-          <span className="fv-eyebrow">{plural(seating.changes.length, "student moves", "students move")}</span>
+          <span className="fv-as-label">{plural(seating.changes.length, "student moves", "students move")}</span>
           <ul>
             {shown.map((c) => (
               <li key={c.student.id}>
-                {c.student.name} <span className="fv-as-arrow">— {c.from ?? "no team"} →</span>{" "}
+                {c.student.name} — {c.from ?? "no team"} →{" "}
                 <strong>{c.to}</strong>
                 {c.toNew ? " (new)" : ""}
               </li>
@@ -144,11 +141,11 @@ export function SeatingCard(props: {
 
       {seating.renames.length ? (
         <>
-          <span className="fv-eyebrow">Renamed</span>
+          <span className="fv-as-label">Renamed</span>
           <ul>
             {seating.renames.map((r) => (
               <li key={r.teamId}>
-                {r.from} <span className="fv-as-arrow">→</span> <strong>{r.to}</strong>
+                {r.from} → <strong>{r.to}</strong>
               </li>
             ))}
           </ul>
@@ -157,7 +154,7 @@ export function SeatingCard(props: {
 
       {seating.after.length ? (
         <>
-          <span className="fv-eyebrow">Afterwards</span>
+          <span className="fv-as-label">Afterwards</span>
           <div className="fv-as-after">
             {seating.after.map((a, i) => (
               <span key={`${i}-${a.name}`}>
@@ -171,7 +168,7 @@ export function SeatingCard(props: {
 
       {seating.unresolved.length ? (
         <>
-          <span className="fv-eyebrow">Not moved</span>
+          <span className="fv-as-label">Not moved</span>
           <ul className="fv-as-warn">
             {seating.unresolved.map((u, i) => (
               <li key={`${i}-${u.entry}`}>
@@ -182,13 +179,11 @@ export function SeatingCard(props: {
         </>
       ) : null}
 
-      <div className="fv-as-quiet" style={{ marginTop: 10 }}>
-        {seating.emptied.length
-          ? `${seating.emptied.join(", ")} ${seating.emptied.length === 1 ? "ends" : "end"} up empty and ` +
-            `${seating.emptied.length === 1 ? "stays" : "stay"} in place. `
-          : ""}
-        Nobody else moves. Nothing is deleted.
-      </div>
+      {seating.emptied.length ? (
+        <div style={{ marginTop: 10 }}>
+          {seating.emptied.join(", ")} {seating.emptied.length === 1 ? "ends" : "end"} up empty.
+        </div>
+      ) : null}
       {error ? <div className="fv-as-msg error" style={{ marginTop: 8 }}>{error}</div> : null}
       <div className="fv-as-btns">
         {!nothing && !seating.problems.length ? (

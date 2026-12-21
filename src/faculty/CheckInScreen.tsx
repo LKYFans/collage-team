@@ -114,7 +114,6 @@ function TeamsChangedNote(props: {
         border: "1px solid var(--fv-neutral-200)",
         background: "var(--fv-cream-300)",
         borderRadius: "var(--fv-r-md)",
-        fontSize: "var(--fv-xs)",
         lineHeight: 1.55,
       }}
     >
@@ -571,8 +570,7 @@ export function CheckInScreen({
         border: "1px solid var(--fv-neutral-200)",
         background: "var(--fv-cream-300)",
         borderRadius: "var(--fv-r-md)",
-        fontSize: "var(--fv-xs)",
-        color: "var(--fv-amber)",
+        color: "var(--fv-destructive)",
         lineHeight: 1.5,
       }}
     >
@@ -611,7 +609,7 @@ export function CheckInScreen({
         </div>
         <div style={{ flex: 1 }} />
         {saving > 0 ? (
-          <span className="fv-sub" role="status" style={{ fontSize: "var(--fv-2xs)" }}>
+          <span role="status">
             Saving…
           </span>
         ) : null}
@@ -636,14 +634,11 @@ export function CheckInScreen({
             <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
               No teams yet
             </div>
-            <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-              Form them on the Teams tab.
-            </p>
           </div>
         ) : (
           <>
             {loading ? (
-              <div className="fv-sub" style={{ marginBottom: 10 }}>
+              <div style={{ marginBottom: 10 }}>
                 Loading…
               </div>
             ) : null}
@@ -653,25 +648,25 @@ export function CheckInScreen({
                 <thead>
                   <tr>
                     <th className="fv-sticky-l">
-                      <span className="fv-eyebrow">Team</span>
+                      <span className="fv-label">Team</span>
                     </th>
                     <th>
-                      <span className="fv-eyebrow">Absent</span>
+                      <span className="fv-label">Absent</span>
                     </th>
                     <th className="fv-ckslot">
-                      <span className="fv-eyebrow">Check-in</span>
+                      <span className="fv-label">Check-in</span>
                     </th>
                     <th>
-                      <span className="fv-eyebrow">Grading TF</span>
+                      <span className="fv-label">Grading TF</span>
                     </th>
                     <th>
-                      <span className="fv-eyebrow">Presenter</span>
+                      <span className="fv-label">Presenter</span>
                     </th>
                     <th>
-                      <span className="fv-eyebrow">{SCALE_LABEL.accuracy} 1–5</span>
+                      <span className="fv-label">{SCALE_LABEL.accuracy} 1–5</span>
                     </th>
                     <th className="fv-ckdisc">
-                      <span className="fv-eyebrow">{SCALE_LABEL.discussion} 1–5</span>
+                      <span className="fv-label">{SCALE_LABEL.discussion} 1–5</span>
                     </th>
                   </tr>
                 </thead>
@@ -696,10 +691,7 @@ export function CheckInScreen({
                               <div className="fv-subject">
                                 <FIcon name="groups" size={16} />
                                 <span className="fv-ckteamname">{team.name}</span>
-                                <span
-                                  className="fv-sub"
-                                  style={{ marginLeft: "auto", fontSize: "var(--fv-xs)" }}
-                                >
+                                <span className="fv-num" style={{ marginLeft: "auto" }}>
                                   {team.members.length - away.length}/{team.members.length}
                                 </span>
                               </div>

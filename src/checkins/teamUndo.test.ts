@@ -26,6 +26,8 @@ vi.mock("./data", () => ({
 }));
 const countResourcesForTeams = vi.fn(async () => 0);
 vi.mock("./resources", () => ({ countResourcesForTeams }));
+const setProjectTeamSet = vi.fn(async (_projectId: string, _setId: string | null) => undefined);
+vi.mock("@/projects/data", () => ({ setProjectTeamSet }));
 
 const {
   applyTeamUndo: applyUndo,
@@ -164,13 +166,22 @@ describe("undoNewSet", () => {
     expect(out.notes[0]).toMatch(/recorded on Team 2/);
   });
 
+  const forWork = (setId: string, name: string, moves: { kind: "activity" | "project"; id: string; from: string | null }[]) => ({
+    ...madeSet,
+    newSet: {
+      setId,
+      name,
+      replaced: {
+        kind: "own" as const,
+        moves: moves.map((m) => ({ work: { kind: m.kind, id: m.id }, from: m.from, to: setId })),
+      },
+    },
+  });
+
   it("points one activity back at the teams it had, and leaves the class's alone", async () => {
     countOneTeamMarks.mockImplementation(async () => 0);
     setCurrentTeamSet.mockClear();
-    const forLab = (previousSetId: string | null) => ({
-      ...madeSet,
-      newSet: { setId: "set-lab", name: "Lab teams", replaced: { kind: "activity" as const, activityId: "a3", previousSetId } },
-    });
+    const forLab = (from: string | null) => forWork("set-lab", "Lab teams", [{ kind: "activity", id: "a3", from }]);
     const out = await undoNewSet(forLab(null));
     expect(setActivityTeamSet).toHaveBeenCalledWith("a3", null);
     expect(deleteTeamSet).toHaveBeenCalledWith("set-lab");
@@ -178,5 +189,52 @@ describe("undoNewSet", () => {
     await undoNewSet(forLab("set-before"));
     expect(setActivityTeamSet).toHaveBeenLastCalledWith("a3", "set-before");
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
+  });
+
+  it("points one project back at the teams it had, and leaves the class's alone", async () => {
+    countOneTeamMarks.mockImplementation(async () => 0);
+    setCurrentTeamSet.mockClear();
+    setActivityTeamSet.mockClear();
+    const out = await undoNewSet(forWork("set-fair", "Robot fair teams", [{ kind: "project", id: "p1", from: null }]));
+    expect(setProjectTeamSet).toHaveBeenCalledWith("p1", null);
+    expect(deleteTeamSet).toHaveBeenCalledWith("set-fair");
+    expect(out).toMatchObject({ switchedBack: true, removed: 2 });
+    expect(setCurrentTeamSet).not.toHaveBeenCalled();
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
+  });
+
+  it("points every activity and project that shared the set back where each was", async () => {
+    countOneTeamMarks.mockImplementation(async () => 0);
+    setActivityTeamSet.mockClear();
+    setProjectTeamSet.mockClear();
+    deleteTeamSet.mockClear();
+    await undoNewSet(
+      forWork("set-shared", "Lab, Quiz and Robot fair teams", [
+        { kind: "activity", id: "a1", from: null },
+        { kind: "activity", id: "a2", from: "set-quiz" },
+        { kind: "project", id: "p1", from: "set-fair" },
+      ]),
+    );
+    expect(setProjectTeamSet.mock.calls).toEqual([["p1", "set-fair"]]);
+    expect(setActivityTeamSet.mock.calls).toEqual([
+      ["a1", null],
+      ["a2", "set-quiz"],
+    ]);
+    expect(deleteTeamSet).toHaveBeenCalledWith("set-shared");
+  });
+
+  it("keeps the set, and every pointer, when a project on it has been graded since", async () => {
+    deleteTeamSet.mockClear();
+    setActivityTeamSet.mockClear();
+    setProjectTeamSet.mockRejectedValueOnce(new Error("Teams have been graded on this project, so it keeps the teams it has"));
+    const shared = forWork("set-fair", "Lab and Robot fair teams", [
+      { kind: "activity", id: "a1", from: null },
+      { kind: "project", id: "p1", from: null },
+    ]);
+    await expect(undoNewSet(shared)).rejects.toThrow(/keeps the teams it has/);
+    // The project is asked first, so the lab is never moved off the set the
+    // project still grades.
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
+    expect(deleteTeamSet).not.toHaveBeenCalled();
   });
 });

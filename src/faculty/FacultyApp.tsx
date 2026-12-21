@@ -13,6 +13,7 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { ChangePasswordDialog } from "@/lib/ChangePasswordDialog";
 import {
   currentSetOf,
+  isClassSet,
   renameCourse,
   listCourses,
   listActivities,
@@ -24,7 +25,9 @@ import {
   listTeams,
   loadTeamStints,
 } from "@/checkins/data";
-import { frozenLog, frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
+import { frozenLog, frozenTeams, listRosters, listTeamsByIds, projectSetLog, teamsOf } from "@/checkins/rosters";
+import { listProjectTeams } from "@/projects/data";
+import type { ProjectTeams } from "@/projects/types";
 import type {
   Activity,
   CheckIn,
@@ -33,6 +36,7 @@ import type {
   CourseTF,
   CourseWeek,
   Student,
+  TeamSet,
   TeamWithMembers,
 } from "@/checkins/types";
 import type { ResultRow } from "@/checkins/data";
@@ -214,6 +218,16 @@ export interface FacultyData {
    */
   ownTeams?: Map<string, TeamWithMembers[]>;
   /**
+   * The course's projects, a video activity's included, each with the set it
+   * grades (0073). Optional: hand-built data without it, or a database
+   * without projects, has none.
+   */
+  projects?: ProjectTeams[];
+  /** Each project's own teams, for the projects with a set made for them (0073). */
+  projectTeams?: Map<string, TeamWithMembers[]>;
+  /** Every team set on the course, for their names. Optional: hand-built data may leave it out. */
+  teamSets?: TeamSet[];
+  /**
    * Each activity's teams as they were when its work was recorded (0045), for
    * the activities that have any. Read through teamsOf(), never directly: an
    * activity missing from here follows its own teams, else `teams`. Optional
@@ -385,6 +399,8 @@ export function FacultyApp({
   const launcher = useRef<HTMLButtonElement | null>(null);
   /** A class list the assistant rewrote, on its way to the Teams importer. */
   const [handoff, setHandoff] = useState<Incoming | null>(null);
+  /** A project page's Form teams: Roster and teams opens on it with that project ticked. */
+  const [formFor, setFormFor] = useState<{ key: string; at: number } | null>(null);
   /** The activity that was just created, so its page can open ready to edit. */
   const [fresh, setFresh] = useState<string | null>(null);
   /** Bumped by the Projects tab when it's pressed while open: back to the list. */
@@ -636,7 +652,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints, sections, mySections] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints, sections, mySections, projects] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -668,6 +684,8 @@ export function FacultyApp({
         listSections(courseId).catch(() => null),
         // A TF opens Roster and teams on the section they lead.
         !isOwner && uid ? mySectionIds(courseId, uid).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+        // Only Roster and teams reads these, to offer a project its own teams.
+        listProjectTeams(courseId).catch(() => [] as ProjectTeams[]),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -675,8 +693,15 @@ export function FacultyApp({
       // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
       // The sets activities have of their own (0068), each read once.
+      // And the projects that grade a set made for chosen work (0073), which
+      // they may share with activities and with each other.
+      const forChosenWork = new Set(sets.filter((s) => !isClassSet(s)).map((s) => s.id));
+      const ownProjects = projects.filter((p) => p.team_set_id && forChosenWork.has(p.team_set_id));
       const ownSetIds = [
-        ...new Set(activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : []))),
+        ...new Set([
+          ...activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : [])),
+          ...ownProjects.map((p) => p.team_set_id as string),
+        ]),
       ];
 
       // Only results genuinely waits on check-ins, so that pair stays chained
@@ -704,6 +729,7 @@ export function FacultyApp({
       const ownTeams = new Map(
         activities.flatMap((a) => (a.team_set_id ? [[a.id, bySet.get(a.team_set_id) ?? []] as const] : [])),
       );
+      const projectTeams = new Map(ownProjects.map((p) => [p.id, bySet.get(p.team_set_id as string) ?? []] as const));
       // A frozen team from an earlier set is not among the rows read so far;
       // its name and position are one more read, only when there is such a team.
       const loaded = [...teams, ...ownSets.flatMap(([, ts]) => ts)];
@@ -712,7 +738,12 @@ export function FacultyApp({
         [...new Set(rosters.map((r) => r.team_id))].filter((id) => !read.has(id)),
       );
       const frozen = frozenTeams(rosters, [...loaded, ...older], roster);
-      const teamLog = stints && { stints, frozen: frozenLog(rosters, [...loaded, ...older], activities) };
+      // Teams an activity was recorded with count once frozen; a project's own
+      // teams count from Apply. Each team once, whatever shares its set.
+      const teamLog = stints && {
+        stints,
+        frozen: [...frozenLog(rosters, [...loaded, ...older], activities), ...projectSetLog(projects, sets, bySet)],
+      };
 
       const stats = new Map<string, ActivityStat>();
       for (const a of activities) {
@@ -735,6 +766,9 @@ export function FacultyApp({
         teamSetSize: set?.team_size ?? null,
         teamLog,
         ownTeams,
+        projects,
+        projectTeams,
+        teamSets: sets,
         frozenTeams: frozen,
         tfs,
         sections,
@@ -821,6 +855,22 @@ export function FacultyApp({
   useEffect(() => {
     refresh().catch(fail);
   }, [refresh]);
+
+  // Projects are made, graded and deleted on the Projects tab, which reads its
+  // own list. Form teams offers each one and locks a graded one, so Roster and
+  // teams re-reads them on the way in: one read, patched into what is on hand.
+  useEffect(() => {
+    if (screen !== "teams" || !courseId) return;
+    let alive = true;
+    listProjectTeams(courseId).then(
+      (projects) =>
+        alive && courseNow.current === courseId && setData((d) => (d && d.course.id === courseId ? { ...d, projects } : d)),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [screen, courseId]);
 
   const selected = useMemo(
     () => data?.activities.find((a) => a.id === selId) ?? null,
@@ -942,7 +992,7 @@ export function FacultyApp({
         <div className="fv-main">
           <div className="fv-panel">
             <h1 className="fv-h1">Connect your database</h1>
-            <p className="fv-sub" style={{ marginTop: 8, maxWidth: "60ch" }}>
+            <p style={{ marginTop: 8, maxWidth: "60ch" }}>
               Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
               <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in <code>.env.local</code>, then restart
               the dev server. See <code>supabase/SETUP.md</code>.
@@ -999,12 +1049,22 @@ export function FacultyApp({
     setScreen("detail");
   };
 
+  // A project page reaches Roster and teams through here: Form teams opens
+  // with that project ticked, and pointing it at other teams re-reads the course.
+  const teamsHost = {
+    form: (key: string) => {
+      setFormFor({ key, at: Date.now() });
+      setScreen("teams");
+    },
+    changed: () => refresh().catch(fail),
+  };
+
   const body = () => {
     if (screen === "courses") {
       if (!ready) {
         return (
           <div className="fv-panel">
-            <div className="fv-sub">Loading…</div>
+            <div>Loading…</div>
           </div>
         );
       }
@@ -1022,7 +1082,7 @@ export function FacultyApp({
       return (
         <div className="fv-panel">
           {banner}
-          <div className="fv-sub">{error ? "" : "Loading…"}</div>
+          <div>{error ? "" : "Loading…"}</div>
         </div>
       );
     }
@@ -1053,7 +1113,7 @@ export function FacultyApp({
           />
         ) : null;
       case "projects":
-        return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
+        return <ProjectsScreen data={data} me={me} home={projectsHome} teamsHost={teamsHost} onError={fail} />;
       case "teams":
         return (
           <TeamsScreen
@@ -1062,6 +1122,8 @@ export function FacultyApp({
             onError={fail}
             incoming={handoff}
             onIncomingTaken={() => setHandoff(null)}
+            formFor={formFor}
+            onFormForTaken={() => setFormFor(null)}
           />
         );
       case "tfs":
@@ -1073,7 +1135,7 @@ export function FacultyApp({
         if (!selected && fresh && fresh === selId) {
           return (
             <div className="fv-panel">
-              <div className="fv-sub">Opening the new activity…</div>
+              <div>Opening the new activity…</div>
             </div>
           );
         }
@@ -1105,6 +1167,7 @@ export function FacultyApp({
               activity={selected}
               me={me}
               fresh={fresh === selected.id}
+              teamsHost={teamsHost}
               onBack={() => {
                 setFresh(null);
                 setScreen("activities");

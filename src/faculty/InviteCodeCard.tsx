@@ -156,7 +156,7 @@ export function InviteCodeCard({
 
   return (
     <div className="fv-card fv-sections" style={{ padding: 16, marginBottom: 14 }}>
-      {/* No small print on this card: a heading, the code, one plain warning
+      {/* No small print on this card: a heading, the code, one boxed warning
           where it buys the gradebook, and buttons. The section is in the
           heading because two sections often share a course name. */}
       <h2 className="fv-sections-h">
@@ -182,10 +182,8 @@ export function InviteCodeCard({
           {shown}
         </div>
       ) : null}
-      {/* A student code buys a seat; a TF code buys the gradebook, and that
-          is worth a sentence in the page's own size and colour. */}
       {invite && !student ? (
-        <div style={{ maxWidth: "68ch", lineHeight: 1.5 }}>
+        <div className="fv-galert" style={{ maxWidth: "68ch" }}>
           Anyone with this code can <strong>read every student&rsquo;s work and change any grade</strong>.
           Replace it once your TFs are in.
         </div>

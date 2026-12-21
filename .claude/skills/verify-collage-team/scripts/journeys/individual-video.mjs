@@ -74,7 +74,7 @@ try {
   await f.getByRole("button", { name: "New week" }).click();
   await expectVisible(f, f.getByText(/Week 1 added/), "Week 1 added");
   await f.getByRole("button", { name: "Activity", exact: true }).click();
-  await f.getByRole("menuitem", { name: /^Video submission One per team or per student/ }).click();
+  await f.getByRole("menuitem", { name: "Video submission", exact: true }).click();
   await f.getByRole("textbox", { name: "Activity title" }).fill(TITLE);
   const by = f.getByRole("combobox", { name: "Handed in by" });
   await expectVisible(f, by, "the Handed in by setting");

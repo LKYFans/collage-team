@@ -225,10 +225,10 @@ describe("teammateHistory — teams frozen for an activity", () => {
     teamId: string,
     studentIds: string[],
     when: number,
-    names: Partial<Pick<FrozenTeam, "activityId" | "activityName" | "teamName">> = {},
+    names: Partial<Pick<FrozenTeam, "forId" | "forName" | "teamName">> = {},
   ): FrozenTeam => ({
-    activityId: "lab",
-    activityName: "Week 3 · Lab",
+    forId: "lab",
+    forName: "Week 3 · Lab",
     teamId,
     teamName: teamId.toUpperCase(),
     studentIds,
@@ -258,8 +258,8 @@ describe("teammateHistory — teams frozen for an activity", () => {
     const pairs = pairsOf({
       stints,
       frozen: [
-        frozen("t1", ["ana", "ben"], DAY / 4, { activityId: "quiz" }),
-        frozen("t1", ["ana", "ben"], DAY / 2, { activityId: "lab" }),
+        frozen("t1", ["ana", "ben"], DAY / 4, { forId: "quiz" }),
+        frozen("t1", ["ana", "ben"], DAY / 2, { forId: "lab" }),
       ],
     });
     expect(pairs.get(pairKey("ana", "ben"))).toEqual({ teamsShared: 1, lastTogether: at(DAY) });
@@ -297,7 +297,7 @@ describe("teammateHistory — teams frozen for an activity", () => {
     };
     const ana = teammateHistory(log, at(5 * DAY)).stintsOf.get("ana") ?? [];
     const read = (l: LoggedStint) =>
-      l.kind === "stint" ? ["stint", l.stint.teamId, l.with] : ["frozen", l.frozen.activityName, l.frozen.teamName, l.with];
+      l.kind === "stint" ? ["stint", l.stint.teamId, l.with] : ["frozen", l.frozen.forName, l.frozen.teamName, l.with];
 
     expect(ana.map(read)).toEqual([
       ["stint", "t2", ["dev"]],
@@ -306,6 +306,35 @@ describe("teammateHistory — teams frozen for an activity", () => {
     ]);
     expect((teammateHistory(log, at(5 * DAY)).stintsOf.get("cat") ?? []).map(read)).toEqual([
       ["frozen", "Week 3 · Lab", "Team 2", ["ana"]],
+    ]);
+  });
+});
+
+describe("teammateHistory — a set several pieces of work share", () => {
+  const counted = (forName: string, when: number, studentIds = ["ana", "ben"]): FrozenTeam => ({
+    forId: forName,
+    forName,
+    teamId: "own1",
+    teamName: "Team 1",
+    studentIds,
+    frozenAt: at(when),
+  });
+
+  it("counts its team once and gives it one line, named by the first to count", () => {
+    const log = {
+      stints: [],
+      frozen: [
+        counted("Week 1 · Lab", 3 * DAY),
+        counted("Lab and Robot fair teams", DAY),
+        counted("Week 2 · Quiz", 2 * DAY, ["ana", "ben", "cat"]),
+      ],
+    };
+    const history = teammateHistory(log, at(5 * DAY));
+    expect(history.pairs.get(pairKey("ana", "ben"))).toEqual({ teamsShared: 1, lastTogether: at(3 * DAY) });
+    expect(history.pairs.get(pairKey("ana", "cat"))).toEqual({ teamsShared: 1, lastTogether: at(2 * DAY) });
+    const ana = history.stintsOf.get("ana") ?? [];
+    expect(ana.map((l) => (l.kind === "frozen" ? [l.frozen.forName, l.with] : null))).toEqual([
+      ["Lab and Robot fair teams", ["ben", "cat"]],
     ]);
   });
 });

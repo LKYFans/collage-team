@@ -165,7 +165,7 @@ describe("a video activity, opened from Assignments", () => {
 
     expect(loadVideoProject).toHaveBeenCalledWith("v1");
     expect(h1()).toBe("Bridge demo");
-    expect(host.querySelector(".sv-pj .sv-sub")?.textContent).toMatch(/^Due \w{3} May 1, \d/);
+    expect(host.querySelector(".sv-pj")?.textContent).toMatch(/Due \w{3} May 1, \d/);
     expect(host.textContent).toContain("Two minutes, every member on camera.\nShow the load test.");
     expect(button("Upload your team's video")).toBeTruthy();
     expect(host.querySelector('input[type="file"]')).toBeTruthy();

@@ -72,7 +72,7 @@ export function VideoAssignment({
         </button>
       </div>
       <div className="sv-scroll" style={{ paddingTop: 10 }}>
-        {load.kind === "loading" ? <p className="sv-sub">Loading…</p> : null}
+        {load.kind === "loading" ? <p>Loading…</p> : null}
         {load.kind === "failed" ? <Note>{load.message}</Note> : null}
         {load.kind === "missing" ? (
           <Note>This assignment isn&rsquo;t open right now.</Note>

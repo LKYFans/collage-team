@@ -135,7 +135,7 @@ export function ReviewQuestion({ m, team, meId, q, onGo, onDone }: Props) {
         <div ref={top}>
           <ResultPips m={m} meId={meId} current={q} onPick={onGo} />
         </div>
-        <div className="fv-eyebrow lq-sq">
+        <div className="lq-label lq-sq">
           Question {q + 1} of {N}
         </div>
         <p className="lq-sstem">{question.stem}</p>

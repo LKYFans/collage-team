@@ -64,8 +64,8 @@ export function ActivityTeamPanel({
   return (
     <div className="fv-teampanel">
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <span className="fv-eyebrow" style={{ flex: 1 }}>
-          Teams · from the live check-in
+        <span className="fv-label" style={{ flex: 1 }}>
+          Teams
         </span>
         <button type="button" className="fv-btn outline sm" onClick={onOpenCheckIn}>
           <FIcon name="check" size={15} />
@@ -82,8 +82,7 @@ export function ActivityTeamPanel({
             border: "1px solid var(--fv-neutral-200)",
             background: "var(--fv-cream-300)",
             borderRadius: "var(--fv-r-md)",
-            fontSize: "var(--fv-xs)",
-            color: "var(--fv-amber)",
+            color: "var(--fv-destructive)",
             lineHeight: 1.5,
           }}
         >
@@ -92,15 +91,15 @@ export function ActivityTeamPanel({
       ) : null}
 
       {loading ? (
-        <div className="fv-sub">Loading…</div>
+        <div>Loading…</div>
       ) : teams.length === 0 ? (
-        <p className="fv-sub" style={{ lineHeight: 1.6, maxWidth: "56ch" }}>
+        <p style={{ lineHeight: 1.6, maxWidth: "56ch" }}>
           No teams yet.
         </p>
       ) : (
         <>
           {!anything ? (
-            <p className="fv-sub" style={{ lineHeight: 1.6, maxWidth: "60ch", marginBottom: 10 }}>
+            <p style={{ lineHeight: 1.6, maxWidth: "60ch", marginBottom: 10 }}>
               Nothing recorded yet.
             </p>
           ) : null}
@@ -110,10 +109,10 @@ export function ActivityTeamPanel({
               <thead>
                 <tr>
                   <th className="fv-sticky-l">
-                    <span className="fv-eyebrow">Team</span>
+                    <span className="fv-label">Team</span>
                   </th>
                   <th>
-                    <span className="fv-eyebrow">In the room</span>
+                    <span className="fv-label">In the room</span>
                   </th>
                   {SLOTS.map((n) => (
                     <th key={n} colSpan={3} style={{ borderLeft: "1px solid var(--fv-neutral-200)" }}>
@@ -127,13 +126,13 @@ export function ActivityTeamPanel({
                   {SLOTS.map((n) => (
                     <Cells key={n}>
                       <th style={{ borderLeft: "1px solid var(--fv-neutral-200)" }}>
-                        <span className="fv-eyebrow">Presenter</span>
+                        <span className="fv-label">Presenter</span>
                       </th>
                       <th>
-                        <span className="fv-eyebrow">Acc</span>
+                        <span className="fv-label">Acc</span>
                       </th>
                       <th>
-                        <span className="fv-eyebrow">Disc</span>
+                        <span className="fv-label">Disc</span>
                       </th>
                     </Cells>
                   ))}
@@ -149,12 +148,12 @@ export function ActivityTeamPanel({
                       <td className="fv-sticky-l">
                         <div className="fv-subject">
                           <FIcon name="groups" size={16} />
-                          <span style={{ fontSize: "var(--fv-xs)", fontWeight: 600 }}>
+                          <span style={{ fontWeight: 600 }}>
                             {team.name}
                           </span>
                           <span
-                            className="fv-sub fv-num"
-                            style={{ marginLeft: "auto", fontSize: "var(--fv-2xs)" }}
+                            className="fv-num"
+                            style={{ marginLeft: "auto" }}
                             title={`${present.length} present of ${team.members.length}`}
                           >
                             {present.length}/{team.members.length}
@@ -195,17 +194,10 @@ export function ActivityTeamPanel({
                                     tint={presenter.avatar_tint}
                                     size={20}
                                   />
-                                  <span
-                                    className="fv-ellip"
-                                    style={{ fontSize: "var(--fv-xs)" }}
-                                  >
-                                    {presenter.name}
-                                  </span>
+                                  <span className="fv-ellip">{presenter.name}</span>
                                 </div>
                               ) : (
-                                <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)" }}>
-                                  —
-                                </span>
+                                <span>—</span>
                               )}
                             </td>
                             <td style={{ padding: "6px 8px" }}>
@@ -229,7 +221,7 @@ export function ActivityTeamPanel({
   );
 }
 
-/** A team member, struck through and dimmed when they were not in the room. */
+/** A team member, struck through when they were not in the room. */
 function Person({ student, away }: { student: Student; away: boolean }) {
   return (
     <span
@@ -242,11 +234,9 @@ function Person({ student, away }: { student: Student; away: boolean }) {
         borderRadius: 999,
         border: `1px solid ${away ? "var(--fv-neutral-200)" : "transparent"}`,
         background: away ? "transparent" : "var(--fv-cream-300)",
-        fontSize: "var(--fv-2xs)",
-        color: away ? "var(--fv-muted)" : "var(--fv-navy)",
-        // Struck through as well as dimmed: colour alone is not a signal
-        // everybody can read, and "who was absent" is the question this cell
-        // exists to answer.
+        fontSize: "var(--fv-xs)",
+        // Struck through and outlined: "who was absent" is the question this
+        // cell exists to answer.
         textDecoration: away ? "line-through" : "none",
       }}
     >
@@ -260,9 +250,7 @@ function Person({ student, away }: { student: Student; away: boolean }) {
 function Score({ value }: { value: number | null }) {
   if (value == null) {
     return (
-      <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)" }}>
-        —
-      </span>
+      <span>—</span>
     );
   }
   return (
@@ -287,9 +275,7 @@ function Score({ value }: { value: number | null }) {
           }}
         />
       </span>
-      <span className="fv-num" style={{ fontSize: "var(--fv-xs)" }}>
-        {value}
-      </span>
+      <span className="fv-num">{value}</span>
     </span>
   );
 }

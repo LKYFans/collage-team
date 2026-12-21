@@ -47,12 +47,12 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .gv-backlink:hover {
-  color: var(--fv-navy);
+  text-decoration: underline;
 }
 .gv-h1 {
   margin: 0;
@@ -65,8 +65,7 @@
 }
 .gv-members {
   margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-side {
   display: flex;
@@ -87,8 +86,7 @@
   align-items: center;
   justify-content: flex-end;
   column-gap: 6px;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-name {
   display: inline-flex;
@@ -217,8 +215,7 @@
 
 .gv-watching {
   margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 
 /* The selected mark, in words. */
@@ -244,24 +241,21 @@
   font-weight: 600;
 }
 .gv-capwhy {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 
 .gv-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0 12px;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-notes {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-style: italic;
-  color: var(--fv-muted);
 }
 
 /* What was said: a time to press, and the line. */
@@ -383,14 +377,13 @@
   outline-offset: 2px;
 }
 .gv-aitag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 .gv-level {
   margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-level.warn {
   color: var(--te-s1);
@@ -401,7 +394,6 @@
   font-size: 14px;
   font-style: italic;
   line-height: 1.5;
-  color: color-mix(in srgb, var(--fv-navy) 55%, var(--fv-muted));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -492,11 +484,9 @@
   font-family: var(--fv-sans);
   font-size: 14px;
   font-weight: 400;
-  color: var(--fv-muted);
 }
 .gv-left {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-left.warn {
   color: var(--te-s1);
@@ -531,8 +521,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .gv-phone {
   display: flex;

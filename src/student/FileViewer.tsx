@@ -61,14 +61,13 @@ const CSS = `
   font-size:var(--text-xs); line-height:1.55; color:var(--navy);
   background:var(--cream-200); border:1px solid var(--neutral-200);
   border-radius:var(--radius-md); padding:12px; }
-.sv-fv-note { margin:0; font-size:var(--text-xs); color:var(--muted-foreground); }
+.sv-fv-note { margin:0; font-size:var(--text-sm); color:var(--navy); }
 /* A deck, slide by slide. Each one is a card so the eye can tell where a
    slide ends, which a run of paragraphs cannot say on its own. */
 .sv-fv-slide { width:100%; border:1px solid var(--neutral-200); border-radius:var(--radius-md);
   background:var(--cream-200); padding:14px 16px; }
-.sv-fv-slideno { font-size:var(--text-2xs); letter-spacing:var(--tracking-wide);
-  text-transform:uppercase; font-weight:var(--weight-semibold);
-  color:var(--muted-foreground); margin-bottom:6px; }
+.sv-fv-slideno { font-size:var(--text-sm); font-weight:var(--weight-semibold);
+  color:var(--navy); margin-bottom:6px; }
 .sv-fv-slidetitle { margin:0 0 4px; font-family:var(--font-serif); font-size:var(--text-base);
   font-weight:var(--weight-bold); color:var(--navy); }
 .sv-fv-slideline { margin:0 0 3px; font-size:var(--text-sm); line-height:1.5; color:var(--navy); }
@@ -321,7 +320,7 @@ export function FilePreview({
           ))}
           <p className="sv-fv-note">
             {pages.length === FIRST_PAGES
-              ? `First ${FIRST_PAGES} pages. Download it for the rest.`
+              ? `First ${FIRST_PAGES} pages.`
               : `${pages.length} ${pages.length === 1 ? "page" : "pages"}.`}
           </p>
         </>
@@ -410,7 +409,7 @@ export function FilePreview({
         <video controls src={media} style={{ maxWidth: "100%", maxHeight: "70vh" }} />
       ) : (
         <p className="sv-fv-note">
-          This kind of file can&rsquo;t be shown here. Download it to open it.
+          This kind of file can&rsquo;t be shown here.
         </p>
       )}
     </div>

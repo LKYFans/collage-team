@@ -15,7 +15,7 @@
 // in their section header so nobody mistakes them for live data.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 import { BriefText } from "@/checkins/BriefText";
 import { briefFiles } from "@/checkins/briefLinks";
@@ -37,7 +37,6 @@ import type {
   ActivityType,
   CheckInResult,
   FileRef,
-  Scope,
   Student,
 } from "@/checkins/types";
 import { HAND_IN, INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL, workScope } from "@/checkins/types";
@@ -158,12 +157,11 @@ function MarkerNote({ result }: { result: CheckInResult | null }): JSX.Element |
         border: "1px solid var(--cream-500)",
       }}
     >
-      <Eyebrow>From your instructor</Eyebrow>
+      <div className="sv-label">From your instructor</div>
       {note ? (
         <p
           style={{
             margin: "6px 0 0",
-            fontSize: "var(--text-xs)",
             lineHeight: 1.6,
             // Their line breaks are theirs; a marker's note is often a short list.
             whiteSpace: "pre-wrap",
@@ -176,12 +174,6 @@ function MarkerNote({ result }: { result: CheckInResult | null }): JSX.Element |
     </div>
   );
 }
-
-const GRADE_NOTE: Record<Scope, string> = {
-  team: "Team mark",
-  both: "Your mark, plus the team discussion",
-  indiv: "Released after grading",
-};
 
 type Filter = "all" | "todo" | "submitted" | "graded";
 
@@ -376,10 +368,6 @@ function groupByWeek(list: Assignment[]): WeekGroup[] {
 
 // ------------------------------------------------------------------- atoms
 
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <div className="sv-eyebrow">{children}</div>;
-}
-
 const CARD_BODY: CSSProperties = {
   margin: "8px 0 0",
   fontSize: "var(--text-sm)",
@@ -484,8 +472,8 @@ function AssignmentsList({
                 <span className="lq-joinicon">
                   <Ic name="groups" size={20} />
                 </span>
-                <span className="lq-jointext">
-                  <b>
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                  <b style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--lq-team)" }}>
                     <LiveDot tone="team" /> Team mode is on
                   </b>
                   <span>{a.activity.title}</span>
@@ -520,9 +508,7 @@ function AssignmentsList({
         </div>
       ) : groups.length === 0 ? (
         <div className="sv-card" style={{ padding: "26px 20px", textAlign: "center" }}>
-          <p className="sv-sub" style={{ margin: 0 }}>
-            Nothing in this filter.
-          </p>
+          <p style={{ margin: 0 }}>Nothing in this filter.</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
@@ -539,7 +525,7 @@ function AssignmentsList({
                 >
                   {g.label}
                 </span>
-                {g.dates ? <span className="sv-sub">{g.dates}</span> : null}
+                {g.dates ? <span>{g.dates}</span> : null}
                 <span className="sv-rule" style={{ flex: 1 }} />
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -657,10 +643,7 @@ function Attachments({ refs, signed }: { refs: FileRef[]; signed: Signed }) {
   if (!refs.length) return null;
   return (
     <div className="sv-attach">
-      <div className="sv-eyebrow">
-        {refs.length === 1 ? "Attachment" : `Attachments · ${refs.length}`}
-      </div>
-      <ul className="sv-attachlist">
+      <ul className="sv-attachlist" aria-label="Attachments">
         {refs.map((ref, i) => (
           <Attachment key={ref.path ?? `${i}:${ref.name}`} attachment={ref} signed={signed} />
         ))}
@@ -684,7 +667,7 @@ function Attachment({ attachment, signed }: { attachment: FileRef; signed: Signe
     : !signed.ready
       ? "Loading…"
       : !url
-        ? "This one would not open. Reload the page to try again."
+        ? "This one would not open."
         : null;
 
   return (
@@ -748,16 +731,15 @@ function DescriptionCard({
   const brief = a.activity.source_text?.trim();
   return (
     <div className="sv-card" style={{ marginTop: 14 }}>
-      <div className="sv-eyebrow">Description</div>
       {brief ? (
-        <p style={CARD_BODY}>
+        <p style={{ ...CARD_BODY, marginTop: 0 }}>
           {/* The same signed URLs the attachment list below is holding, so a
               phrase pointing at the case study and the row naming it expire
               together and are re-minted together. */}
           <BriefText text={brief} files={briefFiles(files, signed.urls)} />
         </p>
       ) : (
-        <p style={{ ...CARD_BODY, color: "var(--muted-foreground)" }}>
+        <p style={{ ...CARD_BODY, marginTop: 0 }}>
           Your instructor hasn&rsquo;t written a brief for this one.
         </p>
       )}
@@ -850,7 +832,7 @@ function ResourceStrip({
   return (
     <div className="sv-card" style={{ marginTop: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <div className="sv-eyebrow" style={{ flex: 1 }}>
+        <div className="sv-label" style={{ flex: 1 }}>
           Team files
         </div>
         <button
@@ -864,19 +846,9 @@ function ResourceStrip({
       </div>
 
       {loading && !items.length ? (
-        <div className="sv-sub" style={{ fontSize: "var(--text-xs)" }}>
-          Loading…
-        </div>
+        <div>Loading…</div>
       ) : !items.length ? (
-        <p
-          style={{
-            margin: 0,
-            fontSize: "var(--text-xs)",
-            color: "var(--muted-foreground)",
-            lineHeight: 1.55,
-            maxWidth: "60ch",
-          }}
-        >
+        <p style={{ margin: 0, lineHeight: 1.55, maxWidth: "60ch" }}>
           {teamId
             ? "Nothing here yet."
             : "You are not on a team yet."}
@@ -909,9 +881,9 @@ function ResourceStrip({
                     alignItems: "center",
                     justifyContent: "center",
                     height: 62,
-                    fontSize: "var(--text-2xs)",
+                    fontSize: "var(--text-xs)",
+                    fontWeight: "var(--weight-semibold)",
                     letterSpacing: "var(--tracking-wide)",
-                    color: "var(--muted-foreground)",
                     background: url
                       ? `var(--neutral-100) url("${url}") center/cover no-repeat`
                       : "var(--neutral-100)",
@@ -926,21 +898,13 @@ function ResourceStrip({
                     className="sv-ellip"
                     style={{
                       display: "block",
-                      fontSize: "var(--text-xs)",
                       fontWeight: "var(--weight-semibold)",
                       lineHeight: 1.3,
                     }}
                   >
                     {r.title}
                   </span>
-                  <span
-                    style={{
-                      display: "block",
-                      fontSize: "var(--text-2xs)",
-                      color: "var(--muted-foreground)",
-                      marginTop: 2,
-                    }}
-                  >
+                  <span style={{ display: "block", marginTop: 2 }}>
                     {resourceStamp(r.created_at)}
                   </span>
                 </span>
@@ -953,8 +917,7 @@ function ResourceStrip({
   );
 }
 
-function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
-  const when = submittedAt(a);
+function StatusCard({ a }: { a: Assignment }) {
   const arrived = handedIn(a);
   const late = lateHandIn(a);
   // Past the deadline and not reopened: nothing here can be replaced or added.
@@ -962,18 +925,15 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
   /**
    * Nothing was handed in HERE, so nothing here may talk about one.
    *
-   * Three lines did. "Submitted Tue Sep 8, 3:25pm" was the worst of them: no
-   * submission exists, so the stamp fell back to the row's updated_at, and the
-   * time it printed was the moment the INSTRUCTOR marked it — a hand-in the
-   * student never made, at a time they were nowhere near it. "Open your work to
-   * replace it" points at a screen this half does not have, and the team
-   * discussion is the other tab's business.
+   * "Submitted Tue Sep 8, 3:25pm" was the worst of it: no submission exists, so
+   * the stamp fell back to the row's updated_at, and the time it printed was
+   * the moment the INSTRUCTOR marked it — a hand-in the student never made, at
+   * a time they were nowhere near it.
    */
   const elsewhere = elsewhereName(a) !== null;
   return (
     <div className="sv-card" style={{ padding: "16px 18px" }}>
-      <Eyebrow>Status</Eyebrow>
-      <div style={{ marginTop: 8 }}>
+      <div>
         <span className={`sv-badge ${STATUS_BADGE[a.status]}`}>{statusLabel(a)}</span>
       </div>
       {/* The stamp and the late marker sit together because they are one fact:
@@ -984,12 +944,7 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
         <div
           style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}
         >
-          <span
-            className="sv-num"
-            style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}
-          >
-            {statusStamp(a)}
-          </span>
+          <span className="sv-num">{statusStamp(a)}</span>
           {late ? <span className="sv-badge warning">Late</span> : null}
         </div>
       )}
@@ -1003,14 +958,13 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
         <>
           <div className="sv-rule" style={{ margin: "14px 0" }} />
 
-          <Eyebrow>Grade</Eyebrow>
+          <div className="sv-label">Grade</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
             <span
               style={{
                 fontFamily: "var(--font-serif)",
                 fontSize: "var(--text-lg)",
                 fontWeight: "var(--weight-bold)",
-                color: "var(--muted-foreground)",
               }}
             >
               {/* "Pending" is about waiting on a marker who has the work. On a
@@ -1019,45 +973,12 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
               {a.grade !== "—" ? a.grade : elsewhere ? "Not graded" : "Pending"}
             </span>
           </div>
-          {elsewhere ? null : (
-            <div
-              style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)", marginTop: 4 }}
-            >
-              {GRADE_NOTE[scope]}
-            </div>
-          )}
 
           <MarkerNote result={a.myResult} />
-
-          {when && !elsewhere ? (
-            <div
-              style={{
-                fontSize: "var(--text-2xs)",
-                color: "var(--muted-foreground)",
-                marginTop: 12,
-                textAlign: "center",
-              }}
-            >
-              Handed in {when}
-              {late ? ", after the deadline" : ""}.
-              {closed ? null : " Open your work to replace it."}
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div
-          style={{
-            fontSize: "var(--text-xs)",
-            color: "var(--muted-foreground)",
-            marginTop: 12,
-            lineHeight: 1.55,
-          }}
-        >
-          {closed
-            ? "Hand-ins closed. Nothing was handed in."
-            : "Nothing handed in yet."}
-        </div>
-      )}
+      ) : closed ? (
+        <div style={{ marginTop: 12, lineHeight: 1.55 }}>Hand-ins closed. Nothing was handed in.</div>
+      ) : null}
     </div>
   );
 }
@@ -1097,7 +1018,7 @@ function LiveGrading({
   return (
     <div style={{ borderLeft: "1px solid var(--neutral-200)", padding: "2px 0 2px 20px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <div className="sv-eyebrow" style={{ flex: 1 }}>
+        <div className="sv-label" style={{ flex: 1 }}>
           Live grading
         </div>
         {filled.length ? (
@@ -1114,18 +1035,9 @@ function LiveGrading({
       </div>
 
       {loading ? (
-        <div className="sv-sub" style={{ marginTop: 14, fontSize: "var(--text-xs)" }}>
-          Loading…
-        </div>
+        <div style={{ marginTop: 14 }}>Loading…</div>
       ) : !filled.length ? (
-        <div
-          style={{
-            marginTop: 14,
-            fontSize: "var(--text-xs)",
-            color: "var(--muted-foreground)",
-            lineHeight: 1.55,
-          }}
-        >
+        <div style={{ marginTop: 14, lineHeight: 1.55 }}>
           Nothing recorded for your team yet.
         </div>
       ) : (
@@ -1133,19 +1045,8 @@ function LiveGrading({
           {filled.map((m) => (
             <div key={m.slot} style={{ borderTop: "1px solid var(--neutral-200)", paddingTop: 11 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: "var(--text-2xs)",
-                    color: "var(--muted-foreground)",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Check-in {m.slot}
-                </span>
-                <span
-                  className="sv-ellip"
-                  style={{ fontSize: "var(--text-xs)", fontWeight: "var(--weight-semibold)" }}
-                >
+                <span style={{ whiteSpace: "nowrap" }}>Check-in {m.slot}</span>
+                <span className="sv-ellip" style={{ fontWeight: "var(--weight-semibold)" }}>
                   {nameOf(m.presenter_id)}
                 </span>
               </div>
@@ -1166,21 +1067,8 @@ function LiveGrading({
                 ).map((s) => (
                   <div key={s.label}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                      <span
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          fontSize: "var(--text-xs)",
-                          lineHeight: 1.35,
-                          color: "var(--muted-foreground)",
-                        }}
-                      >
-                        {s.label}
-                      </span>
-                      <span
-                        className="sv-num"
-                        style={{ flex: "none", fontSize: "var(--text-xs)" }}
-                      >
+                      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{s.label}</span>
+                      <span className="sv-num" style={{ flex: "none" }}>
                         {s.value != null ? `${s.value}/5` : "—"}
                       </span>
                     </div>
@@ -1399,7 +1287,7 @@ function AssignmentDetail({
   const savedLine = !a.indivCheckIn
     ? "Not open for submissions yet"
     : closedIndiv && !arrivedIndiv
-      ? "The deadline has passed — ask your instructor if you need it reopened"
+      ? "The deadline has passed"
       : a.myResult?.status === "draft"
         ? `Draft saved ${fmtWhen(a.myResult.updated_at) ?? "recently"}${
             reopenedLate ? " · reopened for you, marked late" : ""
@@ -1407,7 +1295,7 @@ function AssignmentDetail({
         : submittedAt(a)
           ? `Submitted ${submittedAt(a)}${lateHandIn(a) ? " · Late" : ""}`
           : reopenedLate
-            ? "Reopened for you — anything you hand in now is marked late"
+            ? "Reopened for you · marked late"
             : "Nothing saved yet";
 
   return (
@@ -1425,7 +1313,7 @@ function AssignmentDetail({
             <span className={`sv-badge ${TYPE_BADGE[act.type]}`}>{TYPE_LABEL[act.type]}</span>
             <h1 className="sv-h1">{act.title}</h1>
           </div>
-          <div className="sv-sub" style={{ marginTop: 5 }}>
+          <div style={{ marginTop: 5 }}>
             {weekLabel} · {SCOPE_LABEL[scope]}
           </div>
 
@@ -1471,8 +1359,7 @@ function AssignmentDetail({
                   what the marker is already looking at. */}
               {elsewhere ? (
                 <div className="sv-card" style={{ marginTop: 14 }}>
-                  <div className="sv-eyebrow">Where this one is answered</div>
-                  <p style={CARD_BODY}>
+                  <p style={{ ...CARD_BODY, marginTop: 0 }}>
                     Complete this assignment in <strong>{elsewhere}.</strong> Put effort into
                     every slide, then click &ldquo;Hand in&rdquo; on the final slide.
                   </p>
@@ -1502,7 +1389,7 @@ function AssignmentDetail({
                           ? "Closed"
                           : "Submit assignment"}
                   </button>
-                  <span className="sv-sub">{savedLine}</span>
+                  <span>{savedLine}</span>
                 </div>
               )}
             </div>
@@ -1511,17 +1398,12 @@ function AssignmentDetail({
           {onTeam ? (
             <div>
               <div className="sv-card" style={{ marginTop: 14 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div className="sv-eyebrow" style={{ flex: 1 }}>
-                    Instructions
-                  </div>
-                </div>
                 {brief ? (
-                  <p style={CARD_BODY}>
+                  <p style={{ ...CARD_BODY, marginTop: 0 }}>
                     <BriefText text={brief} files={briefFiles(files, signedFiles.urls)} />
                   </p>
                 ) : (
-                  <p style={{ ...CARD_BODY, color: "var(--muted-foreground)" }}>
+                  <p style={{ ...CARD_BODY, marginTop: 0 }}>
                     Your instructor hasn&rsquo;t written instructions for this one.
                   </p>
                 )}
@@ -1553,7 +1435,7 @@ function AssignmentDetail({
                   >
                     Open team work
                   </button>
-                  <span className="sv-sub">{teamSavedLine}</span>
+                  <span>{teamSavedLine}</span>
                 </div>
               ) : null}
 
@@ -1572,7 +1454,7 @@ function AssignmentDetail({
         </div>
 
         <div className="sv-detailside">
-          {onIndiv ? <StatusCard a={a} scope={scope} /> : null}
+          {onIndiv ? <StatusCard a={a} /> : null}
           {onTeam && showLiveGrading ? (
             <LiveGrading marks={marks} members={teammates} loading={marksLoading} />
           ) : null}

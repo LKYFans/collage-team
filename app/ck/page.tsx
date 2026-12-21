@@ -236,7 +236,7 @@ function ChooseSide({
         onJoined={onJoined}
         footer={
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--neutral-200)" }}>
-            <p className="sv-sub" style={{ marginBottom: 8 }}>
+            <p style={{ marginBottom: 8 }}>
               Running a course yourself? Then you don&rsquo;t need a code — you&rsquo;ll name your
               first course on the next screen.
             </p>

@@ -205,7 +205,7 @@ export function GradedWork({
               handedIn
             ) : pagesError ? (
               <div className="sv-card">
-                <div className="sv-sub" style={{ lineHeight: 1.6 }}>
+                <div role="alert" className="sv-error">
                   {pagesError}
                 </div>
               </div>
@@ -226,14 +226,14 @@ export function GradedWork({
               ))
             ) : (
               <div className="sv-card">
-                <div className="sv-sub">Opening your submission…</div>
+                <div>Opening your submission…</div>
               </div>
             )}
           </div>
 
           <aside className="sv-gside" aria-label="How it was graded">
             <div className="sv-card" style={{ padding: "14px 16px" }}>
-              <div className="sv-eyebrow">Total</div>
+              <div className="sv-label">Total</div>
               <div
                 style={{
                   fontFamily: "var(--font-serif)",
@@ -248,7 +248,6 @@ export function GradedWork({
                 <p
                   style={{
                     margin: "10px 0 0",
-                    fontSize: "var(--text-xs)",
                     lineHeight: 1.6,
                     whiteSpace: "pre-wrap",
                   }}
@@ -295,18 +294,10 @@ export function GradedWork({
                         </div>
                       ))}
                       {!q.picked ? (
-                        <div
-                          className="sv-sub"
-                          style={{ padding: "6px 2px 2px", fontSize: "var(--text-2xs)" }}
-                        >
-                          Full marks.
-                        </div>
+                        <div style={{ padding: "6px 2px 2px" }}>Full marks.</div>
                       ) : null}
                       {mapped.length ? (
-                        <div
-                          className="sv-sub"
-                          style={{ padding: "6px 2px 0", fontSize: "var(--text-2xs)" }}
-                        >
+                        <div style={{ padding: "6px 2px 0" }}>
                           Your pages: {mapped.map((p) => `p${p}`).join(", ")}
                         </div>
                       ) : null}
@@ -318,9 +309,7 @@ export function GradedWork({
 
             {questions.length === 0 ? (
               <div className="sv-card">
-                <div className="sv-sub" style={{ lineHeight: 1.6, fontSize: "var(--text-xs)" }}>
-                  No per-question breakdown for this one.
-                </div>
+                <div style={{ lineHeight: 1.6 }}>No per-question breakdown for this one.</div>
               </div>
             ) : null}
           </aside>
@@ -353,7 +342,7 @@ function HandedInCard({ file }: { file: SubmissionFile }): JSX.Element {
 
   return (
     <div className="sv-card">
-      <div className="sv-eyebrow">Your file</div>
+      <div className="sv-label">Your file</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
         <span
           style={{
@@ -368,7 +357,7 @@ function HandedInCard({ file }: { file: SubmissionFile }): JSX.Element {
         >
           {name}
         </span>
-        {size ? <span className="sv-num sv-sub">{size}</span> : null}
+        {size ? <span className="sv-num">{size}</span> : null}
         {url ? (
           <a className="sv-btn outline sm" href={url} download={name}>
             Download
@@ -376,7 +365,7 @@ function HandedInCard({ file }: { file: SubmissionFile }): JSX.Element {
         ) : null}
       </div>
       {problem ? (
-        <div className="sv-sub" style={{ marginTop: 10, lineHeight: 1.6 }}>
+        <div className="sv-error" style={{ marginTop: 10, lineHeight: 1.6 }}>
           {problem}
         </div>
       ) : (

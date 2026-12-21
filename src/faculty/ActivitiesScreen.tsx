@@ -96,10 +96,10 @@ const STATE_LABEL: Record<CellState, string> = {
 const KEY_INK: Partial<Record<CellState, CSSProperties>> = {
   not_started: { color: "var(--fv-muted)" },
   turned_in: { color: "var(--fv-navy-700)", background: "var(--fv-sky-100)" },
-  late: { color: "var(--fv-amber)", background: "var(--fv-cream-400)" },
+  late: { background: "var(--fv-cream-400)", borderColor: "var(--fv-amber)" },
   graded: { color: "var(--fv-navy)" },
   complete: { color: "var(--fv-emerald)", background: "rgba(5, 150, 105, 0.1)" },
-  not_complete: { color: "var(--fv-amber)", background: "var(--fv-cream-400)" },
+  not_complete: { background: "var(--fv-cream-400)", borderColor: "var(--fv-amber)" },
   excused: { color: "var(--fv-muted)" },
 };
 
@@ -446,8 +446,6 @@ export function ActivitiesScreen(props: {
             border: "1px solid var(--fv-neutral-200)",
             background: "var(--fv-cream-100)",
             borderRadius: "var(--fv-r-md)",
-            fontSize: "var(--fv-xs)",
-            color: "var(--fv-muted)",
           }}
         >
           <span style={{ flex: 1 }}>Week {announced} added. Nothing in it yet.</span>
@@ -478,11 +476,7 @@ export function ActivitiesScreen(props: {
         {/* Weeks, not activities: a course with weeks and nothing in them has
             something to show, and used to show this line instead. */}
         {groups.length === 0 ? (
-          <div className="fv-sub">
-            {data.can.author
-              ? "No weeks yet. Add a week, then an activity."
-              : "Nothing here yet."}
-          </div>
+          <div>{data.can.author ? "No weeks yet." : "Nothing here yet."}</div>
         ) : view === "rows" ? (
           <RowView
             groups={groups}
@@ -681,7 +675,6 @@ function WeekHead({
               flex: "none",
               height: 24,
               padding: "0 8px",
-              fontSize: "var(--fv-2xs)",
             }}
             value={draft}
             autoFocus
@@ -715,9 +708,8 @@ function WeekHead({
             height: 22,
             padding: "0 6px",
             flex: "none",
-            fontSize: "var(--fv-2xs)",
+            fontSize: "var(--fv-xs)",
             fontWeight: 400,
-            color: group.dates ? "var(--fv-muted)" : "var(--fv-neutral-400)",
           }}
           title={`Set the dates for ${group.label}`}
           onClick={open}
@@ -725,7 +717,7 @@ function WeekHead({
           {group.dates ?? "Add dates"}
         </button>
       ) : group.dates ? (
-        <span className="fv-sub">{group.dates}</span>
+        <span>{group.dates}</span>
       ) : null}
 
       <span className="fv-rule" />
@@ -738,9 +730,9 @@ function WeekHead({
             height: 22,
             padding: "0 8px",
             flex: "none",
-            fontSize: "var(--fv-2xs)",
+            fontSize: "var(--fv-xs)",
             fontWeight: isLive ? 600 : 400,
-            color: isLive ? "var(--fv-emerald)" : "var(--fv-neutral-400)",
+            color: isLive ? "var(--fv-emerald)" : undefined,
             background: isLive ? "rgba(5, 150, 105, 0.1)" : undefined,
           }}
           aria-pressed={isLive}
@@ -839,8 +831,6 @@ function RowView({
                   borderColor:
                     weekNo === highlight ? "var(--fv-navy-700)" : "var(--fv-neutral-200)",
                   borderRadius: "var(--fv-r-lg)",
-                  fontSize: "var(--fv-xs)",
-                  color: "var(--fv-muted)",
                 }}
               >
                 <span style={{ flex: 1 }}>Nothing in this week yet.</span>
@@ -879,7 +869,7 @@ function RowView({
                     className="fv-rowmain"
                     onClick={() => onOpen(a.id)}
                   >
-                    <span className="fv-type" style={{ color: accent }}>
+                    <span className="fv-type">
                       {TYPE_LABEL[a.type]}
                     </span>
                     <span className="fv-title">{a.title}</span>
@@ -887,7 +877,7 @@ function RowView({
                     {/* Without this the list looks the same whether the class
                         can see the work or not. Quiet, but on the row itself. */}
                     {hidden ? (
-                      <span className="fv-badge" style={{ color: "var(--fv-amber)" }}>
+                      <span className="fv-badge" style={{ borderColor: "var(--fv-amber)" }}>
                         Hidden
                       </span>
                     ) : null}
@@ -900,7 +890,7 @@ function RowView({
                         <span className="fv-progcap">{stat.caption}</span>
                       </span>
                     ) : null}
-                    <span style={{ display: "flex", color: "var(--fv-neutral-400)", flex: "none" }}>
+                    <span className="fv-rowchev">
                       <FIcon name="chevronRight" size={18} />
                     </span>
                   </button>
@@ -1005,14 +995,13 @@ function ColumnView({
   // with no columns is a grid of nothing.
   if (!columns.length) {
     return (
-      <div className="fv-sub">No activities yet.</div>
+      <div>No activities yet.</div>
     );
   }
 
   return (
     <div>
       <div className="fv-key">
-        <span className="fv-eyebrow">Cell key</span>
         {KEY_ORDER.map((s) => (
           <span key={s} className="fv-keyitem">
             <span className="fv-keyglyph" style={KEY_INK[s]} aria-hidden="true">
@@ -1027,7 +1016,7 @@ function ColumnView({
         <table className="fv-tbl">
           <thead>
             <tr>
-              <th className="fv-sticky-l fv-eyebrow" style={STICKY_L} scope="col">
+              <th className="fv-sticky-l fv-label" style={STICKY_L} scope="col">
                 Team / student
               </th>
               {spanning.map((g) => (
@@ -1047,13 +1036,13 @@ function ColumnView({
                     {g.label}
                   </span>
                   {g.dates ? (
-                    <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)", marginLeft: 8 }}>
+                    <span style={{ marginLeft: 8 }}>
                       {g.dates}
                     </span>
                   ) : null}
                 </th>
               ))}
-              <th className="fv-sticky-r fv-eyebrow" style={STICKY_R} scope="col">
+              <th className="fv-sticky-r fv-label" style={STICKY_R} scope="col">
                 Total
               </th>
             </tr>
@@ -1094,15 +1083,12 @@ function ColumnView({
                         {a.week == null ? "" : ` ${a.week}`}
                       </span>
                     </span>
-                    <span
-                      className="fv-sub"
-                      style={{ display: "block", fontSize: "var(--fv-2xs)", marginTop: 3, whiteSpace: "nowrap" }}
-                    >
+                    <span style={{ display: "block", fontSize: "var(--fv-xs)", marginTop: 3, whiteSpace: "nowrap" }}>
                       {meta}
                     </span>
                     <span
-                      className="fv-sub fv-num"
-                      style={{ display: "block", fontSize: "var(--fv-2xs)", marginTop: 2, whiteSpace: "nowrap" }}
+                      className="fv-num"
+                      style={{ display: "block", fontSize: "var(--fv-xs)", marginTop: 2, whiteSpace: "nowrap" }}
                     >
                       {stat ? `${stat.graded}/${stat.total} ${stat.verb}` : ""}
                     </span>
@@ -1110,10 +1096,10 @@ function ColumnView({
                       <span
                         style={{
                           display: "block",
-                          fontSize: "var(--fv-2xs)",
+                          fontSize: "var(--fv-xs)",
+                          fontWeight: 600,
                           marginTop: 2,
                           whiteSpace: "nowrap",
-                          color: "var(--fv-amber)",
                         }}
                       >
                         Hidden
@@ -1146,10 +1132,8 @@ function ColumnView({
                           <span
                             className="fv-num"
                             style={{
-                              fontSize: "var(--fv-2xs)",
-                              fontWeight: 400,
+                              fontWeight: short ? 600 : 400,
                               whiteSpace: "nowrap",
-                              color: short ? "var(--fv-amber)" : "var(--fv-muted)",
                             }}
                           >
                             {inCount}/{t.members.length} in
@@ -1205,7 +1189,7 @@ function ColumnView({
       </div>
 
       {emptyWeeks.length ? (
-        <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
+        <div style={{ marginTop: 10, lineHeight: 1.5 }}>
           {emptyWeeks.map((g) => g.label).join(", ")}: no activities yet.
         </div>
       ) : null}

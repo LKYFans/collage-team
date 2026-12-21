@@ -283,9 +283,7 @@ function QuestionHead({
         {/* "Question 2" reads right; "Question Challenge Problem 1: At Home
             Effort" does not, so the word goes away once she has named it. */}
         {headingFor(q.label) !== q.label ? (
-          <span className="fv-sub" style={{ flex: "none", fontSize: "var(--fv-2xs)" }}>
-            Question
-          </span>
+          <span style={{ flex: "none" }}>Question</span>
         ) : null}
         <input
           className="fv-qname"
@@ -326,9 +324,7 @@ function QuestionHead({
             style={{ display: "flex", alignItems: "center", gap: 4, flex: "none" }}
             title={`Blank means this question has no points of its own — its criteria come off the activity's ${total}.`}
           >
-            <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)" }}>
-              out of
-            </span>
+            <span>out of</span>
             <input
               className="fv-in quiet fv-num"
               style={{ width: 44, padding: "3px 5px", textAlign: "right" }}
@@ -347,16 +343,14 @@ function QuestionHead({
                 }
               }}
             />
-            <span className="fv-sub" style={{ fontSize: "var(--fv-2xs)" }}>
-              pts
-            </span>
+            <span>pts</span>
           </span>
         ) : null}
         {canEdit && canSub && !isSub ? (
           <button
             type="button"
             className="fv-btn ghost sm"
-            style={{ height: 22, padding: "0 8px", fontSize: "var(--fv-2xs)", flex: "none" }}
+            style={{ height: 22, padding: "0 8px", flex: "none" }}
             title={`Add a sub-question under ${headingFor(q.label)}`}
             onClick={onSub}
           >
@@ -378,10 +372,8 @@ function QuestionHead({
       </div>
       {warn ? (
         <div
-          className="fv-sub"
           style={{
             padding: "0 12px 8px 26px",
-            fontSize: "var(--fv-2xs)",
             lineHeight: 1.5,
             color: "var(--fv-destructive)",
           }}
@@ -475,9 +467,7 @@ function CriterionRow({
         className="fv-critpts"
         style={{ display: "flex", alignItems: "center", gap: 3, justifyContent: "flex-end" }}
       >
-        <span aria-hidden="true" style={{ color: "var(--fv-muted)" }}>
-          +
-        </span>
+        <span aria-hidden="true">+</span>
         <input
           className="fv-in quiet fv-num"
           style={{ width: 40, padding: "3px 5px", textAlign: "right" }}
@@ -491,7 +481,7 @@ function CriterionRow({
             if (e.key === "Enter") e.currentTarget.blur();
           }}
         />
-        <span style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)" }}>{unit(award)}</span>
+        <span style={{ fontSize: "var(--fv-xs)", width: 19, flex: "none" }}>{unit(award)}</span>
       </span>
 
       <textarea
@@ -535,11 +525,9 @@ function CriterionRow({
 
       {warn ? (
         <div
-          className="fv-sub"
           style={{
             flexBasis: "100%",
-            paddingLeft: 72,
-            fontSize: "var(--fv-2xs)",
+            paddingLeft: 82,
             lineHeight: 1.5,
             color: "var(--fv-destructive)",
           }}
@@ -558,7 +546,7 @@ const keyOf = (ref: FileRef) => ref.path ?? ref.name;
  * The controls in the pane's head. Small, but 24px is the floor a pointer
  * target is allowed to be (WCAG 2.2 SC 2.5.8) and these were sitting at 22.
  */
-const HEAD_BTN: React.CSSProperties = { height: 24, padding: "0 8px", fontSize: "var(--fv-2xs)" };
+const HEAD_BTN: React.CSSProperties = { height: 24, padding: "0 8px" };
 
 /**
  * Which attachment this pane opens on.
@@ -741,21 +729,13 @@ function DocumentPane({
     <div className="fv-rubricdoc">
       <div className="fv-panehead">
         <span
-          className="fv-eyebrow"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            // A filename is not an eyebrow label, and upper-casing it disagrees
-            // with the switcher below, which shows the same name as it is.
-            textTransform: shown ? "none" : undefined,
-          }}
+          className="fv-label"
+          style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
         >
           {shown ? shown.name : "Assignment document"}
         </span>
         {shown?.size ? (
-          <span className="fv-sub fv-num" style={{ fontSize: "var(--fv-2xs)" }}>
+          <span className="fv-num">
             {shown.size}
           </span>
         ) : null}
@@ -868,7 +848,7 @@ function DocumentPane({
           the document…" and put the grader back at page one. */}
       {busy !== "" || (loading && !url) ? (
         <PaneNote>
-          <span className="fv-sub">
+          <span>
             {busy === "uploading"
               ? "Uploading…"
               : busy === "removing"
@@ -907,16 +887,16 @@ function DocumentPane({
           <iframe className="fv-embed" src={url} title={shown.name} />
         ) : (
           <PaneNote>
-            <div className="fv-sub" style={{ textAlign: "center", maxWidth: "40ch", lineHeight: 1.6 }}>
-              <div style={{ fontWeight: 600, color: "var(--fv-navy)" }}>{shown.name}</div>
-              Can&rsquo;t be shown here. Open it in a new tab.
+            <div style={{ textAlign: "center", maxWidth: "40ch", lineHeight: 1.6 }}>
+              <div style={{ fontWeight: 600 }}>{shown.name}</div>
+              Can&rsquo;t be shown here.
             </div>
           </PaneNote>
         )
       ) : shown ? (
         <PaneNote>
-          <div className="fv-sub" style={{ textAlign: "center", maxWidth: "40ch", lineHeight: 1.6 }}>
-            <div style={{ fontWeight: 600, color: "var(--fv-navy)" }}>{shown.name}</div>
+          <div style={{ textAlign: "center", maxWidth: "40ch", lineHeight: 1.6 }}>
+            <div style={{ fontWeight: 600 }}>{shown.name}</div>
             {shown.path
               ? // A path that would not sign. The bytes may well be there; what
                 // failed is this browser's permission to be handed a link to
@@ -960,14 +940,11 @@ function DocumentPane({
               <FIcon name="fileUpload" size={24} />
             </span>
             <span style={{ fontWeight: 600 }}>Add the assignment PDF</span>
-            <span className="fv-sub" style={{ fontSize: "var(--fv-xs)" }}>
-              Drop it here or click to choose.
-            </span>
           </button>
         </PaneNote>
       ) : (
         <PaneNote>
-          <span className="fv-sub">The instructor has not added a document for this activity.</span>
+          <span>The instructor has not added a document for this activity.</span>
         </PaneNote>
       )}
 
@@ -1358,7 +1335,7 @@ export function RubricBuilder({
         >
           <FIcon name="chevronLeft" size={18} />
         </button>
-        <span className="fv-sub">
+        <span>
           {activity.title} · {week}
         </span>
         <div style={{ flex: 1 }} />
@@ -1385,10 +1362,10 @@ export function RubricBuilder({
 
         <div className="fv-rubricside">
           <div className="fv-panehead">
-            <span className="fv-eyebrow" style={{ flex: 1 }}>
+            <span className="fv-label" style={{ flex: 1 }}>
               Questions &amp; criteria
             </span>
-            <span className="fv-sub fv-num" style={{ fontSize: "var(--fv-2xs)" }}>
+            <span className="fv-num">
               {completion ? "Completion" : `${total} pts`}
             </span>
           </div>
@@ -1401,9 +1378,6 @@ export function RubricBuilder({
               work out what OFF is — and the two answers are not opposites in
               any obvious way, so guessing is easy and wrong. */}
           <div className="fv-ciband">
-            <span className="fv-eyebrow" style={{ flex: "none" }}>
-              How is this marked?
-            </span>
             <div className="fv-cipick" role="radiogroup" aria-label="How this activity is marked">
               <button
                 type="button"
@@ -1439,29 +1413,20 @@ export function RubricBuilder({
               all-clear now. Still silent while no question carries points of
               its own, which is every activity written before 0034. */}
           {!completion && tally.balance !== "unset" && tally.note ? (
-            <div
-              className="fv-cirow fv-sub"
-              style={{
-                gap: 8,
-                alignItems: "flex-start",
-                lineHeight: 1.5,
-                borderBottom: "1px solid var(--fv-neutral-200)",
-                color: "var(--fv-amber)",
-              }}
-            >
-              <span>{tally.note}</span>
+            <div className="fv-galert" style={{ margin: "10px 12px" }}>
+              {tally.note}
             </div>
           ) : null}
 
           <div className="fv-panebody">
             {items == null || questions == null ? (
-              <div className="fv-sub" style={{ padding: 14 }}>
+              <div style={{ padding: 14 }}>
                 Loading the rubric…
               </div>
             ) : questions.length === 0 && items.length === 0 && !canEdit ? (
               // Rubric editing is off for this TF, so there is nothing they
               // can add here and they should be told why it is empty.
-              <div className="fv-sub" style={{ padding: 14, lineHeight: 1.6 }}>
+              <div style={{ padding: 14, lineHeight: 1.6 }}>
                 The instructor has not set up this rubric yet.
               </div>
             ) : blankCombo ? (
@@ -1478,9 +1443,7 @@ export function RubricBuilder({
                   lineHeight: 1.6,
                 }}
               >
-                <span className="fv-sub">
-                  Nothing here yet.
-                </span>
+                <span>Nothing here yet.</span>
                 <button
                   type="button"
                   className="fv-btn outline sm"
@@ -1521,15 +1484,12 @@ export function RubricBuilder({
                       // Nothing to ladder: the whole assignment is one answer.
                       // The criteria rows are not deleted — switching back
                       // should not throw away what somebody wrote.
-                      <div className="fv-cirow fv-sub">
+                      <div className="fv-cirow">
                         <FIcon name="check" size={14} />
                         Complete / Not complete — for the whole assignment
                       </div>
                     ) : g.items.length === 0 ? (
-                      <div
-                        className="fv-sub"
-                        style={{ padding: "8px 12px 8px 26px", fontSize: "var(--fv-xs)" }}
-                      >
+                      <div style={{ padding: "8px 12px 8px 26px" }}>
                         No criteria yet.
                       </div>
                     ) : (
@@ -1557,7 +1517,7 @@ export function RubricBuilder({
                           <button
                             type="button"
                             className="fv-btn outline sm"
-                            style={{ height: 26, padding: "0 9px", fontSize: "var(--fv-2xs)" }}
+                            style={{ height: 26, padding: "0 9px" }}
                             onClick={() => add(g.label)}
                           >
                             <FIcon name="add" size={13} />
@@ -1575,13 +1535,17 @@ export function RubricBuilder({
                             what every rubric written before 0034 looks like. */}
                         {top != null ? (
                           <span
-                            className="fv-sub fv-num"
-                            style={{
-                              fontSize: "var(--fv-2xs)",
-                              textAlign: "right",
-                              color:
-                                own != null && top < worth ? "var(--fv-amber)" : undefined,
-                            }}
+                            className="fv-num"
+                            style={
+                              own != null && top < worth
+                                ? {
+                                    textAlign: "right",
+                                    padding: "2px 8px",
+                                    border: "1px solid var(--fv-amber)",
+                                    borderRadius: "var(--fv-r-md)",
+                                  }
+                                : { textAlign: "right" }
+                            }
                           >
                             {own == null
                               ? `Best rung +${top} of the activity's ${worth}`
@@ -1612,10 +1576,7 @@ export function RubricBuilder({
                   Add question
                 </button>
                 {questions.length === 0 ? (
-                  <div
-                    className="fv-sub"
-                    style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-                  >
+                  <div style={{ marginTop: 8, lineHeight: 1.5 }}>
                     {completion
                       ? "No questions yet — students need at least one."
                       : "No questions yet."}

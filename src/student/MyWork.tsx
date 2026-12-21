@@ -463,9 +463,9 @@ export function MyWork(props: {
           {assignment.activity.title}
         </button>
         <h1 className="sv-h2">{isTeam ? "Team answer" : "My work"}</h1>
-        <span className="sv-sub">{stateLine}</span>
+        <span>{stateLine}</span>
         <span style={{ flex: 1 }} />
-        <span className="sv-sub sv-num" title={SAMPLE}>
+        <span className="sv-num" title={SAMPLE}>
           {answered} of {QUESTIONS.length} answered
         </span>
         <button
@@ -490,7 +490,7 @@ export function MyWork(props: {
         {/* ------------------------------------------------ question list */}
         <div className="sv-card sv-mw-qs">
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 4px 8px" }}>
-            <span className="sv-eyebrow" style={{ flex: 1 }}>
+            <span className="sv-label" style={{ flex: 1 }}>
               Questions
             </span>
             <span className="sv-badge outline" title={SAMPLE}>
@@ -527,7 +527,6 @@ export function MyWork(props: {
                   style={{
                     width: 22,
                     flex: "none",
-                    fontSize: "var(--text-xs)",
                     fontWeight: "var(--weight-semibold)",
                   }}
                 >
@@ -535,12 +534,7 @@ export function MyWork(props: {
                 </span>
                 <span
                   className="sv-ellip"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontSize: "var(--text-xs)",
-                    color: "var(--muted-foreground)",
-                  }}
+                  style={{ flex: 1, minWidth: 0 }}
                 >
                   {q.parts}
                 </span>
@@ -571,10 +565,8 @@ export function MyWork(props: {
           {/* the one genuinely wired part of this screen */}
           <div className="sv-card" style={{ marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className="sv-eyebrow" style={{ flex: 1 }}>
-                Your answer
-              </span>
-              <span className="sv-sub sv-num">{words === 1 ? "1 word" : `${words} words`}</span>
+              <span style={{ flex: 1 }} />
+              <span className="sv-num">{words === 1 ? "1 word" : `${words} words`}</span>
             </div>
 
             <textarea
@@ -608,10 +600,7 @@ export function MyWork(props: {
                 marginTop: 10,
               }}
             >
-              <span className="sv-sub" style={{ flex: 1, minWidth: 0 }}>
-                {submittedAt ? "Submitting replaces your last submission. " : ""}
-                Only you and your instructor can read it.
-              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>Only you and your instructor can read it.</span>
               {done && !dirty && (
                 <span className="sv-badge success">
                   <SIcon name="check" size={12} />
@@ -643,24 +632,16 @@ export function MyWork(props: {
                       : "You kept the other version"}
                 </div>
 
-                <p
-                  className="sv-sub"
-                  style={{ marginTop: 6, lineHeight: 1.6, maxWidth: "62ch" }}
-                >
-                  {conflict.resolved === null ? (
-                    <>
-                      Nothing was overwritten
-                      {conflict.at ? ` — the other was saved ${stamp(conflict.at) ?? "just now"}` : ""}.
-                      Choose which version to keep.
-                    </>
-                  ) : (
-                    <>Both versions stay here until you leave.</>
-                  )}
-                </p>
+                {conflict.resolved === null ? (
+                  <p style={{ marginTop: 6, lineHeight: 1.6, maxWidth: "62ch" }}>
+                    Nothing was overwritten
+                    {conflict.at ? ` — the other was saved ${stamp(conflict.at) ?? "just now"}` : ""}.
+                  </p>
+                ) : null}
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
                   <div>
-                    <span className="sv-eyebrow">
+                    <span className="sv-label">
                       {conflict.resolved === "theirs" ? "Yours, not submitted" : "Yours"}
                     </span>
                     <div
@@ -683,7 +664,7 @@ export function MyWork(props: {
                   </div>
 
                   <div>
-                    <span className="sv-eyebrow">
+                    <span className="sv-label">
                       {conflict.resolved === "mine" ? "Replaced" : "Saved version"}
                       {conflict.at ? ` · ${stamp(conflict.at) ?? ""}` : ""}
                     </span>
@@ -744,38 +725,19 @@ export function MyWork(props: {
                     >
                       Use theirs
                     </button>
-                    <span className="sv-sub" style={{ minWidth: 0 }}>
-                      Keeping yours replaces the saved version.
-                    </span>
                   </div>
                 )}
               </div>
             )}
 
             {error && (
-              <div
-                role="alert"
-                style={{
-                  marginTop: 8,
-                  fontSize: "var(--text-xs)",
-                  color: "var(--amber-700)",
-                  lineHeight: 1.5,
-                }}
-              >
+              <div role="alert" className="sv-error" style={{ marginTop: 8 }}>
                 {error}
               </div>
             )}
 
             {draftError && (
-              <div
-                role="alert"
-                style={{
-                  marginTop: 8,
-                  fontSize: "var(--text-xs)",
-                  color: "var(--amber-700)",
-                  lineHeight: 1.5,
-                }}
-              >
+              <div role="alert" className="sv-error" style={{ marginTop: 8 }}>
                 {draftError}
               </div>
             )}
@@ -783,7 +745,7 @@ export function MyWork(props: {
 
           {/* --------------------------------------------------- pages */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 8px" }}>
-            <span className="sv-eyebrow" style={{ flex: 1 }}>
+            <span className="sv-label" style={{ flex: 1 }}>
               Pages
             </span>
             <span className="sv-badge outline" title={SAMPLE}>
@@ -821,12 +783,7 @@ export function MyWork(props: {
                     {p.id}
                   </span>
                   <span style={{ flex: 1 }} />
-                  <span
-                    className="sv-ellip"
-                    style={{ fontSize: "var(--text-2xs)", color: "var(--muted-foreground)" }}
-                  >
-                    {p.tag}
-                  </span>
+                  <span className="sv-ellip">{p.tag}</span>
                 </div>
 
                 <div
@@ -839,12 +796,11 @@ export function MyWork(props: {
                     minHeight: 132,
                     padding: 18,
                     textAlign: "center",
-                    color: "var(--muted-foreground)",
                     background: p.draft ? "var(--cream-300)" : "var(--neutral-100)",
                   }}
                 >
                   <SIcon name={p.icon} size={22} />
-                  <span style={{ fontSize: "var(--text-xs)" }}>{p.caption}</span>
+                  <span>{p.caption}</span>
                 </div>
 
                 <div
@@ -881,7 +837,7 @@ export function MyWork(props: {
               borderRadius: "var(--radius-lg)",
             }}
           >
-            <span className="sv-sub" style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
               {firstEmpty
                 ? `Q${firstEmpty.id} has no page attached yet.`
                 : "Every question has a page attached."}

@@ -40,7 +40,7 @@ export function Brief({
     <div className="lq-sscroll">
       <span className="lq-sbadge lavender">Live questions</span>
       <h1 className="lq-sh1">{title}</h1>
-      <p className="fv-sub" style={{ margin: "2px 0 18px" }}>
+      <p className="lq-meta" style={{ margin: "2px 0 18px" }}>
         {N} question{N === 1 ? "" : "s"}
         {due ? ` · due ${due}` : ""}
       </p>
@@ -166,11 +166,6 @@ export function OnYourOwn({
         <Pips n={N} current={-1} filled={filled} onPick={onCursor} />
         <div className="lq-scard">
           <h2 className="lq-h2">{submitted ? "Submitted" : done === N ? "Ready to submit" : `${done} of ${N} answered`}</h2>
-          {submitted ? (
-            <p className="fv-sub" style={{ margin: "0 0 10px" }}>
-              You can still change an answer until class starts.
-            </p>
-          ) : null}
           <div className="lq-reviewlist">
             {m.questions.map((q, i) => (
               <button key={q.id} type="button" className="lq-reviewrow" onClick={() => onCursor(i)}>
@@ -226,7 +221,7 @@ export function OnYourOwn({
     <>
       <div className="lq-sscroll">
         <Pips n={N} current={cursor} filled={filled} onPick={onCursor} />
-        <div className="fv-eyebrow lq-sq">
+        <div className="lq-label lq-sq">
           Question {cursor + 1} of {N}
         </div>
         <p className="lq-sstem">{question.stem}</p>
@@ -287,7 +282,6 @@ function Submitted({ answered, of, onReview, onBack }: { answered: number; of: n
           <p className="lq-donescore fv-num">
             {answered} of {of} answered
           </p>
-          <p className="fv-sub">You can still change an answer until class starts.</p>
           <button type="button" className="fv-btn outline lq-teambtn" onClick={onReview}>
             Review answers
           </button>
@@ -358,7 +352,7 @@ export function MultiHead({ count, label = "Select all that apply" }: { count: n
         <Ic name="check" size={12} /> {label}
       </span>
       <span className={`lq-multicount${count ? " some" : ""}`}>
-        {count === 0 ? "Pick one or more" : `${count} selected`}
+        {count ? `${count} selected` : ""}
       </span>
     </div>
   );
@@ -402,7 +396,6 @@ export function TypedEntry({ q, value, onChange }: { q: LiveQuestion; value: str
         {q.unit ? <span className="lq-numunit">{q.unit}</span> : null}
       </label>
       {text && !parsed ? <span className="lq-numhint bad">A number or fraction, like 0.5 or 1/2</span> : null}
-      {q.kind === "expression" ? <span className="lq-numhint">Any equivalent form counts.</span> : null}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export function CommentImages({ state, canEdit }: CommentImagesProps) {
 
   if (unavailable) {
     return (
-      <div className="fv-sub fv-cimg-note" role="note">
+      <div className="fv-cimg-note" role="note">
         {unavailable}
       </div>
     );
@@ -44,7 +44,7 @@ export function CommentImages({ state, canEdit }: CommentImagesProps) {
           ))}
           {Array.from({ length: uploading }, (_, i) => (
             <li key={`up-${i}`} className="fv-cimg-thumb pending" aria-label="Uploading image">
-              <span className="fv-sub">Uploading…</span>
+              <span>Uploading…</span>
             </li>
           ))}
         </ul>
@@ -102,7 +102,7 @@ function Thumb({
           <img src={url} alt={label} />
         </button>
       ) : (
-        <span className="fv-sub">Image</span>
+        <span>Image</span>
       )}
       {onRemove ? (
         <button

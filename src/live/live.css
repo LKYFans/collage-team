@@ -82,6 +82,34 @@
 .lq-empty {
   padding: 28px 4px;
 }
+.lq-label {
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  color: var(--fv-navy);
+}
+.lq-meta {
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+}
+.lq-err {
+  font-size: var(--fv-sm);
+  color: var(--fv-destructive);
+}
+.lq-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  font-size: var(--fv-xs);
+  font-weight: 600;
+  color: var(--fv-navy);
+  white-space: nowrap;
+}
+.lq-badge.secondary {
+  background: var(--fv-cream-300);
+}
 
 /* A question's figure (src/live/figure.tsx) */
 .lq-figimg {
@@ -121,7 +149,7 @@
 }
 .lq-srcpage {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--fv-sm);
 }
 @container lqf (max-width: 640px) {
   .lq-bfigure {
@@ -268,7 +296,6 @@
   .lq-detail,
   .lq-newmenu,
   .lq-joinbanner,
-  .lq-srow.live,
   .lq-agentsteps li,
   .lq-agentdot i,
   .lq-published {
@@ -282,10 +309,10 @@
 .lq-qn {
   flex: none;
   align-self: flex-start;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   background: var(--fv-cream-300);
   border: 1px solid var(--fv-neutral-200);
   border-radius: 5px;
@@ -313,18 +340,6 @@
 .lq-stack .lq-av + .lq-av {
   margin-left: -5px;
 }
-.lq-navlive {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--lq-live);
-  font-weight: 600;
-}
-.lq-note {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--fv-muted);
-}
 .lq-stub {
   display: flex;
   flex-direction: column;
@@ -335,28 +350,6 @@
 
 .lq-liverow {
   border-left-color: var(--lq-team);
-}
-.lq-statepill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.lq-statepill.individual {
-  background: #e9eef3;
-  color: var(--fv-navy);
-}
-.lq-statepill.team {
-  background: var(--lq-team-100);
-  color: var(--lq-team);
-}
-.lq-statepill.closed {
-  background: var(--lq-right-100);
-  color: var(--lq-right-ink);
 }
 
 /* ---------------------------------------------------- instructor: session */
@@ -431,7 +424,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--fv-muted);
 }
 .lq-step + .lq-step::before {
   content: "";
@@ -481,12 +473,8 @@
   font-size: 14px;
   font-weight: 600;
 }
-.lq-step.now .lq-steplabel,
-.lq-step.past .lq-steplabel {
-  color: var(--fv-navy);
-}
 .lq-stepsub {
-  font-size: 11px;
+  font-size: var(--fv-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -593,8 +581,7 @@
   flex-wrap: wrap;
   gap: 4px 16px;
   margin: 12px 0 6px;
-  font-size: 11px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-qlegend b {
   color: var(--fv-navy);
@@ -660,7 +647,7 @@
 }
 .lq-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px;
+  grid-template-columns: minmax(0, 1fr) 24px;
   align-items: center;
   gap: 6px;
 }
@@ -676,63 +663,19 @@
   transition: width 420ms ease;
 }
 .lq-bar b {
-  font-size: 11px;
+  font-size: var(--fv-sm);
   font-weight: 600;
-  color: var(--fv-muted);
   text-align: right;
 }
 
-/* Teams tab — tiles and live cards */
-.lq-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.lq-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--fv-neutral-200);
-  border-radius: var(--fv-r-lg);
-  background: var(--fv-cream-100);
-}
-.lq-tile.warn {
-  border-color: #f3cf9b;
-  background: #fffaf1;
-}
-.lq-tile.team {
-  border-color: var(--lq-team-300);
-  background: #fbf7ff;
-}
-.lq-tilenum {
-  font-family: var(--fv-serif);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: var(--fv-tight);
-  line-height: 1.15;
-}
-.lq-tile.team .lq-tilenum {
-  color: var(--lq-team);
-}
-.lq-tilenum small,
+/* Teams tab — live cards */
 .lq-bigscore small,
 .lq-statnum small {
   font-family: var(--fv-sans);
-  font-size: 12px;
+  font-size: var(--fv-sm);
   font-weight: 400;
-  color: var(--fv-muted);
   margin-left: 2px;
   letter-spacing: 0;
-}
-.lq-tilesub {
-  font-size: 11px;
-  color: var(--fv-muted);
-}
-.lq-tile.warn .lq-tilesub {
-  color: var(--fv-amber);
 }
 .lq-gridhead {
   display: flex;
@@ -801,9 +744,6 @@
   font-weight: 600;
   color: var(--lq-team);
 }
-.lq-tstate.warn {
-  color: var(--fv-amber);
-}
 .lq-tstate.done {
   color: var(--lq-right-ink);
 }
@@ -822,7 +762,7 @@
   justify-content: center;
   font-size: 12px;
   font-weight: 700;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
 }
 /* Locked: a light chip with the answer in it, like every other answer on
    these screens — not a solid block. Right and wrong only tint it. */
@@ -886,8 +826,7 @@
   flex: 1;
   min-width: 0;
   margin-left: 6px;
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-votesum.agree {
   color: var(--lq-team);
@@ -920,22 +859,12 @@
 }
 
 /* Results + students tables */
-.lq-reshead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.lq-reshead .fv-sub {
-  margin-top: 4px;
-}
 .lq-table {
   overflow: hidden;
 }
 .lq-tr {
   display: grid;
-  grid-template-columns: 24px minmax(130px, 1.1fr) 64px minmax(150px, 1.3fr) minmax(160px, 1.1fr) 76px 16px;
+  grid-template-columns: 24px minmax(130px, 1.1fr) 64px minmax(150px, 1.3fr) minmax(160px, 1.1fr) 100px 16px;
   align-items: center;
   gap: 14px;
   width: 100%;
@@ -957,10 +886,9 @@ button.lq-tr:hover {
   padding-top: 8px;
   padding-bottom: 8px;
   background: var(--fv-cream-300);
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  color: var(--fv-muted);
+  font-size: 12px;
+  color: var(--fv-navy);
+  font-weight: 600;
 }
 .lq-stable .lq-tr {
   grid-template-columns: minmax(170px, 1.3fr) 76px 88px 80px minmax(160px, 1.1fr) 16px;
@@ -971,7 +899,6 @@ button.lq-tr:hover {
 }
 .lq-rank {
   font-weight: 700;
-  color: var(--fv-muted);
 }
 .lq-teamcell {
   display: flex;
@@ -1002,9 +929,6 @@ button.lq-tr:hover {
 .lq-teamnum {
   color: var(--lq-team);
   font-weight: 600;
-}
-.lq-teamnum.absent {
-  color: var(--fv-muted);
 }
 /* Marked absent for team time (0051): no points from it. */
 .lq-absent {
@@ -1090,9 +1014,9 @@ button.lq-tr:hover {
   padding: 4px 0;
   margin-bottom: 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fv-sm);
   font-weight: 600;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .lq-crumb:hover {
@@ -1225,10 +1149,9 @@ button.lq-tr:hover {
   border: 0;
   background: transparent;
   padding: 0 14px;
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  color: var(--fv-muted);
+  font-size: 12px;
+  color: var(--fv-navy);
+  font-weight: 600;
 }
 .lq-qrowq {
   display: flex;
@@ -1277,16 +1200,11 @@ button.lq-tr:hover {
   gap: 9px;
   min-width: 0;
 }
-.lq-sdtext {
-  font-size: 12px;
-  color: var(--fv-muted);
-  line-height: 1.35;
-}
 .lq-outcome {
   justify-self: start;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .lq-outcome.good {
@@ -1299,7 +1217,7 @@ button.lq-tr:hover {
 }
 .lq-outcome.warn {
   background: var(--lq-warn-100);
-  color: var(--fv-amber);
+  color: var(--fv-navy);
 }
 .lq-outcome.bad {
   background: var(--lq-wrong-100);
@@ -1307,7 +1225,7 @@ button.lq-tr:hover {
 }
 .lq-outcome.muted {
   background: var(--fv-cream-300);
-  color: var(--fv-muted);
+  color: var(--fv-navy);
 }
 
 /* One student, one question */
@@ -1343,7 +1261,7 @@ button.lq-tr:hover {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .lq-sqpip.on {
@@ -1402,10 +1320,9 @@ button.lq-tr:hover {
   padding-top: 8px;
   padding-bottom: 8px;
   background: var(--fv-cream-300);
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  color: var(--fv-muted);
+  font-size: 12px;
+  color: var(--fv-navy);
+  font-weight: 600;
 }
 .lq-sqoptshead > span:first-child {
   grid-column: 1 / 3;
@@ -1478,8 +1395,7 @@ button.lq-tr:hover {
   background: var(--fv-cream-300);
 }
 .lq-sqclass {
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-sqstory {
   padding: 12px 14px;
@@ -1528,13 +1444,12 @@ button.lq-tr:hover {
   .lq-teampick::before,
   .lq-sd .lq-sdpick:nth-of-type(2)::before,
   .lq-sd .lq-sdpick:nth-of-type(3)::before {
-    font-size: 10px;
-    letter-spacing: var(--fv-wide);
-    text-transform: uppercase;
-    color: var(--fv-muted);
+    font-size: 12px;
+    color: var(--fv-navy);
     width: 64px;
     flex: none;
     align-self: center;
+    font-weight: 600;
   }
   .lq-ownpicks::before {
     content: "Own";
@@ -1554,9 +1469,6 @@ button.lq-tr:hover {
   .lq-reveal span,
   .lq-hide-xs {
     display: none !important;
-  }
-  .lq-tiles {
-    grid-template-columns: 1fr;
   }
   .lq-tr {
     grid-template-columns: 22px minmax(0, 1fr) 56px 16px;
@@ -1684,7 +1596,7 @@ button.lq-tr:hover {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   cursor: pointer;
 }
 .lq-spip:disabled {
@@ -1803,11 +1715,6 @@ button.lq-tr:hover {
 .lq-voterpop + .lq-voterpop {
   margin-left: -7px;
 }
-.lq-shint {
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: var(--fv-muted);
-}
 .lq-sfoot {
   flex: none;
   display: flex;
@@ -1829,15 +1736,14 @@ button.lq-tr:hover {
   font-size: 14px;
 }
 .lq-saved {
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-footmsg {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fv-sm);
 }
 .lq-footbtns {
   flex: none;
@@ -1863,10 +1769,8 @@ button.lq-tr:hover {
 }
 .lq-ownlabel {
   width: 100%;
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
+  font-weight: 600;
 }
 .lq-ownchip {
   display: inline-flex;
@@ -2081,19 +1985,6 @@ button.lq-reviewrow {
 }
 
 /* ---------------------------------------------------- creating the activity */
-
-.lq-statepill.hidden {
-  background: var(--lq-warn-100);
-  color: var(--fv-amber);
-}
-.lq-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: var(--fv-muted);
-}
 .lq-newmenu {
   position: absolute;
   top: calc(100% + 6px);
@@ -2109,7 +2000,7 @@ button.lq-reviewrow {
 }
 .lq-newitem {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   width: 100%;
   padding: 9px 10px;
@@ -2130,8 +2021,7 @@ button.lq-reviewrow {
 }
 .lq-newitem b {
   display: block;
-  font-size: 13px;
-  margin-bottom: 1px;
+  font-size: var(--fv-sm);
 }
 .lq-newicon {
   flex: none;
@@ -2165,8 +2055,10 @@ button.lq-reviewrow {
 .lq-newcheck:disabled {
   opacity: 1;
 }
-.lq-newcheck:disabled b {
-  color: var(--fv-muted);
+.lq-newwhy {
+  display: block;
+  font-size: var(--fv-sm);
+  font-weight: 400;
 }
 .lq-newbox {
   flex: none;
@@ -2357,11 +2249,6 @@ button.lq-reviewrow {
   background: var(--fv-cream-100);
   border-color: var(--fv-navy-700);
 }
-.lq-builderwarn {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--fv-amber);
-}
 .lq-bcard {
   display: flex;
   flex-direction: column;
@@ -2374,8 +2261,7 @@ button.lq-reviewrow {
   font-weight: 700;
 }
 .lq-bnote {
-  font-size: 11px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
   line-height: 1.45;
 }
 /* Release to individual mode (0053): a long label in a narrow side card. */
@@ -2454,8 +2340,7 @@ button.lq-reviewrow {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-jointext b {
   display: inline-flex;
@@ -2487,73 +2372,6 @@ button.lq-reviewrow {
   font-weight: 700;
   letter-spacing: var(--fv-tight);
 }
-.lq-srows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.lq-srow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--fv-neutral-200);
-  border-left: 3px solid var(--row-accent);
-  border-radius: var(--fv-r-lg);
-  background: var(--fv-cream-100);
-  box-shadow: var(--fv-shadow);
-  font: inherit;
-  color: var(--fv-navy);
-  text-align: left;
-  cursor: pointer;
-}
-.lq-srow:hover:not(:disabled) {
-  background: #fffdf5;
-}
-.lq-srow.inert {
-  cursor: default;
-  opacity: 1;
-}
-.lq-srow.live {
-  animation: lq-rise 260ms ease;
-}
-.lq-srowmain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.lq-srowtype {
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--row-accent);
-}
-.lq-srowtitle {
-  font-family: var(--fv-serif);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: var(--fv-tight);
-}
-.lq-srowdue {
-  font-size: 12px;
-  color: var(--fv-muted);
-}
-.lq-srowend {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-.lq-srowgrade {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fv-muted);
-}
 .lq-sbadge {
   display: inline-flex;
   align-items: center;
@@ -2566,25 +2384,9 @@ button.lq-reviewrow {
   font-weight: 600;
   white-space: nowrap;
 }
-.lq-sbadge.outline {
-  border-color: var(--fv-neutral-200);
-  color: var(--fv-muted);
-}
-.lq-sbadge.warning {
-  background: #fdf1dc;
-  color: var(--fv-amber);
-}
-.lq-sbadge.sky {
-  background: var(--fv-sky-100);
-  color: var(--fv-sky);
-}
 .lq-sbadge.lavender {
   background: var(--lq-team-100);
   color: var(--lq-team);
-}
-.lq-sbadge.success {
-  background: #e7f6ef;
-  color: var(--fv-emerald);
 }
 .lq-sh1 {
   margin: 8px 0 0;
@@ -2610,15 +2412,6 @@ button.lq-reviewrow {
   display: flex;
   gap: 12px;
   font-size: 14px;
-}
-.lq-howrow p {
-  margin: 3px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--fv-muted);
-}
-.lq-howrow p b {
-  color: var(--fv-navy);
 }
 .lq-howstatus {
   display: flex;
@@ -2692,7 +2485,7 @@ button.lq-reviewrow {
 .lq-importtext b {
   font-size: 14px;
 }
-.lq-importtext .fv-sub {
+.lq-importtext .lq-err {
   line-height: 1.5;
 }
 .lq-importbtns {
@@ -2721,8 +2514,7 @@ button.lq-reviewrow {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-agentsteps {
   list-style: none;
@@ -2736,12 +2528,11 @@ button.lq-reviewrow {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--fv-sm);
   line-height: 1.45;
   animation: lq-rise 220ms ease;
 }
 .lq-agentsteps li.done {
-  color: var(--fv-muted);
 }
 .lq-agentdot {
   flex: none;
@@ -2797,17 +2588,6 @@ button.lq-reviewrow {
   gap: 6px;
   margin-bottom: 10px;
 }
-.lq-srcchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--fv-cream-300);
-  border: 1px solid var(--fv-neutral-200);
-  font-size: 11px;
-  color: var(--fv-muted);
-}
 .lq-srcstate {
   display: inline-flex;
   align-items: center;
@@ -2815,25 +2595,13 @@ button.lq-reviewrow {
   margin-left: auto;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .lq-srcstate.pick {
   background: var(--lq-warn-100);
-  color: var(--fv-amber);
-}
-.lq-figure {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 88px;
-  margin: 10px 0 0 38px;
-  border-radius: var(--fv-r-md);
-  border: 1px solid var(--fv-neutral-200);
-  background: repeating-linear-gradient(-45deg, var(--fv-cream-300), var(--fv-cream-300) 8px, var(--fv-cream-100) 8px, var(--fv-cream-100) 16px);
-  font-size: 12px;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
+  border: 1px solid var(--fv-amber);
 }
 .lq-optx {
   flex: none;
@@ -2926,7 +2694,6 @@ button.lq-reviewrow {
   font-weight: 600;
 }
 @container lqf (max-width: 560px) {
-  .lq-figure,
   .lq-agentnote {
     margin-left: 0;
   }
@@ -2941,11 +2708,6 @@ button.lq-reviewrow {
   width: auto;
   min-width: 32px;
   padding: 0 4px;
-}
-.lq-numkey {
-  margin: 4px 0 8px;
-  font-size: 11px;
-  color: var(--fv-muted);
 }
 .lq-opt.num {
   grid-template-columns: 22px minmax(0, 1fr) minmax(110px, 38%);
@@ -2998,11 +2760,8 @@ button.lq-reviewrow {
   color: var(--fv-muted);
 }
 .lq-numhint {
-  font-size: 12px;
-  color: var(--fv-muted);
-}
-.lq-numhint.bad {
-  color: var(--fv-amber);
+  font-size: var(--fv-sm);
+  color: var(--fv-destructive);
 }
 .lq-propose {
   margin-top: 8px;
@@ -3048,8 +2807,7 @@ button.lq-reviewrow {
   text-transform: uppercase;
 }
 .lq-multicount {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
   font-variant-numeric: tabular-nums;
 }
 .lq-multicount.some {
@@ -3125,15 +2883,6 @@ button.lq-reviewrow {
   width: 130px;
   font-size: 14px;
 }
-.lq-keyhint {
-  flex: 1 1 100%;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--fv-muted);
-}
-.lq-keyhint b {
-  color: var(--fv-navy);
-}
 .lq-accept {
   display: flex;
   flex-wrap: wrap;
@@ -3170,9 +2919,6 @@ button.lq-reviewrow {
     margin-left: 0;
   }
 }
-.lq-step2bar .fv-sub {
-  color: var(--fv-amber);
-}
 
 /* ------------------------------------------------------- design pass */
 
@@ -3199,8 +2945,7 @@ button.lq-reviewrow {
   transform: translateX(12px);
 }
 .lq-names {
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3209,7 +2954,6 @@ button.lq-reviewrow {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--fv-neutral-400);
 }
 
 /* question cards: the type switch and where it came from stay quiet, so the
@@ -3226,25 +2970,11 @@ button.lq-reviewrow {
   color: var(--fv-navy);
   box-shadow: 0 0 0 1px var(--fv-neutral-300);
 }
-.lq-srcmeta {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--fv-muted);
-}
-.lq-srcmeta + .lq-srcstate {
-  margin-left: 4px;
-}
 .fv-ta.quiet.lq-bstem {
   padding: 6px 8px;
   margin: -2px 0;
   font-size: 16px;
   resize: none;
-}
-.lq-figure {
-  justify-content: flex-start;
-  width: 220px;
-  height: 56px;
-  padding: 0 14px;
 }
 
 /* skimmable pass */
@@ -3261,27 +2991,21 @@ button.lq-reviewrow {
   border: 1px solid var(--fv-neutral-200);
   border-radius: 999px;
   background: var(--fv-cream-100);
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-chip b {
   color: var(--fv-navy);
-  font-size: 13px;
 }
 .lq-chip.team b {
   color: var(--lq-team);
 }
 .lq-chip.warn {
-  border-color: #f3cf9b;
+  border-color: var(--fv-amber);
   background: #fffaf1;
-}
-.lq-chip.warn b {
-  color: var(--fv-amber);
 }
 .lq-leftline {
   margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-how .lq-howrow {
   align-items: center;
@@ -3390,9 +3114,6 @@ button.lq-reviewrow {
   font-size: 32px;
   line-height: 1;
 }
-.lq-bigcount .fv-sub {
-  font-size: 14px;
-}
 .lq-people {
   display: flex;
   flex-direction: column;
@@ -3447,15 +3168,6 @@ button.lq-reviewrow {
 .lq-halfseg + .lq-stepper {
   margin-top: 4px;
 }
-.lq-notyet {
-  margin-left: 8px;
-  font-style: normal;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 11px;
-  color: var(--fv-amber);
-}
-
 
 /* ------------------------------------------------ in the real student app */
 
@@ -3648,13 +3360,10 @@ button.lq-reviewrow {
   margin-bottom: 0;
 }
 .lq-worth {
-  font-size: 12px;
+  font-size: var(--fv-sm);
   font-weight: 600;
   color: var(--lq-team);
   font-variant-numeric: tabular-nums;
-}
-.lq-worth.retry {
-  color: var(--fv-amber);
 }
 .lq-choice:disabled,
 span.lq-spip {
@@ -3709,8 +3418,7 @@ span.lq-spip {
 }
 .lq-snone {
   margin: 10px 0 0;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .lq-steamline {
   margin-top: 14px;
@@ -3763,9 +3471,6 @@ span.lq-spip {
 .lq-donecard .lq-h2 {
   margin-bottom: 6px;
 }
-.lq-donecard .fv-sub {
-  margin: 0 0 4px;
-}
 .lq-donecard .lq-teambtn {
   margin-top: 16px;
 }
@@ -3805,10 +3510,8 @@ span.lq-spip {
 .lq-triedlabel {
   display: block;
   margin: 14px 0 6px;
-  font-size: 10px;
-  letter-spacing: var(--fv-wide);
-  text-transform: uppercase;
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
+  font-weight: 600;
 }
 .lq-choice.static.multi .lq-checkbox {
   margin-left: 6px;
@@ -3833,7 +3536,7 @@ span.lq-spip {
   min-width: 0;
 }
 .lq-tries.hidden {
-  font-size: 12px;
+  font-size: var(--fv-sm);
   white-space: nowrap;
 }
 /* What the question earned the team: 1, 0.5, 0.25 or 0. */
@@ -3863,9 +3566,8 @@ span.lq-spip {
 }
 .lq-bnote {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fv-sm);
   line-height: 1.45;
-  color: var(--fv-muted);
 }
 
 /* ------------------------------------- builder: explanations (0051, faculty) */
@@ -3922,7 +3624,6 @@ span.lq-spip {
   background: transparent;
   border-style: dashed;
   box-shadow: none;
-  color: var(--fv-muted);
 }
 .lq-rollstate {
   flex: none;
@@ -3931,9 +3632,6 @@ span.lq-spip {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--lq-team);
-}
-.lq-roll.away .lq-rollstate {
-  color: var(--fv-muted);
 }
 /* The roll on a teammate's phone: the leader's taps land here, nothing to press. */
 .lq-choice.lq-readonly {
@@ -3945,9 +3643,6 @@ span.lq-spip {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-}
-.lq-wait .fv-sub {
-  margin: 0;
 }
 /* The line above the question (0057): who submits — a tap opens the leader
    page — and who's here — a tap opens the roll. For everyone on the team. */

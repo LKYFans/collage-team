@@ -196,7 +196,6 @@ export function RubricPage({
             <span aria-hidden="true">&lsaquo;</span> {project.title}
           </button>
           <h1 className="rb-h1">Rubric</h1>
-          {empty ? <p className="rb-lede">What each team is scored against.</p> : null}
         </div>
         {empty ? null : (
           <div className="rb-acts">
@@ -223,15 +222,13 @@ export function RubricPage({
                 <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" className="rb-icon">
                   <path d="M12 16V5M7 10l5-5 5 5M5 19h14" />
                 </svg>
-                <span className="rb-uploadtitle">Upload your rubric</span>
-                <span className="rb-uploadsub">A PDF, read into categories for you to check.</span>
+                <span className="rb-uploadtitle">Upload your rubric PDF</span>
               </button>
               <button type="button" className="rb-upload" disabled={importing !== null} onClick={add}>
                 <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" className="rb-icon">
                   <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
                 </svg>
                 <span className="rb-uploadtitle">Write it here</span>
-                <span className="rb-uploadsub">Add categories one at a time.</span>
               </button>
             </div>
           ) : null}
@@ -245,7 +242,7 @@ export function RubricPage({
               <div className="rb-filetext">
                 <div className="rb-filename">{imported.file}</div>
                 <div className="rb-fileread" role="status">
-                  Read into {imported.count} {categoriesWord(imported.count)}. Check it before saving.
+                  Read into {imported.count} {categoriesWord(imported.count)}.
                 </div>
                 {imported.notes.length ? (
                   <ul className="rb-notes">
@@ -303,7 +300,7 @@ export function RubricPage({
                 return (
                   <section key={c.id} className="rb-open" aria-label={title}>
                     <label className="rb-field">
-                      <span className="rb-eyebrow">Category</span>
+                      <span className="rb-label">Category</span>
                       <input
                         className="rb-in rb-name"
                         value={c.name}
@@ -313,7 +310,7 @@ export function RubricPage({
                       />
                     </label>
                     <div className="rb-field">
-                      <span className="rb-eyebrow">What each score means</span>
+                      <span className="rb-label">What each score means</span>
                       <div className="rb-levels">
                         {SCORES.map((score) => (
                           <label key={score} className="rb-level">
@@ -334,7 +331,7 @@ export function RubricPage({
                       </div>
                     </div>
                     <div className="rb-field">
-                      <span className="rb-eyebrow">What graders give</span>
+                      <span className="rb-label">What graders give</span>
                       <div className="fv-seg rb-kind" role="group" aria-label={`${title}: what graders give`}>
                         {KINDS.map(([kind, label]) => (
                           <button
@@ -351,7 +348,7 @@ export function RubricPage({
                       {isMeasured(c) ? (
                         <div className="rb-unitrow">
                           <label className="rb-unit">
-                            <span className="rb-eyebrow">Unit</span>
+                            <span className="rb-label">Unit</span>
                             <input
                               className="rb-in rb-unitin"
                               value={c.unit}
@@ -387,9 +384,8 @@ export function RubricPage({
               </p>
               {imported ? null : (
                 <div className="rb-pdfline">
-                  <span>Uploading a PDF replaces these categories.</span>
                   <button type="button" className="fv-btn outline rb-btn" disabled={importing !== null} onClick={pick}>
-                    Upload a PDF
+                    Replace with a PDF
                   </button>
                 </div>
               )}

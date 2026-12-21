@@ -356,7 +356,6 @@ describe("grading a team from its video", () => {
       ["1:10, helps: Arm lifts the full load", "35%"],
       ["2:40, counts against: Drops the load", "80%"],
     ]);
-    expect(host.textContent).toContain("Green marks help the team. Orange marks count against it.");
     // Each category's evidence, the neutral moment included.
     expect(chips("Robustness").map((c) => c.getAttribute("aria-label"))).toEqual([
       "1:10, helps: Arm lifts the full load",
@@ -507,7 +506,6 @@ describe("grading a team from its video", () => {
     expect(why("Robustness")?.placeholder).toBe("Why?");
     expect(chips("Robustness")).toEqual([]);
     expect(marks()).toEqual([]);
-    expect(host.textContent).not.toContain("Green marks");
 
     await click(cell("Robustness", 3));
     expect(saveScore).toHaveBeenLastCalledWith(KEY, "rob", { score: 3, reason: "" });

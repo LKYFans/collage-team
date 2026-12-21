@@ -98,7 +98,7 @@ export function VideoSettings({
           <button type="button" className="fv-back" aria-label="Back" onClick={onLeave}>
             <Ic name="chevronLeft" size={16} />
           </button>
-          <span className="fv-sub">
+          <span>
             {unnamed ? "New video submission" : "Video"}
             {activity.week === null ? "" : ` · Week ${activity.week}`}
           </span>
@@ -126,16 +126,14 @@ export function VideoSettings({
                   disabled={switching}
                   onClick={() => void setVisible(!visible)}
                 />
-                <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
-                  {visible ? "Open to students" : "Hidden from students"}
-                </span>
+                <span>{visible ? "Open to students" : "Hidden from students"}</span>
               </div>
               <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Add a description" />
             </section>
             <aside className="lq-bside" aria-label="Settings">
               <div className="fv-card lq-bcard">
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Week</span>
+                  <span className="te-label">Week</span>
                   <select
                     className="fv-in quiet"
                     value={week ?? ""}
@@ -151,7 +149,7 @@ export function VideoSettings({
                 </label>
                 {data.can.author ? (
                   <label className="fv-field">
-                    <span className="fv-eyebrow">Handed in by</span>
+                    <span className="te-label">Handed in by</span>
                     <select
                       className="fv-in quiet"
                       value={solo ? "student" : "team"}
@@ -163,7 +161,7 @@ export function VideoSettings({
                   </label>
                 ) : null}
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Due</span>
+                  <span className="te-label">Due</span>
                   <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
                 </label>
               </div>

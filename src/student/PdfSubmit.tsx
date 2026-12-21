@@ -263,7 +263,7 @@ export function PdfSubmit({
   if (!resultId) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-sub" style={{ lineHeight: 1.6 }}>
+        <div style={{ lineHeight: 1.6 }}>
           {locked && lockedWhy ? lockedWhy : "This activity isn\u2019t open for submissions yet."}
         </div>
       </div>
@@ -277,8 +277,7 @@ export function PdfSubmit({
   if (!file && locked && lockedWhy) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-eyebrow">Your PDF</div>
-        <div className="sv-sub" style={{ marginTop: 8, lineHeight: 1.6 }}>
+        <div style={{ lineHeight: 1.6 }}>
           {checkedFor === resultId && busy !== "loading" ? lockedWhy : "Checking for a submission\u2026"}
         </div>
       </div>
@@ -294,21 +293,10 @@ export function PdfSubmit({
   if (!file) {
     return (
       <div className="sv-card" style={{ marginTop: 12 }}>
-        <div className="sv-eyebrow">{mapPages ? "Step 1 of 2 · Upload" : "Upload"}</div>
+        {mapPages ? <div className="sv-label">Step 1 of 2 · Upload</div> : null}
 
         {error ? (
-          <div
-            role="alert"
-            style={{
-              marginTop: 8,
-              padding: "8px 10px",
-              border: "1px solid var(--cream-500)",
-              borderRadius: 8,
-              fontSize: "var(--text-xs)",
-              color: "var(--amber-700)",
-              lineHeight: 1.5,
-            }}
-          >
+          <div role="alert" className="sv-error" style={{ marginTop: 8 }}>
             {error}
           </div>
         ) : null}
@@ -353,7 +341,7 @@ export function PdfSubmit({
   const active = mapPages ? (questions.find((q) => q.id === activeQ) ?? null) : null;
   const anchor = active ? (
     <div className="sv-pdfnow">
-      <span className="sv-eyebrow sv-pdfnowlbl">Filing into</span>
+      <span className="sv-pdfnowlbl">Filing into</span>
       <span className="sv-pdfnowq">{active.label}</span>
       <button
         type="button"
@@ -369,27 +357,16 @@ export function PdfSubmit({
     <div className="sv-card" style={{ marginTop: 12 }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div className="sv-eyebrow" style={{ flex: 1 }}>
+        <div className="sv-label" style={{ flex: 1 }}>
           {mapPages ? "Step 2 of 2 · Which pages answer which question" : "Your PDF"}
         </div>
-        <span className="sv-sub" style={{ fontSize: "var(--text-2xs)" }}>
+        <span className="sv-num">
           {file.page_count} {file.page_count === 1 ? "page" : "pages"}
         </span>
       </div>
 
       {error ? (
-        <div
-          role="alert"
-          style={{
-            marginTop: 8,
-            padding: "8px 10px",
-            border: "1px solid var(--cream-500)",
-            borderRadius: 8,
-            fontSize: "var(--text-xs)",
-            color: "var(--amber-700)",
-            lineHeight: 1.5,
-          }}
-        >
+        <div role="alert" className="sv-error" style={{ marginTop: 8 }}>
           {error}
         </div>
       ) : null}
@@ -407,14 +384,11 @@ export function PdfSubmit({
 
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
         {locked ? (
-          <span className="sv-sub">
-            {lockedWhy ?? "Graded — it can no longer be changed."}
-          </span>
+          <span>{lockedWhy ?? "Graded — it can no longer be changed."}</span>
         ) : armedReplace ? (
           <button
             type="button"
-            className="sv-btn"
-            style={{ color: "var(--amber-700)" }}
+            className="sv-btn danger"
             disabled={busy != null}
             onBlur={() => setArmedReplace(false)}
             onClick={() => void replace()}
@@ -433,15 +407,11 @@ export function PdfSubmit({
         )}
       </div>
 
-      {!mapPages ? null : !questions.length ? (
-        <div className="sv-sub" style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
+      {mapPages && !questions.length ? (
+        <div style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
           No questions to map pages to yet.
         </div>
-      ) : (
-        <div className="sv-sub" style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
-          Pick a question, then click its pages.
-        </div>
-      )}
+      ) : null}
 
       {/* Questions down the left, pages on the right. The chips-over-a-grid
           version put a 20-page scan under a wrapping row of question pills, so
@@ -450,7 +420,7 @@ export function PdfSubmit({
       <div className="sv-pdfsplit">
         {mapPages && questions.length ? (
           <div className="sv-pdfq" ref={qlist}>
-            <div className="sv-eyebrow" style={{ padding: "0 2px 8px" }}>
+            <div className="sv-label" style={{ padding: "0 2px 8px" }}>
               Questions
             </div>
             {questions.map((q) => {
@@ -465,42 +435,17 @@ export function PdfSubmit({
                   onClick={() => setActiveQ(q.id)}
                 >
                   <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>{q.label}</span>
-                  <span
-                    className="sv-num"
-                    style={{
-                      fontSize: "var(--text-2xs)",
-                      color: on ? "inherit" : n ? "var(--navy-700)" : "var(--muted-foreground)",
-                    }}
-                  >
-                    {n ? `${n}p` : "—"}
-                  </span>
+                  <span className="sv-num">{n ? `${n}p` : "—"}</span>
                 </button>
               );
             })}
 
             {unanswered.length ? (
-              <div
-                className="sv-sub"
-                style={{
-                  marginTop: 10,
-                  padding: "0 2px",
-                  color: "var(--amber-700)",
-                  fontSize: "var(--text-2xs)",
-                  lineHeight: 1.5,
-                }}
-              >
+              <div className="sv-caution" style={{ marginTop: 10 }}>
                 No pages yet for {unanswered.map((q) => q.label).join(", ")}.
               </div>
             ) : (
-              <div
-                className="sv-sub"
-                style={{
-                  marginTop: 10,
-                  padding: "0 2px",
-                  color: "var(--emerald-600)",
-                  fontSize: "var(--text-2xs)",
-                }}
-              >
+              <div style={{ marginTop: 10, padding: "0 2px" }}>
                 Every question has pages.
               </div>
             )}
@@ -534,14 +479,7 @@ export function PdfSubmit({
                         alt={`Page ${page}`}
                         style={{ width: "100%", display: "block", borderRadius: 4 }}
                       />
-                      <span
-                        className="sv-num"
-                        style={{
-                          fontSize: "var(--text-2xs)",
-                          color: "var(--muted-foreground)",
-                          textAlign: "center",
-                        }}
-                      >
+                      <span className="sv-num" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
                         p{page}
                       </span>
                     </div>
@@ -578,8 +516,7 @@ export function PdfSubmit({
                       <span
                         className="sv-num"
                         style={{
-                          fontSize: "var(--text-2xs)",
-                          color: "var(--muted-foreground)",
+                          fontSize: "var(--text-xs)",
                           display: "flex",
                           gap: 4,
                           justifyContent: "center",

@@ -34,8 +34,7 @@
 }
 .iv-count {
   flex: none;
-  font-size: 13px;
-  color: #bdc1c6;
+  font-size: 14px;
 }
 .iv-spacer {
   flex: 1;
@@ -97,7 +96,6 @@
 }
 .iv-missing {
   font-size: 14px;
-  color: #bdc1c6;
 }
 .iv-nav {
   position: absolute;

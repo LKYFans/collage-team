@@ -144,8 +144,8 @@ describe("Teammates so far", () => {
     // Made for Week 3 · Lab alone (0068), so nobody has a stretch on it; a
     // mark recorded on it froze it 20 days ago.
     const lab: FrozenTeam = {
-      activityId: "lab",
-      activityName: "Week 3 · Lab",
+      forId: "lab",
+      forName: "Week 3 · Lab",
       teamId: "own2",
       teamName: "Team 2",
       studentIds: ["ada", "dee"],
