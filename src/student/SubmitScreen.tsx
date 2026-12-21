@@ -17,7 +17,7 @@ import type { Assignment, Enrolment } from "@/checkins/studentData";
 import { ensureMyResult, findMyResult, listMyQuestions } from "@/checkins/studentData";
 import { handInClosed, indivDueAt, msUntilClose, pastDeadline } from "@/checkins/handIn";
 import { getSubmissionFile, listSubmissionPages, markSubmitted } from "@/checkins/submissions";
-import type { ActivityQuestion } from "@/checkins/types";
+import { HAND_IN, type ActivityQuestion } from "@/checkins/types";
 import { fmtWhen } from "./Assignments";
 import { PdfSubmit } from "./PdfSubmit";
 import { SIcon } from "./icons";
@@ -105,8 +105,9 @@ export function SubmitScreen({
   // screens together — and its marker reads the whole file. Asking which page
   // answers which of six questions is a chore that buys nothing, and the
   // "no pages yet for…" that comes with it reads as an error on a complete
-  // hand-in. Everything below that mentions mapping is off with this.
-  const mapPages = activity.type !== "combo";
+  // hand-in. Everything below that mentions mapping is off unless HAND_IN says
+  // the pages are filed under questions.
+  const mapPages = HAND_IN[activity.type] === "pdf-pages";
   const handedIn = assignment.myResult?.status === "submitted"
     || assignment.myResult?.status === "needs_review";
 

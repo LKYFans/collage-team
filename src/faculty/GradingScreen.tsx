@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openResultsFor, type ResultRow } from "@/checkins/data";
 import {
+  HAND_IN,
   INDIV_ELSEWHERE,
   isCompletion,
   SCOPE_OF,
@@ -950,9 +951,9 @@ export function GradingScreen({
             resultId={subject.result.id}
             questionId={question && !question.id.startsWith("synthetic-") ? question.id : null}
             questionLabel={question?.label ?? String(qIdx + 1)}
-            // A combo's students hand in one PDF without filing pages under
-            // questions (SubmitScreen), so the whole file is the normal case.
-            mapped={activity.type !== "combo"}
+            // Only a "pdf-pages" hand-in files pages under questions
+            // (SubmitScreen); for the rest the whole file is the normal case.
+            mapped={HAND_IN[activity.type] === "pdf-pages"}
           />
           )}
         </div>
