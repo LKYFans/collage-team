@@ -99,6 +99,36 @@ export function CoursesScreen({
     }
   };
 
+  // With courses already on the page the form is a popup over them; an
+  // account's first course has nothing to sit over, so it stays on the page.
+  const popup = courses.length > 0;
+  const close = () => {
+    if (busy) return;
+    setCreating(false);
+    setErr(null);
+  };
+  const dialog = useRef<HTMLFormElement | null>(null);
+  const onDialogKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      close();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    // Tab stays in the popup: what is behind it is not answering this.
+    const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>("input, button:not(:disabled)") ?? []);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   const card = (c: Course, theirs: boolean) => (
     <button
       key={c.id}
@@ -124,45 +154,16 @@ export function CoursesScreen({
     </button>
   );
 
-  return (
-    <div className="fv-panel">
-      <div className="fv-head">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 className="fv-h1">Courses</h1>
-        </div>
-        {creating || failed ? null : (
-          <div className="fv-headbtns">
-            <button
-              type="button"
-              className="fv-btn primary"
-              onClick={() => {
-                setCreating(true);
-                setErr(null);
-              }}
-            >
-              <FIcon name="add" size={16} />
-              New course
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="fv-scroll">
-        {failed ? (
-          <div className="fv-card fv-newcourse">
-            <div className="fv-newcourse-title">Couldn&rsquo;t load your courses</div>
-            <p className="fv-sub" style={{ margin: "6px 0 14px", maxWidth: "60ch" }}>
-              Reload to try again.
-            </p>
-            <button type="button" className="fv-btn outline" onClick={() => location.reload()}>
-              Reload
-            </button>
-          </div>
-        ) : null}
-
-        {creating && !failed ? (
-          <form className="fv-card fv-newcourse" onSubmit={(e) => void submit(e)}>
-            <div className="fv-newcourse-title">
+  const newCourse = (
+          <form
+            ref={dialog}
+            className={popup ? "fv-dialog fv-newcourse-pop" : "fv-card fv-newcourse"}
+            role={popup ? "dialog" : undefined}
+            aria-modal={popup ? true : undefined}
+            aria-labelledby="fv-newcourse-title"
+            onSubmit={(e) => void submit(e)}
+          >
+            <div className="fv-newcourse-title" id="fv-newcourse-title">
               {courses.length ? "New course" : "Create your first course"}
             </div>
             <label className="fv-newcourse-field">
@@ -215,17 +216,66 @@ export function CoursesScreen({
                 <button
                   type="button"
                   className="fv-btn ghost"
-                  onClick={() => {
-                    setCreating(false);
-                    setErr(null);
-                  }}
+                  disabled={busy}
+                  onClick={close}
                 >
                   Cancel
                 </button>
               ) : null}
             </div>
           </form>
+  );
+
+  return (
+    <div className="fv-panel">
+      {creating && !failed && popup ? (
+        <div
+          className="fv-overlay"
+          role="presentation"
+          onKeyDown={onDialogKey}
+          // Only a press that starts on the backdrop closes it, so a drag out of a field can't.
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) close();
+          }}
+        >
+          {newCourse}
+        </div>
+      ) : null}
+      <div className="fv-head">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 className="fv-h1">Courses</h1>
+        </div>
+        {(creating && !popup) || failed ? null : (
+          <div className="fv-headbtns">
+            <button
+              type="button"
+              className="fv-btn primary"
+              onClick={() => {
+                setCreating(true);
+                setErr(null);
+              }}
+            >
+              <FIcon name="add" size={16} />
+              New course
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="fv-scroll">
+        {failed ? (
+          <div className="fv-card fv-newcourse">
+            <div className="fv-newcourse-title">Couldn&rsquo;t load your courses</div>
+            <p className="fv-sub" style={{ margin: "6px 0 14px", maxWidth: "60ch" }}>
+              Reload to try again.
+            </p>
+            <button type="button" className="fv-btn outline" onClick={() => location.reload()}>
+              Reload
+            </button>
+          </div>
         ) : null}
+
+        {creating && !failed && !popup ? newCourse : null}
 
         {fresh && courses.some((c) => c.id === fresh.id) ? (
           <div role="status" className="fv-sub fv-coursemade">

@@ -150,6 +150,29 @@ describe("the Courses page", () => {
     expect(document.activeElement).toBe(made);
   });
 
+  it("asks for another course in a popup over the list, closed by Cancel or Escape", async () => {
+    all = [mk("chem", "Chemistry")];
+    await mount();
+    expect(host.querySelector("[role=dialog]")).toBeNull();
+
+    await click(button("New course"));
+    const dialog = host.querySelector<HTMLElement>("[role=dialog]");
+    expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(dialog?.textContent).toContain("New course");
+    expect(document.activeElement).toBe(field("Course name"));
+    // The list is still there behind it.
+    expect(card("Chemistry")).toBeDefined();
+
+    await click(button("Cancel"));
+    expect(host.querySelector("[role=dialog]")).toBeNull();
+
+    await click(button("New course"));
+    await act(async () => {
+      field("Course name")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector("[role=dialog]")).toBeNull();
+  });
+
   it("enters a class from its card, and leaves it by All courses", async () => {
     all = [mk("chem", "Chemistry", "owner", { code: "CHEM 1" }), mk("hist", "History")];
     await mount();
