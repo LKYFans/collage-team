@@ -19,6 +19,14 @@ import type { ProjectCategory, ProjectSnapshot } from "./types";
 /** The bucket's own limit (0065), checked on both sides so neither finds out from the other. */
 export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 
+/**
+ * The longest video an AI draft is tried on. The model's answer grows with
+ * the talking, about 3 s a minute (75 s for 24 minutes, measured live), and
+ * the whole review has REVIEW_MS; 45 minutes leaves room for a slow upload of
+ * a big file. Past it the draft is refused up front, not tried and timed out.
+ */
+export const MAX_REVIEW_SECONDS = 45 * 60;
+
 /** What the bucket takes (0065): what a phone or a screen recorder writes. */
 export const VIDEO_MIMES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export type VideoMime = (typeof VIDEO_MIMES)[number];

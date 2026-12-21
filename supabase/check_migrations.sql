@@ -386,6 +386,12 @@ select '0063 project results released to students',
             then 'applied'
             else 'NOT APPLIED — run 0063_project_release.sql' end
 union all
+select '0064 live absence checked after the team lock',
+       case when coalesce(pg_get_functiondef(to_regprocedure('public.live_team_caller(uuid)'))
+                            ilike '%live_setup_for_update%', false)
+            then 'applied'
+            else 'NOT APPLIED — run 0064_live_absence_after_lock.sql' end
+union all
 select '0065 project videos and AI drafts',
        case when exists (select 1 from information_schema.columns
                           where table_schema = 'public' and table_name = 'projects'

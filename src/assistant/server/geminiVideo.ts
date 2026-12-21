@@ -31,11 +31,12 @@ const MAX_OUTPUT_TOKENS = 32_768;
 /**
  * The most each step may take. The call's deadline cuts each shorter when
  * less time is left; running out is "busy", which the route says as a
- * sentence the grader can read.
+ * sentence the grader can read. The answer has no limit of its own: it is the
+ * step that grows with the video (75 s for a 24-minute talk, measured live),
+ * so it gets all that is left.
  */
 const UPLOAD_MS = 90_000;
 const PROCESSING_MS = 75_000;
-const ANSWER_MS = 110_000;
 const POLL_MS = 2_000;
 /** Kept back from the deadline for the delete, which always gets it. */
 export const DELETE_MS = 15_000;
@@ -183,7 +184,7 @@ export function geminiVideoModel(opts: {
 
   return async (call) => {
     /** A step's own limit, or less: whatever is left before the deadline, less the delete's reserve. */
-    const within = (ms: number) => Math.min(ms, call.deadline - DELETE_MS - Date.now());
+    const within = (ms = Infinity) => Math.min(ms, call.deadline - DELETE_MS - Date.now());
     const file = await upload(call, within);
     try {
       await ready(file, within);
@@ -194,7 +195,7 @@ export function geminiVideoModel(opts: {
           headers: { ...key, "content-type": "application/json" },
           body: JSON.stringify(videoRequest(call, file.uri)),
         },
-        within(ANSWER_MS),
+        within(),
         "asking about the video",
       );
       return readGeminiResponse(res.body);

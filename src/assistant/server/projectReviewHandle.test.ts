@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectCategory } from "@/projects/types";
-import { MAX_VIDEO_BYTES, type ProjectAiReview } from "@/projects/video";
+import { MAX_REVIEW_SECONDS, MAX_VIDEO_BYTES, type ProjectAiReview } from "@/projects/video";
 import type { VideoModel } from "./geminiVideo";
 import { ModelError } from "./model";
 import {
@@ -210,6 +210,26 @@ describe("handleProjectReview", () => {
     expect((await call(huge)).status).toBe(413);
     expect(huge.download).not.toHaveBeenCalled();
     expect(huge.limiter.take).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video too long to draft, from the row, and tries one whose length is unknown", async () => {
+    const at = (duration_s: number | null) =>
+      deps({ context: vi.fn(async () => context({ video: { path, mime: "video/mp4", size_bytes: 12, duration_s } })) });
+
+    const long = at(MAX_REVIEW_SECONDS + 60);
+    const res = await call(long);
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({
+      ok: false,
+      error: "AI drafts cover videos up to 45 minutes, and this one is 46. Grade it by hand, or ask the team for a shorter cut.",
+    });
+    expect(long.download).not.toHaveBeenCalled();
+    expect(long.limiter.take).not.toHaveBeenCalled();
+
+    for (const ok of [at(MAX_REVIEW_SECONDS), at(null)]) {
+      expect((await call(ok)).status).toBe(200);
+      expect(ok.model).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("slows down someone asking too often", async () => {
