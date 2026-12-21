@@ -23,7 +23,6 @@ import {
   setStudentName,
   setStudentsSection,
 } from "@/checkins/data";
-import { teamsOf } from "@/checkins/rosters";
 import { applySectionPlan, planSectionImport, type SectionPlan } from "@/checkins/sectionImport";
 import {
   NO_SECTION,
@@ -65,9 +64,11 @@ import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
 import { TeamHistory } from "./TeamHistory";
-import { activityLabel, type Activity, type Student, type TeamWithMembers } from "@/checkins/types";
+import type { Student, TeamWithMembers } from "@/checkins/types";
+import { setProjectTeamSet } from "@/projects/data";
 import type { SeatRecord } from "./assistant/seating";
-import { FormTeams, TeamCard, byWeek, layoutText } from "./FormTeams";
+import { FormTeams, TeamCard, layoutText } from "./FormTeams";
+import { ownTeamsChoices, type OwnTeams } from "./ownTeams";
 import {
   canvasColumns,
   canvasCsv,
@@ -330,8 +331,8 @@ export function TeamsScreen(props: {
   /** What the last Apply did, with what Undo needs; record null once undone. */
   const [formed, setFormed] = useState<{ text: string; record: SeatRecord | null } | null>(null);
   const [undoingForm, setUndoingForm] = useState(false);
-  /** An activity just handed back to the class's teams, with the set Undo points it at again. */
-  const [handedBack, setHandedBack] = useState<{ text: string; undo: { activity: Activity; setId: string } | null } | null>(
+  /** An activity or project just handed back to the class's teams, with the set Undo points it at again. */
+  const [handedBack, setHandedBack] = useState<{ text: string; undo: { choice: OwnTeams; setId: string } | null } | null>(
     null,
   );
   /** window.confirm is suppressed here, so removals take two clicks. */
@@ -466,15 +467,9 @@ export function TeamsScreen(props: {
     [roster],
   );
 
-  // Activities with something recorded on them keep the teams it was recorded
-  // with (0045), so their teams are not anyone's to change any more.
-  const locked = useMemo(() => new Set(data.frozenTeams?.keys() ?? []), [data.frozenTeams]);
-  // Activities running with teams of their own (0068), in week order.
-  const ownActivities = useMemo(
-    () =>
-      activities.filter((a) => a.team_set_id && a.team_set_id !== data.teamSetId).sort(byWeek),
-    [activities, data.teamSetId],
-  );
+  // What can have teams of its own (0068, 0072), and the ones that do.
+  const choices = useMemo(() => ownTeamsChoices(data), [data]);
+  const owned = useMemo(() => choices.filter((c) => c.ownSetId), [choices]);
 
   const history = useMemo(
     () => (data.teamLog && logOpen.size ? teammateHistory(data.teamLog, new Date()) : null),
@@ -1267,15 +1262,17 @@ export function TeamsScreen(props: {
       const replaced = record.newSet?.replaced;
       const back =
         replaced?.kind === "activity"
-          ? activities.find((a) => a.id === replaced.activityId)
-          : undefined;
+          ? (choices.find((c) => c.target.kind === "activity" && c.target.activity.id === replaced.activityId)?.label ??
+            "The activity")
+          : replaced?.kind === "project"
+            ? (choices.find((c) => c.target.kind === "project" && c.target.project.id === replaced.projectId)?.label ??
+              "The project")
+            : "The class";
       setFormed({
         record: null,
         text:
           [
-            out.switchedBack
-              ? `${replaced?.kind === "activity" ? (back ? activityLabel(back) : "The activity") : "The class"} is back on the teams it had.`
-              : "",
+            out.switchedBack ? `${back} is back on the teams it had.` : "",
             out.removed ? `Removed the ${plural(out.removed, "team", "teams")} Apply made.` : "",
             ...out.notes,
           ]
@@ -1290,15 +1287,19 @@ export function TeamsScreen(props: {
     }
   }
 
-  /** Put one activity back on the class's teams. Its own set is kept, for Undo. */
-  async function handBack(a: Activity) {
-    const setId = a.team_set_id;
+  /** Point an activity or a project at a set: its own, or null for the class's. */
+  const pointAt = (c: OwnTeams, setId: string | null) =>
+    c.target.kind === "activity" ? setActivityTeamSet(c.target.activity.id, setId) : setProjectTeamSet(c.target.project.id, setId);
+
+  /** Put one activity or project back on the class's teams. Its own set is kept, for Undo. */
+  async function handBack(c: OwnTeams) {
+    const setId = c.ownSetId;
     if (!setId) return;
     setBusy(true);
     setError(null);
     try {
-      await setActivityTeamSet(a.id, null);
-      setHandedBack({ text: `${activityLabel(a)} is back on the class's teams.`, undo: { activity: a, setId } });
+      await pointAt(c, null);
+      setHandedBack({ text: `${c.label} is back on the class's teams.`, undo: { choice: c, setId } });
       onChanged();
     } catch (e) {
       fail(e);
@@ -1313,8 +1314,8 @@ export function TeamsScreen(props: {
     setBusy(true);
     setError(null);
     try {
-      await setActivityTeamSet(undo.activity.id, undo.setId);
-      setHandedBack({ text: `${activityLabel(undo.activity)} has its own teams again.`, undo: null });
+      await pointAt(undo.choice, undo.setId);
+      setHandedBack({ text: `${undo.choice.label} has its own teams again.`, undo: null });
       onChanged();
     } catch (e) {
       fail(e);
@@ -1681,22 +1682,20 @@ export function TeamsScreen(props: {
             {unseated.length > 8 ? `, and ${unseated.length - 8} more` : ""}.
           </div>
         ) : null}
-        {ownActivities.length ? (
+        {owned.length ? (
           <div className="fv-ownteams">
             <div className="fv-label" id="fv-own-h">
-              Activities with their own teams
+              Activities and projects with their own teams
             </div>
             <ul aria-labelledby="fv-own-h">
-              {ownActivities.map((a) => {
-                const isLocked = locked.has(a.id);
-                const sizes = (data.ownTeams?.get(a.id) ?? []).map((t) => t.members.length).filter((n) => n > 0);
-                const why = "Marks are recorded on it, so it keeps the teams they were recorded with.";
+              {owned.map((c) => {
+                const sizes = c.teams.map((t) => t.members.length).filter((n) => n > 0);
                 return (
-                  <li key={a.id} className="fv-ownrow">
-                    <span className="fv-ownrow-name">{activityLabel(a)}</span>
+                  <li key={c.key} className="fv-ownrow">
+                    <span className="fv-ownrow-name">{c.label}</span>
                     <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
-                    {isLocked ? (
-                      <span className="fv-actopt-lock" role="img" aria-label="Locked" title={why}>
+                    {c.locked ? (
+                      <span className="fv-actopt-lock" role="img" aria-label="Locked" title={c.locked}>
                         <FIcon name="lock" size={14} />
                       </span>
                     ) : null}
@@ -1704,9 +1703,9 @@ export function TeamsScreen(props: {
                       <button
                         type="button"
                         className="fv-btn ghost sm"
-                        disabled={busy || isLocked}
-                        title={isLocked ? why : undefined}
-                        onClick={() => void handBack(a)}
+                        disabled={busy || Boolean(c.locked)}
+                        title={c.locked ?? undefined}
+                        onClick={() => void handBack(c)}
                       >
                         Use class teams
                       </button>
@@ -1889,15 +1888,14 @@ export function TeamsScreen(props: {
             course={course}
             roster={roster}
             activities={activities}
+            choices={choices}
             tfs={tfs}
             currentSetId={data.teamSetId ?? null}
-            locked={locked}
             inUseSize={data.teamSetSize ?? null}
             log={data.teamLog ?? null}
             sections={sections ?? []}
             initialScope={section}
             teams={teams}
-            activityTeams={(id) => teamsOf(data, id)}
             onApplied={(text, record) => {
               setForming(false);
               setFormed({ text, record });

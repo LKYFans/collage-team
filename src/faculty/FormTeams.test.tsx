@@ -4,14 +4,15 @@
 // repeat teammates" keeps apart everyone the team log says has worked
 // together and marks who it could not, a student can be moved without a
 // mouse, and Apply hands the whole draft — every student, and who it is for:
-// the class, or one activity that is not locked — to the one write that makes
-// a new set.
+// the class, or one activity or project that is not locked — to the one write
+// that makes a new set.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeamStint } from "@/checkins/teammateHistory";
 import type { Activity, Course, CourseSection, Student, TeamWithMembers } from "@/checkins/types";
+import type { ProjectTeams } from "@/projects/types";
 
 const applyNewSet = vi.fn(async () => ({
   moved: 0,
@@ -31,6 +32,7 @@ vi.mock("./assistant/seating", () => ({ applyNewSet, applyIntoSet }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { FormTeams, layoutText } = await import("./FormTeams");
+const { GRADED, ownTeamsChoices } = await import("./ownTeams");
 
 const course: Course = {
   id: "c1",
@@ -69,11 +71,43 @@ const together = (teamId: string, members: Student[]): TeamStint[] =>
 const oct3 = new Date("2026-10-03T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 const activity = (id: string, week: number | null, title: string, teamSetId: string | null): Activity =>
-  ({ id, course_id: "c1", week, title, team_set_id: teamSetId }) as Activity;
+  ({ id, course_id: "c1", week, title, type: "challenge", team_set_id: teamSetId }) as Activity;
 const challenge = activity("a2", 2, "Challenge 2", null);
 const lab = activity("a1", 1, "Lab 1", "own1");
 const quiz = activity("a3", 3, "Quiz 3", null);
 const reading = activity("a0", null, "Reading", null);
+const pitch = { ...activity("a4", 4, "Pitch", null), type: "video" } as Activity;
+const project = (id: string, title: string, over: Partial<ProjectTeams> = {}): ProjectTeams => ({
+  id,
+  title,
+  activity_id: null,
+  team_set_id: null,
+  graded: false,
+  ...over,
+});
+
+/**
+ * What Roster and teams hands Form teams: these activities and projects, the
+ * class on set "old" with `teams`, `locked` activities with marks on them, and
+ * `ownSets` the projects with a set made for them.
+ */
+function offer(
+  activities: Activity[],
+  over: { locked?: string[]; projects?: ProjectTeams[]; ownSets?: string[]; teams?: TeamWithMembers[] } = {},
+) {
+  return {
+    activities,
+    teams: over.teams,
+    choices: ownTeamsChoices({
+      activities,
+      teams: over.teams ?? [],
+      teamSetId: "old",
+      frozenTeams: new Map((over.locked ?? []).map((id) => [id, []])),
+      projects: over.projects,
+      projectTeams: new Map((over.ownSets ?? []).map((id) => [id, []])),
+    }),
+  };
+}
 
 let host: HTMLDivElement;
 let root: Root;
@@ -98,7 +132,7 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
       <FormTeams
         course={course}
         roster={roster}
-        activities={[challenge]}
+        {...offer([challenge])}
         tfs={[]}
         currentSetId="old"
         inUseSize={null}
@@ -331,7 +365,7 @@ describe("Apply", () => {
 
 describe("Just for one activity", () => {
   const roster = Array.from({ length: 6 }, (_, i) => student(i + 1));
-  const four = { activities: [quiz, challenge, reading, lab], locked: new Set(["a3"]) };
+  const four = offer([quiz, challenge, reading, lab], { locked: ["a3"] });
 
   it("offers every activity in week order, and says which already have teams of their own", async () => {
     await mount(roster, four);
@@ -353,13 +387,13 @@ describe("Just for one activity", () => {
     const locked = pick("Week 3 · Quiz 3");
     expect(locked.disabled).toBe(true);
     expect(locked.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Locked");
-    expect(locked.title).not.toBe("");
+    expect(locked.title).toContain("Marks are recorded on it");
     expect(pick("Week 2 · Challenge 2").disabled).toBe(false);
     expect(pick("Week 2 · Challenge 2").querySelector('[role="img"]')).toBeNull();
 
     await act(async () => locked.click());
     expect(locked.getAttribute("aria-checked")).toBe("false");
-    expect(draftTitle()).toBe("Draft for one activity");
+    expect(draftTitle()).toBe("Draft for one activity or project");
     expect(button("Apply").disabled).toBe(true);
   });
 
@@ -401,10 +435,81 @@ describe("Just for one activity", () => {
   it("cannot be switched on before the database has activity teams (0068)", async () => {
     const before = { ...challenge } as Partial<Activity>;
     delete before.team_set_id;
-    await mount(roster, { activities: [before as Activity] });
+    await mount(roster, offer([before as Activity]));
 
     expect(oneSwitch().disabled).toBe(true);
     expect(oneSwitch().title).toContain("0068");
+  });
+});
+
+describe("Just for one project", () => {
+  const roster = Array.from({ length: 6 }, (_, i) => student(i + 1));
+  const fair = project("p1", "Robot fair");
+  const bridge = project("p2", "Bridge build", { team_set_id: "old", graded: true });
+  const pitchGrading = project("p3", "Pitch", { activity_id: "a4" });
+  const some = offer([pitch, lab], { projects: [fair, bridge, pitchGrading] });
+
+  it("offers every project after the activities, and a video activity under its own name", async () => {
+    await mount(roster, some);
+    await act(async () => oneSwitch().click());
+
+    expect(picks().map((b) => b.textContent)).toEqual([
+      "Week 1 · Lab 1Own teams",
+      "Week 4 · Pitch",
+      "Project · Robot fair",
+      "Project · Bridge build",
+    ]);
+  });
+
+  it("greys out a project with a grade on it, and it cannot be picked", async () => {
+    await mount(roster, some);
+    await act(async () => oneSwitch().click());
+
+    const graded = pick("Project · Bridge build");
+    expect(graded.disabled).toBe(true);
+    expect(graded.title).toBe(GRADED);
+    expect(graded.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Locked");
+    expect(pick("Project · Robot fair").disabled).toBe(false);
+  });
+
+  it("sends the project picked as the target, its set named for it", async () => {
+    const { onApplied } = await mount(roster, some);
+    await act(async () => oneSwitch().click());
+    await act(async () => pick("Project · Robot fair").click());
+
+    expect(draftTitle()).toBe("Draft for Project · Robot fair");
+    await act(async () => button("Apply").click());
+
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [
+      string,
+      { target: { kind: string; project?: ProjectTeams }; baseName: string },
+    ];
+    expect(input.target.kind).toBe("project");
+    expect(input.target.project?.id).toBe("p1");
+    expect(input.baseName).toBe("Robot fair teams");
+    expect(onApplied.mock.calls[0][0]).toContain("for Project · Robot fair");
+  });
+
+  it("gives a video activity's teams to its project, which is what is graded", async () => {
+    await mount(roster, some);
+    await act(async () => oneSwitch().click());
+    await act(async () => pick("Week 4 · Pitch").click());
+    await act(async () => button("Apply").click());
+
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [
+      string,
+      { target: { kind: string; project?: ProjectTeams }; baseName: string },
+    ];
+    expect(input.target.kind).toBe("project");
+    expect(input.target.project?.id).toBe("p3");
+    expect(input.baseName).toBe("Pitch teams");
+  });
+
+  it("marks a project that has teams of its own", async () => {
+    await mount(roster, offer([], { projects: [project("p1", "Robot fair", { team_set_id: "robot" })], ownSets: ["p1"] }));
+    await act(async () => oneSwitch().click());
+
+    expect(picks().map((b) => b.textContent)).toEqual(["Project · Robot fairOwn teams"]);
   });
 });
 
@@ -506,12 +611,7 @@ describe("sections", () => {
   });
 
   it("carries the other sections' teams into one activity's own set", async () => {
-    await mount(roster, {
-      sections: [A, B],
-      teams: seated,
-      activityTeams: () => seated,
-      activities: [challenge],
-    });
+    await mount(roster, { sections: [A, B], ...offer([challenge], { teams: seated }) });
     await pickScope("secA");
     await act(async () => button("2").click());
     await act(async () => oneSwitch().click());
