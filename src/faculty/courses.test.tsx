@@ -118,6 +118,8 @@ describe("the Courses page", () => {
     await mount();
     expect(h1()).toBe("Courses");
     expect(host.textContent).toContain("Create your first course");
+    // In the same popup a later course gets, open already.
+    expect(host.querySelector("[role=dialog]")?.textContent).toContain("Create your first course");
     expect(host.textContent).not.toContain("Applied Physics 50");
     expect(createCourse).not.toHaveBeenCalled();
     // Not inside a class: none of a class's tabs.

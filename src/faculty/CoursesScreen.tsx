@@ -99,9 +99,6 @@ export function CoursesScreen({
     }
   };
 
-  // With courses already on the page the form is a popup over them; an
-  // account's first course has nothing to sit over, so it stays on the page.
-  const popup = courses.length > 0;
   const close = () => {
     if (busy) return;
     setCreating(false);
@@ -157,9 +154,9 @@ export function CoursesScreen({
   const newCourse = (
           <form
             ref={dialog}
-            className={popup ? "fv-dialog fv-newcourse-pop" : "fv-card fv-newcourse"}
-            role={popup ? "dialog" : undefined}
-            aria-modal={popup ? true : undefined}
+            className="fv-dialog fv-newcourse-pop"
+            role="dialog"
+            aria-modal="true"
             aria-labelledby="fv-newcourse-title"
             onSubmit={(e) => void submit(e)}
           >
@@ -212,23 +209,16 @@ export function CoursesScreen({
               <button type="submit" className="fv-btn primary" disabled={!name.trim() || busy}>
                 {busy ? "Creating…" : "Create course"}
               </button>
-              {courses.length ? (
-                <button
-                  type="button"
-                  className="fv-btn ghost"
-                  disabled={busy}
-                  onClick={close}
-                >
-                  Cancel
-                </button>
-              ) : null}
+              <button type="button" className="fv-btn ghost" disabled={busy} onClick={close}>
+                Cancel
+              </button>
             </div>
           </form>
   );
 
   return (
     <div className="fv-panel">
-      {creating && !failed && popup ? (
+      {creating && !failed ? (
         <div
           className="fv-overlay"
           role="presentation"
@@ -245,7 +235,7 @@ export function CoursesScreen({
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1 className="fv-h1">Courses</h1>
         </div>
-        {(creating && !popup) || failed ? null : (
+        {failed ? null : (
           <div className="fv-headbtns">
             <button
               type="button"
@@ -275,7 +265,7 @@ export function CoursesScreen({
           </div>
         ) : null}
 
-        {creating && !failed && !popup ? newCourse : null}
+        {!courses.length && !failed && !creating ? <div className="fv-sub">No courses yet.</div> : null}
 
         {fresh && courses.some((c) => c.id === fresh.id) ? (
           <div role="status" className="fv-sub fv-coursemade">
