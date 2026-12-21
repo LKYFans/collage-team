@@ -15,7 +15,7 @@
 import { useMemo, useState } from "react";
 import type { FormProposal, Leftovers } from "@/assistant/types";
 import { teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import type { CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 import { AppliedCard } from "./AppliedCard";
 import { planForm } from "./formPlan";
 import { outcomeText } from "./SeatingCard";
@@ -30,6 +30,8 @@ interface FormTeamsCardProps {
   table: Table | null;
   roster: Student[];
   teams: TeamWithMembers[];
+  /** The course's sections (0069): teams are formed inside each. */
+  sections?: CourseSection[];
   /** Who has worked with whom; null when it could not be read. */
   log: TeamLog | null;
   /** The set `teams` is — what the class goes back to on Undo. */
@@ -64,8 +66,9 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
     return { history: teammateHistory(props.log, now), now };
   }, [props.log]);
   const plan = useMemo(
-    () => (live ? planForm({ ...proposal, leftovers }, table, roster, teams, seed, props.canMakeSet, log) : null),
-    [live, proposal, leftovers, table, roster, teams, seed, props.canMakeSet, log],
+    () =>
+      live ? planForm({ ...proposal, leftovers }, table, roster, teams, seed, props.canMakeSet, log, props.sections ?? []) : null,
+    [live, proposal, leftovers, table, roster, teams, seed, props.canMakeSet, log, props.sections],
   );
   // Only a size she gave, not a count or a written-out layout, has leftovers.
   const uneven =

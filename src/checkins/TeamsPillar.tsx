@@ -80,12 +80,14 @@ export function TeamsPillar(
      * when the host does not know; the old pick stands in.
      */
     currentSetId?: string | null;
+    /** The set to open on, when the host came here for one (team history). */
+    initialSetId?: string | null;
   },
 ) {
   const { courseId, roster, activities, refresh } = props;
 
   const [sets, setSets] = useState<TeamSet[]>([]);
-  const [activeSetId, setActiveSetId] = useState<string | null>(null);
+  const [activeSetId, setActiveSetId] = useState<string | null>(props.initialSetId ?? null);
   const [teams, setTeams] = useState<TeamWithMembers[]>([]);
   const [sel, setSel] = useState<Set<string>>(() => new Set<string>());
   const [queries, setQueries] = useState<Record<string, string>>({});

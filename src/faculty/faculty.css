@@ -3644,3 +3644,212 @@ button.fv-person-open:focus-visible {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Sections (0069): the filter over Roster and teams, the panel that names
+   them, and the pick on a roster or TF row. */
+.fv-secbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.fv-secchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  background: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-xs);
+  color: var(--fv-navy);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.fv-secchip:hover:not(:disabled) {
+  background: var(--fv-cream-300);
+}
+.fv-secchip.on,
+.fv-secchip.on:hover:not(:disabled) {
+  background: var(--fv-navy);
+  border-color: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fv-secchip:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-secchip-n {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+.fv-sectionlist {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.fv-sectionlist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--fv-neutral-200);
+}
+.fv-sectionlist .fv-in {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.fv-sectionlist-tfs {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-sectionadd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.fv-sectionadd .fv-in {
+  flex: 1;
+  min-width: 180px;
+}
+/* The select at the size of a roster row, not of a form field. */
+.fv-select.fv-rowselect {
+  width: auto;
+  max-width: 170px;
+  flex: none;
+  height: 26px;
+  padding: 0 26px 0 8px;
+  background-position: right 9px center;
+  font-size: var(--fv-2xs);
+}
+.fv-select.fv-rowselect.unset {
+  color: var(--fv-amber);
+}
+.fv-tcard-tag {
+  margin-left: 6px;
+  font-size: var(--fv-2xs);
+  font-weight: 400;
+  color: var(--fv-muted);
+}
+.fv-tcard-tag.warn {
+  color: var(--fv-amber);
+}
+.fv-draftgroup + .fv-draftgroup {
+  margin-top: 18px;
+}
+.fv-draftgroup-h {
+  margin-bottom: 8px;
+}
+.fv-tfsecs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fv-tfsec {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-neutral-200);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fv-2xs);
+  color: var(--fv-muted);
+  cursor: pointer;
+}
+.fv-tfsec.on {
+  background: var(--fv-navy);
+  border-color: var(--fv-navy);
+  color: var(--fv-cream-100);
+  font-weight: 600;
+}
+.fv-tfsec:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-tfsec:disabled {
+  cursor: default;
+}
+
+/* ------------------------------------------------ team history
+   One big box per arrangement of teams, its label on top and every team
+   inside; the page scrolls through them. The label opens that one alone. */
+.fv-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.fv-version {
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-lg);
+  background: #fff;
+  padding: 0 16px 16px;
+}
+.fv-version.open {
+  padding-top: 14px;
+}
+.fv-version-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: calc(100% + 32px);
+  margin: 0 -16px 14px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-lg) var(--fv-r-lg) 0 0;
+  background: var(--fv-cream-300);
+  color: var(--fv-navy);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fv-version-label:hover {
+  background: var(--fv-cream-400);
+}
+.fv-version-label:focus-visible {
+  outline: 2px solid var(--fv-navy);
+  outline-offset: 2px;
+}
+.fv-version-name {
+  font-weight: 700;
+}
+.fv-version-meta {
+  margin-left: auto;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-version-h {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.fv-version-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: var(--fv-xs);
+  line-height: 1.5;
+  color: var(--fv-amber);
+}
+.fv-version-confirm > span {
+  flex: 1 1 320px;
+}

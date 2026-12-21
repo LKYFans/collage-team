@@ -148,6 +148,23 @@ export interface Student {
   avatar_tint: string | null;
   position: number;
   created_at: string;
+  /**
+   * The section this student is in (0069); null, none yet. Optional because a
+   * database without 0069 has no column, which reads as no section.
+   */
+  section_id?: string | null;
+}
+
+/**
+ * One section of a course (0069). A team works inside one: its section is the
+ * section of the people on it, read through teamSection (sections.ts).
+ */
+export interface CourseSection {
+  id: string;
+  course_id: string;
+  name: string;
+  position: number;
+  created_at: string;
 }
 
 export interface FileRef {
@@ -424,6 +441,11 @@ export interface CourseTF {
   user_id: string | null;
   position: number;
   created_at: string;
+  /**
+   * The sections this TF leads (0069). Empty means none named, which reads as
+   * the whole course. Optional because a database without 0069 has no column.
+   */
+  section_ids?: string[];
 }
 
 /**

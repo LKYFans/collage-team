@@ -25,6 +25,12 @@ export interface ParsedStudent {
    * be on no team, and that is not the same as being on team 0.
    */
   team?: number | null;
+  /**
+   * The section the file put this student in (0069), as the file spells it.
+   * Only ever read from a column HEADED Section: unlike a team it is a name,
+   * and a column of names with no header could be anything.
+   */
+  section?: string;
 }
 
 /** A file's bytes read as text, plus anything the reading itself needs to say. */
@@ -172,6 +178,7 @@ function findColumns(header: string[]) {
     // "Team ID" is deliberately absent: an LMS writes a database key under that
     // label, and a five-digit group_id is not what anyone means by team 3.
     team: find(/^(team|group|table|pod|squad)s? ?(#|no\.?|num(ber)?|assignment)?$/i),
+    section: find(/^((class|course|lab|discussion|tutorial) ?)?sec(tion)?s? ?(name|#|no\.?|num(ber)?)?$/i),
   };
 }
 
@@ -387,7 +394,7 @@ export function parseRoster(text: string): ParseResult {
 
   // The header is usually the first line, but exports often put a title or a
   // blank-ish preamble above it. Look a little way down.
-  let cols = { name: -1, first: -1, last: -1, email: -1, team: -1 };
+  let cols = { name: -1, first: -1, last: -1, email: -1, team: -1, section: -1 };
   let start = 0;
   const detected: string[] = [];
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
@@ -485,6 +492,8 @@ export function parseRoster(text: string): ParseResult {
       student.team = cell.kind === "number" ? cell.value : null;
       if (cell.kind === "named" || cell.kind === "other") unreadableTeams.push(cells[teamCol]);
     }
+    const section = cols.section >= 0 ? clean(cells[cols.section] ?? "").replace(/\s+/g, " ") : "";
+    if (section) student.section = section;
     students.push(student);
   }
 
@@ -518,6 +527,7 @@ export function parseRoster(text: string): ParseResult {
       // Prefer the copy that carries an address, and the one that carries a team.
       if (!twin.email && s.email) twin.email = s.email;
       if (twin.team == null && s.team != null) twin.team = s.team;
+      if (!twin.section && s.section) twin.section = s.section;
       dupes++;
       continue;
     }
@@ -569,6 +579,7 @@ export function parseRoster(text: string): ParseResult {
   if (withEmail > 0) detected.push("email");
   const withTeam = unique.filter((s) => typeof s.team === "number").length;
   if (withTeam > 0) detected.push("team");
+  if (unique.some((s) => s.section)) detected.push("section");
   if (guessedTeam && withTeam > 0) {
     warnings.push(
       "No header row — a column of numbers was read as the team. " +
