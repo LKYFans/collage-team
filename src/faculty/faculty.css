@@ -1110,6 +1110,214 @@
   font-size: var(--fv-xs);
 }
 
+/* Who has handed an activity in: a card beside the brief, on the activity
+   page only. The brief keeps a little more of the width. The team half and
+   the edit sidebar keep .fv-right13. */
+.fv-handsplit {
+  gap: 40px;
+}
+.fv-handsplit > .fv-left23 {
+  flex: 1.15;
+}
+.fv-hand {
+  flex: 1;
+  min-width: 340px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-xl);
+  background: var(--fv-cream-100);
+}
+/* The lists scroll inside the card and Grade now stays at its foot. Wider
+   than the card's content by 8px a side, so rows can reach past the text
+   edge for their hover and focus without a sideways scrollbar. */
+.fv-hand-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.fv-hand-list {
+  list-style: none;
+  margin: 16px -8px 0;
+  padding: 0;
+}
+.fv-hand-list > li + li {
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-hand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 8px;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+}
+button.fv-hand-row {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+button.fv-hand-row:hover,
+button.fv-hand-row:focus-visible {
+  background: var(--fv-cream-300);
+}
+button.fv-hand-row:focus-visible,
+.fv-hand-group:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: -2px;
+}
+.fv-hand-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fv-hand-name,
+.fv-hand-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-hand-row.muted .fv-hand-name {
+  color: var(--fv-muted);
+}
+.fv-hand-note,
+.fv-hand-stamp,
+.fv-hand-flag {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-hand-stamp,
+.fv-hand-score,
+.fv-hand-pill,
+.fv-hand-flag,
+.fv-hand-acts {
+  flex: none;
+  white-space: nowrap;
+}
+.fv-hand-stamp,
+.fv-hand-score,
+.fv-hand-count {
+  font-variant-numeric: tabular-nums;
+}
+.fv-hand-stamp.late,
+.fv-hand-flag {
+  color: var(--fv-amber);
+}
+.fv-hand-score {
+  font-weight: 600;
+}
+.fv-hand-score.pending {
+  color: var(--fv-muted);
+}
+.fv-hand-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--fv-amber) 35%, transparent);
+  color: var(--fv-amber);
+  font-size: var(--fv-xs);
+  font-weight: 500;
+}
+.fv-hand-pill.sky {
+  border-color: color-mix(in srgb, var(--fv-sky) 35%, transparent);
+  color: var(--fv-sky);
+}
+.fv-hand-acts {
+  display: flex;
+  gap: 6px;
+}
+.fv-hand-empty {
+  margin-top: 16px;
+  padding-bottom: 12px;
+  color: var(--fv-muted);
+}
+/* Not submitted and Reopened: a quiet row over a hairline, folding what is
+   under it. */
+.fv-hand-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  min-height: 48px;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border: 0;
+  border-top: 1px solid var(--fv-neutral-200);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.fv-hand-group:hover {
+  background: var(--fv-cream-300);
+}
+.fv-hand-grouplabel {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.fv-hand-count {
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-hand-group .fv-chev {
+  color: var(--fv-muted);
+}
+.fv-hand-group + .fv-hand-list,
+.fv-hand-group + .fv-hand-empty,
+.fv-hand-closed + .fv-hand-list,
+.fv-hand-closed + .fv-hand-empty {
+  margin-top: 0;
+}
+.fv-hand-closed {
+  padding: 0 0 8px;
+  font-size: var(--fv-xs);
+  line-height: 1.5;
+  color: var(--fv-muted);
+}
+.fv-hand-error {
+  padding-top: 8px;
+  font-size: var(--fv-xs);
+  line-height: 1.5;
+  color: var(--fv-amber);
+}
+.fv-hand-foot {
+  flex: none;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-hand-hint {
+  margin-top: 8px;
+  text-align: center;
+  font-size: var(--fv-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  button.fv-hand-row,
+  .fv-hand-group,
+  .fv-hand-group .fv-chev {
+    transition: none;
+  }
+}
+
 /* ------------------------------------------------------- criteria & rubric */
 
 .fv-ladder {
@@ -1953,6 +2161,14 @@
   .fv-split > .fv-left23,
   .fv-split > .fv-right13 {
     flex: none;
+  }
+  /* The submissions card keeps its border and padding, under the brief. */
+  .fv-handsplit {
+    gap: 24px;
+  }
+  .fv-hand {
+    flex: none;
+    min-width: 0;
   }
   .fv-gradeside {
     min-width: 0;
@@ -2949,25 +3165,6 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   font-size: var(--fv-2xs);
   line-height: 1.5;
   color: var(--fv-destructive);
-}
-
-/* A pile row that opens somebody's work on the grading page. Same shape as
-   the plain row; the hover is the only tell, and it is a button so the
-   keyboard reaches it. */
-button.fv-person-open {
-  width: 100%;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  border-radius: 6px;
-  cursor: pointer;
-}
-button.fv-person-open:hover,
-button.fv-person-open:focus-visible {
-  background: var(--fv-cream-300);
-  outline: none;
 }
 
 /* ---------------------------------------------- images on a grading comment */
