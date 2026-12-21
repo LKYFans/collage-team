@@ -244,10 +244,8 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
           {!entries.length ? (
             <div className="fv-as-intro">
               {openForm
-                ? `Paste a rubric or a Google Doc link and I'll fill in this evaluation — or ask for one change. Nothing is saved until you press ${openForm.saveLabel}.`
-                : "Describe a change to the teams, paste a class list, or attach a class spreadsheet (gender, scores, " +
-                  "majors, year…) and describe the teams you want — I'll draft it. Nothing changes until you press " +
-                  "Apply on the draft."}
+                ? "Paste a rubric or a Google Doc link, or ask for a change."
+                : "Describe a team change, or paste or attach a class list."}
               <div className="fv-as-tries">
                 {(openForm ? FORM_TRIES : tries(data)).map((t) => (
                   <button
@@ -264,9 +262,8 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                 ))}
               </div>
               <p style={{ marginTop: 14 }}>
-                Each request sends this course's student names and emails to the AI provider, so it can match
-                them. An attached spreadsheet stays in your browser: only its column names and totals are sent.
-                {openForm ? " A Google Doc is read only if anyone with the link can view it." : ""}
+                Student names and emails are sent to the AI provider.
+                {openForm ? " A Google Doc must be viewable by anyone with the link." : ""}
               </p>
             </div>
           ) : null}
@@ -424,7 +421,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
               <FIcon name="attachFile" size={14} />
               Attach a file
             </button>
-            <span className="fv-as-hint">{note ?? (touch() ? "" : "Enter to send · Shift+Enter for a new line")}</span>
+            <span className="fv-as-hint">{note ?? ""}</span>
             <button
               type="button"
               className="fv-btn primary sm"

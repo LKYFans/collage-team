@@ -410,7 +410,7 @@ describe("a file that Excel did not save as UTF-8", () => {
     await drop(huge);
 
     expect(read).toBe(false);
-    expect(host.textContent).toContain("far larger than any class list");
+    expect(host.textContent).toContain("too large for a class list");
   });
 
   it("reads the accented name as a letter, not a black diamond, and says so", async () => {

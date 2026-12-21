@@ -71,7 +71,7 @@ describe("Questions, select multiple", () => {
     render(<QuestionsView m={model([])} reveal={false} />);
     expect(rows().map((r) => r.querySelector(".lq-opttext")?.textContent)).toEqual(["w", "x", "y"]);
     expect(host.textContent).not.toContain("No answers yet");
-    expect(host.textContent).toContain("each bar counts who ticked that option");
+    expect(host.textContent).toContain("Select all that apply");
   });
 
   it("counts, per option, who ticked it — and the whole-answer rate stays all or nothing", () => {

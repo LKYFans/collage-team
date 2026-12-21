@@ -255,7 +255,6 @@ export function TeamResources(props: {
 }) {
   const { enrolment, assignments, openId, onOpen, onBack, onViewAssignment } = props;
 
-  const teamName = enrolment.team?.name ?? "your team";
   const teamId = enrolment.team?.id ?? null;
 
   const style = <style dangerouslySetInnerHTML={{ __html: CSS }} />;
@@ -355,8 +354,7 @@ export function TeamResources(props: {
         >
           <h1 className="sv-h1">Team files</h1>
           <span className="sv-sub">
-            Everything {teamName} keeps together. Every assignment has a folder of its own, and
-            you can make your own for anything else. Visible to your team and your instructor.
+            Visible to your team and your instructor.
           </span>
         </div>
       </div>
@@ -373,8 +371,7 @@ export function TeamResources(props: {
               lineHeight: 1.6,
             }}
           >
-            These belong to a team rather than to one person. Your instructor assigns teams —
-            once you are on one, your folders appear here.
+            Your folders appear once you are on a team.
           </p>
         </div>
       ) : openId != null ? (
@@ -614,8 +611,7 @@ export function TeamResources(props: {
                 color: "var(--muted-foreground)",
               }}
             >
-              One appears here for every activity your instructor posts. Your own folders work
-              without them.
+              One appears for each activity your instructor posts.
             </p>
           </div>
         ) : (
@@ -1193,13 +1189,6 @@ function Folder({
           >
             Add files
           </span>
-          <span
-            className="sv-sub"
-            style={{ maxWidth: "48ch", textAlign: "center", lineHeight: 1.5 }}
-          >
-            A whiteboard photo, a sketch, the data you are working from, a draft — anything your
-            team keeps together. Give each one a name so you can find it again.
-          </span>
         </button>
       ) : (
         <div className="sv-tr-grid">
@@ -1304,8 +1293,8 @@ function Folder({
           }
           body={
             pending.kind === "photo"
-              ? "It goes for your whole team, and it cannot be undone. Nobody can get the photo back."
-              : "It comes out of Team resources. The recording itself stays on the activity, where your team can still play it."
+              ? "Deleted for your whole team. This cannot be undone."
+              : "The recording itself stays on the activity."
           }
           confirmLabel={pending.kind === "photo" ? "Delete" : "Remove"}
           busyLabel={pending.kind === "photo" ? "Deleting…" : "Removing…"}

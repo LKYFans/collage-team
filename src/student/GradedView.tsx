@@ -167,10 +167,7 @@ export function GradedWork({
           style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginTop: 8 }}
         >
           <h1 className="sv-h1">Your graded work</h1>
-          <span className="sv-sub" style={{ flex: 1, minWidth: 220 }}>
-            Your submission beside how it was marked. Press a question to see its rubric — and
-            the pages you filed under it, when you marked any.
-          </span>
+          <span style={{ flex: 1 }} />
           <span className="sv-badge success" style={{ flex: "none" }}>
             Graded
           </span>
@@ -276,7 +273,7 @@ export function GradedWork({
                           className="sv-sub"
                           style={{ padding: "6px 2px 2px", fontSize: "var(--text-2xs)" }}
                         >
-                          Nothing was taken off this question — full marks.
+                          Full marks.
                         </div>
                       ) : null}
                       {mapped.length ? (
@@ -296,8 +293,7 @@ export function GradedWork({
             {questions.length === 0 ? (
               <div className="sv-card">
                 <div className="sv-sub" style={{ lineHeight: 1.6, fontSize: "var(--text-xs)" }}>
-                  No question-by-question breakdown was recorded for this one — the total above
-                  is the whole grade.
+                  No per-question breakdown for this one.
                 </div>
               </div>
             ) : null}

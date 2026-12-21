@@ -628,8 +628,7 @@ export function DescriptionEditor({
 
           {linkBad ? (
             <div className="fv-linkbad">
-              That is not a web address this will open — links have to start with http or
-              https. To point at a file, pick one above.
+              Links must start with http or https.
             </div>
           ) : null}
 

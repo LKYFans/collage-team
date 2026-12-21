@@ -8,7 +8,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeamWithMembers } from "@/checkins/types";
 import type { CategoryDraft } from "@/projects/defaults";
-import { resetDraftsForTests } from "@/projects/drafts";
 import type { RubricDraft } from "@/projects/rubricDraft";
 import type { ProjectSnapshot } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
@@ -32,10 +31,6 @@ const importRubricPdf = vi.fn(async (_o: { courseId: string; file: File }, _s?: 
   notes: ["The PDF's scale had 3 levels; they are at 1, 3 and 5."],
 }));
 vi.mock("./rubricImportClient", () => ({ importRubricPdf }));
-
-/** What GET /api/project-review answers. */
-let aiOn = true;
-const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({ on: aiOn }), { status: 200 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -149,9 +144,6 @@ const text = () => host.textContent ?? "";
 
 beforeEach(() => {
   snapshot = freshSnapshot();
-  aiOn = true;
-  resetDraftsForTests();
-  vi.stubGlobal("fetch", fetchMock);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -161,7 +153,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
 });
 
 describe("the Rubric page", () => {
@@ -171,7 +162,6 @@ describe("the Rubric page", () => {
     expect(host.querySelector("h1")?.textContent).toBe("Rubric");
     expect(hasButton("Back to Final project")).toBe(true);
     expect(text()).toContain("Upload your rubric");
-    expect(text()).toContain("A PDF of your rubric. It is read into categories you can edit.");
     expect(picker().accept).toBe("application/pdf,.pdf");
     // Nothing to save yet.
     expect(hasButton("Save rubric")).toBe(false);
@@ -205,7 +195,7 @@ describe("the Rubric page", () => {
 
     expect(importRubricPdf.mock.calls[0][0]).toEqual({ courseId: "c1", file: first });
     expect(text()).toContain("ES55 final project rubric.pdf");
-    expect(text()).toContain("Read into 2 categories. Check the wording before you save.");
+    expect(text()).toContain("Read into 2 categories. Check it before saving.");
     expect(text()).toContain("The PDF's scale had 3 levels; they are at 1, 3 and 5.");
     // The first is open to check, the other closed.
     expect(nameBoxes().map((b) => b.value)).toEqual(["Design process"]);
@@ -309,7 +299,6 @@ describe("the Rubric page", () => {
     await click(button("Score + number"));
     expect(button("Score + number").getAttribute("aria-pressed")).toBe("true");
     await type(host.querySelector('input[aria-label="Robustness: unit"]')!, "seconds");
-    expect(text()).toContain("Graders type the number as well as picking a score.");
 
     await click(button("Save rubric"));
     const saved = saveCategories.mock.calls[0][1][0];
@@ -336,26 +325,5 @@ describe("the Rubric page", () => {
 
     await click([...dialog!.querySelectorAll("button")].find((b) => b.textContent === "Save")!);
     expect(saveCategories.mock.calls[0][1].map((c) => c.id)).toEqual(["rob"]);
-  });
-
-  it("names the AI first pass only when it is on for the site", async () => {
-    await mount();
-    expect(fetchMock).toHaveBeenCalledWith("/api/project-review", expect.anything());
-    expect(text()).toContain("Graders and the AI first pass both score against this. Each category is scored 1 to 5.");
-
-    act(() => root.unmount());
-    root = createRoot(host);
-    resetDraftsForTests();
-    aiOn = false;
-    await mount();
-    expect(text()).toContain("Graders score against this. Each category is scored 1 to 5.");
-    expect(text()).not.toContain("AI");
-  });
-
-  it("doesn't ask about the AI for a project without a video", async () => {
-    snapshot = freshSnapshot({ takesVideo: false });
-    await mount();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(text()).toContain("Graders score against this.");
   });
 });

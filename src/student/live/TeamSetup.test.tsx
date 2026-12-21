@@ -336,7 +336,7 @@ describe("playing, with a leader", () => {
     expect(reopenLeader).not.toHaveBeenCalled();
     const dialog = host.querySelector<HTMLElement>('[role="dialog"], .sv-dialog')!;
     expect(dialog.textContent).toContain("Change leader?");
-    expect(dialog.textContent).toContain("nobody submits until you’ve agreed");
+    expect(dialog.textContent).toContain("votes again before anyone can submit");
     // Cancel changes nothing.
     await act(async () => [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Cancel")!.click());
     expect(reopenLeader).not.toHaveBeenCalled();

@@ -415,5 +415,30 @@ export async function requestReview(projectId: string, teamId: string, signal?: 
     );
   }
   if (!body.ok) throw new ReviewRefused(body.error, res.status);
+  if (!body.review) throw new Error("The review sent back something unreadable. Try again.");
   return asReview(body.review as unknown as Record<string, unknown>);
+}
+
+/**
+ * Sets the AI draft of a team's video going from a member's own browser, the
+ * moment their upload lands, so it is there when a grader first opens them.
+ * Nothing comes back and nothing is waited for: the route keeps the draft for
+ * the staff, the request outlives this page (keepalive), and a site with no
+ * drafts, or none on upload, simply says no. The staff's own queue
+ * (drafts.ts) picks up any video this missed.
+ */
+export async function draftOnUpload(projectId: string, teamId: string): Promise<void> {
+  try {
+    const { data } = await db().auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    void fetch("/api/project-review", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ projectId, teamId }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Never the student's problem: their video is handed in either way.
+  }
 }

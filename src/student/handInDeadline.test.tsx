@@ -164,7 +164,7 @@ describe("the assignment page", () => {
     expect(button("Submit assignment")).toBeFalsy();
     expect(button("Closed")?.disabled).toBe(true);
     expect(host.textContent).toContain("ask your instructor if you need it reopened");
-    expect(host.textContent).toContain("Nothing was handed in before the deadline");
+    expect(host.textContent).toContain("Hand-ins closed. Nothing was handed in.");
   });
 
   // An open draft row is not a hand-in. Opening the screen made it.
@@ -258,7 +258,7 @@ describe("the hand-in screen", () => {
     hasFile.value = true;
     findMyResult.mockResolvedValueOnce("r1");
     await showSubmit(assignment({ due: iso(-DAY), result: { status: "draft" } }));
-    expect(host.textContent).toContain("uploaded a PDF but never pressed Submit");
+    expect(host.textContent).toContain("Your PDF was never submitted");
   });
 
   // The last-minute upload: the screen was opened before the deadline and is

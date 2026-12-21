@@ -157,7 +157,7 @@ describe("TeamsPillar · sets", () => {
     await click(Array.from(host.querySelectorAll<HTMLButtonElement>(".t-pill"))[1]);
     await click(button("Use these teams now"));
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("Check-ins already marked keep the teams they were marked with");
+    expect(host.textContent).toContain("Check-ins already marked keep their teams");
     await click(button("Switch the class"));
     expect(setCurrentTeamSet).toHaveBeenCalledWith("c1", "spring");
     expect(refresh).toHaveBeenCalled();

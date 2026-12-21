@@ -23,6 +23,7 @@ const replaceTeamVideo = vi.fn(async (_old: ProjectVideo, file: File) =>
   theVideo({ path: `p1/t1/2-${file.name}`, created_at: new Date().toISOString() }),
 );
 const mayReplaceVideo = vi.fn(async (_p: string, _t: string) => mayReplace);
+const draftOnUpload = vi.fn(async (_p: string, _t: string) => undefined);
 
 vi.mock("@/projects/videoData", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/videoData")>();
@@ -35,6 +36,7 @@ vi.mock("@/projects/videoData", async (importOriginal) => {
     uploadTeamVideo,
     replaceTeamVideo,
     mayReplaceVideo,
+    draftOnUpload,
     videoUrl: vi.fn(async (path: string) => `https://signed.example/${path}`),
   };
 });
@@ -155,7 +157,7 @@ describe("handing in a team's video", () => {
     await mount();
     expect(loadTeamVideo).toHaveBeenCalledWith("p1", "t1");
     const upload = button(/Upload your team's video/);
-    expect(upload.textContent).toContain("One video for the whole team. Up to 200 MB.");
+    expect(upload.textContent).toContain("Up to 200 MB.");
     expect(await opensPicker(upload)).toBe(true);
     expect(host.querySelector("video")).toBeNull();
     expect(host.textContent).not.toContain("You are graded on");
@@ -227,7 +229,7 @@ describe("replacing it", () => {
     expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/1-demo.mp4");
     expect(button("Replacing…").disabled).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(
-      "Uploading the new video… keep this page open. This one stays handed in until it\u2019s done.",
+      "Uploading the new video… keep this page open.",
     );
 
     await act(async () => finish(theVideo({ path: "p1/t1/2-take2.mp4", created_at: new Date().toISOString() })));
@@ -277,7 +279,7 @@ describe("replacing it", () => {
     expect(buttons().map((b) => b.textContent)).toEqual([]);
     expect(host.querySelector('input[type="file"]')).toBeNull();
     expect(host.textContent).toContain(
-      "Grading has started, so this video can\u2019t be replaced. Ask your instructor if something is wrong.",
+      "Grading has started, so this video can\u2019t be replaced.",
     );
   });
 
@@ -310,6 +312,33 @@ describe("who and what watches it", () => {
     );
   });
 
+  it("sets the AI draft going the moment an upload or a replacement lands", async () => {
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(draftOnUpload).toHaveBeenCalledTimes(1);
+    expect(draftOnUpload).toHaveBeenCalledWith("p1", "t1");
+    await choose(mp4("take2.mp4"));
+    await settle();
+    expect(draftOnUpload).toHaveBeenCalledTimes(2);
+  });
+
+  it("sets no draft going when the upload failed, or the site has the AI off", async () => {
+    uploadTeamVideo.mockRejectedValueOnce(new Error("no room"));
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(draftOnUpload).not.toHaveBeenCalled();
+
+    aiOn = false;
+    resetDraftsForTests();
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(uploadTeamVideo).toHaveBeenCalledTimes(2);
+    expect(draftOnUpload).not.toHaveBeenCalled();
+  });
+
   it("says nothing about AI when the site has it off", async () => {
     aiOn = false;
     video = theVideo();
@@ -321,7 +350,7 @@ describe("who and what watches it", () => {
 
 it("tells a student on no team that there's nothing for them to hand in", async () => {
   await mount(project(), { kind: "ready", teamId: null });
-  expect(host.textContent).toContain("You aren\u2019t on a team for this,");
+  expect(host.textContent).toContain("You aren\u2019t on a team for this.");
   expect(loadTeamVideo).not.toHaveBeenCalled();
   expect(host.querySelector('input[type="file"]')).toBeNull();
 });

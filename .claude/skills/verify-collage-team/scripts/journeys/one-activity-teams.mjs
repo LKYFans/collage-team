@@ -61,7 +61,7 @@ try {
   );
   await f.getByRole("button", { name: "Add to roster" }).click();
   await f.getByRole("button", { name: "Add to roster and set teams" }).click();
-  await expectVisible(f, f.getByText("2 teams of 3. These are the teams students see now."), "class teams of 3");
+  await expectVisible(f, f.getByText("2 teams of 3.", { exact: true }), "class teams of 3");
   await proof(f, "01-class-teams");
   const before = db("01-db-class-set.txt", `select c.current_team_set_id, s.name from courses c join team_sets s on s.id = c.current_team_set_id where c.id = ${COURSE}`);
 
@@ -79,9 +79,9 @@ try {
   await f.waitForTimeout(300); // the chips' colour transition, for the picture only
   await proof(f, "02-form-teams-for-lab");
   await f.getByRole("button", { name: "Apply" }).click();
-  await expectVisible(f, f.getByText(/^Made 3 teams for Week 1 · Lab, in "Lab teams"\. The class's teams are as they were\./), "applied for Lab");
+  await expectVisible(f, f.getByText(/^Made 3 teams for Week 1 · Lab, in "Lab teams"\./), "applied for Lab");
   await expectVisible(f, f.getByRole("list", { name: "Activities with their own teams" }), "own-teams list");
-  await expectVisible(f, f.getByText("2 teams of 3. These are the teams students see now."), "class teams unchanged on screen");
+  await expectVisible(f, f.getByText("2 teams of 3.", { exact: true }), "class teams unchanged on screen");
   await proof(f, "03-applied-class-unchanged");
   const after = db("03-db-class-set-after.txt", `select c.current_team_set_id, s.name from courses c join team_sets s on s.id = c.current_team_set_id where c.id = ${COURSE}`);
   expect(after === before, "the class's set in use is the same row after Apply");

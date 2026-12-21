@@ -79,8 +79,7 @@ export function ImportUndoBar(props: ImportUndoBarProps): JSX.Element {
       setFailedOn(teams);
       props.onRefresh();
       setError(
-        `${(e as Error)?.message ?? e} Some of it may already be undone. Once the roster has been ` +
-          "re-read, pressing Undo again finishes the rest.",
+        `${(e as Error)?.message ?? e} Press Undo again to finish.`,
       );
     } finally {
       setBusy(false);
@@ -118,9 +117,8 @@ export function ImportUndoBar(props: ImportUndoBarProps): JSX.Element {
           title="Undo this import?"
           body={
             <p style={{ margin: 0, lineHeight: 1.6 }}>
-              {plural(stillHere, "student", "students")} it added come off the roster again — except anyone
-              who has signed in or handed anything in since, who stay. Everyone it seated goes back to the team
-              they were on, and teams it made go if they end up empty. Importing the file again puts it all back.
+              {plural(stillHere, "student", "students")} it added come off the roster — except anyone
+              who has signed in or handed in since. Team changes are reversed.
             </p>
           }
           confirmLabel="Undo the import"

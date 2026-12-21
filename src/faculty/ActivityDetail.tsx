@@ -524,11 +524,11 @@ function ActivityFiles({
             // no bytes anywhere and there never were, so it is listed and that
             // is the whole of what anyone can do with it.
             const note = !ref.path
-              ? "Nothing was stored for this one. The activity kept the name and no file."
+              ? "No file was stored for this one."
               : !ready
                 ? "Opening…"
                 : !url
-                  ? "This one would not open just now. Reload the page to try again."
+                  ? "Could not open. Reload to try again."
                   : null;
             return (
               <li className="fv-attachitem" key={ref.path ?? `${i}:${ref.name}`}>
@@ -602,8 +602,7 @@ function ActivityFiles({
             // No zone at all rather than one that refuses everything dropped on
             // it. The rule is the same sentence refuseFile would have said.
             <div className="fv-attachnote">
-              {MAX_ATTACHMENTS} attachments is the most an activity carries. Remove one to add
-              another.
+              Limit of {MAX_ATTACHMENTS} attachments reached.
             </div>
           ) : (
             <button
@@ -626,8 +625,7 @@ function ActivityFiles({
               </span>
               <span style={{ fontWeight: 600 }}>Add a PDF, PNG or JPG</span>
               <span className="fv-sub" style={{ fontSize: "var(--fv-xs)", lineHeight: 1.5 }}>
-                Drop them here or click to choose. These go up as you add them — Save is for the
-                words. Students read them once the activity is visible.
+                Drop files here or click to choose.
               </span>
             </button>
           )}
@@ -663,8 +661,8 @@ function ActivityFiles({
               <div style={{ color: "var(--fv-navy)", fontWeight: 600 }}>{confirming.name}</div>
               <div style={{ marginTop: 6 }}>
                 {confirming.path
-                  ? "It comes off this activity for everyone, students included, and the file is deleted. Uploading it again is the only way back."
-                  : "Nothing was ever stored for this one, so only its name comes off the activity."}
+                  ? "It comes off this activity for everyone, and the file is deleted."
+                  : "Only its name comes off the activity."}
               </div>
             </>
           }
@@ -1420,7 +1418,7 @@ export function ActivityDetail(props: {
               initial={activity.source_text ?? ""}
               files={held}
               onChange={setDesc}
-              placeholder="Describe what they do. Leave it empty and students see no description."
+              placeholder="Describe what they do."
             />
           ) : brief ? (
             <p
@@ -1449,7 +1447,7 @@ export function ActivityDetail(props: {
                 color: "var(--fv-muted)",
               }}
             >
-              No description yet — students see a line saying you haven&rsquo;t written one.
+              No description yet.
             </p>
           )}
 
@@ -1610,23 +1608,6 @@ export function ActivityDetail(props: {
               </span>
             </div>
 
-            {/* Said here rather than left to be inferred from a field
-                labelled "Due". One column holds one date, and which half of
-                the work it governs was the question — a team that discusses
-                on Thursday is not late for a Tuesday hand-in. */}
-            {SCOPE_OF[kind] === "team" ? null : (
-              <div
-                className="fv-sub"
-                style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-              >
-                This is the deadline for the individual hand-in, and the only one anything is
-                marked late against.
-                {SCOPE_OF[kind] === "both"
-                  ? " The team half is marked at the check-in, on its own schedule."
-                  : ""}
-              </div>
-            )}
-
             {kind !== activity.type ? (
               <div
                 style={{
@@ -1768,7 +1749,7 @@ export function ActivityDetail(props: {
             {releasedOpen ? (
               <PersonRows
                 list={released}
-                empty="Nothing released yet. Marking is not the same as releasing — a grade reaches the student when you release it."
+                empty="Nothing released yet."
                 onOpen={openWork}
               />
             ) : null}
@@ -1783,7 +1764,7 @@ export function ActivityDetail(props: {
             {reviewOpen ? (
               <PersonRows
                 list={inReview}
-                empty="Nothing waiting on review. Grading ends with Send for review; it lands here until it is released."
+                empty="Nothing waiting on review."
                 gradeColor="var(--fv-muted)"
                 onOpen={openWork}
               />
@@ -1812,9 +1793,6 @@ export function ActivityDetail(props: {
                 {closedNow && dueLine ? (
                   <div className="fv-sub" style={{ padding: "2px 8px 6px", lineHeight: 1.5 }}>
                     Hand-ins closed {dueLine}.
-                    {canReopen
-                      ? " Reopen lets one student hand in late — it will show as Late."
-                      : ""}
                   </div>
                 ) : null}
                 <PersonRows
@@ -1867,9 +1845,6 @@ export function ActivityDetail(props: {
                 />
                 {reopenedOpen ? (
                   <>
-                    <div className="fv-sub" style={{ padding: "2px 8px 6px", lineHeight: 1.5 }}>
-                      Can hand in past the deadline until closed. What they hand in shows as Late.
-                    </div>
                     <PersonRows
                       list={reopenedList}
                       empty=""
@@ -1964,8 +1939,8 @@ export function ActivityDetail(props: {
             <>
               <div style={{ color: "var(--fv-navy)", fontWeight: 600 }}>{activity.title}</div>
               <div style={{ marginTop: 6 }}>
-                {deleteCost ?? "Checking what would be deleted with it…"} Its check-ins and
-                everything recorded against them go too. This cannot be undone.
+                {deleteCost ?? "Checking what would be deleted with it…"} Its check-ins go too.
+                This cannot be undone.
               </div>
             </>
           }

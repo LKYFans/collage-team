@@ -15,6 +15,7 @@ import type { VideoModel } from "./geminiVideo";
 import { ModelError } from "./model";
 import {
   DOWNLOAD_MS,
+  draftsOnUpload,
   handleProjectReview,
   looksLikeVideo,
   parseProjectReviewRequest,
@@ -48,6 +49,7 @@ const category = (id: string, name: string): ProjectCategory => ({
 const context = (over: Partial<Extract<ReviewContext, { ok: true }>> = {}): ReviewContext => ({
   ok: true,
   userId: "u1",
+  by: "grader",
   email: "will@x.edu",
   categories: [category("rob", "Robustness")],
   video: { path, mime: "video/mp4", size_bytes: 12, duration_s: 120 },
@@ -75,6 +77,7 @@ function deps(over: Partial<ProjectReviewDeps> = {}): ProjectReviewDeps {
     context: vi.fn(async () => context()),
     allowed: vi.fn(() => true),
     limiter: { take: vi.fn(() => ({ ok: true as const })) },
+    teamLimiter: { take: vi.fn(() => ({ ok: true as const })) },
     download: vi.fn(async () => ({ ok: true as const, file: mp4() })),
     kept: vi.fn(async () => null),
     save: vi.fn(
@@ -318,7 +321,7 @@ describe("a draft that is already kept", () => {
   it("is handed back for the same video, with nothing fetched, sent or spent", async () => {
     const d = deps({ kept: vi.fn(async () => kept(path)) });
     expect(await call(d)).toEqual({ status: 200, body: { ok: true, review: kept(path) } });
-    expect(d.kept).toHaveBeenCalledWith("tok", body);
+    expect(d.kept).toHaveBeenCalledWith("tok", body, "grader");
     expect(d.limiter.take).not.toHaveBeenCalled();
     expect(d.download).not.toHaveBeenCalled();
     untouched(d);
@@ -417,5 +420,54 @@ describe("reviewsOn", () => {
   it("is off in production with no list, and on locally, as the assistant is", () => {
     expect(reviewsOn({ GEMINI_API_KEY: "k", NODE_ENV: "production" })).toBe(false);
     expect(reviewsOn({ GEMINI_API_KEY: "k", NODE_ENV: "development" })).toBe(true);
+  });
+});
+
+describe("a draft a team's own upload sets going", () => {
+  const asTeam = (over: Partial<ProjectReviewDeps> = {}) =>
+    deps({ context: vi.fn(async () => context({ by: "team", userId: "student", email: "owner@x.edu" })), ...over });
+
+  it("is drafted and kept with the site's key, and none of it goes back to the student", async () => {
+    const d = asTeam();
+    const out = await call(d);
+    expect(out).toEqual({ status: 200, body: { ok: true, review: null } });
+    expect(d.model).toHaveBeenCalledTimes(1);
+    // The video is still fetched as the student: only their own team's can be.
+    expect(d.download).toHaveBeenCalledWith("tok", path);
+    expect(vi.mocked(d.kept).mock.calls[0][2]).toBe("team");
+    expect(vi.mocked(d.save).mock.calls[0][2]).toBe("team");
+  });
+
+  it("spends the key on the course owner's say-so, not the student's", async () => {
+    const allowed = vi.fn((email: string | null) => email === "owner@x.edu");
+    expect((await call(asTeam({ allowed }))).status).toBe(200);
+    expect(allowed).toHaveBeenCalledWith("owner@x.edu");
+
+    const d = asTeam({ allowed: vi.fn(() => false) });
+    expect((await call(d)).status).toBe(403);
+    untouched(d);
+  });
+
+  it("is counted per team, apart from the graders' own drafts", async () => {
+    const d = asTeam({ teamLimiter: { take: vi.fn(() => ({ ok: false as const, retryAfterSec: 60 })) } });
+    expect((await call(d)).status).toBe(429);
+    expect(d.teamLimiter.take).toHaveBeenCalledWith(teamId);
+    expect(d.limiter.take).not.toHaveBeenCalled();
+    untouched(d);
+  });
+
+  it("asks no model for a video already drafted, and still sends nothing back", async () => {
+    const kept = { video_path: path } as ProjectAiReview;
+    const d = asTeam({ kept: vi.fn(async () => kept) });
+    expect(await call(d)).toEqual({ status: 200, body: { ok: true, review: null } });
+    untouched(d);
+  });
+
+  it("is on only with drafts on and a site key", () => {
+    const on = { GEMINI_API_KEY: "k", ASSISTANT_ALLOWED_EMAILS: "*" };
+    expect(draftsOnUpload(on)).toBe(false);
+    expect(draftsOnUpload({ ...on, SUPABASE_SERVICE_ROLE_KEY: " " })).toBe(false);
+    expect(draftsOnUpload({ ...on, SUPABASE_SERVICE_ROLE_KEY: "s" })).toBe(true);
+    expect(draftsOnUpload({ SUPABASE_SERVICE_ROLE_KEY: "s", NODE_ENV: "production" })).toBe(false);
   });
 });

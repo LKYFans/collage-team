@@ -113,7 +113,7 @@ export function SeatingCard(props: {
             ))}
           </ul>
           <div className="fv-as-quiet" style={{ marginTop: 4 }}>
-            Nothing has been changed. Ask again — naming the students and teams exactly helps.
+            Nothing changed. Ask again with exact names.
           </div>
         </>
       ) : null}
@@ -184,11 +184,10 @@ export function SeatingCard(props: {
 
       <div className="fv-as-quiet" style={{ marginTop: 10 }}>
         {seating.emptied.length
-          ? `${seating.emptied.join(", ")} ${seating.emptied.length === 1 ? "ends" : "end"} up with nobody and ` +
-            `${seating.emptied.length === 1 ? "is" : "are"} left in place — deleting a team deletes its photos ` +
-            "and recordings, so that stays on Form teams. "
+          ? `${seating.emptied.join(", ")} ${seating.emptied.length === 1 ? "ends" : "end"} up empty and ` +
+            `${seating.emptied.length === 1 ? "stays" : "stay"} in place. `
           : ""}
-        Anyone this draft does not mention stays on their team. Nothing is deleted.
+        Nobody else moves. Nothing is deleted.
       </div>
       {error ? <div className="fv-as-msg error" style={{ marginTop: 8 }}>{error}</div> : null}
       <div className="fv-as-btns">

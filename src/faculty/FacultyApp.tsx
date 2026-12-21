@@ -147,17 +147,14 @@ export function capabilitiesFor(
  * are granted is the same lie the switch itself used to tell.
  */
 function tfNote(can: Capabilities): string {
-  const rest = can.release
-    ? "the instructor edits activities and the roster."
-    : "the instructor reviews and releases grades, and edits activities and the roster.";
   const marks = can.release ? "grade and release submissions" : "grade submissions";
   const grade = can.rubric ? `${marks} and edit rubrics` : marks;
   if (can.grade && can.runCheckIns) {
-    return `You can ${grade}, post check-ins and set the live week; ${rest}`;
+    return `You can ${grade}, post check-ins and set the live week.`;
   }
-  if (can.grade) return `You can ${grade}; ${rest}`;
-  if (can.runCheckIns) return `You can post check-ins and set the live week, but not grade; ${rest}`;
-  return "Grading and check-ins are both turned off for TFs on this course, so this view is read-only.";
+  if (can.grade) return `You can ${grade}.`;
+  if (can.runCheckIns) return "You can post check-ins and set the live week, but not grade.";
+  return "This view is read-only.";
 }
 
 /**
@@ -607,7 +604,7 @@ export function FacultyApp({
     linkedCourse.current = null;
     if (asked && !cs.some((c) => c.id === asked)) {
       setError(
-        "That link is for a course that isn't on your list. It may have been deleted, or it belongs to someone else's class.",
+        "That link is for a course that isn't on your list.",
       );
     }
   }, [uid]);
@@ -865,7 +862,7 @@ export function FacultyApp({
     // somebody arriving from Canvas has no idea they were sent anywhere.
     if (linked.current && linked.current === selId) {
       setError(
-        "That link points to an activity that isn't on this course. It may have been deleted, or the link was for a different class.",
+        "That link points to an activity that isn't on this course.",
       );
     }
     linked.current = null;
@@ -886,10 +883,10 @@ export function FacultyApp({
     replaceNext.current = true;
     setError(
       screen === "checkin"
-        ? "Check-ins are turned off for teaching fellows on this course, so that link has nothing to open."
+        ? "Check-ins are turned off for teaching fellows on this course."
         : screen === "review"
-          ? "Only the instructor reviews and releases grades, so that link has nothing to open."
-          : "Only the instructor can see the TF roster, so that link has nothing to open.",
+          ? "Only the instructor reviews and releases grades."
+          : "Only the instructor can see the TF roster.",
     );
     setScreen("activities");
   }, [screen, data]);
@@ -1461,7 +1458,7 @@ export function FacultyApp({
 
             {!home && data && !data.can.isOwner ? (
               <div className="fv-tfnote">
-                You are a teaching fellow on this course. {tfNote(data.can)}
+                Teaching fellow. {tfNote(data.can)}
               </div>
             ) : null}
 

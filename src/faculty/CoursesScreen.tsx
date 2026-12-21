@@ -129,11 +129,6 @@ export function CoursesScreen({
       <div className="fv-head">
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1 className="fv-h1">Courses</h1>
-          <div className="fv-sub" style={{ marginTop: 4 }}>
-            {courses.length
-              ? "Open a course to work in it, or start a new one for another class."
-              : "Every class you teach gets its own course: its roster, teams, activities and grades."}
-          </div>
         </div>
         {creating || failed ? null : (
           <div className="fv-headbtns">
@@ -157,8 +152,7 @@ export function CoursesScreen({
           <div className="fv-card fv-newcourse">
             <div className="fv-newcourse-title">Couldn&rsquo;t load your courses</div>
             <p className="fv-sub" style={{ margin: "6px 0 14px", maxWidth: "60ch" }}>
-              The list didn&rsquo;t come back from the database. Reload to try again — nothing has
-              been lost.
+              Reload to try again.
             </p>
             <button type="button" className="fv-btn outline" onClick={() => location.reload()}>
               Reload
@@ -235,8 +229,7 @@ export function CoursesScreen({
 
         {fresh && courses.some((c) => c.id === fresh.id) ? (
           <div role="status" className="fv-sub fv-coursemade">
-            Created &ldquo;{fresh.name}&rdquo;. Open it to add students, form teams and post
-            activities.
+            Created &ldquo;{fresh.name}&rdquo;.
           </div>
         ) : null}
 

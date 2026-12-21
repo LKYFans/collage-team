@@ -301,7 +301,7 @@ describe("the student's Projects tab", () => {
     projects = [fair("2026-11-02T15:00:00Z")];
     results = { p1: { released: true, released_at: "2026-11-02T15:00:00Z", team: null } };
     await mount("p1");
-    expect(host.textContent).toContain("weren’t on any of the teams graded,");
+    expect(host.textContent).toContain("weren’t on any of the teams graded.");
     expect(host.textContent).not.toContain("Team score");
   });
 

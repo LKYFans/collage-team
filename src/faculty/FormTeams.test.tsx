@@ -384,7 +384,6 @@ describe("Just for one activity", () => {
     expect(input.target.currentSetId).toBeUndefined();
     expect(input.baseName).toBe("Lab 1 teams");
     expect(onApplied.mock.calls[0][0]).toContain("for Week 1 · Lab 1");
-    expect(onApplied.mock.calls[0][0]).toContain("The class's teams are as they were.");
   });
 
   it("goes back to the class when switched off again", async () => {

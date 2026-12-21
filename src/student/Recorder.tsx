@@ -52,9 +52,7 @@ function stamp(iso: string): string {
 }
 
 const NO_RECORDER =
-  "This browser can't record audio. Chrome, Edge, Firefox and recent Safari can — " +
-  "and the page has to be on an https address, because browsers refuse the " +
-  "microphone on plain http.";
+  "This browser can't record audio. Try Chrome, Edge, Firefox or Safari.";
 
 /**
  * What getUserMedia refused with, in words a student can act on.
@@ -69,21 +67,12 @@ function micTrouble(e: unknown): string {
   switch (name) {
     case "NotAllowedError":
     case "SecurityError":
-      return (
-        "The browser blocked the microphone. Click the padlock in the address bar, " +
-        "allow the microphone for this site, then press Record again."
-      );
+      return "The browser blocked the microphone. Allow it for this site, then press Record again.";
     case "NotFoundError":
     case "OverconstrainedError":
-      return (
-        "No microphone reached the browser. Plug one in, or pick an input in your " +
-        "system sound settings, then press Record again."
-      );
+      return "No microphone found. Plug one in, then press Record again.";
     case "NotReadableError":
-      return (
-        "Something else is holding the microphone — a video call, or this page open " +
-        "in another tab. Close it and press Record again."
-      );
+      return "Something else is using the microphone. Close it and press Record again.";
     case "AbortError":
       return "The microphone stopped responding before recording began. Press Record again.";
     default:
@@ -95,11 +84,7 @@ function micTrouble(e: unknown): string {
 function recorderTrouble(event: Event): string {
   const raw: unknown = (event as { error?: unknown }).error;
   const detail = raw instanceof DOMException || raw instanceof Error ? ` (${raw.message})` : "";
-  return (
-    `Recording stopped on its own${detail}. The microphone was unplugged, muted, or ` +
-    "its permission was withdrawn. Whatever was captured up to that point is saved below — " +
-    "check it before recording again."
-  );
+  return `Recording stopped on its own${detail}. What was captured is saved below.`;
 }
 
 /**
@@ -242,7 +227,7 @@ export function Recorder({
         if (!cancelled) {
           setListError(
             message(e, "Could not load this team's recordings.") +
-              " Reload the page to try again — nothing has been lost.",
+              " Reload to try again.",
           );
         }
       })
@@ -364,8 +349,7 @@ export function Recorder({
         if (!liveRef.current) return;
         setPhase("idle");
         setRecordError(
-          "That take came back with no audio at all — the microphone was muted, or the " +
-            "tab lost it partway through. Check the mute switch and record it again.",
+          "That take had no audio. Check the mute switch and record again.",
         );
         return;
       }
@@ -562,8 +546,7 @@ export function Recorder({
                   {clock(elapsed)}
                 </span>
                 <span className="sv-sub" style={{ flex: 1, minWidth: 220, lineHeight: 1.5 }}>
-                  Leaving this page stops the microphone, but the take is kept — come back and
-                  it will be here to save. Closing the tab does lose it.
+                  Closing the tab loses this take.
                 </span>
               </>
             ) : (
@@ -592,11 +575,11 @@ export function Recorder({
                         ? "Record another take"
                         : "Record the discussion"}
                 </button>
-                <span className="sv-sub" style={{ flex: 1, minWidth: 220, lineHeight: 1.5 }}>
-                  {phase === "saving"
-                    ? "Uploading the take you just recorded. Don't leave this page until it appears below."
-                    : "Your browser asks for the microphone the first time. Everyone on your team can play, and delete, whatever you save."}
-                </span>
+                {phase === "saving" ? (
+                  <span className="sv-sub" style={{ flex: 1, minWidth: 220, lineHeight: 1.5 }}>
+                    Uploading — don&rsquo;t leave this page.
+                  </span>
+                ) : null}
               </>
             )}
           </div>
@@ -649,8 +632,7 @@ export function Recorder({
                 A {clock(pending.durationMs)} take is not saved yet
               </div>
               <p className="sv-sub" style={{ margin: "6px 0 0", lineHeight: 1.6, maxWidth: "62ch" }}>
-                {pending.error} It is still on this page, so Try again will send the same
-                recording. Leaving the page loses it.
+                {pending.error} Leaving the page loses it.
               </p>
               <div
                 style={{
@@ -689,8 +671,7 @@ export function Recorder({
                     className="sv-sub"
                     style={{ color: "var(--amber-700)", maxWidth: "40ch", lineHeight: 1.5 }}
                   >
-                    The audio was never stored, so discarding it leaves nothing to recover. This
-                    cannot be undone.
+                    This cannot be undone.
                   </span>
                 ) : null}
               </div>
@@ -716,8 +697,7 @@ export function Recorder({
             <div className="sv-sub">Loading your team&rsquo;s recordings…</div>
           ) : takes.length === 0 ? (
             <div className="sv-sub" style={{ lineHeight: 1.6, maxWidth: "62ch" }}>
-              No recordings yet. Press Record when the discussion starts — you can make as many
-              takes as you like, and they all stay here.
+              No recordings yet.
             </div>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
@@ -829,8 +809,7 @@ export function Recorder({
                           maxWidth: "62ch",
                         }}
                       >
-                        The audio and its entry go for everyone on your team, and for your
-                        instructor. This cannot be undone.
+                        This cannot be undone.
                       </div>
                     ) : null}
 
@@ -845,8 +824,7 @@ export function Recorder({
                           setUrlError((prev) => ({
                             ...prev,
                             [recording.id]:
-                              "Playback stopped. The link this take was opened with lasts an hour, " +
-                              "and connections drop — press Play to open it again.",
+                              "Playback stopped — press Play to open it again.",
                           }));
                         }}
                         style={{ width: "100%", marginTop: 10, display: "block" }}

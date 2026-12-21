@@ -557,19 +557,6 @@ export function MyWork(props: {
             ))}
           </div>
 
-          <div
-            style={{
-              borderTop: "1px solid var(--neutral-200)",
-              marginTop: 10,
-              padding: "10px 4px 2px",
-              fontSize: "var(--text-2xs)",
-              color: "var(--muted-foreground)",
-              lineHeight: 1.5,
-            }}
-          >
-            Questions can span more than one page. Attach the page and tag it.
-          </div>
-
           {/* The hand-in itself lives on its own screen now — "Submit
               assignment" on the activity page. It was rendered here, inside
               this 204px column, which after the column's padding and the
@@ -594,7 +581,7 @@ export function MyWork(props: {
               value={text}
               onChange={(e) => setText(e.target.value)}
               disabled={busy}
-              placeholder="Type your answer here. You can keep editing until you submit."
+              placeholder="Type your answer here."
               aria-label={`Your written answer for ${assignment.activity.title}`}
               style={{
                 width: "100%",
@@ -622,10 +609,8 @@ export function MyWork(props: {
               }}
             >
               <span className="sv-sub" style={{ flex: 1, minWidth: 0 }}>
-                {submittedAt
-                  ? `Submitting replaces your ${submittedAt} submission.`
-                  : "You have not submitted yet."}{" "}
-                Only you and your instructor in {enrolment.course.name} can read it.
+                {submittedAt ? "Submitting replaces your last submission. " : ""}
+                Only you and your instructor can read it.
               </span>
               {done && !dirty && (
                 <span className="sv-badge success">
@@ -664,17 +649,12 @@ export function MyWork(props: {
                 >
                   {conflict.resolved === null ? (
                     <>
-                      Nothing was overwritten. What is stored now
-                      {conflict.at ? ` — saved ${stamp(conflict.at) ?? "just now"}` : ""} is below;
-                      what you wrote is still in the box above. Choose which one the{" "}
-                      {isTeam ? "team" : "answer"} should end up with, or copy anything you need
-                      from one into the other first.
+                      Nothing was overwritten
+                      {conflict.at ? ` — the other was saved ${stamp(conflict.at) ?? "just now"}` : ""}.
+                      Choose which version to keep.
                     </>
                   ) : (
-                    <>
-                      Both versions stay on this screen until you leave it, so you can still copy
-                      anything you need out of the one you did not keep.
-                    </>
+                    <>Both versions stay here until you leave.</>
                   )}
                 </p>
 

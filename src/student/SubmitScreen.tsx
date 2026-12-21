@@ -174,11 +174,7 @@ export function SubmitScreen({
           }}
         >
           <h1 className="sv-h1">Hand in your work</h1>
-          <span className="sv-sub" style={{ flex: 1, minWidth: 220 }}>
-            {mapPages
-              ? "One PDF, then mark which pages answer which question — so whoever grades it opens straight to the right page."
-              : "One PDF with everything in it — your challenge problems and tutorial screens together."}
-          </span>
+          <span style={{ flex: 1 }} />
 
           {/* Handing in is a press, not a side effect of uploading. Uploading
               used to submit by itself, so a student was "Turned in" while still
@@ -237,18 +233,17 @@ export function SubmitScreen({
             style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
           >
             {handedIn
-              ? `Hand-ins closed ${dueLine}. This is what you handed in, and it can no longer be changed.`
+              ? `Hand-ins closed ${dueLine}. It can no longer be changed.`
               : hasFile
-                ? `Hand-ins closed ${dueLine}. You uploaded a PDF but never pressed Submit, so it was not handed in. Ask your instructor to reopen it for you.`
-                : `Hand-ins closed ${dueLine}, and nothing was handed in before then. If you need to hand it in late, ask your instructor to reopen it for you.`}
+                ? `Hand-ins closed ${dueLine}. Your PDF was never submitted — ask your instructor to reopen it.`
+                : `Hand-ins closed ${dueLine}. To hand in late, ask your instructor to reopen it.`}
           </div>
         ) : !locked && lateWindow && dueLine ? (
           <div
             className="sv-sub"
             style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
           >
-            Your instructor reopened this for you. It was due {dueLine}, so anything you
-            hand in now is marked late.
+            Your instructor reopened this for you. It will be marked late.
           </div>
         ) : null}
 
@@ -271,8 +266,7 @@ export function SubmitScreen({
             className="sv-sub"
             style={{ marginTop: 6, color: "var(--amber-700)", fontSize: "var(--text-xs)" }}
           >
-            No pages yet for {unmapped.map((q) => q.label).join(", ")}. You can still submit —
-            your marker will just see nothing for {unmapped.length === 1 ? "it" : "those"}.
+            No pages yet for {unmapped.map((q) => q.label).join(", ")}.
           </div>
         ) : null}
       </div>
@@ -306,8 +300,7 @@ export function SubmitScreen({
                 lineHeight: 1.6,
               }}
             >
-              Your instructor hasn&rsquo;t opened this activity for submissions. Seeing an
-              activity and being able to hand work in are separate things.
+              Your instructor hasn&rsquo;t opened this activity for submissions.
             </p>
           </div>
         ) : !ready ? (
@@ -323,7 +316,7 @@ export function SubmitScreen({
             locked={locked || closed}
             lockedWhy={
               !locked && closed
-                ? "Hand-ins for this closed at the deadline, so nothing can be uploaded or changed."
+                ? "Hand-ins closed at the deadline."
                 : undefined
             }
             mapPages={mapPages}

@@ -909,7 +909,7 @@ function DocumentPane({
           <PaneNote>
             <div className="fv-sub" style={{ textAlign: "center", maxWidth: "40ch", lineHeight: 1.6 }}>
               <div style={{ fontWeight: 600, color: "var(--fv-navy)" }}>{shown.name}</div>
-              This one can&rsquo;t be shown in the pane. Open it in a new tab to read it.
+              Can&rsquo;t be shown here. Open it in a new tab.
             </div>
           </PaneNote>
         )
@@ -921,9 +921,9 @@ function DocumentPane({
               ? // A path that would not sign. The bytes may well be there; what
                 // failed is this browser's permission to be handed a link to
                 // them, and nobody should be told to re-upload over that.
-                "This file could not be opened just now. Reload the page, and ask whoever set the activity up if it keeps happening."
+                "This file could not be opened. Reload the page."
               : // A row written before 0012 recorded a file NAME and no bytes.
-                "This activity lists a file but has nothing stored for it. Upload it again to read it here while you write the criteria."}
+                "Nothing is stored for this file. Upload it again."}
             {canEdit && !shown.path ? (
               <div style={{ marginTop: 12 }}>
                 <button
@@ -961,8 +961,7 @@ function DocumentPane({
             </span>
             <span style={{ fontWeight: 600 }}>Add the assignment PDF</span>
             <span className="fv-sub" style={{ fontSize: "var(--fv-xs)" }}>
-              Drop it here or click to choose. Students on the course can read it once the activity
-              is visible to them. The full set of attachments is managed on the activity page.
+              Drop it here or click to choose.
             </span>
           </button>
         </PaneNote>
@@ -979,12 +978,7 @@ function DocumentPane({
             <>
               <div style={{ color: "var(--fv-navy)", fontWeight: 600 }}>{confirming.name}</div>
               <div style={{ marginTop: 6 }}>
-                It comes off this activity for everyone, including students who can already see it.
-                {held.length === 2
-                  ? " The other attachment stays where it is."
-                  : held.length > 2
-                    ? ` The other ${held.length - 1} attachments stay where they are.`
-                    : ""}
+                It comes off this activity for everyone, students included.
               </div>
             </>
           }
@@ -1199,7 +1193,7 @@ export function RubricBuilder({
       // with nowhere useful to put it, and criteria are filed BY name, so two
       // questions sharing one is genuinely ambiguous rather than merely untidy.
       if ((before ?? []).some((x) => x.id !== q.id && x.label === label)) {
-        return `Another question is already called “${label}”. Criteria are filed under a question by name, so two cannot share one.`;
+        return `Another question is already called “${label}”.`;
       }
 
       setQuestions((prev) => prev?.map((x) => (x.id === q.id ? { ...x, label } : x)) ?? prev);
@@ -1290,7 +1284,7 @@ export function RubricBuilder({
         const marks = counts.reduce((a, b) => a + b, 0);
         setCost(
           marks === 0
-            ? `Its ${own.length} criteri${own.length === 1 ? "on" : "a"} go with it. Nobody has been marked with any of them.`
+            ? `Its ${own.length} criteri${own.length === 1 ? "on" : "a"} go with it.`
             : `Its ${own.length} criteri${own.length === 1 ? "on" : "a"} go with it, and ${marks} recorded mark${marks === 1 ? "" : "s"} will be re-scored.`,
         );
       })
@@ -1379,13 +1373,6 @@ export function RubricBuilder({
         <h1 className="fv-display" style={{ fontSize: 26, lineHeight: 1.16 }}>
           {wizard ? "Questions & grading" : "Rubric"}
         </h1>
-        {wizard ? (
-          <p className="fv-sub" style={{ marginTop: 6, lineHeight: 1.55, maxWidth: "68ch" }}>
-            List the questions students will map their pages to, and say how each one is
-            marked. Both are needed either way — the questions are what a student attaches a
-            page to when they hand in.
-          </p>
-        ) : null}
       </div>
 
       <div className="fv-rubric">
@@ -1427,10 +1414,6 @@ export function RubricBuilder({
                 onClick={() => setCi(false)}
               >
                 <span className="fv-cititle">Out of points</span>
-                <span className="fv-cihint">
-                  Each question carries a ladder, and picking a rung while grading awards what it
-                  says out of the {total} this is out of.
-                </span>
               </button>
               <button
                 type="button"
@@ -1441,10 +1424,6 @@ export function RubricBuilder({
                 onClick={() => setCi(true)}
               >
                 <span className="fv-cititle">Complete / Not complete</span>
-                <span className="fv-cihint">
-                  One answer for the whole assignment. Questions are still needed — they are what
-                  a student attaches pages to.
-                </span>
               </button>
             </div>
           </div>
@@ -1500,10 +1479,7 @@ export function RubricBuilder({
                 }}
               >
                 <span className="fv-sub">
-                  Nothing here yet. Every combo in this course is marked the same way — two
-                  challenge problems, each out of 3 for the work done at home and 2 for the
-                  mark-up, then the two tutorial screens at 5 apiece. The week&rsquo;s Amplify
-                  and Challenge completions are added on from their own pages.
+                  Nothing here yet.
                 </span>
                 <button
                   type="button"
@@ -1641,8 +1617,8 @@ export function RubricBuilder({
                     style={{ marginTop: 8, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
                   >
                     {completion
-                      ? "No questions yet — students need at least one to attach a page to."
-                      : "No questions yet — this activity is out of 0 pts until you add one."}
+                      ? "No questions yet — students need at least one."
+                      : "No questions yet."}
                   </div>
                 ) : null}
               </div>

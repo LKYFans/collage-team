@@ -4,10 +4,11 @@
 // switched on at all (0065). Module state: one owner per page load, shared by
 // every screen that starts a draft or shows one running.
 //
-// A draft is started from a grader's browser because the route needs a
-// grader's sign-in and there is no service key: the team list drafts the
-// teams still waiting on one, one at a time, and opening a team drafts that
-// one. Each draft sends a whole video to the model, so this keeps well under
+// A team's own upload sets its draft going where the site has a service key
+// (draftOnUpload in videoData.ts). This is the other way, and the net under
+// it: from a grader's browser, with the grader's sign-in, the team list drafts
+// the teams still waiting on one, one at a time, and opening a team drafts
+// that one. Each draft sends a whole video to the model, so this keeps well under
 // the route's own limit (40 per 10 minutes), never asks twice for a draft
 // already on its way, and stops for the rest of the page load once the route
 // says the AI is off or this account may not use it. A failed draft is not the

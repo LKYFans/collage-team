@@ -365,7 +365,6 @@ export function ActivitiesScreen(props: {
       <div className="fv-head">
         <div>
           <h1 className="fv-h1">Activities</h1>
-          <div className="fv-sub">Every activity in the course, newest week first.</div>
         </div>
         <div style={{ flex: 1 }} />
         <div className="fv-headbtns">
@@ -980,9 +979,7 @@ function ColumnView({
   // with no columns is a grid of nothing.
   if (!columns.length) {
     return (
-      <div className="fv-sub">
-        No activities yet — the gradebook fills in as you add them to a week.
-      </div>
+      <div className="fv-sub">No activities yet.</div>
     );
   }
 
@@ -1183,10 +1180,7 @@ function ColumnView({
 
       {emptyWeeks.length ? (
         <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
-          {emptyWeeks.map((g) => g.label).join(", ")}{" "}
-          {emptyWeeks.length === 1 ? "has" : "have"} no activities yet, so{" "}
-          {emptyWeeks.length === 1 ? "it does" : "they do"} not appear above. Add one from the
-          Rows view.
+          {emptyWeeks.map((g) => g.label).join(", ")}: no activities yet.
         </div>
       ) : null}
     </div>
@@ -1280,8 +1274,8 @@ function RowDelete({
             <>
               <div style={{ color: "var(--fv-navy)", fontWeight: 600 }}>{activity.title}</div>
               <div style={{ marginTop: 6 }}>
-                {cost ?? "Checking what would be deleted with it…"} Its check-ins and everything
-                recorded against them go too. This cannot be undone.
+                {cost ?? "Checking what would be deleted with it…"} Its check-ins go too. This
+                cannot be undone.
               </div>
             </>
           }
@@ -1333,7 +1327,7 @@ function WeekDelete({ group, busy, onDelete }: { group: WeekGroup; busy: boolean
           body={
             <>
               It has no activities in it. Its dates{group.dates ? ` (${group.dates})` : ""} go with
-              it, and anything you file under {group.label} later starts without them.
+              it.
             </>
           }
           confirmLabel="Delete week"

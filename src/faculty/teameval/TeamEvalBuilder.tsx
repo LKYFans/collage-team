@@ -449,7 +449,6 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
                     <b>{total}</b>
                     <span>points · 5 per category</span>
                   </div>
-                  <p className="lq-bnote">Each student gets the sum of their teammates’ averages.</p>
                   <Switch on={lateOn} label="Late penalty" onChange={setLateOn} />
                   {lateOn ? (
                     <label className="fv-field">
@@ -469,7 +468,6 @@ export function TeamEvalBuilder({ data, activity, snapshot, startStep, onLeave, 
                       </span>
                     </label>
                   ) : null}
-                  <p className="lq-bnote">{lateOn ? `Off a late student’s grade, out of ${total}.` : "Late students are still marked late."}</p>
                   <p className="lq-bnote">Not submitted: 0</p>
                 </div>
               </aside>

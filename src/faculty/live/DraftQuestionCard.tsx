@@ -237,7 +237,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
         </div>
       ) : (
         <div className="lq-keybox expr">
-          <span className="fv-eyebrow">Accepted answers · any equivalent form counts</span>
+          <span className="fv-eyebrow">Accepted answers</span>
           <div className="lq-accept">
             {q.accept.map((a) => (
               <span key={a} className="lq-acceptchip">
@@ -274,8 +274,7 @@ export function DraftQuestionCard({ q, n, activityId, onlyOne, locked, explains,
           ) : null}
           {q.kind === "multi" ? (
             <span className="lq-keyhint">
-              {key ? `Right answer: ${key} · ` : "Tick every option that's right · "}
-              students must pick exactly these to get it
+              {key ? `Right answer: ${key}` : "Tick every right option"}
             </span>
           ) : null}
         </div>

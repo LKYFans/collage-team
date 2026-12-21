@@ -102,7 +102,7 @@ try {
   await s.getByRole("button", { name: "Join course" }).click();
   await expectVisible(s, s.getByRole("button", { name: "All courses" }), "All courses once in two classes");
   await expectVisible(s, s.getByText("Nothing assigned yet"), "an assignment list");
-  await expectVisible(s, s.getByText(`When your instructor posts an activity in ${HIST}`), `the student in ${HIST}`);
+  await expectVisible(s, s.getByText(HIST).first(), `the student in ${HIST}`);
   await proof(s, "07-student-joined-second");
 
   // 8. The student's course list, and into the other class; a reload keeps it.
@@ -110,9 +110,9 @@ try {
   await expectVisible(s, s.getByRole("heading", { name: "Your courses" }), "the student's course list");
   await proof(s, "08-student-course-list");
   await s.getByRole("button", { name: new RegExp(`^${CHEM}`) }).click();
-  await expectVisible(s, s.getByText(`When your instructor posts an activity in ${CHEM}`), `the student back in ${CHEM}`);
+  await expectVisible(s, s.getByText(CHEM).first(), `the student back in ${CHEM}`);
   await s.reload();
-  await expectVisible(s, s.getByText(`When your instructor posts an activity in ${CHEM}`), `a reload staying in ${CHEM}`);
+  await expectVisible(s, s.getByText(CHEM).first(), `a reload staying in ${CHEM}`);
 
   // 9. A fresh visit: the course list, for both of them.
   const s2 = await s.context().newPage();

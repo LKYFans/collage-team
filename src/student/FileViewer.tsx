@@ -253,8 +253,8 @@ export function FileViewer({
                 </div>
               ))}
               <p className="sv-fv-note">
-                {office.slides.length} {office.slides.length === 1 ? "slide" : "slides"} — the
-                words and pictures, not the layout. Download it to see the deck itself.
+                {office.slides.length} {office.slides.length === 1 ? "slide" : "slides"}. Text and
+                pictures only.
               </p>
             </>
           ) : office?.blocks ? (
@@ -282,7 +282,7 @@ export function FileViewer({
                   </p>
                 ),
               )}
-              <p className="sv-fv-note">The text, not the formatting. Download it for that.</p>
+              <p className="sv-fv-note">Text only.</p>
             </div>
           ) : office?.sheets ? (
             <div className="sv-fv-doc">
@@ -305,9 +305,6 @@ export function FileViewer({
                   {!sheet.rows.length ? <p className="sv-fv-note">This sheet is empty.</p> : null}
                 </div>
               ))}
-              <p className="sv-fv-note">
-                Values as they are stored — a formula shows its result, not the formula.
-              </p>
             </div>
           ) : kind === "audio" && media ? (
             <audio controls src={media} style={{ width: "100%" }} />
@@ -315,8 +312,7 @@ export function FileViewer({
             <video controls src={media} style={{ maxWidth: "100%", maxHeight: "70vh" }} />
           ) : (
             <p className="sv-fv-note">
-              This kind of file can&rsquo;t be shown here — download it to open it in whatever you
-              usually use.
+              This kind of file can&rsquo;t be shown here. Download it to open it.
             </p>
           )}
         </div>

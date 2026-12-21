@@ -416,15 +416,12 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
       });
       props.onApplied(
         target.kind === "activity"
-          ? `Made ${plural(filled.length, "team", "teams")} for ${targetName}, in "${out.setName}". ` +
-              (carried.length ? "The other sections keep the teams they had for it. " : "") +
-              "The class's teams are as they were."
-          : `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto ` +
-              "them. The teams you had are kept exactly as they were, with every check-in and hand-in on them.",
+          ? `Made ${plural(filled.length, "team", "teams")} for ${targetName}, in "${out.setName}".`
+          : `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto them.`,
         out.record,
       );
     } catch (e) {
-      setError(`${(e as Error)?.message ?? e} Some of it may have been written — check the teams below before trying again.`);
+      setError(`${(e as Error)?.message ?? e} Check the teams below before trying again.`);
       props.onError(e);
     } finally {
       setBusy(false);

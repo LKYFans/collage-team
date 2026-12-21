@@ -556,7 +556,6 @@ describe("CheckInScreen · teams as they were", () => {
     await mount(reformed(), { start: "a1" });
     expect(absentNames()).toEqual(["Grace Hopper"]);
     expect(textOf()).toContain("These are the teams as they were for this activity");
-    expect(textOf()).toContain("Marks stay with the people who were in the room");
     // Never offered a week later: that button would hand the marks over.
     expect(textOf()).not.toContain("Use today's teams on this sheet");
   });

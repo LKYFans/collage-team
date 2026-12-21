@@ -369,7 +369,7 @@ describe("releasing a video activity's results", () => {
     await mount("/ck?s=detail&a=v1&c=c1");
     await click(button("Release results"));
     expect(releaseVideo).not.toHaveBeenCalled();
-    expect(dialog()?.textContent).toContain("as their grade in the gradebook");
+    expect(dialog()?.textContent).toContain("in the gradebook");
     expect(dialog()?.textContent).toContain("out of 10");
 
     await click(inDialog("Release results"));

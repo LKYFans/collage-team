@@ -21,6 +21,7 @@ import { useAiOn } from "@/projects/drafts";
 import type { Project } from "@/projects/types";
 import { MAX_VIDEO_BYTES, fmtClock, fmtSize, type ProjectVideo } from "@/projects/video";
 import {
+  draftOnUpload,
   loadTeamVideo,
   mayReplaceVideo,
   myProjectTeam,
@@ -155,6 +156,8 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
         ? await replaceTeamVideo(video, file)
         : await uploadTeamVideo({ projectId: project.id, teamId, file });
       setLoad({ kind: "ready", video: sent });
+      // The AI first pass starts now, not when a grader next looks.
+      if (aiOn) void draftOnUpload(project.id, teamId);
     } catch (e) {
       setProblem(messageOf(e));
     } finally {
@@ -179,7 +182,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           The video didn&rsquo;t load: {failed}
         </p>
       ) : !teamId ? (
-        <p className="sv-pjvideoline">You aren&rsquo;t on a team for this, so there is nothing for you to hand in.</p>
+        <p className="sv-pjvideoline">You aren&rsquo;t on a team for this.</p>
       ) : video ? (
         <div className="sv-pjhandedin">
           <div className="sv-pjplayer">
@@ -203,12 +206,12 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           </div>
           {busy === "replace" ? (
             <p className="sv-pjvideoline" role="status">
-              Uploading the new video… keep this page open. This one stays handed in until it&rsquo;s done.
+              Uploading the new video… keep this page open.
             </p>
           ) : null}
           {mayReplace === false ? (
             <p className="sv-pjvideoline">
-              Grading has started, so this video can&rsquo;t be replaced. Ask your instructor if something is wrong.
+              Grading has started, so this video can&rsquo;t be replaced.
             </p>
           ) : null}
         </div>
@@ -230,7 +233,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           <span className="sv-pjuploadtitle">
             {busy === "upload" ? "Uploading… keep this page open" : "Upload your team's video"}
           </span>
-          <span className="sv-pjvideoline">One video for the whole team. Up to {fmtSize(MAX_VIDEO_BYTES)}.</span>
+          <span className="sv-pjvideoline">Up to {fmtSize(MAX_VIDEO_BYTES)}.</span>
         </button>
       )}
 

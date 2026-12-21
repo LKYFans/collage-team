@@ -136,15 +136,13 @@ export function ImportCard({ courseId, activityId, onImported }: Props) {
       </span>
       <div className="lq-importtext">
         <b>Start from a PDF</b>
-        <span className="fv-sub">
-          {stage.kind === "failed" ? (
+        {stage.kind === "failed" ? (
+          <span className="fv-sub">
             <span style={{ color: "var(--lq-wrong)" }}>
               {stage.file}: {stage.message}
             </span>
-          ) : (
-            "Drop one in and the assistant drafts the questions and answer keys."
-          )}
-        </span>
+          </span>
+        ) : null}
         <div className="lq-importbtns">
           <button type="button" className="fv-btn outline sm" onClick={() => input.current?.click()}>
             <Ic name="upload" size={14} /> {stage.kind === "failed" ? "Try another PDF" : "Choose a PDF"}

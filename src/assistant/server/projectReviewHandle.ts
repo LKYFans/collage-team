@@ -16,6 +16,14 @@
 // project_ai_reviews. It never writes a score: that table (0059) is only ever
 // written by a person pressing a number on their own sheet.
 //
+// Two people can ask. A grader, as ever. And a member of the team, the moment
+// their upload lands (src/student/projects/TeamVideo.tsx), so the draft is
+// waiting when a grader first opens them. A student can read neither the
+// rubric before results are out nor any draft, so for them the rubric is read
+// and the draft kept with the site's own key (SUPABASE_SERVICE_ROLE_KEY; with
+// none set, only graders can ask), the course's OWNER has to be someone who may
+// spend the model key, and nothing of the draft goes back to their browser.
+//
 // One clock for the whole request. The route's ceiling is maxDuration (300 s,
 // app/api/project-review/route.ts); past it the host kills the function, and a
 // video already handed to Google stays there for two days. So the review is
@@ -49,11 +57,19 @@ export type ReviewContext =
   | {
       ok: true;
       userId: string;
+      /**
+       * Who is asking: someone who may grade the course, or a member of the
+       * team whose video it is, whose upload sets the draft going.
+       */
+      by: ReviewAsker;
+      /** Whose say-so spends the key: the grader asking, or for a team the course's owner. */
       email: string | null;
       categories: ProjectCategory[];
       video: Pick<ProjectVideo, "path" | "mime" | "size_bytes" | "duration_s">;
     }
   | { ok: false; status: 401 | 403 | 404 | 409; error: string };
+
+export type ReviewAsker = "grader" | "team";
 
 export interface ProjectReviewDeps {
   /** Null when no Gemini key is configured — the review is then off. */
@@ -65,14 +81,17 @@ export interface ProjectReviewDeps {
   /** Whether this account may spend the key at all — see allowList.ts. */
   allowed: (email: string | null) => boolean;
   limiter: RateLimiter;
+  /** The same, for drafts a team's own upload sets going: counted per team, and far fewer. */
+  teamLimiter: RateLimiter;
   /** Fetch an object from the "project-videos" bucket as the person whose token this is. */
   download: (token: string, path: string) => Promise<Downloaded>;
-  /** The team's kept draft, if there is one, read as the person whose token this is. */
-  kept: (token: string, request: ProjectReviewRequest) => Promise<ProjectAiReview | null>;
-  /** Keep the draft, as the person whose token this is. */
+  /** The team's kept draft, if there is one: read as a grader with their token, for a team with the site's key. */
+  kept: (token: string, request: ProjectReviewRequest, by: ReviewAsker) => Promise<ProjectAiReview | null>;
+  /** Keep the draft: as a grader with their token, for a team with the site's key. */
   save: (
     token: string,
     row: ProjectReviewRequest & AiReview & { video_path: string; model: string },
+    by: ReviewAsker,
   ) => Promise<ProjectAiReview>;
   /** Server-side only. Never shown to the grader. */
   log: (message: string, detail?: unknown) => void;
@@ -90,6 +109,11 @@ export function reviewsOn(env: {
   NODE_ENV?: string;
 }): boolean {
   return Boolean(env.GEMINI_API_KEY?.trim()) && allowListFrom(env.ASSISTANT_ALLOWED_EMAILS, env.NODE_ENV).on;
+}
+
+/** Whether a team's upload can set its own draft going: drafts are on, and the site has a key to keep one with. */
+export function draftsOnUpload(env: Parameters<typeof reviewsOn>[0] & { SUPABASE_SERVICE_ROLE_KEY?: string }): boolean {
+  return reviewsOn(env) && Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim());
 }
 
 export interface ProjectReviewResult {
@@ -197,8 +221,19 @@ export async function handleProjectReview(
     return refuse(502, "Your sign-in could not be checked just now. Try again.");
   }
   if (!context.ok) return refuse(context.status, context.error);
+  const { by } = context;
+  // A draft is the staff's: a student who set one going is told only that it is done.
+  const done = (review: ProjectAiReview): ProjectReviewResult => ({
+    status: 200,
+    body: { ok: true, review: by === "grader" ? review : null },
+  });
   if (!deps.allowed(context.email)) {
-    return refuse(403, "AI drafts are not switched on for your account. Ask whoever runs this site to add you.");
+    return refuse(
+      403,
+      by === "grader"
+        ? "AI drafts are not switched on for your account. Ask whoever runs this site to add you."
+        : "AI drafts are not switched on for this course.",
+    );
   }
   if (!context.categories.length) return refuse(409, "This project has no rubric yet, so there is nothing to draft against.");
 
@@ -227,14 +262,16 @@ export async function handleProjectReview(
   // both get past this and both call the model; the later save replaces the
   // earlier (one row per team). Rare enough not to lock for.
   try {
-    const kept = await deps.kept(token, request);
-    if (kept && kept.video_path === video.path) return { status: 200, body: { ok: true, review: kept } };
+    const kept = await deps.kept(token, request, by);
+    if (kept && kept.video_path === video.path) return done(kept);
   } catch (e) {
     // Not knowing is no reason to refuse: draft it.
     deps.log("project-review: reading the kept draft failed", e);
   }
 
-  const taken = deps.limiter.take(context.userId);
+  // A team is counted as one, whichever member uploads: replacing a video over
+  // and over is the one way a student could run up the bill.
+  const taken = by === "grader" ? deps.limiter.take(context.userId) : deps.teamLimiter.take(request.teamId);
   if (!taken.ok) {
     return refuse(429, `That is a lot of AI drafts in a short time. Try again in ${wait(taken.retryAfterSec)}.`);
   }
@@ -277,13 +314,12 @@ export async function handleProjectReview(
   if (!drafted.ok) return drafted.refusal;
 
   try {
-    const review = await deps.save(token, {
-      ...request,
-      ...drafted.review,
-      video_path: video.path,
-      model: deps.modelName,
-    });
-    return { status: 200, body: { ok: true, review } };
+    const review = await deps.save(
+      token,
+      { ...request, ...drafted.review, video_path: video.path, model: deps.modelName },
+      by,
+    );
+    return done(review);
   } catch (e) {
     deps.log("project-review: saving the draft failed", e);
     return refuse(502, "The draft was made but could not be saved. Try again.");

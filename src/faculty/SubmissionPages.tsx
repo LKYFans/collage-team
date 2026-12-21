@@ -285,8 +285,7 @@ export function SubmissionPages({
         <div className="fv-sheet" style={{ padding: 26 }}>
           <div className="fv-eyebrow">No PDF</div>
           <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-            This student hasn&rsquo;t uploaded a file for this activity. If they wrote an answer
-            instead it is on the right; otherwise there is nothing here to mark yet.
+            This student hasn&rsquo;t uploaded a file.
           </p>
         </div>
       </div>

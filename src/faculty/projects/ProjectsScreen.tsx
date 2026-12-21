@@ -204,10 +204,7 @@ function ProjectList({
   return (
     <div className="fv-panel pj">
       <div className="fv-head pj-head">
-        <div>
-          <h1 className="fv-h1">Projects</h1>
-          <div className="fv-sub">Grade a project fair team by team, against a rubric.</div>
-        </div>
+        <h1 className="fv-h1">Projects</h1>
         <div style={{ flex: 1 }} />
         {data.can.author && !notInstalled && !none ? (
           <button type="button" className="fv-btn primary sm" onClick={onNew}>
@@ -228,11 +225,7 @@ function ProjectList({
         {overview && overview.projects.length === 0 ? (
           <div className="fv-card pj-empty">
             <div className="pj-emptytitle">No projects yet</div>
-            <p className="fv-sub">
-              {data.can.author
-                ? "Make one for your project fair: a rubric of categories, each scored 5 to 1. Graders then open a team, score every category and say why."
-                : "When the instructor makes one, you'll grade it here."}
-            </p>
+            {data.can.author ? null : <p className="fv-sub">When the instructor makes one, you&rsquo;ll grade it here.</p>}
             {data.can.author ? (
               <button type="button" className="fv-btn primary sm" onClick={onNew}>
                 <FIcon name="add" size={15} /> New project

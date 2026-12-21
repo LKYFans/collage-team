@@ -72,7 +72,7 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Live questions</b>
-              <span className="fv-sub">On their own before class, then as teams in class</span>
+              <span className="fv-sub">On their own, then as teams</span>
             </span>
           </button>
           <button type="button" role="menuitem" className="lq-newitem" onClick={() => pick("teameval")}>
@@ -90,7 +90,7 @@ export function AddActivityMenu({ disabled, title, onPick }: Props) {
             </span>
             <span>
               <b>Video submission</b>
-              <span className="fv-sub">Each team hands in one video. You grade it against a rubric.</span>
+              <span className="fv-sub">One video per team</span>
             </span>
           </button>
         </div>

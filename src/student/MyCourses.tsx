@@ -19,9 +19,6 @@ export function MyCourses({
     <div className="sv-screen">
       <div className="sv-head" style={{ marginBottom: 16 }}>
         <h1 className="sv-h1">Your courses</h1>
-        <div className="sv-sub" style={{ marginTop: 4 }}>
-          Open a course to see its assignments, team files and projects.
-        </div>
       </div>
       <div className="sv-scroll">
         <div className="sv-coursegrid">

@@ -131,7 +131,7 @@ export function StudentProjects({
           {!projects && !error ? <p className="sv-sub">Loading…</p> : null}
           {error ? <Note>{error}</Note> : null}
           {projects && !p ? (
-            <Note>That project isn&rsquo;t available. It may have been deleted, or belong to another class.</Note>
+            <Note>That project isn&rsquo;t available.</Note>
           ) : null}
           {p ? (
             <ProjectDetail
@@ -151,7 +151,6 @@ export function StudentProjects({
       <div className="sv-head">
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap", marginBottom: 18 }}>
           <h1 className="sv-h1">Projects</h1>
-          <span className="sv-sub">How your team did, once your instructor releases the results.</span>
         </div>
       </div>
       <div className="sv-scroll">
@@ -160,9 +159,6 @@ export function StudentProjects({
         {projects && projects.length === 0 ? (
           <div className="sv-card" style={{ padding: "34px 20px", textAlign: "center" }}>
             <div className="sv-h2">No projects yet</div>
-            <p className="sv-sub" style={{ margin: "8px 0 0" }}>
-              When your instructor sets up a project in {enrolment.course.name}, it shows up here.
-            </p>
           </div>
         ) : null}
         {projects && projects.length ? (
@@ -264,10 +260,7 @@ export function ProjectDetail({
       {project.takes_video ? <TeamVideo project={project} team={myTeam} enrolment={enrolment} /> : null}
 
       {!released ? (
-        <Note>
-          Your instructor hasn&rsquo;t released the results yet. When they do, your team&rsquo;s scores, the
-          graders&rsquo; comments and the rubric will appear here.
-        </Note>
+        <Note>Your instructor hasn&rsquo;t released the results yet.</Note>
       ) : !results && failed !== null ? (
         <Note>Your results didn&rsquo;t load{failed ? `: ${failed}` : ""}. Try again in a moment.</Note>
       ) : !results ? (
@@ -279,12 +272,12 @@ export function ProjectDetail({
         <Note>Your instructor hasn&rsquo;t released the results yet.</Note>
       ) : !results.team ? (
         <>
-          <Note>You weren&rsquo;t on any of the teams graded, so there are no results for you.</Note>
+          <Note>You weren&rsquo;t on any of the teams graded.</Note>
           <Rubric categories={categories} />
         </>
       ) : results.graders === 0 ? (
         <>
-          <Note>{results.team.name} hasn&rsquo;t been graded yet. Check back later.</Note>
+          <Note>{results.team.name} hasn&rsquo;t been graded yet.</Note>
           <Rubric categories={categories} />
         </>
       ) : (

@@ -26,8 +26,7 @@ export function CheckInPicker({
         className="fv-sub"
         style={{ lineHeight: 1.55, padding: "4px 2px", maxWidth: "56ch" }}
       >
-        No team activities yet. A check-in belongs to work a team does together,
-        so team and individual + team activities appear here.
+        No team activities yet.
       </p>
     );
   }

@@ -242,10 +242,6 @@ describe("the team list of a project that takes a video", () => {
     ]);
     expect(host.textContent).toContain("1 of 5 graded");
     expect(host.textContent).toContain("3 ready · 1 waiting for a video");
-    expect(host.textContent).toContain("Each team hands in one video. You grade from it.");
-    expect(host.textContent).toContain(
-      "An AI first pass watches each video when a grader opens this list, so a team is usually ready by the time you open it.",
-    );
     // "Ready to grade" is something to press; the other statuses are not.
     expect(buttonNamed("Ready to grade: Team 2")).toBeTruthy();
     expect(buttonNamed("Ready to grade: Team 5")).toBeTruthy();

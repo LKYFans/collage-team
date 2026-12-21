@@ -210,12 +210,10 @@ describe("TeamEvalBuilder with the assistant", () => {
 
   it("turns the late penalty off — no points box, late still marked — and saves it off", async () => {
     mount();
-    expect(host.textContent).toContain("Off a late student’s grade, out of 25.");
     const lateSwitch = host.querySelector('[role="switch"][aria-label="Late penalty"]') as HTMLButtonElement;
     await act(async () => lateSwitch.click());
     expect(lateSwitch.getAttribute("aria-checked")).toBe("false");
     expect(penaltyBox()).toBeNull();
-    expect(host.textContent).toContain("Late students are still marked late.");
 
     await act(async () => button("Finish").click());
     expect(setTeamEvalSettings).toHaveBeenCalledWith("a1", expect.objectContaining({ late_on: false, late_points: 2 }));
