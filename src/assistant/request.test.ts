@@ -86,6 +86,20 @@ describe("parseRequest", () => {
     expect(parseRequest({ ...good, attachment: tooMany }).ok).toBe(false);
   });
 
+  it("accepts an open project rubric, and refuses a malformed one", () => {
+    const form = {
+      kind: "rubric",
+      project: "Final project",
+      categories: [{ name: "Run time", levels: ["a", "b", "c", "d", "e"], measured: true, unit: "seconds" }],
+      graded: false,
+    };
+    const out = parseRequest({ ...good, form });
+    expect(out.ok && out.request.form).toEqual(form);
+    expect(parseRequest({ ...good, form: { ...form, graded: "no" } }).ok).toBe(false);
+    expect(parseRequest({ ...good, form: { ...form, categories: [{ name: "Run time", levels: [] }] } }).ok).toBe(false);
+    expect(parseRequest({ ...good, form: { kind: "grades" } }).ok).toBe(false);
+  });
+
   it("refuses a body that is not an object at all", () => {
     expect(parseRequest(null).ok).toBe(false);
     expect(parseRequest("move everyone").ok).toBe(false);

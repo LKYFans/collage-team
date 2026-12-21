@@ -82,10 +82,11 @@ export function VideoActivity({
       landOnEditor={fresh}
       rubricSteps={fresh ? <Steps steps={NEW_VIDEO_STEPS} current={1} /> : undefined}
       hidden={hidden ? { open: data.can.author ? () => void open() : undefined, opening } : undefined}
-      editor={(_snap, exits) => (
+      editor={(snap, exits) => (
         <VideoSettings
           data={data}
           activity={activity}
+          individual={snap.project.individual}
           onLeave={exits.leave}
           onSaved={(named) => {
             exits.reread();

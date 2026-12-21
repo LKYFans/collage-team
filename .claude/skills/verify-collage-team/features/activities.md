@@ -11,6 +11,7 @@ Which hand-in types a course offers depends on its `AP 50 course` box (`courses.
 - `activity-details` sets title, type (an AP 50 course: Challenge, Combo, Skills, Amplify, Assignment; any other: Assignment), week, individual due date and points.
 - `ap50-box` the owner's menuitemcheckbox `AP 50 course` at the foot of the `Activity` menu (also a checkbox on the new-course form). Disabled, with `This course has Combo, Challenge, Skills or Amplify activities, so it stays an AP 50 course.`, while the course holds one. A TF has no box.
 - `assignment-hand-in` a student uploads a file to an Assignment (`Upload your work`, `Replace`, `Remove`, `Preview`, `Download`) and submits; on `Grade now` a file with no pages opens as itself (name, size, `Download`, the app's preview) beside the rubric.
+- `video-individual` a Video submission's `Handed in by` setting (`Each team`, `Each student`; the owner's, 0072). On `Each student` every student hands in their own video, the instructor's list has a `Student` column with a row each, and the student's row reads `Individual` and `Hand in your video`. The database refuses the change once a video is in or a grading has started. Journey: `ck drive individual-video`.
 - `activity-visible` shows or hides the activity from students.
 - `activity-grading` sets the questions and how each is marked (step 2, `Questions & grading`).
 - `student-sees` lists a visible activity in the student's Assignments.

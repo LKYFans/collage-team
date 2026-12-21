@@ -30,6 +30,8 @@ import { isMeasured, outOf } from "@/projects/model";
 import { toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { useFormBridge, type RubricFormHandle } from "../assistant/formBridge";
+import type { RubricForm } from "../assistant/rubricFill";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { ConsequencesDialog, rubricConsequences } from "./rubricConsequences";
@@ -157,6 +159,29 @@ export function ProjectEditor({
   };
 
   const given = snap ? snap.scores.filter((s) => s.score !== null).length : 0;
+
+  // The assistant's way in to the rubric, where it is edited here (formBridge.ts).
+  // It changes only the categories on screen; Save is still what writes.
+  const bridge = useFormBridge();
+  const [handleId] = useState(() => crypto.randomUUID());
+  const latest = useRef<RubricForm>({ project: title, categories });
+  latest.current = { project: title, categories };
+  const graded = given > 0;
+  const saveLabel = fresh ? "Create" : "Save";
+  const fillable = rubricHere && canEdit;
+  useEffect(() => {
+    if (!bridge || !fillable) return;
+    const handle: RubricFormHandle = {
+      kind: "rubric",
+      id: handleId,
+      read: () => latest.current,
+      fill: (next) => setCategories(next),
+      graded,
+      saveLabel,
+    };
+    bridge.open(handle);
+    return () => bridge.close(handle);
+  }, [bridge, handleId, fillable, graded, saveLabel]);
   const count = categories.length;
   /** The rubric section, when the rubric is kept on its own page. */
   const rubricElsewhere = count

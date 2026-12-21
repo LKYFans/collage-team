@@ -13,6 +13,7 @@
 // therefore enforced here rather than in the schema.
 
 import { Refusal, refuse } from "./refusal";
+import { FILL_RUBRIC, parseFillRubric } from "./rubricTool";
 import { FILL_TEAM_EVAL, parseFillTeamEval } from "./teamEvalTool";
 import type { ImportRow, Leftovers, Proposal, SeatMove } from "./types";
 
@@ -262,16 +263,20 @@ export const IMPORT_ATTACHMENT: ToolSpec = {
   schema: { type: "object", properties: { summary: SUMMARY }, required: ["summary"] },
 };
 
-export const TOOLS: ToolSpec[] = [SEAT_STUDENTS, PREPARE_IMPORT, FORM_TEAMS, IMPORT_ATTACHMENT, FILL_TEAM_EVAL];
+export const TOOLS: ToolSpec[] = [SEAT_STUDENTS, PREPARE_IMPORT, FORM_TEAMS, IMPORT_ATTACHMENT, FILL_TEAM_EVAL, FILL_RUBRIC];
 
 /**
  * What to offer: import_attachment only when a file is attached, and
  * fill_team_eval only while a team evaluation's builder is the screen she is
- * on — there is no form for it to fill anywhere else.
+ * on — there is no form for it to fill anywhere else. fill_rubric, likewise,
+ * only while a project's rubric is.
  */
-export function toolsFor(open: { attachment: boolean; form: boolean }): ToolSpec[] {
+export function toolsFor(open: { attachment: boolean; form: boolean; rubric?: boolean }): ToolSpec[] {
   return TOOLS.filter(
-    (t) => (t !== IMPORT_ATTACHMENT || open.attachment) && (t !== FILL_TEAM_EVAL || open.form),
+    (t) =>
+      (t !== IMPORT_ATTACHMENT || open.attachment) &&
+      (t !== FILL_TEAM_EVAL || open.form) &&
+      (t !== FILL_RUBRIC || open.rubric === true),
   );
 }
 
@@ -450,6 +455,7 @@ export function parseToolCall(name: string, input: unknown): ParsedCall {
     if (name === FORM_TEAMS.name) return { ok: true, proposal: parseForm(input) };
     if (name === IMPORT_ATTACHMENT.name) return { ok: true, proposal: { kind: "import-file", summary: summaryOf(input) } };
     if (name === FILL_TEAM_EVAL.name) return { ok: true, proposal: parseFillTeamEval(input) };
+    if (name === FILL_RUBRIC.name) return { ok: true, proposal: parseFillRubric(input) };
     return refuse(`it asked for "${name}", which the assistant cannot do`);
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message };

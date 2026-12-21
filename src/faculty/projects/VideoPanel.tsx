@@ -489,7 +489,7 @@ export function VideoPanel({
       {asking && video ? (
         <ConfirmDialog
           title={`Remove ${team.name}'s video?`}
-          body="The file is deleted. The team can hand in another."
+          body={project.individual ? "The file is deleted. The student can hand in another." : "The file is deleted. The team can hand in another."}
           confirmLabel="Remove video"
           busy={busy === "remove"}
           busyLabel="Removing…"

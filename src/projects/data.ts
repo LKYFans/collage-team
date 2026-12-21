@@ -124,6 +124,7 @@ const asProject = (row: Record<string, unknown>): Project => ({
   released_at: typeof row.released_at === "string" ? row.released_at : null,
   takes_video: row.takes_video === true,
   activity_id: typeof row.activity_id === "string" ? row.activity_id : null,
+  individual: row.individual === true,
 });
 
 const asCategory = (row: Record<string, unknown>): ProjectCategory => {
@@ -191,7 +192,7 @@ async function everyProject(courseId: string): Promise<Project[]> {
 /**
  * Every project on the course, a video activity's included, with the set it
  * grades and whether a grade has fixed it: what Roster and teams needs to give
- * one its own teams (0072). Empty on a database without projects.
+ * one its own teams (0073). Empty on a database without projects.
  */
 export async function listProjectTeams(courseId: string): Promise<ProjectTeams[]> {
   try {
@@ -218,6 +219,7 @@ export async function listProjectTeams(courseId: string): Promise<ProjectTeams[]
       activity_id: p.activity_id,
       team_set_id: p.team_set_id,
       graded: graded.has(p.id),
+      individual: p.individual,
     }));
   } catch (e) {
     if (notInstalled(e)) return [];
@@ -301,6 +303,22 @@ export function loadVideoProject(activityId: string): Promise<ProjectSnapshot | 
     if (error) throw dbError(error);
     return data ? snapshotOf(data as Record<string, unknown>) : null;
   });
+}
+
+/**
+ * Make a video activity one each student hands in alone, or one each team
+ * hands in (0072). The owner's, and only before anything is handed in or
+ * graded; the database says so in words otherwise.
+ */
+export async function setVideoIndividual(activityId: string, individual: boolean): Promise<void> {
+  const { error } = await db().rpc("set_video_individual", { aid: activityId, make_individual: individual });
+  if (!error) return;
+  if (/set_video_individual/.test(error.message) && MISSING.test(error.message)) {
+    throw new Error(
+      "This database can't take individual videos yet. Run supabase/migrations/0072_individual_videos.sql in Supabase → SQL Editor.",
+    );
+  }
+  throw dbError(error);
 }
 
 /**
@@ -456,7 +474,7 @@ export function updateProject(
 }
 
 /**
- * Give a project teams of its own (0072), or null to have it follow the
+ * Give a project teams of its own (0073), or null to have it follow the
  * class's again. The instructor's alone, and only until a team is graded on
  * it: the database refuses anything else (guard_project, 0059).
  */

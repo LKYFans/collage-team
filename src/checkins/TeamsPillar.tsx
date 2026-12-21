@@ -16,6 +16,7 @@ import {
   moveStudents,
   renameTeam,
   renameTeamSet,
+  setActivityTeamSet,
   setCurrentTeamSet,
   setTeamSetLocked,
   setTeamSetSize,
@@ -93,7 +94,8 @@ export function TeamsPillar(
   const [queries, setQueries] = useState<Record<string, string>>({});
   const [sizeInput, setSizeInput] = useState(String(DEFAULT_SIZE));
   const [creatingSet, setCreatingSet] = useState(false);
-  const [newSetActivity, setNewSetActivity] = useState("");
+  /** The activities a new set is for; none means the whole class. */
+  const [newSetActivities, setNewSetActivities] = useState<string[]>([]);
   const [newSetName, setNewSetName] = useState("");
   const [newSetStart, setNewSetStart] = useState<NewSetStart>("blank");
   /** The set name as typed; saved on blur. */
@@ -314,7 +316,11 @@ export function TeamsPillar(
    * "Use these teams now" does that, when it is ready.
    */
   const onCreateSet = async () => {
-    const activityId = newSetActivity || null;
+    // In week order, whatever order they were ticked in.
+    const forActivities = activities.filter((a) => newSetActivities.includes(a.id));
+    // The set's own column holds one activity; the rest are told by each
+    // activity pointing at the set (0068), which is also what makes them use it.
+    const activityId = forActivities[0]?.id ?? null;
     const name = newSetName.trim() || freshSetName(sets);
     const copyFrom = newSetStart === "copy" ? inUse : null;
     await run(async () => {
@@ -333,9 +339,10 @@ export function TeamsPillar(
           if (t.members.length) await moveStudents(t.members.map((m) => m.id), team.id, []);
         }
       }
+      for (const a of forActivities) await setActivityTeamSet(a.id, created.id);
       setSets(await listTeamSets(courseId));
       setCreatingSet(false);
-      setNewSetActivity("");
+      setNewSetActivities([]);
       setSel(new Set());
       setActiveSetId(created.id);
       await reload(created.id);
@@ -561,7 +568,7 @@ export function TeamsPillar(
 
   if (roster.length === 0) {
     return (
-      <section>
+      <section className="t-teams">
         {header}
         <ErrorBanner error={error} />
         <div style={{ marginTop: 14 }}>
@@ -573,38 +580,56 @@ export function TeamsPillar(
 
   if (loadingSets) {
     return (
-      <section>
+      <section className="t-teams">
         {header}
         <ErrorBanner error={error} />
-        <div style={{ padding: 20 }}>Loading teams…</div>
+        <div style={{ color: "var(--ink)", padding: 20 }}>Loading teams…</div>
       </section>
     );
   }
 
+  // Several activities can share one set, so this is a list of ticks, not a
+  // pick of one. Nothing ticked is the whole class.
+  const picked = activities.filter((a) => newSetActivities.includes(a.id));
   const setPicker = (
-    <label
-      className="t-fld"
-      style={{ minWidth: 240, textAlign: "left", display: "grid", gap: 4 }}
-    >
-      Team set for
-      <select
-        className="t-in"
-        value={newSetActivity}
-        onChange={(e) => setNewSetActivity(e.target.value)}
-      >
-        <option value="">Whole session (not tied to an activity)</option>
+    <details className="t-multi">
+      <summary aria-label="Activities this team set is for">
+        {picked.length === 0
+          ? "Whole class"
+          : picked.length === 1
+            ? `${weekLabel(picked[0])} · ${picked[0].title}`
+            : `${picked.length} activities`}
+      </summary>
+      <div className="t-multi-list" role="group" aria-label="Activities this team set is for">
+        <label>
+          <input
+            type="checkbox"
+            checked={picked.length === 0}
+            onChange={() => setNewSetActivities([])}
+          />
+          Whole class
+        </label>
         {activities.map((a) => (
-          <option key={a.id} value={a.id}>
+          <label key={a.id}>
+            <input
+              type="checkbox"
+              checked={newSetActivities.includes(a.id)}
+              onChange={(e) =>
+                setNewSetActivities((prev) =>
+                  e.target.checked ? [...prev, a.id] : prev.filter((id) => id !== a.id),
+                )
+              }
+            />
             {weekLabel(a)} · {a.title}
-          </option>
+          </label>
         ))}
-      </select>
-    </label>
+      </div>
+    </details>
   );
 
   if (sets.length === 0) {
     return (
-      <section>
+      <section className="t-teams">
         {header}
         <div style={{ marginTop: 14 }}>
           <ErrorBanner error={error} />
@@ -614,7 +639,7 @@ export function TeamsPillar(
           action={
             <div style={{ display: "flex", gap: 9, alignItems: "flex-end", flexWrap: "wrap" }}>
               {setPicker}
-              <button className="t-btn primary" onClick={onCreateSet} disabled={busy}>
+              <button className="t-btn primary t-big" onClick={onCreateSet} disabled={busy}>
                 {busy ? "Creating…" : "Create team set"}
               </button>
             </div>
@@ -624,13 +649,14 @@ export function TeamsPillar(
     );
   }
 
-  const activeActivity = activeSet
-    ? (activities.find((a) => a.id === activeSet.activity_id) ?? null)
-    : null;
+  /** Every activity on the open set: the one it was made for, and any pointed at it. */
+  const activeActivities = activeSet
+    ? activities.filter((a) => a.id === activeSet.activity_id || a.team_set_id === activeSet.id)
+    : [];
   const selIds = Array.from(sel);
 
   return (
-    <section>
+    <section className="t-teams">
       {header}
 
       <ErrorBanner error={error} />
@@ -664,9 +690,9 @@ export function TeamsPillar(
           {creatingSet ? "Cancel" : "+ New set"}
         </button>
         <span className="t-spacer" />
-        <span>
-          {activeActivity
-            ? `Used by ${weekLabel(activeActivity)} · ${activeActivity.title}`
+        <span style={{ fontSize: 14, color: "var(--ink)" }}>
+          {activeActivities.length
+            ? `Used by ${activeActivities.map((a) => `${weekLabel(a)} · ${a.title}`).join(", ")}`
             : "Whole-session set"}
         </span>
       </div>
@@ -717,7 +743,7 @@ export function TeamsPillar(
             </>
           ) : (
             <>
-              <span style={{ maxWidth: 420 }}>
+              <span style={{ fontSize: 14, color: "var(--ink)", maxWidth: 420 }}>
                 Not in use{inUse ? ` — the class is on ${labelForSet(inUse, activities)}` : ""}.
               </span>
               <button className="t-btn line" onClick={() => setConfirmSwitch(true)} disabled={busy}>
@@ -753,7 +779,7 @@ export function TeamsPillar(
             style={{ border: "none", padding: 0, margin: 0, display: "grid", gap: 4, textAlign: "left" }}
           >
             <legend style={{ padding: 0, marginBottom: 4, fontWeight: 600 }}>Start with</legend>
-            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
               <input
                 type="radio"
                 name="new-set-start"
@@ -762,7 +788,7 @@ export function TeamsPillar(
               />
               No teams — everyone unassigned
             </label>
-            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
               <input
                 type="radio"
                 name="new-set-start"
@@ -823,7 +849,7 @@ export function TeamsPillar(
 
         <span className="t-spacer" />
 
-        <span className="t-num">
+        <span className="t-num" style={{ fontSize: 14, color: "var(--ink)" }}>
           {status}
         </span>
         <button
@@ -910,6 +936,8 @@ export function TeamsPillar(
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
+              fontSize: 14,
+              color: "var(--ink)",
             }}
           >
             Move to
@@ -945,7 +973,7 @@ export function TeamsPillar(
 
       {/* team cards */}
       {loadingTeams && teams.length === 0 ? (
-        <div style={{ padding: "10px 2px" }}>Loading teams…</div>
+        <div style={{ color: "var(--ink)", padding: "10px 2px" }}>Loading teams…</div>
       ) : teams.length === 0 ? (
         <div
           style={{
@@ -994,7 +1022,7 @@ export function TeamsPillar(
                     style={{
                       flex: 1,
                       minWidth: 0,
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: 600,
                       padding: "2px 6px",
                     }}
@@ -1085,6 +1113,7 @@ export function TeamsPillar(
                       <Avatar name={m.name} tint={m.avatar_tint} size={20} />
                       <span
                         style={{
+                          fontSize: 14,
                           flex: 1,
                           minWidth: 0,
                           overflow: "hidden",
@@ -1108,7 +1137,7 @@ export function TeamsPillar(
                 <div style={{ marginTop: 9 }}>
                   <input
                     className="t-in"
-                    style={{ width: "100%", padding: "4px 6px", fontSize: 12 }}
+                    style={{ width: "100%", padding: "4px 6px", fontSize: 14 }}
                     value={q}
                     placeholder="Add student…"
                     onChange={(e) =>
@@ -1123,6 +1152,7 @@ export function TeamsPillar(
                       className="t-btn ghost"
                       style={{
                         border: "1px dashed var(--line)",
+                        fontSize: 14,
                         padding: "2px 7px",
                         borderRadius: 12,
                       }}
@@ -1162,7 +1192,7 @@ export function TeamsPillar(
           }}
         >
           <span className="t-kicker">Unassigned roster</span>
-          <span className="t-num">
+          <span className="t-num" style={{ fontSize: 14, color: "var(--ink)" }}>
             {unassigned.length} of {roster.length}
           </span>
         </div>
@@ -1189,7 +1219,7 @@ export function TeamsPillar(
                   onChange={(e) => toggleSel(s.id, e.target.checked)}
                 />
                 <Avatar name={s.name} tint={s.avatar_tint} size={18} />
-                <span>{s.name}</span>
+                <span style={{ fontSize: 14 }}>{s.name}</span>
               </label>
             ))
           ) : (

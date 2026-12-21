@@ -320,7 +320,7 @@ export function ProjectView({
 
   // --------------------------------------------------------- the teams
   // A project grades the teams of one set: its own, made for it before the
-  // first grade (0072); else the course's current set until the first grade,
+  // first grade (0073); else the course's current set until the first grade,
   // then whichever set that was (0059).
   const setId = snap?.project.team_set_id ?? null;
   const own = snap ? projectOwnTeams(data, snap.project) : null;

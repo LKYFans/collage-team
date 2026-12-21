@@ -467,7 +467,7 @@ export function TeamsScreen(props: {
     [roster],
   );
 
-  // What can have teams of its own (0068, 0072), and the ones that do.
+  // What can have teams of its own (0068, 0073), and the ones that do.
   const choices = useMemo(() => ownTeamsChoices(data), [data]);
   const owned = useMemo(() => choices.filter((c) => c.ownSetId), [choices]);
 

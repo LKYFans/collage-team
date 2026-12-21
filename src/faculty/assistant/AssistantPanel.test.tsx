@@ -387,6 +387,7 @@ describe("AssistantPanel — the team evaluation builder", () => {
       instructions: null,
       due: null,
       categories: null,
+      categoryEdits: null,
       questions: null,
       peerComments: null,
       releaseComments: null,

@@ -218,11 +218,11 @@ export interface FacultyData {
   ownTeams?: Map<string, TeamWithMembers[]>;
   /**
    * The course's projects, a video activity's included, each with the set it
-   * grades (0072). Optional: hand-built data without it, or a database
+   * grades (0073). Optional: hand-built data without it, or a database
    * without projects, has none.
    */
   projects?: ProjectTeams[];
-  /** Each project's own teams, for the projects with a set made for them (0072). */
+  /** Each project's own teams, for the projects with a set made for them (0073). */
   projectTeams?: Map<string, TeamWithMembers[]>;
   /** Every team set on the course, for their names. Optional: hand-built data may leave it out. */
   teamSets?: TeamSet[];
@@ -690,7 +690,7 @@ export function FacultyApp({
       // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
       // The sets activities have of their own (0068), each read once.
-      // And the sets made for one project (0072) that the project grades.
+      // And the sets made for one project (0073) that the project grades.
       const madeFor = new Map(sets.flatMap((s) => (s.project_id ? [[s.id, s.project_id] as const] : [])));
       const ownProjects = projects.filter((p) => p.team_set_id && madeFor.get(p.team_set_id) === p.id);
       const ownSetIds = [

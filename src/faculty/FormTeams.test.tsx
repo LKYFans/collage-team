@@ -83,6 +83,7 @@ const project = (id: string, title: string, over: Partial<ProjectTeams> = {}): P
   activity_id: null,
   team_set_id: null,
   graded: false,
+  individual: false,
   ...over,
 });
 
@@ -503,6 +504,19 @@ describe("Just for one project", () => {
     expect(input.target.kind).toBe("project");
     expect(input.target.project?.id).toBe("p3");
     expect(input.baseName).toBe("Pitch teams");
+  });
+
+  it("leaves out a video each student hands in alone: it has no teams to give", async () => {
+    const reflection = { ...activity("a5", 5, "Reflection", null), type: "video" } as Activity;
+    await mount(
+      roster,
+      offer([pitch, reflection], {
+        projects: [pitchGrading, project("p5", "Reflection", { activity_id: "a5", team_set_id: "solo", individual: true })],
+      }),
+    );
+    await act(async () => oneSwitch().click());
+
+    expect(picks().map((b) => b.textContent)).toEqual(["Week 4 · Pitch"]);
   });
 
   it("marks a project that has teams of its own", async () => {

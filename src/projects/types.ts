@@ -40,7 +40,7 @@ export interface Project {
   /**
    * The teams being graded. Null: the project follows the course's current
    * teams until the first grade fixes them. Set before that, they are the
-   * project's own (0072).
+   * project's own (0073).
    */
   team_set_id: string | null;
   position: number;
@@ -62,6 +62,12 @@ export interface Project {
    * the Projects lists leave it out. Null on a database without 0066.
    */
   activity_id: string | null;
+  /**
+   * A video activity each student hands in alone (0072). Its "teams" are then
+   * teams of one, named for the student, in a set the database keeps. False
+   * on a database without 0072.
+   */
+  individual: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -123,7 +129,7 @@ export interface ProjectsOverview {
 }
 
 /**
- * A project as Roster and teams sees it (0072): the set it grades and whether
+ * A project as Roster and teams sees it (0073): the set it grades and whether
  * a grade has fixed it there. A video activity's project is one too.
  */
 export interface ProjectTeams {
@@ -135,6 +141,8 @@ export interface ProjectTeams {
   team_set_id: string | null;
   /** A team has been graded on it, so it keeps the teams it has (0059). */
   graded: boolean;
+  /** A video each student hands in alone (0072): its teams of one are the database's, not teams to form. */
+  individual: boolean;
 }
 
 /** Which grading: a team's slot on a project. */

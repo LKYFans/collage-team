@@ -764,7 +764,7 @@ export function GradingSheet({
 
   if (withVideo) {
     // ------------------------------------------------- the video layout
-    const members = team.members.map((m) => m.name).join(", ");
+    const members = snap.project.individual ? "" : team.members.map((m) => m.name).join(", ");
     const nameOpen = changingName || !name.trim();
     const graderName = (readOnly ? serverName : name).trim();
     const who = (
@@ -863,7 +863,7 @@ export function GradingSheet({
         disabled={busy !== null}
         onClick={() => void back(next ? () => onNext(next) : onProject)}
       >
-        {next ? `Next: ${next.name}` : "Back to teams"}
+        {next ? `Next: ${next.name}` : snap.project.individual ? "Back to students" : "Back to teams"}
       </button>
     ) : (
       <button
@@ -1005,7 +1005,7 @@ export function GradingSheet({
         onBack={() => void back()}
         label={`Back to ${team.name}`}
         title={`${team.name} — Grader ${slot}`}
-        sub={team.members.length ? team.members.map((m) => m.name).join(", ") : undefined}
+        sub={!snap.project.individual && team.members.length ? team.members.map((m) => m.name).join(", ") : undefined}
       >
         {saveNote}
         {/* Up here, away from Mark done: it gives the slot back, sheet and all. */}
@@ -1089,7 +1089,7 @@ export function GradingSheet({
                 {/* The next team is two backs away otherwise, and at a fair
                     the next team is the whole point of being done. */}
                 <button type="button" className="fv-btn primary sm" disabled={busy !== null} onClick={onTeams}>
-                  Back to teams
+                  {snap.project.individual ? "Back to students" : "Back to teams"}
                 </button>
               </>
             ) : (

@@ -62,7 +62,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
  * A team this student is on and who is on it: the class's team, or one made
- * for one project (0072). Null for a team they are not on.
+ * for one project (0073). Null for a team they are not on.
  */
 function onTeam(enrolment: Enrolment, teamId: string): { name: string; members: Enrolment["teammates"] } | null {
   if (enrolment.team?.id === teamId) return { name: enrolment.team.name, members: enrolment.teammates };
@@ -184,21 +184,22 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
     void send(file);
   };
 
+  const solo = project.individual;
   const failed = team.kind === "failed" ? team.message : load.kind === "failed" ? load.message : null;
   const ready = teamId !== null && load.kind === "ready";
 
   return (
-    <section className="sv-pjvideo" aria-label="Your team's video">
+    <section className="sv-pjvideo" aria-label={solo ? "Your video" : "Your team's video"}>
       {failed !== null ? (
         <p className="sv-pjvideoproblem" role="alert">
           The video didn&rsquo;t load: {failed}
         </p>
       ) : !teamId ? (
-        <p style={LINE}>You aren&rsquo;t on a team for this.</p>
+        <p style={LINE}>{solo ? "You can’t hand in here yet." : "You aren’t on a team for this."}</p>
       ) : video ? (
         <div className="sv-pjhandedin">
           <div className="sv-pjplayer">
-            {url ? <video src={url} controls playsInline preload="metadata" aria-label="Your team's project video" /> : null}
+            {url ? <video src={url} controls playsInline preload="metadata" aria-label={solo ? "Your video" : "Your team's project video"} /> : null}
           </div>
           <div className="sv-pjvideometa">
             <div>
@@ -228,7 +229,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           ) : null}
         </div>
       ) : released ? (
-        <p style={LINE}>Your team didn&rsquo;t hand in a video.</p>
+        <p style={LINE}>{solo ? "You didn’t hand in a video." : "Your team didn’t hand in a video."}</p>
       ) : (
         <button
           type="button"
@@ -243,7 +244,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
             <path d="M5 19h14" />
           </svg>
           <span className="sv-pjuploadtitle">
-            {busy === "upload" ? "Uploading… keep this page open" : "Upload your team's video"}
+            {busy === "upload" ? "Uploading… keep this page open" : solo ? "Upload your video" : "Upload your team's video"}
           </span>
           <span style={LINE}>Up to {fmtSize(MAX_VIDEO_BYTES)}.</span>
         </button>
@@ -255,7 +256,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           type="file"
           accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
           hidden
-          aria-label="Choose your team's video"
+          aria-label={solo ? "Choose your video" : "Choose your team's video"}
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
@@ -273,7 +274,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
       {ready ? (
         <p style={LINE}>
           {[
-            "Only your team and course staff can watch your video.",
+            solo ? "Only you and course staff can watch your video." : "Only your team and course staff can watch your video.",
             aiOn ? "An AI first pass marks key moments for the grader." : null,
             "A person gives every score.",
           ]

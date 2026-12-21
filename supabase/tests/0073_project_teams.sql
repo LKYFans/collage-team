@@ -1,4 +1,4 @@
--- What 0072 promises: an instructor gives a project its own teams before
+-- What 0073 promises: an instructor gives a project its own teams before
 -- anyone grades it, a different set from the class's and from another
 -- project's, and everything that reads a project's teams reads that set:
 -- grading, a student's team, their results and a video hand-in. Only the
@@ -6,9 +6,9 @@
 -- made for a project is never the class's teams. A project with no set of its
 -- own still follows the class's, as 0059 has it.
 --
---   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0072_project_teams.sql
+--   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0073_project_teams.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0072. Everything runs in
+-- LOCAL DATABASE ONLY, after every migration through 0073. Everything runs in
 -- one transaction that is rolled back, and each check runs as the
 -- `authenticated` role with that person's JWT claims.
 --
@@ -190,6 +190,7 @@ declare
   duo1  uuid := '40000000-0000-4000-8000-0000000072b1';
   first_set uuid := '30000000-0000-4000-8000-0000000072d8';
   c2_set    uuid := '30000000-0000-4000-8000-0000000072d7';
+  solo_act  uuid := '50000000-0000-4000-8000-0000000073e2';
   grade text := $q$insert into project_scores (project_id, team_id, slot, category_id, score, reason)
                    values (%L, %L, 1, (select id from project_categories where project_id = %L), 4, 'Solid')$q$;
   video text := $q$insert into project_videos (project_id, team_id, path, mime, size_bytes)
@@ -205,6 +206,15 @@ begin
     'on a course with no class teams, a set made for a project is not adopted as the class''s');
   perform pg_temp.eq(project_current_set(c2)::text, null,
     'nor is it the teams a project with none of its own follows');
+  -- 0072's rule holds beside this one: an individual video's set is no class's either.
+  insert into activities (id, course_id, title, week) values (solo_act, c2, 'Reflection', 1);
+  update activities set type = 'video' where id = solo_act;
+  perform pg_temp.ok(o, format('select set_video_individual(%L, true)', solo_act),
+    '(the course also gets an individual video)');
+  perform pg_temp.eq(project_current_set(c2)::text, null,
+    'with only a project''s set and an individual video''s, a project still follows no class teams');
+  perform pg_temp.eq((select current_team_set_id::text from courses where id = c2), null,
+    'and the course has none in use');
   insert into team_sets (id, course_id, name) values (c2_set, c2, 'Whole class');
   perform pg_temp.eq((select current_team_set_id::text from courses where id = c2), c2_set::text,
     'a whole-session set is');

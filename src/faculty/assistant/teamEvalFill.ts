@@ -7,8 +7,12 @@
 // Rows keep their ids by position. That is what the builder does when she
 // retypes a category herself, and once students have submitted it is the only
 // edit the database allows (0058): the same rows, new words.
+//
+// A draft changes categories one of two ways: the whole list (a rubric from a
+// document), or edits to single ones by their number ("write me a punctuality
+// scale"), which leave every other category and score untouched.
 
-import type { FormCategory, FormQuestion, TeamEvalFormContext, TeamEvalProposal } from "@/assistant/types";
+import type { CategoryEdit, FormCategory, FormQuestion, TeamEvalFormContext, TeamEvalProposal } from "@/assistant/types";
 import type { CategoryDraft, QuestionDraft } from "@/teameval/defaults";
 import type { QuestionAudience } from "@/teameval/types";
 
@@ -112,7 +116,10 @@ function categoryChanges(before: CategoryDraft[], after: CategoryDraft[]): strin
     return [`${plural(after.length, "category", "categories")}: ${after.map((c) => c.name).join(", ")}`];
   }
   const reworded = after.map((c, i) => c.levels.filter((l, s) => l !== (before[i].levels[s] ?? "")).length);
-  const renames = after.flatMap((c, i) => (before[i].name !== c.name ? [`${before[i].name} → ${c.name}`] : []));
+  // A category she left unnamed has no old name to show an arrow from.
+  const renames = after.flatMap((c, i) =>
+    before[i].name === c.name ? [] : [before[i].name.trim() ? `${before[i].name} → ${c.name}` : `Category ${i + 1} named ${c.name}`],
+  );
   const touched = reworded.filter((k) => k > 0).length;
   if (touched > 2) return [...renames, `Descriptions reworded in ${touched} categories`];
   const words = after.flatMap((c, i) => (reworded[i] ? [`${c.name}: ${plural(reworded[i], "description")} reworded`] : []));
@@ -138,6 +145,38 @@ function questionChanges(before: QuestionDraft[], after: QuestionDraft[]): strin
 /** New categories on the old rows, position by position. */
 function placeCategories(before: CategoryDraft[], wanted: FormCategory[], newId: () => string): CategoryDraft[] {
   return wanted.map((c, i) => ({ id: before[i]?.id ?? newId(), name: c.name, levels: [...c.levels] }));
+}
+
+/**
+ * Single categories changed where they stand: a name or a score the edit does
+ * not give keeps its words, and the row keeps its id. An edit past the last
+ * category adds one, which once students have submitted the form cannot take.
+ */
+function editCategories(
+  before: CategoryDraft[],
+  edits: CategoryEdit[],
+  fixed: boolean,
+  newId: () => string,
+): { categories: CategoryDraft[]; skipped: string[] } {
+  const categories = [...before];
+  const skipped: string[] = [];
+  for (const e of edits) {
+    const at = before[e.position - 1];
+    if (at) {
+      categories[e.position - 1] = {
+        id: at.id,
+        name: e.name ?? at.name,
+        levels: [0, 1, 2, 3, 4].map((s) => e.levels[s] ?? at.levels[s] ?? ""),
+      };
+    } else if (fixed) {
+      skipped.push(`${e.name ?? `Category ${e.position}`}: students have submitted, so no category can be added`);
+    } else if (!e.name) {
+      skipped.push(`Category ${e.position}: the form has no category ${e.position} to change`);
+    } else {
+      categories.push({ id: newId(), name: e.name, levels: [0, 1, 2, 3, 4].map((s) => e.levels[s] ?? "") });
+    }
+  }
+  return { categories, skipped };
 }
 
 /** New questions on the old rows: the k-th teammate question takes the k-th teammate row. */
@@ -178,6 +217,10 @@ export function fillForm(
     } else {
       categories = placeCategories(form.categories, draft.categories, newId);
     }
+  } else if (draft.categoryEdits) {
+    const edited = editCategories(form.categories, draft.categoryEdits, limits.fixed, newId);
+    categories = edited.categories;
+    skipped.push(...edited.skipped);
   }
   let questions = form.questions;
   if (draft.questions) {
@@ -223,6 +266,7 @@ export function fillForm(
 
   const showForm =
     draft.categories !== null ||
+    draft.categoryEdits !== null ||
     draft.questions !== null ||
     draft.peerComments !== null ||
     draft.releaseComments !== null ||

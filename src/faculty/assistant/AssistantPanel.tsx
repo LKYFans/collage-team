@@ -9,6 +9,10 @@
 // straight into the form (see TeamEvalCard for why), and the builder's own
 // Save is still the only thing that writes.
 //
+// On a project's rubric — its Rubric page, or the project editor — it changes
+// the rubric the same way: a category written, reworded or removed, or the
+// whole rubric laid out from a document.
+//
 // Kept mounted while closed, so the conversation survives a trip to another
 // screen and back. A course switch starts a new one (FacultyApp keys this on
 // the course), because every ref in the old one points at the other class.
@@ -16,7 +20,7 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeRosterFile, isSupportedRosterFile } from "@/checkins/rosterImport";
 import { MAX_MESSAGE } from "@/assistant/request";
-import type { AttachmentSummary, TeamEvalProposal } from "@/assistant/types";
+import type { AttachmentSummary, RubricProposal, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { askAssistant } from "./client";
@@ -26,8 +30,7 @@ import { parseTable, summarize, type Table } from "./table";
 import { emailsNotIn, rowsToCsv } from "./importRows";
 import { SeatingCard } from "./SeatingCard";
 import { buildSnapshot } from "./snapshot";
-import { fillThrough, undoThrough, useFormBridge, useOpenForm } from "./formBridge";
-import { formContext } from "./teamEvalFill";
+import { contextOf, fillThrough, undoThrough, useFormBridge, useOpenForm } from "./formBridge";
 import { TeamEvalCard } from "./TeamEvalCard";
 import { historyFor, type DraftStatus, type Entry } from "./thread";
 import "./assistant.css";
@@ -54,6 +57,9 @@ interface AssistantPanelProps {
 
 /** On a team evaluation's builder: what it can do there. */
 const FORM_TRIES = ["Fill this in from my Google Doc: ", "Set the late penalty to 2 points", "Turn off anonymity"];
+
+/** On a project's rubric. */
+const RUBRIC_TRIES = ["Add a category for teamwork", "Make the top scores stricter", "Fill this in from my Google Doc: "];
 
 function tries(data: FacultyData): string[] {
   const someone = data.roster[0]?.name.split(" ")[0];
@@ -121,7 +127,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     const history = historyFor(entries);
     const file = attached;
     const asked = bridge?.get() ?? null;
-    const form = asked ? formContext(asked.read(), asked.limits, new Date()) : undefined;
+    const form = asked ? contextOf(asked, new Date()) : undefined;
     setEntries((prev) => [...prev, { id: nextId.current++, role: "user", text, fileName: file?.table.name }]);
     setDraft("");
     setNote(null);
@@ -157,7 +163,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       // while she is looking: closed, she may have changed her mind.
       const sameForm = asked !== null && bridge?.get()?.id === asked.id;
       const entry =
-        asDrafted.proposal?.kind === "teameval" && sameForm && !hiddenNow.current
+        (asDrafted.proposal?.kind === "teameval" || asDrafted.proposal?.kind === "rubric") && sameForm && !hiddenNow.current
           ? filled(asDrafted, asDrafted.proposal)
           : asDrafted;
       setEntries((prev) => [...prev, entry]);
@@ -178,7 +184,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
   }
 
   /** The entry with its draft put into the open form, or as it was if no form is open. */
-  function filled(entry: Entry, draft: TeamEvalProposal): Entry {
+  function filled(entry: Entry, draft: TeamEvalProposal | RubricProposal): Entry {
     const fill = fillThrough(bridge, draft);
     return fill ? { ...entry, status: "applied", fill } : entry;
   }
@@ -188,7 +194,10 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
   }
 
   /** Only the latest fill can be undone: putting back an older one would lose the newer. */
-  const latestFill = entries.findLast((e) => e.proposal?.kind === "teameval" && e.status === "applied")?.id;
+  const latestFill = entries.findLast(
+    (e) => (e.proposal?.kind === "teameval" || e.proposal?.kind === "rubric") && e.status === "applied",
+  )?.id;
+  const onRubric = openForm?.kind === "rubric";
 
   async function attach(f: File | null | undefined) {
     if (!f) return;
@@ -244,7 +253,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
           {!entries.length ? (
             <div>
               <div className="fv-as-tries">
-                {(openForm ? FORM_TRIES : tries(data)).map((t) => (
+                {(onRubric ? RUBRIC_TRIES : openForm ? FORM_TRIES : tries(data)).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -311,17 +320,17 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                 {e.proposal?.kind === "import-file" && e.table ? (
                   <FileImportCard table={e.table} status={e.status ?? "open"} onOpen={() => handOff(e)} />
                 ) : null}
-                {e.proposal?.kind === "teameval" ? (
+                {e.proposal?.kind === "teameval" || e.proposal?.kind === "rubric" ? (
                   <TeamEvalCard
                     proposal={e.proposal}
                     status={e.status ?? "open"}
                     changes={e.fill?.changes}
                     skipped={e.fill?.skipped}
                     saveLabel={e.fill?.saveLabel ?? openForm?.saveLabel}
-                    canApply={openForm !== null}
+                    canApply={openForm?.kind === e.proposal.kind}
                     canUndo={latestFill === e.id && openForm !== null && openForm.id === e.fill?.handleId}
                     onApply={() => {
-                      if (e.proposal?.kind !== "teameval") return;
+                      if (e.proposal?.kind !== "teameval" && e.proposal?.kind !== "rubric") return;
                       // Filled here, not inside the state update: React may run an
                       // updater twice, and a second fill would record the first as "before".
                       const next = filled(e, e.proposal);
@@ -388,7 +397,9 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
             className="fv-ta"
             rows={3}
             placeholder={
-              openForm
+              onRubric
+                ? "e.g. Add a category for teamwork — or make Design stricter"
+                : openForm
                 ? "e.g. Fill this in from a Google Doc link — or set the late penalty to 2 points"
                 : "e.g. Move Ada to Team 3 — or paste a list with team numbers"
             }

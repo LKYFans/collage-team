@@ -51,6 +51,7 @@ const moveStudents = vi.fn(async () => undefined);
 const autoFormTeams = vi.fn(async () => undefined);
 const setCurrentTeamSet = vi.fn(async () => undefined);
 const renameTeamSet = vi.fn(async () => undefined);
+const setActivityTeamSet = vi.fn(async () => undefined);
 
 vi.mock("./data", async (importOriginal) => {
   const real = await importOriginal<typeof import("./data")>();
@@ -64,6 +65,7 @@ vi.mock("./data", async (importOriginal) => {
     autoFormTeams,
     setCurrentTeamSet,
     renameTeamSet,
+    setActivityTeamSet,
     countOneTeamResults: vi.fn(async () => 0),
     countTeamResults: vi.fn(async () => 0),
     deleteTeam: vi.fn(async () => undefined),
@@ -185,5 +187,42 @@ describe("TeamsPillar · sets", () => {
     await mount();
     await click(button("Delete set"));
     expect(host.textContent).toContain("This is the set the class is using. Use another set first");
+  });
+});
+
+describe("TeamsPillar · a set for several activities", () => {
+  const activity = (id: string, week: number, title: string) =>
+    ({ id, course_id: "c1", week, title, position: week, created_at: "" }) as never;
+  const acts = [activity("a1", 1, "Report"), activity("a2", 2, "Build"), activity("a3", 3, "Lecture")];
+  const tick = (label: string) =>
+    Array.from(host.querySelectorAll<HTMLLabelElement>(".t-multi-list label"))
+      .find((l) => l.textContent?.includes(label))!
+      .querySelector("input")!;
+
+  it("ties one new set to every activity ticked, in week order", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(<TeamsPillar courseId="c1" roster={roster} activities={acts} refresh={refresh} currentSetId={null} />);
+    });
+    expect(host.querySelector(".t-multi summary")?.textContent).toBe("Whole class");
+    await click(tick("Build"));
+    await click(tick("Report"));
+    expect(host.querySelector(".t-multi summary")?.textContent).toBe("2 activities");
+    await click(button("Create team set"));
+    expect(createTeamSet).toHaveBeenCalledTimes(1);
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: "a1" }));
+    expect(setActivityTeamSet.mock.calls).toEqual([["a1", "made"], ["a2", "made"]]);
+  });
+
+  it("ties it to none when nothing is ticked, and Whole class clears the ticks", async () => {
+    sets = [];
+    await act(async () => {
+      root.render(<TeamsPillar courseId="c1" roster={roster} activities={acts} refresh={refresh} currentSetId={null} />);
+    });
+    await click(tick("Build"));
+    await click(tick("Whole class"));
+    await click(button("Create team set"));
+    expect(createTeamSet).toHaveBeenCalledWith(expect.objectContaining({ activityId: null }));
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
   });
 });

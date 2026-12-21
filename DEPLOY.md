@@ -169,6 +169,17 @@ the sections they lead. Run `0069` after `0068`. Running it again is safe, and
 `supabase/check_migrations.sql` reports it. Until it has run the app works as before and
 the **Sections** button on the roster is disabled.
 
+**Individual videos** (migration `0072_individual_videos.sql`): lets a Video submission be
+handed in by each student instead of each team (`Handed in by` on the activity's Edit page).
+Run it in Supabase → SQL Editor after `0071`; running it again is safe. Until it has run the
+app works as before, and choosing `Each student` says to run this file.
+
+**Teams for one project** (migration `0073_project_teams.sql`): **Form teams** can make
+teams for one project fair or video activity, which that project grades while the class
+keeps its own. Run it in Supabase → SQL Editor after `0072`; running it again is safe.
+Until it has run the app works as before, and applying teams to a project says to run
+this file.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

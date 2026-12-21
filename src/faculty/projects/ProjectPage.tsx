@@ -142,7 +142,7 @@ export function ProjectPage({
   canRelease: boolean;
   /** Releasing also posts each member's grade to the gradebook: a video activity (0066). */
   postsGrades: boolean;
-  /** The name of the teams made for this project alone (0072), or null when it has none. */
+  /** The name of the teams made for this project alone (0073), or null when it has none. */
   ownTeams?: string | null;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
@@ -175,6 +175,8 @@ export function ProjectPage({
   const { project, categories } = snap;
   const total = outOf(categories);
   const video = project.takes_video;
+  /** Each student hands in alone (0072): the rows are students, in teams of one. */
+  const solo = project.individual;
   const prog = useMemo(
     () => progressOf(snap.gradings, project, teams.map((t) => t.id)),
     [snap.gradings, project, teams],
@@ -298,11 +300,15 @@ export function ProjectPage({
             />
             <SetupRow
               done={teams.length > 0}
-              label="Teams"
+              label={solo ? "Roster" : "Teams"}
               line={
-                teams.length
-                  ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}`
-                  : "None yet"
+                solo
+                  ? teams.length
+                    ? `${teams.length} ${teams.length === 1 ? "student" : "students"}`
+                    : "None yet"
+                  : teams.length
+                    ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}`
+                    : "None yet"
               }
             />
             {postsGrades ? (
@@ -338,7 +344,7 @@ export function ProjectPage({
             <strong>Own teams</strong> · {ownTeams}
           </span>
         </div>
-      ) : fixedToOtherSet ? (
+      ) : fixedToOtherSet && !solo ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
           <span>
@@ -473,7 +479,7 @@ export function ProjectPage({
                   <thead>
                     <tr>
                       <th scope="col" className="pj-tt-teamcol">
-                        Team
+                        {solo ? "Student" : "Team"}
                       </th>
                       <th scope="col" className="pj-tt-lencol">
                         Video
@@ -496,9 +502,11 @@ export function ProjectPage({
                           <th scope="row">
                             <button type="button" className="pj-tt-team" onClick={() => onTeam(t.id)}>
                               <span className="pj-tt-name">{t.name}</span>
-                              <span className="pj-tt-members">
-                                {t.members.length ? t.members.map((m) => m.name).join(", ") : "No members"}
-                              </span>
+                              {solo ? null : (
+                                <span className="pj-tt-members">
+                                  {t.members.length ? t.members.map((m) => m.name).join(", ") : "No members"}
+                                </span>
+                              )}
                             </button>
                           </th>
                           <td className="pj-tt-len">{length && length > 0 ? fmtClock(length) : ""}</td>
@@ -519,7 +527,7 @@ export function ProjectPage({
         <>
           <div className="pj-summary">
             <span>
-              <b>{prog.teamsComplete}</b> of {teams.length} teams done
+              <b>{prog.teamsComplete}</b> of {teams.length} {solo ? "students" : "teams"} done
             </span>
           </div>
 
@@ -587,19 +595,22 @@ export function ProjectPage({
           title={`Release ${project.title} results to students?`}
           body={
             <>
-              Students see the rubric, their team&rsquo;s scores and each reason &mdash; not who gave it. Only
+              Students see the rubric, their {solo ? "own" : "team’s"} scores and each reason &mdash; not who gave it. Only
               gradings marked done are shown.
               {postsGrades
-                ? ` Each member also gets the team's score, out of ${total}, in the gradebook.`
+                ? solo
+                  ? ` Each also gets their score, out of ${total}, in the gradebook.`
+                  : ` Each member also gets the team's score, out of ${total}, in the gradebook.`
                 : null}
               {ungraded > 0 ? (
                 <>
                   {" "}
                   <strong>
-                    {ungraded} of {teams.length} {teams.length === 1 ? "team" : "teams"}{" "}
+                    {ungraded} of {teams.length}{" "}
+                    {solo ? (teams.length === 1 ? "student" : "students") : teams.length === 1 ? "team" : "teams"}{" "}
                     {ungraded === 1 ? "has" : "have"} no grading done yet
                   </strong>
-                  ; {ungraded === 1 ? "its" : "their"} students will see that nothing is graded.
+                  ; {solo ? "they" : ungraded === 1 ? "its students" : "their students"} will see that nothing is graded.
                 </>
               ) : null}{" "}
               You can hide them again.

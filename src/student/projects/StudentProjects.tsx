@@ -14,7 +14,7 @@
 // A project that takes a video (0065) has one more thing on its page, before
 // and after release: the team's video, to hand in and watch back (TeamVideo),
 // and under its title the team it is judged with: the class's, or one made
-// for that project alone (0072). Since 0066 that is a video activity's page: it opens
+// for that project alone (0073). Since 0066 that is a video activity's page: it opens
 // from Assignments (VideoAssignment), on the project the database links to
 // it, which this list leaves out. Only a video project made before 0066 still
 // shows its video here.
@@ -229,7 +229,8 @@ export function ProjectDetail({
   const team = results?.released ? results.team : null;
   // Only a project that takes a video asks which team it is judged with.
   const myTeam = useProjectTeam(project.id, project.takes_video);
-  const members = myTeam.kind === "ready" ? teamLine(enrolment, myTeam.teamId) : null;
+  // A video each student hands in alone (0072) judges a team of one: no team to name.
+  const members = myTeam.kind === "ready" && !project.individual ? teamLine(enrolment, myTeam.teamId) : null;
   const instructions = brief?.trim();
 
   return (
@@ -271,16 +272,16 @@ export function ProjectDetail({
         <Note>Your instructor hasn&rsquo;t released the results yet.</Note>
       ) : !results.team ? (
         <>
-          <Note>You weren&rsquo;t on any of the teams graded.</Note>
+          <Note>{project.individual ? "You weren’t on the list graded." : "You weren’t on any of the teams graded."}</Note>
           <Rubric categories={categories} />
         </>
       ) : results.graders === 0 ? (
         <>
-          <Note>{results.team.name} hasn&rsquo;t been graded yet.</Note>
+          <Note>{project.individual ? "Your video hasn’t" : `${results.team.name} hasn’t`} been graded yet.</Note>
           <Rubric categories={categories} />
         </>
       ) : (
-        <Results categories={categories} graders={results.graders} scores={results.scores} />
+        <Results categories={categories} graders={results.graders} scores={results.scores} individual={project.individual} />
       )}
     </div>
   );
@@ -290,8 +291,10 @@ function Results({
   categories,
   graders,
   scores,
+  individual,
 }: {
   categories: ProjectCategory[];
+  individual: boolean;
   graders: number;
   scores: Extract<ProjectResults, { graders: number }>["scores"];
 }) {
@@ -299,7 +302,7 @@ function Results({
   return (
     <>
       <div className="sv-card sv-pjtotal">
-        <b>Team score</b>
+        <b>{individual ? "Your score" : "Team score"}</b>
         <div className="sv-pjbig sv-num">
           {fmt(r.total)}
           <span className="sv-pjoutof"> / {r.outOf}</span>

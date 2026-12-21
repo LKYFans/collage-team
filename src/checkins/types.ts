@@ -351,11 +351,16 @@ export interface TeamSet {
   course_id: string;
   /** The activity this set was made for, when it was made for one. Never the class's teams (0068). */
   activity_id: string | null;
-  /** The project this set was made for (0072). Never the class's teams either. Absent before 0072. */
+  /** The project this set was made for (0073). Never the class's teams either. Absent before 0073. */
   project_id?: string | null;
   name: string | null;
   team_size: number | null;
   locked: boolean;
+  /**
+   * Made by the database for an individual video activity (0072): one team per
+   * student. Never teams anyone formed, so listTeamSets leaves it out.
+   */
+  solo?: boolean;
   created_at: string;
 }
 

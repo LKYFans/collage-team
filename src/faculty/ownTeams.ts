@@ -1,11 +1,13 @@
 // What can run with teams of its own instead of the class's: an activity
-// (0068) or a project (0072). Form teams offers each one under "Just for one
+// (0068) or a project (0073). Form teams offers each one under "Just for one
 // activity or project", and Roster and teams lists the ones that have their
 // own teams under the class's, each with a way back to the class's.
 //
 // A video activity is offered once, under its own name, but its teams are its
 // project's (0066): grading and the hand-in read the project's, so Apply
 // writes the project's. Its activities.team_set_id is never written.
+// A video each student hands in alone (0072) is not offered: its teams of one
+// are the database's, and it refuses any other.
 
 import { teamsOf } from "@/checkins/rosters";
 import { activityLabel, type TeamWithMembers } from "@/checkins/types";
@@ -66,6 +68,8 @@ export function ownTeamsChoices(
   const activities = data.activities
     // A database without 0068 reads activities with no team_set_id at all.
     .filter((a) => a.team_set_id !== undefined)
+    // A video each student hands in alone has teams of one the database keeps (0072).
+    .filter((a) => !projectOf.get(a.id)?.individual)
     .sort(byWeek)
     .map((a): OwnTeams => {
       const video = a.type === "video" ? projectOf.get(a.id) : undefined;
@@ -87,7 +91,7 @@ export function ownTeamsChoices(
 }
 
 /**
- * The teams a project grades when they were made for it (0072), and the
+ * The teams a project grades when they were made for it (0073), and the
  * name of that set. Null when it grades the class's teams, or a set that
  * Roster and teams has not read.
  */

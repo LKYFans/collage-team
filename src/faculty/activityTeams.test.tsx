@@ -1,4 +1,4 @@
-// Roster and teams, for activities (0068) and projects (0072) with teams of
+// Roster and teams, for activities (0068) and projects (0073) with teams of
 // their own.
 //
 // Pinned here: the page lists the activities and projects running with their
@@ -92,10 +92,10 @@ const plain = activity("a2", 2, "Challenge 2", null);
 // Pitch is a video activity, graded on the class's teams; Poster follows the class.
 const pitch = { ...activity("a4", 4, "Pitch", null), type: "video" } as Activity;
 const PROJECTS: ProjectTeams[] = [
-  { id: "p1", title: "Robot fair", activity_id: null, team_set_id: "robot", graded: false },
-  { id: "p2", title: "Bridge build", activity_id: null, team_set_id: "bridge", graded: true },
-  { id: "p3", title: "Pitch", activity_id: "a4", team_set_id: "class", graded: true },
-  { id: "p4", title: "Poster", activity_id: null, team_set_id: null, graded: false },
+  { id: "p1", title: "Robot fair", activity_id: null, team_set_id: "robot", graded: false, individual: false },
+  { id: "p2", title: "Bridge build", activity_id: null, team_set_id: "bridge", graded: true, individual: false },
+  { id: "p3", title: "Pitch", activity_id: "a4", team_set_id: "class", graded: true, individual: false },
+  { id: "p4", title: "Poster", activity_id: null, team_set_id: null, graded: false, individual: false },
 ];
 const PROJECT_TEAMS = new Map([
   ["p1", [team("r1", "robot", "Team 1", [ada, cat]), team("r2", "robot", "Team 2", [ben, dee])]],

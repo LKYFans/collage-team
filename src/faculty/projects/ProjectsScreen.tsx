@@ -238,7 +238,7 @@ function ProjectList({
           <ul className="pj-cards">
             {overview.projects.map((p) => {
               const cats = overview.categoryCount.get(p.id) ?? 0;
-              // Progress against the teams it grades: its own (0072), or the
+              // Progress against the teams it grades: its own (0073), or the
               // class's, which is what a project grades until its first grade;
               // one fixed to an older set just counts its done gradings.
               const own = projectOwnTeams(data, p);

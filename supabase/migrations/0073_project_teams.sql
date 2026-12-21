@@ -1,6 +1,6 @@
--- 0072: teams for one project.
+-- 0073: teams for one project.
 --
--- Run in Supabase → SQL Editor, after 0071. Safe to re-run.
+-- Run in Supabase → SQL Editor, after 0072. Safe to re-run.
 --
 -- THE NEED. An instructor sets a course's projects up ahead of time, each with
 -- its own teams: one arrangement for the robot fair, another for the bridge
@@ -23,16 +23,21 @@
 -- it, only to a set on the course, and once a team is graded it keeps it
 -- (guard_project, 0059 and 0066). None of that changes here.
 --
--- default_team_set (0068) and project_current_set (0059) choose the class's
--- set only among sets made for no project, so a set made for one project is
--- never adopted as the class's, nor followed by another project.
+-- default_team_set (0068) and project_current_set (0059, last written by
+-- 0072) choose the class's set only among sets made for no project, so a set
+-- made for one project is never adopted as the class's, nor followed by
+-- another project. project_current_set keeps what 0072 added: an individual
+-- video's solo set is never the class's either.
 
 do $$
 begin
   if to_regprocedure('public.default_team_set(uuid)') is null
      or to_regprocedure('public.project_current_set(uuid)') is null
-     or to_regclass('public.projects') is null then
-    raise exception 'Missing projects or default_team_set -- run every migration through 0071 before this file.';
+     or to_regclass('public.projects') is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'team_sets'
+                       and column_name = 'solo') then
+    raise exception 'Missing projects, default_team_set or individual videos -- run every migration through 0072 before this file.';
   end if;
 end $$;
 
@@ -75,8 +80,8 @@ revoke all on function default_team_set(uuid) from public, anon, authenticated;
 
 /**
  * The set a project with none of its own follows: the one the course names,
- * else the first whole-class set, else the newest — never a set made for a
- * project, which is that project's alone.
+ * else the first whole-class set, else the newest set that is neither made for
+ * a project, which is that project's alone, nor an individual video's (0072).
  */
 create or replace function project_current_set(cid uuid) returns uuid
 language sql stable security definer set search_path = public as $$
@@ -87,7 +92,7 @@ language sql stable security definer set search_path = public as $$
       where s.course_id = cid and s.activity_id is null and s.project_id is null
       order by s.created_at, s.id limit 1),
     (select s.id from team_sets s
-      where s.course_id = cid and s.project_id is null
+      where s.course_id = cid and not s.solo and s.project_id is null
       order by s.created_at desc, s.id desc limit 1));
 $$;
 

@@ -62,7 +62,7 @@ export function renderTeamEvalForm(form: TeamEvalFormContext): string {
   );
   if (form.fixed) {
     lines.push(
-      "LOCKED: students have submitted. Keep exactly the same number of categories and questions, in the same order — only their wording can change.",
+      "LOCKED: students have submitted. Keep exactly the same number of categories and questions, in the same order — only their wording can change, so category_edits may reword or rename a category but not add one.",
     );
   }
   if (form.anonLocked) lines.push("Anonymize cannot be turned off: students wrote under it.");
@@ -71,11 +71,18 @@ export function renderTeamEvalForm(form: TeamEvalFormContext): string {
 
 export const TEAM_EVAL_RULES = `Filling in the team evaluation (fill_team_eval):
 - She has its builder open, so "set this up", "fill this out from my doc", "change the late penalty to 20", "turn off anonymity" or "add a question about…" all mean fill_team_eval. It fills the form at once and she presses Save to keep it, so do it straight away — do not ask her to confirm.
-- Send only the fields that change. categories and questions each replace the whole list: to change one category or question, send the full list with every other one copied exactly as the form shows it.
+- Send only the fields that change. questions replaces the whole list: to change one question, send the full list with every other one copied exactly as the form shows it. categories replaces the whole list too, and is for setting the rubric up from a document, or removing or reordering categories.
+- To write, rename or reword particular categories, use category_edits: name each by its number above and send only its new name and the scores whose words change. Everything not listed stays exactly as it is, so never copy the other categories back. Never send categories and category_edits together.
+- Writing a scale she asks for ("make me a scale for punctuality", "write the descriptions for Leadership", "make Reliability stricter", "reword these with numbers") is yours to do — write the words yourself rather than asking her for them:
+  - A new scale gets a name in the form's own style ("Punctuality") and all five scores. 5 is the best and 1 the worst; each is a step down from the one above, and each describes something a teammate could actually see.
+  - Keep every description to one short line, about the length of the ones already on the form (roughly 4 to 12 words) — each sits in a small box beside its score.
+  - "Quantitative", "measurable", "with numbers" or "a range scale" means every score gives a count or a range a teammate could count — times late, deadlines missed, minutes late, share of meetings attended — not an adjective. The five ranges must not overlap and must leave no gap: every student lands on exactly one score. Do not assume facts about her course (how many meetings there were); use counts or shares that fit any team, and use the figures she gives when she gives them.
+  - Where it goes: a category she names or numbers is the one to rewrite. If exactly one category has no name, a new scale she asks for goes there, replacing its name and all five scores — she cleared it to make room. Otherwise a new scale is a new category, one past the last number. If it is unclear which category she means, ask.
+  - Rewording one or two scores sends just those scores. Keep the meaning of the scores she did not mention.
 - "Late penalty", "points off if late", "what you lose for being late" are late_points: points off a late student's grade, not a percent. If she gives a percent, work out the points from the total above and say so in the summary. "No late penalty" or "turn off the late penalty" is late_penalty_on false — late students are still marked late; "turn it back on" is late_penalty_on true.
 - From a document — pasted into her message, or a Google Doc she linked (below):
   - Each dimension students are rated on becomes a category, in the document's order. Name it as the document does, in title case and without its number ("1. CONTRIBUTING TO THE TEAM'S WORK" becomes "Contributing to the Team's Work").
-  - Give every score the document describes its text word for word — "Demonstrates a pattern of behavior between levels 3 and 5" included. Leave out a score the document does not describe; never write one yourself.
+  - Give every score the document describes its text word for word — "Demonstrates a pattern of behavior between levels 3 and 5" included. Leave out a score the document does not describe; when copying a document, never write one yourself.
   - If the document has more than one version of the scales or questions (a draft and a revised one), use the latest, revised one, and say so in the summary.
   - Its written-feedback prompts become questions: those about each teammate are peer, those about themselves are self, and an open comment box for the instructor is instructor. Copy each as written, with its one line of guidance if it has one.
   - An instructor question is optional for students and reaches her without their name. Keep the one the form has, last, unless she or the document says to drop it.

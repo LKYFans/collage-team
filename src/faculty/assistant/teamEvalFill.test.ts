@@ -35,6 +35,7 @@ const draft = (over: Partial<TeamEvalProposal>): TeamEvalProposal => ({
   instructions: null,
   due: null,
   categories: null,
+  categoryEdits: null,
   questions: null,
   peerComments: null,
   releaseComments: null,
@@ -249,5 +250,66 @@ describe("revertFill", () => {
       newId,
     );
     expect(fill.fields).toEqual([]);
+  });
+});
+
+describe("fillForm — category edits", () => {
+  const scale = ["Late 6+ times.", "Late 4–5 times.", "Late 2–3 times.", "Late once.", "Never late."];
+
+  it("writes a scale into the category she left unnamed, and touches no other", () => {
+    const before = { ...form(), categories: [...form().categories, { id: "c3", name: "", levels: ["a", "b", "c", "d", "e"] }] };
+    const out = fillForm(before, draft({ categoryEdits: [{ position: 3, name: "Punctuality", levels: scale }] }), open, newId);
+    expect(out.next.categories).toEqual([...before.categories.slice(0, 2), { id: "c3", name: "Punctuality", levels: scale }]);
+    expect(out.changes).toEqual(["Punctuality: 5 descriptions reworded", "Category 3 named Punctuality"]);
+    expect(out.fields).toEqual(["categories"]);
+    expect(out.showForm).toBe(true);
+    expect(before.categories[2].name).toBe("");
+  });
+
+  it("rewords one score and keeps the name and the other four", () => {
+    const out = fillForm(
+      form(),
+      draft({ categoryEdits: [{ position: 2, name: null, levels: [null, null, "Respectful in every meeting", null, null] }] }),
+      open,
+      newId,
+    );
+    expect(out.next.categories[1]).toEqual({
+      id: "c2",
+      name: "Respect",
+      levels: ["Dismisses", "Talks over", "Respectful in every meeting", "Encourages", "Builds trust"],
+    });
+    expect(out.changes).toEqual(["Respect: 1 description reworded"]);
+  });
+
+  it("adds a category one past the last", () => {
+    const out = fillForm(form(), draft({ categoryEdits: [{ position: 3, name: "Punctuality", levels: scale }] }), open, newId);
+    expect(out.next.categories.map((c) => c.name)).toEqual(["Contribution", "Respect", "Punctuality"]);
+    expect(out.next.categories[2].levels).toEqual(scale);
+    expect(out.next.categories.slice(0, 2)).toEqual(form().categories);
+    expect(out.changes).toEqual(["3 categories: Contribution, Respect, Punctuality"]);
+  });
+
+  it("does not make a nameless category out of an edit that misses", () => {
+    const out = fillForm(form(), draft({ categoryEdits: [{ position: 7, name: null, levels: scale }] }), open, newId);
+    expect(out.next.categories).toEqual(form().categories);
+    expect(out.changes).toEqual([]);
+    expect(out.skipped).toEqual(["Category 7: the form has no category 7 to change"]);
+  });
+
+  it("rewords but does not add once students have submitted", () => {
+    const out = fillForm(
+      form(),
+      draft({
+        categoryEdits: [
+          { position: 1, name: "Effort", levels: [null, null, null, null, null] },
+          { position: 3, name: "Punctuality", levels: scale },
+        ],
+      }),
+      { fixed: true, anonLocked: false },
+      newId,
+    );
+    expect(out.next.categories.map((c) => [c.id, c.name])).toEqual([["c1", "Effort"], ["c2", "Respect"]]);
+    expect(out.changes).toEqual(["Contribution → Effort"]);
+    expect(out.skipped).toEqual(["Punctuality: students have submitted, so no category can be added"]);
   });
 });

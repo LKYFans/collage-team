@@ -266,7 +266,7 @@ function describe(
 
 /**
  * Who new teams are for: the class, from now on, or one activity (0068) or
- * one project (0072) alone, whose own teams they become while the class's
+ * one project (0073) alone, whose own teams they become while the class's
  * stay as they are.
  */
 export type TeamsFor =

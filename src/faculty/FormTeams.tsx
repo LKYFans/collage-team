@@ -17,7 +17,7 @@
 // nothing has been recorded on it.
 //
 // JUST FOR ONE ACTIVITY OR PROJECT makes the set that activity's (0068) or that
-// project's (0072) own instead: it runs with these teams and the class keeps
+// project's (0073) own instead: it runs with these teams and the class keeps
 // the ones it has. An activity with something recorded on it is locked — it
 // keeps the teams it was recorded with (0045) whatever it is pointed at — and
 // so is a project with a grade on it (0059), so neither can be picked. What is

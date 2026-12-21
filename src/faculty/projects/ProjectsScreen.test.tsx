@@ -122,6 +122,7 @@ function freshSnapshot(): ProjectSnapshot {
       released_at: null,
       takes_video: false,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },
@@ -560,7 +561,7 @@ describe("the Projects tab", () => {
 
 // A grader at a fair on bad wifi: what they entered is never lost without
 // them being told.
-describe("a project with teams of its own (0072)", () => {
+describe("a project with teams of its own (0073)", () => {
   const pairs: TeamWithMembers[] = [
     { id: "r1", team_set_id: "robot", name: "Pair 1", position: 0, created_at: "", members: [member("s1", "Ada"), member("s3", "Cy")] },
     { id: "r2", team_set_id: "robot", name: "Pair 2", position: 1, created_at: "", members: [member("s2", "Bo")] },
@@ -569,7 +570,7 @@ describe("a project with teams of its own (0072)", () => {
   const ownData = (): FacultyData =>
     ({
       ...facultyData(),
-      projects: [{ id: "p1", title: "Project fair", activity_id: null, team_set_id: "robot", graded: false }],
+      projects: [{ id: "p1", title: "Project fair", activity_id: null, team_set_id: "robot", graded: false, individual: false }],
       projectTeams: new Map([["p1", pairs]]),
       teamSets: [
         { id: "set1", course_id: "c1", activity_id: null, project_id: null, name: null, team_size: 2, locked: false, created_at: "" },

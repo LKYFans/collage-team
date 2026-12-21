@@ -1259,9 +1259,9 @@ function RowDelete({
             activity.type === "video"
               ? countVideoWork(activity.id).then(({ videos, graded }) =>
                   videos === 0 && graded === 0
-                    ? "No team has handed in a video yet."
-                    : `${videos} team video${videos === 1 ? "" : "s"}` +
-                      (graded ? `, ${graded} ${graded === 1 ? "team" : "teams"} graded,` : "") +
+                    ? "No video has been handed in yet."
+                    : `${videos} video${videos === 1 ? "" : "s"}` +
+                      (graded ? `, ${graded} graded,` : "") +
                       " will be deleted with it.",
                 )
               : countWorkForActivity(activity.id).then(({ submissions, graded }) =>

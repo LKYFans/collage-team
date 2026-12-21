@@ -69,6 +69,7 @@ function fair(released_at: string | null, takes_video = false): StudentProject {
       released_at,
       takes_video,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },
@@ -239,6 +240,21 @@ describe("the student's Projects tab", () => {
       ],
     } as unknown as Enrolment);
     expect(host.querySelector(".sv-pjteam")?.textContent).toBe("Duo 1 · Di and you");
+  });
+
+  it("names no team on a video each student hands in alone: the team of one is just them", async () => {
+    projectTeam = "me";
+    const solo = fair(null, true);
+    projects = [{ ...solo, project: { ...solo.project, individual: true } }];
+    await mount("p1", {
+      ...enrolment,
+      teams: [
+        ...enrolment.teams,
+        { id: "me", team_set_id: "each", name: "Ada Lovelace", members: [{ id: "s1", name: "Ada Lovelace" }] },
+      ],
+    } as unknown as Enrolment);
+    expect(host.querySelector('section[aria-label="Your video"]')).toBeTruthy();
+    expect(host.querySelector(".sv-pjteam")).toBeNull();
   });
 
   it("doesn't name members when the project judges them with a team from another time", async () => {

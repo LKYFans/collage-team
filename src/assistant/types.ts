@@ -70,6 +70,19 @@ export interface FormCategory {
   levels: string[];
 }
 
+/**
+ * A change to one category where it stands: a new name, new words for some of
+ * its scores, or a new category one past the last.
+ */
+export interface CategoryEdit {
+  /** The category's number on the form, from 1. One past the last adds a category. */
+  position: number;
+  /** Null leaves the name as it is. */
+  name: string | null;
+  /** Five entries, levels[0] for a 1; null leaves that score's words as they are. */
+  levels: (string | null)[];
+}
+
 /** peer: about each teammate. self: about themselves. instructor: an optional, anonymous note to the instructor. */
 export type FormAudience = "peer" | "self" | "instructor";
 
@@ -109,6 +122,34 @@ export interface TeamEvalFormContext {
   anonLocked: boolean;
 }
 
+/** One category of a project's rubric, as the model sees it. */
+export interface RubricCategory {
+  name: string;
+  /** levels[0] describes a 1, levels[4] a 5. */
+  levels: string[];
+  /** Graders also type in a number for it, in `unit` (a run's time in seconds). */
+  measured: boolean;
+  /** "" unless measured. */
+  unit: string;
+}
+
+/**
+ * A project's rubric as it stands on her screen — unsaved edits included.
+ * Sent only while the Rubric page or the project editor is open; it is what
+ * fill_rubric changes. Saving is still her press of Save.
+ */
+export interface RubricFormContext {
+  kind: "rubric";
+  /** The project's title, to talk about it by — the assistant does not change it. */
+  project: string;
+  categories: RubricCategory[];
+  /** Teams have been graded: taking a category out deletes its scores. */
+  graded: boolean;
+}
+
+/** The form on her screen that the assistant can fill. */
+export type FormContext = TeamEvalFormContext | RubricFormContext;
+
 export interface AssistantRequest {
   courseId: string;
   message: string;
@@ -116,8 +157,8 @@ export interface AssistantRequest {
   snapshot: Snapshot;
   /** The file attached to this message, summarised. */
   attachment?: AttachmentSummary;
-  /** The team evaluation builder, when it is the screen she is on. */
-  form?: TeamEvalFormContext;
+  /** The team evaluation builder or the project rubric, when it is the screen she is on. */
+  form?: FormContext;
 }
 
 /** One student moved onto a team: an existing one by ref, or a new one by name. */
@@ -197,7 +238,8 @@ export interface FileImportProposal {
 
 /**
  * Changes to the team evaluation form on screen. Every field is "leave as it
- * is" when null; categories and questions, when given, are the whole new list.
+ * is" when null; categories and questions, when given, are the whole new list,
+ * and categoryEdits changes single categories in place.
  * The browser fills them into the form, and the form's own Save is what writes.
  */
 export interface TeamEvalProposal {
@@ -208,6 +250,8 @@ export interface TeamEvalProposal {
   /** "YYYY-MM-DDTHH:mm" local. */
   due: string | null;
   categories: FormCategory[] | null;
+  /** Changes to single categories, every other one left exactly as it is. Never sent with `categories`. */
+  categoryEdits: CategoryEdit[] | null;
   questions: FormQuestion[] | null;
   peerComments: boolean | null;
   releaseComments: boolean | null;
@@ -219,7 +263,42 @@ export interface TeamEvalProposal {
   notApplied: string[];
 }
 
-export type Proposal = SeatProposal | ImportProposal | FormProposal | FileImportProposal | TeamEvalProposal;
+/** A change to one rubric category where it stands; null leaves that part as it is. */
+export interface RubricCategoryEdit {
+  /** The category's number on the rubric, from 1. One past the last adds a category. */
+  position: number;
+  name: string | null;
+  /** Five entries, levels[0] for a 1; null leaves that score's words as they are. */
+  levels: (string | null)[];
+  measured: boolean | null;
+  unit: string | null;
+}
+
+/**
+ * Changes to the project rubric on screen. `categories`, when given, is the
+ * whole new list; otherwise categoryEdits changes single categories in place
+ * and removes takes some out, both by the numbers the rubric showed.
+ * The browser puts them into the page, and the page's own Save is what writes.
+ */
+export interface RubricProposal {
+  kind: "rubric";
+  summary: string;
+  categories: RubricCategory[] | null;
+  /** Never sent with `categories`. */
+  categoryEdits: RubricCategoryEdit[] | null;
+  /** Category numbers to take out. Never sent with `categories`. */
+  removes: number[];
+  /** What she asked for, or the document said, that a rubric has no place for. */
+  notApplied: string[];
+}
+
+export type Proposal =
+  | SeatProposal
+  | ImportProposal
+  | FormProposal
+  | FileImportProposal
+  | TeamEvalProposal
+  | RubricProposal;
 
 export type AssistantReply =
   | { kind: "message"; text: string }
