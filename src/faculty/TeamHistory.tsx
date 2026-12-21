@@ -175,13 +175,13 @@ export function TeamHistory(props: {
         </span>
       </div>
       {problem ? (
-        <div className="fv-sub" role="alert" style={{ color: "var(--fv-red, #b3261e)", marginBottom: 10 }}>
+        <div className="fv-version-confirm" role="alert">
           {problem}
         </div>
       ) : null}
       <div className="fv-scroll">
         {versions === null ? (
-          problem ? null : <div className="fv-sub">Loading teams…</div>
+          problem ? null : <div>Loading teams…</div>
         ) : open ? (
           <section className="fv-version open" aria-labelledby="fv-version-open-h">
             <div className="fv-version-h">
@@ -189,7 +189,7 @@ export function TeamHistory(props: {
                 <h2 className="fv-h2" id="fv-version-open-h">
                   {labelOf(open.set)} {badges(open)}
                 </h2>
-                <div className="fv-sub">{metaOf(open)}</div>
+                <div className="fv-version-meta">{metaOf(open)}</div>
               </div>
               <div style={{ flex: 1 }} />
               {canEdit ? (
@@ -240,7 +240,7 @@ export function TeamHistory(props: {
                   <span className="fv-version-meta">{metaOf(v)}</span>
                   <FIcon name="chevronRight" size={16} />
                 </button>
-                {v.teams.length ? grid(v) : <div className="fv-sub">No teams yet.</div>}
+                {v.teams.length ? grid(v) : <div>No teams yet.</div>}
               </li>
             ))}
           </ol>

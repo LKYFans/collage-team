@@ -3914,6 +3914,16 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
 }
+/* The Sections card: body-size text in the page's own colour throughout. */
+.fv-sections {
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
+}
+.fv-sections-h {
+  margin: 0;
+  font-size: var(--fv-base);
+  font-weight: 700;
+}
 .fv-sectionlist {
   list-style: none;
   margin: 12px 0 0;
@@ -4057,9 +4067,10 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   font-weight: 700;
 }
 .fv-version-meta {
+  font-size: var(--fv-sm);
+}
+.fv-version-label .fv-version-meta {
   margin-left: auto;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
 }
 .fv-version-h {
   display: flex;
@@ -4074,9 +4085,11 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 14px;
-  font-size: var(--fv-xs);
+  padding: 10px 12px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-lg);
+  font-size: var(--fv-sm);
   line-height: 1.5;
-  color: var(--fv-amber);
 }
 .fv-version-confirm > span {
   flex: 1 1 320px;

@@ -155,13 +155,17 @@ export function InviteCodeCard({
   const cost = student ? studentCost : tfCost;
 
   return (
-    <div className="fv-card" style={{ padding: 16, marginBottom: 14 }}>
-      <div className="fv-eyebrow">{student ? "Student invite code" : "Teaching fellow code"}</div>
+    <div className="fv-card fv-sections" style={{ padding: 16, marginBottom: 14 }}>
+      {/* No small print on this card: a heading, the code, one plain warning
+          where it buys the gradebook, and buttons. The section is in the
+          heading because two sections often share a course name. */}
+      <h2 className="fv-sections-h">
+        {student ? "Student invite code" : "Teaching fellow code"}
+        {section?.trim() ? ` · ${section.trim()}` : ""}
+      </h2>
 
       {loading ? (
-        <div className="fv-sub" style={{ marginTop: 8 }}>
-          Loading…
-        </div>
+        <div style={{ marginTop: 8 }}>Loading…</div>
       ) : invite ? (
         <div
           style={{
@@ -178,31 +182,14 @@ export function InviteCodeCard({
           {shown}
         </div>
       ) : null}
-      {invite && section?.trim() ? (
-        <div className="fv-sub" style={{ fontSize: "var(--fv-2xs)", marginTop: -2 }}>
-          for {section.trim()}
+      {/* A student code buys a seat; a TF code buys the gradebook, and that
+          is worth a sentence in the page's own size and colour. */}
+      {invite && !student ? (
+        <div style={{ maxWidth: "68ch", lineHeight: 1.5 }}>
+          Anyone with this code can <strong>read every student&rsquo;s work and change any grade</strong>.
+          Replace it once your TFs are in.
         </div>
-      ) : (
-        <div className="fv-sub" style={{ marginTop: 8, lineHeight: 1.5 }}>
-          This course has no {student ? "student" : "TF"} code yet.
-        </div>
-      )}
-
-      {/* The half that is not the code, and it says opposite things on the two
-          cards. Whoever holds a student code is in, so the sentence has to point
-          her at the only control she has left — replacing it — rather than at a
-          roster that no longer stops anyone. */}
-      <div className="fv-sub" style={{ maxWidth: "68ch", lineHeight: 1.55 }}>
-        {student ? (
-          <>Anyone with this code joins as a student.</>
-        ) : (
-          <>
-            Anyone with this code can{" "}
-            <strong>read every student&rsquo;s work and change any grade</strong>. Replace it once
-            your TFs are in.
-          </>
-        )}
-      </div>
+      ) : null}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
         {invite ? (
@@ -260,7 +247,7 @@ export function InviteCodeCard({
         ) : (
           <button type="button" className="fv-btn primary sm" disabled={busy} onClick={() => void rotate()}>
             <FIcon name="add" size={15} />
-            {busy ? "Creating…" : "Create one"}
+            {busy ? "Creating…" : "Create code"}
           </button>
         )}
       </div>
@@ -277,7 +264,7 @@ export function InviteCodeCard({
             background: "var(--fv-cream-300)",
           }}
         >
-          <div style={{ fontSize: "var(--fv-xs)", lineHeight: 1.6 }}>{cost}</div>
+          <div style={{ lineHeight: 1.5 }}>{cost}</div>
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
             <button
               type="button"
@@ -301,7 +288,7 @@ export function InviteCodeCard({
       ) : null}
 
       {said ? (
-        <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
+        <div role="status" style={{ marginTop: 10, lineHeight: 1.5 }}>
           {said}
         </div>
       ) : null}
@@ -309,7 +296,6 @@ export function InviteCodeCard({
         <div
           style={{
             marginTop: 10,
-            fontSize: "var(--fv-xs)",
             color: "var(--fv-destructive)",
             lineHeight: 1.5,
           }}

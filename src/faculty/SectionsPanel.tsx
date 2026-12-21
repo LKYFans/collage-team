@@ -8,7 +8,7 @@
 // it is set on the TF list. So removing one deletes nothing but the name: its
 // students stay on the roster and on their teams, in no section.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addSection, removeSection, renameSection, setStudentsSection } from "@/checkins/data";
 import { NO_SECTION, sectionKey, tfsOf } from "@/checkins/sections";
 import type { CourseSection, CourseTF, Student } from "@/checkins/types";
@@ -25,6 +25,8 @@ export function SectionsPanel(props: {
   tfs: CourseTF[];
   onChanged: () => void;
   onError: (e: unknown) => void;
+  /** Changes each time the host's own Add section button is pressed: the name box takes the cursor. */
+  focusKey?: number;
 }): JSX.Element {
   const { courseId, sections, roster, tfs, onChanged, onError } = props;
   const [name, setName] = useState("");
@@ -34,6 +36,12 @@ export function SectionsPanel(props: {
   /** Two presses to remove: window.confirm is suppressed in this app. */
   const [armed, setArmed] = useState<string | null>(null);
   const [fillWith, setFillWith] = useState("");
+  const nameBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!props.focusKey) return;
+    nameBox.current?.scrollIntoView?.({ block: "center" });
+    nameBox.current?.focus();
+  }, [props.focusKey]);
 
   const known = new Set(sections.map((s) => s.id));
   const countOf = (key: string) => roster.filter((s) => sectionKey(s, known) === key).length;
@@ -91,12 +99,9 @@ export function SectionsPanel(props: {
   };
 
   return (
+    // No small print: every word here is a name, a count or a button.
     <div className="fv-card fv-sections" style={{ padding: 16, marginBottom: 14 }}>
-      <div className="fv-eyebrow">Sections</div>
-      <div className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
-        Teams are formed inside a section, never across two. Put each student in one with the
-        Section pick on their row, or import a class list with a Section column.
-      </div>
+      <h2 className="fv-sections-h">Sections</h2>
 
       {sections.length ? (
         <ul className="fv-sectionlist">
@@ -116,8 +121,8 @@ export function SectionsPanel(props: {
                     if (e.key === "Escape") setNames((prev) => ({ ...prev, [s.id]: s.name }));
                   }}
                 />
-                <span className="fv-sub fv-num">{plural(countOf(s.id), "student", "students")}</span>
-                <span className="fv-sub fv-sectionlist-tfs">{led.length ? led.join(", ") : "No TF yet"}</span>
+                <span className="fv-num">{plural(countOf(s.id), "student", "students")}</span>
+                {led.length ? <span className="fv-sectionlist-tfs">{led.join(", ")}</span> : null}
                 {armed === s.id ? (
                   <button
                     type="button"
@@ -149,8 +154,9 @@ export function SectionsPanel(props: {
 
       <div className="fv-sectionadd">
         <input
+          ref={nameBox}
           className="fv-in"
-          placeholder={sections.length ? "Add another section" : "Name the first section, e.g. Section A"}
+          placeholder="Section name"
           aria-label="New section name"
           value={name}
           disabled={busy}
@@ -168,8 +174,8 @@ export function SectionsPanel(props: {
           not placed yet, at once. */}
       {fillTarget && loose.length ? (
         <div className="fv-sectionadd">
-          <span className="fv-sub" style={{ flex: 1, minWidth: 160 }}>
-            {plural(loose.length, "student is", "students are")} in no section.
+          <span style={{ flex: 1, minWidth: 160 }}>
+            {plural(loose.length, "student", "students")} in no section
           </span>
           <select
             className="fv-select fv-rowselect"
@@ -195,13 +201,13 @@ export function SectionsPanel(props: {
               })
             }
           >
-            Put them all in it
+            Move them here
           </button>
         </div>
       ) : null}
 
       {note ? (
-        <div className="fv-sub fv-note" role="status">
+        <div className="fv-note" role="status">
           {note}
         </div>
       ) : null}
