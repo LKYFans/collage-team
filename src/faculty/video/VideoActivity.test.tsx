@@ -320,6 +320,18 @@ describe("making a video activity", () => {
     await click(named("Back to Bridge video"));
     expect(query().get("edit")).toBeNull();
     expect(teamNames()).toEqual(["Team 1", "Team 2"]);
+
+    // With no rubric yet, the page lists what it still needs, each with its way on.
+    const setup = () => [...host.querySelectorAll(".pj-setuprow")].map((r) => [
+      r.querySelector(".pj-setuplabel")?.textContent,
+      r.querySelector(".pj-setupmark")?.getAttribute("aria-label"),
+    ]);
+    expect(setup()).toEqual([["Rubric", "To do"], ["Teams", "Done"], ["Students", "To do"]]);
+    await click(button("Open to students"));
+    expect(updateActivity).toHaveBeenCalledWith(id, { opens_at: null });
+    expect(setup()).toEqual([["Rubric", "To do"], ["Teams", "Done"], ["Students", "Done"]]);
+    await click(button("Add rubric"));
+    expect(query().get("edit")).toBe("rubric");
   });
 
   it("shows in the week as Video, and as the team's", async () => {

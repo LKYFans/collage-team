@@ -384,7 +384,7 @@ describe("the team list of a project that takes a video", () => {
     snapshot.categories = [];
     await mount();
     expect(requestReview).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("This project has no rubric yet");
+    expect(host.textContent).toContain("None yet. It is what each team is scored against.");
   });
 
   it("opens the Rubric page for the instructor", async () => {

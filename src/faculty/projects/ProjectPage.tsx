@@ -25,7 +25,7 @@
 // a video, no draft about it and a grading slot not yet done (drafts.ts), so a
 // team is usually drafted by the time a grader opens it.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamWithMembers } from "@/checkins/types";
 import { downloadCsv } from "../exportTerm";
 import {
@@ -61,6 +61,47 @@ import { fmtDay } from "../teameval/format";
 import { Leaderboard } from "./Leaderboard";
 import { TopBar } from "./TopBar";
 
+/** A video activity that students can't see yet. */
+export interface HiddenFromStudents {
+  /** Open it to them. Absent for someone who may not. */
+  open?: () => void;
+  opening: boolean;
+}
+
+/** One thing a project needs before it can be used: there, or still to do. */
+function SetupRow({
+  done,
+  label,
+  line,
+  action,
+}: {
+  done: boolean;
+  label: string;
+  line: string;
+  action?: { label: string; go: () => void; busy?: boolean };
+}) {
+  return (
+    <li className={`pj-setuprow${done ? " done" : ""}`}>
+      <span className="pj-setupmark" role="img" aria-label={done ? "Done" : "To do"}>
+        {done ? (
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+            <path d="M2.5 6.2l2.4 2.4 4.6-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : null}
+      </span>
+      <span className="pj-setuptext">
+        <span className="pj-setuplabel">{label}</span>
+        <span className="pj-setupline">{line}</span>
+      </span>
+      {action ? (
+        <button type="button" className="fv-btn outline sm" disabled={action.busy} onClick={action.go}>
+          {action.label}
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
 const STATE_WORD = { empty: "not started", started: "in progress", done: "done" } as const;
 
 export function ProjectPage({
@@ -80,7 +121,7 @@ export function ProjectPage({
   onGrade,
   onRelease,
   onError,
-  notice,
+  hidden,
   videos,
   drafts,
   me,
@@ -113,8 +154,8 @@ export function ProjectPage({
   /** Release the results, or hide them; done when the page under it shows the change. */
   onRelease: (on: boolean) => Promise<void>;
   onError: (e: unknown) => void;
-  /** Said above the teams. */
-  notice?: ReactNode;
+  /** A video activity students can't see yet, and the instructor's way to open it. */
+  hidden?: HiddenFromStudents;
   /** A project that takes a video: which teams have one. Null until read, and always on any other project. */
   videos: VideoIndex | null;
   /** Which teams have a kept AI draft. Null until read (or when it couldn't be), and on any other project. */
@@ -233,9 +274,60 @@ export function ProjectPage({
   /** The top bar's buttons: today's small ones, or full-size touch targets on a video project. */
   const size = video ? "pj-tt-act" : "sm";
 
+  // Until it has a rubric and teams there is nothing here to grade, so the
+  // page is the list of what it still needs — in place of a line about each.
+  const settingUp = categories.length === 0 || teams.length === 0;
   const notes = (
     <>
-      {notice}
+      {settingUp ? (
+        <section className="fv-card pj-setup" aria-label="Setting up">
+          <h2 className="pj-setuptitle">{postsGrades ? "Before students hand in" : "Before grading"}</h2>
+          <ul className="pj-setuplist">
+            <SetupRow
+              done={categories.length > 0}
+              label="Rubric"
+              line={
+                categories.length
+                  ? `${categories.length} ${categories.length === 1 ? "category" : "categories"}`
+                  : "None yet. It is what each team is scored against."
+              }
+              action={categories.length === 0 && canEdit ? { label: "Add rubric", go: onRubric } : undefined}
+            />
+            <SetupRow
+              done={teams.length > 0}
+              label="Teams"
+              line={
+                teams.length
+                  ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}`
+                  : "None yet. Form them on the Teams tab."
+              }
+            />
+            {postsGrades ? (
+              <SetupRow
+                done={!hidden}
+                label="Students"
+                line={hidden ? "Hidden from students. They can't see it or hand in a video." : "Open to students"}
+                action={
+                  hidden?.open
+                    ? { label: hidden.opening ? "Opening…" : "Open to students", go: hidden.open, busy: hidden.opening }
+                    : undefined
+                }
+              />
+            ) : null}
+          </ul>
+        </section>
+      ) : hidden ? (
+        <div className="pj-note pj-clash" role="note">
+          <span>
+            <strong>Hidden from students.</strong>
+          </span>
+          {hidden.open ? (
+            <button type="button" className="fv-btn primary sm" disabled={hidden.opening} onClick={hidden.open}>
+              <FIcon name="eye" size={14} /> {hidden.opening ? "Opening…" : "Open to students"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {fixedToOtherSet ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
@@ -244,20 +336,7 @@ export function ProjectPage({
           </span>
         </div>
       ) : null}
-
-      {categories.length === 0 ? (
-        <div className="pj-note" role="note">
-          <FIcon name="assignment" size={15} />
-          <span>This project has no rubric yet.</span>
-        </div>
-      ) : null}
     </>
-  );
-  const noTeams = (
-    <div className="fv-card pj-empty">
-      <div className="pj-emptytitle">No teams yet</div>
-      <p className="fv-sub">Form them on the Teams tab.</p>
-    </div>
   );
 
   const exportCsv = () =>
@@ -376,7 +455,7 @@ export function ProjectPage({
           {rows && teams.length ? <TeamCounts rows={rows} /> : null}
           {notes}
           {teams.length === 0 ? (
-            noTeams
+            null
           ) : !rows ? (
             <div className="fv-sub">Loading videos…</div>
           ) : (
@@ -445,7 +524,7 @@ export function ProjectPage({
 
           <div className="fv-scroll">
             {teams.length === 0 ? (
-              noTeams
+              null
             ) : (
               <ul className="pj-teams" aria-label="Teams">
                 {teams.map((t) => {

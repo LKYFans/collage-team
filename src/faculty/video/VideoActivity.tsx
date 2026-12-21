@@ -11,7 +11,6 @@ import { updateActivity } from "@/checkins/data";
 import { isOpenToStudents } from "@/checkins/studentData";
 import type { Activity } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
-import { FIcon } from "../icons";
 import { ProjectView } from "../projects/ProjectView";
 import { ON_TEAMS, readProjectPlace, writeProjectPlace, type ProjectPlace } from "../projects/where";
 import { NEW_VIDEO_STEPS, Steps } from "../Steps";
@@ -70,19 +69,6 @@ export function VideoActivity({
       setOpening(false);
     }
   };
-  const notice = hidden ? (
-    <div className="pj-note pj-clash" role="note">
-      <span>
-        <strong>Hidden from students.</strong>
-      </span>
-      {data.can.author ? (
-        <button type="button" className="fv-btn primary sm" disabled={opening} onClick={() => void open()}>
-          <FIcon name="eye" size={14} /> {opening ? "Opening…" : "Open to students"}
-        </button>
-      ) : null}
-    </div>
-  ) : null;
-
   if (!ready) return <div className="fv-panel te-fac pj" />;
 
   return (
@@ -95,7 +81,7 @@ export function VideoActivity({
       back={{ label: "Back to Activities", go: onBack }}
       landOnEditor={fresh}
       rubricSteps={fresh ? <Steps steps={NEW_VIDEO_STEPS} current={1} /> : undefined}
-      notice={notice}
+      hidden={hidden ? { open: data.can.author ? () => void open() : undefined, opening } : undefined}
       editor={(_snap, exits) => (
         <VideoSettings
           data={data}

@@ -26,7 +26,7 @@ import type { ProjectGrading, ProjectScore, ProjectSnapshot } from "@/projects/t
 import { nextToGrade, teamRows, type DraftIndex, type ProjectAiReview, type VideoIndex } from "@/projects/video";
 import { listDraftPaths, listVideoTeams } from "@/projects/videoData";
 import type { FacultyData } from "../FacultyApp";
-import { ProjectPage } from "./ProjectPage";
+import { ProjectPage, type HiddenFromStudents } from "./ProjectPage";
 import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
 import { GradingSheet } from "./GradingSheet";
@@ -63,7 +63,7 @@ export function ProjectView({
   go,
   back,
   editor,
-  notice,
+  hidden,
   landOnEditor = false,
   rubricSteps,
   onChanged,
@@ -79,8 +79,8 @@ export function ProjectView({
   back: { label: string; go: (mode?: "push" | "replace") => void };
   /** The page behind "Edit". */
   editor: (snap: ProjectSnapshot, exits: EditorExits) => JSX.Element;
-  /** Said above the team list. */
-  notice?: ReactNode;
+  /** A video activity students can't see yet, said on the team list. */
+  hidden?: HiddenFromStudents;
   /** Open the editor once the project is read: a video activity just made. */
   landOnEditor?: boolean;
   /** Across the top of the Rubric page until the rubric is first saved. */
@@ -475,7 +475,7 @@ export function ProjectView({
       onGrade={(teamId, slot) => go({ ...ON_TEAMS, team: teamId, slot })}
       onRelease={release}
       onError={fail}
-      notice={notice}
+      hidden={hidden}
       videos={videos}
       drafts={drafts}
       me={myName}
