@@ -40,7 +40,7 @@ try {
     await f.getByRole("button", { name: "New week" }).click();
     await expectVisible(f, f.getByText(`Week ${week} added`), `Week ${week} added`);
     await f.getByRole("button", { name: "Activity", exact: true }).click();
-    await f.getByRole("menuitem", { name: /^Activity Work they hand in/ }).click();
+    await f.getByRole("menuitem", { name: "Activity", exact: true }).click();
     await f.getByRole("textbox", { name: "Activity title" }).fill(title);
     await f.getByRole("combobox", { name: "Week" }).selectOption({ label: `Week ${week}` });
     await f.getByRole("combobox", { name: "Type" }).selectOption({ label: "Challenge · Individual + team" });
@@ -93,7 +93,7 @@ try {
   await expectVisible(f, f.getByRole("heading", { name: "Lab", level: 1 }), "Lab's sheet");
   await expectVisible(f, f.getByRole("group", { name: "Preparation and understanding, check-in 1, Team 3" }), "a third team on Lab");
   const labTeams = await f.locator(".fv-ckteamname").allTextContents();
-  const labCounts = await f.locator(".fv-subject .fv-sub").allTextContents();
+  const labCounts = await f.locator(".fv-subject .fv-num").allTextContents();
   expect(labTeams.join(",") === "Team 1,Team 2,Team 3" && labCounts.every((c) => c === "2/2"), `Lab runs with three teams of 2 (${labTeams} ${labCounts})`);
   await proof(f, "04-checkin-lab-own-teams");
   await f.getByRole("button", { name: "Back to all check-ins" }).click();
@@ -101,7 +101,7 @@ try {
   await expectVisible(f, f.getByRole("heading", { name: "Quiz", level: 1 }), "Quiz's sheet");
   await expectVisible(f, f.getByRole("group", { name: "Preparation and understanding, check-in 1, Team 2" }), "Team 2 on Quiz");
   const quizTeams = await f.locator(".fv-ckteamname").allTextContents();
-  const quizCounts = await f.locator(".fv-subject .fv-sub").allTextContents();
+  const quizCounts = await f.locator(".fv-subject .fv-num").allTextContents();
   expect(quizTeams.join(",") === "Team 1,Team 2" && quizCounts.every((c) => c === "3/3"), `Quiz runs with the class's two teams of 3 (${quizTeams} ${quizCounts})`);
   await proof(f, "05-checkin-quiz-class-teams");
 
