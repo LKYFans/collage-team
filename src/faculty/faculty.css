@@ -1529,6 +1529,7 @@
 .fv-gparts {
   flex: 1 1 170px;
   min-width: 0;
+  max-width: 280px;
   display: flex;
   flex-direction: column;
   gap: 2px;

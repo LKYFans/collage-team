@@ -819,7 +819,12 @@ export function GradingScreen({
         }`;
 
   const backLink = (
-    <button type="button" className="fv-gback" onClick={onBack}>
+    <button
+      type="button"
+      className="fv-gback"
+      onClick={onBack}
+      aria-label={`Back to ${activity.title} · ${weekLine}`}
+    >
       <span aria-hidden="true">←</span>
       <span className="fv-gclip">
         {activity.title} · {weekLine}
