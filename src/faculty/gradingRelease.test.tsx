@@ -128,7 +128,7 @@ const button = (name: string) =>
   )!;
 
 /** What the footer total reads, e.g. "2 / 7". */
-const total = () => host.textContent?.match(/Total([\d.—]+ \/ [\d.]+)/)?.[1];
+const total = () => host.querySelector('[aria-label="Total"]')?.textContent?.replace(/\s+/g, " ").trim();
 
 /** Whose work is on screen. */
 const heading = () => host.querySelector("h1")?.textContent ?? "";
@@ -255,7 +255,7 @@ describe("two rungs worth the same", () => {
     { id: "rC", activity_id: "act1", row_index: 2, description: "Missing markup", deduction: 2, is_custom: true, question_label: "Mark-up" },
   ];
 
-  it("are picked apart, and the caption tells them apart", async () => {
+  it("are picked apart, each named by its own words", async () => {
     const { ensureRubric, setMark, clearMark } = await import("./facultyData");
     vi.mocked(ensureRubric).mockResolvedValueOnce(sameTwo as never);
     await mount(facultyData(false));
@@ -263,33 +263,28 @@ describe("two rungs worth the same", () => {
     const b = button("2 points: All prompts answered");
     expect(a.textContent).toBe("2");
     expect(b.textContent).toBe("2");
-    expect(host.textContent).toContain("Not marked yet");
+    expect(a.title).toBe("Some effort to reflect");
+    expect(b.title).toBe("All prompts answered");
 
     await act(async () => a.click());
     expect(setMark).toHaveBeenLastCalledWith("r1", 0, "rA", "q1");
     expect(a.getAttribute("aria-pressed")).toBe("true");
     expect(b.getAttribute("aria-pressed")).toBe("false");
-    expect(host.textContent).toContain("Some effort to reflect");
-    expect(host.textContent).not.toContain("All prompts answered");
 
     await act(async () => b.click());
     expect(setMark).toHaveBeenLastCalledWith("r1", 0, "rB", "q1");
     expect(a.getAttribute("aria-pressed")).toBe("false");
     expect(b.getAttribute("aria-pressed")).toBe("true");
-    expect(host.textContent).toContain("All prompts answered");
-    expect(host.textContent).not.toContain("Some effort to reflect");
-
-    // Looking at a rung shows its words without picking it.
-    await act(async () => a.focus());
-    expect(host.textContent).toContain("Some effort to reflect");
-    expect(host.textContent).not.toContain("All prompts answered");
-    await act(async () => a.blur());
-    expect(host.textContent).toContain("All prompts answered");
 
     // A second press on the picked rung clears it.
     await act(async () => b.click());
     expect(clearMark).toHaveBeenCalledWith("r1", 0, "q1");
-    expect(host.textContent).toContain("Not marked yet");
+    expect(b.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("no helper captions sit under the rungs", async () => {
+    await mount(facultyData(false));
+    expect(host.textContent).not.toContain("Not marked yet");
   });
 
   it("are listed high to low, ties in the ladder's order", async () => {

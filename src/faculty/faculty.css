@@ -1307,7 +1307,6 @@
 }
 .fv-gback:focus-visible,
 .fv-gqtitle:focus-visible,
-.fv-glevels:focus-visible,
 .fv-grung:focus-visible {
   outline: 2px solid var(--fv-navy-700);
   outline-offset: 2px;
@@ -1328,8 +1327,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 0;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .fv-gmeta > * + *::before {
   content: "·";
@@ -1340,13 +1338,10 @@
   display: none;
 }
 .fv-gstatus {
-  font-weight: 600;
+  font-weight: 700;
 }
 .fv-gstatus.done {
   color: var(--fv-emerald);
-}
-.fv-gstatus.wait {
-  color: var(--fv-amber);
 }
 .fv-gnav {
   flex: none;
@@ -1389,10 +1384,9 @@
 }
 .fv-gqscore {
   flex: none;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--fv-muted);
 }
 /* The rungs: equal widths, high to low, one row until there are too many to
    fit and then a second. */
@@ -1425,46 +1419,10 @@
   border-color: var(--fv-emerald);
   box-shadow: inset 0 0 0 1px var(--fv-emerald);
 }
-.fv-gcap {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 8px;
-}
-/* Two lines held open, so the caption changing under the pointer moves
-   little below it. */
-.fv-gcaptext {
-  flex: 1;
-  min-width: 0;
-  min-height: calc(2 * 1.45em);
-  margin: 0;
-  font-size: var(--fv-xs);
-  line-height: 1.45;
-  color: var(--fv-muted);
-}
-.fv-gcaptext.none {
-  color: var(--fv-amber);
-}
 .fv-glevels {
   flex: none;
-  display: inline-flex;
-  align-items: center;
   gap: 2px;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--fv-2xs);
-  font-weight: 600;
-  /* One caption line tall, so it sits level with the caption's first line. */
-  height: calc(var(--fv-xs) * 1.45);
-  color: var(--fv-muted);
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .fv-glevels:hover {
-    color: var(--fv-navy);
-  }
+  margin: -4px -6px -4px 0;
 }
 .fv-glevels svg {
   transition: transform 120ms ease;
@@ -1488,14 +1446,20 @@
   padding: 14px 14px 0;
   border-top: 1px solid var(--fv-neutral-200);
 }
-.fv-gnote {
-  margin: 6px 0 0;
-  font-size: var(--fv-2xs);
+/* A plain line of body text: an empty state, or a fact with live numbers. */
+.fv-gline {
+  margin: 10px 0 0;
+  font-size: var(--fv-sm);
   line-height: 1.5;
-  color: var(--fv-muted);
 }
-.fv-gnote.warn {
-  color: var(--fv-amber);
+/* A warning is a box, not coloured words. */
+.fv-galert {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--fv-amber);
+  border-radius: var(--fv-r-md);
+  font-size: var(--fv-sm);
+  line-height: 1.5;
 }
 
 /* The footer: the total on the left, the way to finish on the right. It
@@ -1524,7 +1488,6 @@
 .fv-gtotalnum small {
   font-size: var(--fv-base);
   font-weight: 600;
-  color: var(--fv-muted);
 }
 .fv-gparts {
   flex: 1 1 170px;
@@ -1538,7 +1501,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-sm);
 }
 .fv-gpart > :first-child {
   flex: 1;
@@ -1546,7 +1509,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--fv-muted);
 }
 .fv-gfootbtns {
   flex: 0 1 auto;

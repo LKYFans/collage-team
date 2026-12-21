@@ -242,12 +242,6 @@ export function GradingScreen({
   const [stIdx, setStIdx] = useState(0);
   /** The line whose words are open for editing, in the "All levels" list it sits in. */
   const [editing, setEditing] = useState<LineAt | null>(null);
-  /**
-   * The rung under the pointer or the focus. Its question's caption reads its
-   * words in place of the pick's: the buttons carry only a number, and two
-   * rungs may carry the same one.
-   */
-  const [preview, setPreview] = useState<LineAt | null>(null);
   /** Questions whose full list of levels is open. Each opens and closes alone. */
   const [levelsOpen, setLevelsOpen] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState("");
@@ -748,11 +742,10 @@ export function GradingScreen({
 
   /**
    * Put a subject on the screen, from the top: first question, no edit box,
-   * no previewed rung, the right pane scrolled back up.
+   * the right pane scrolled back up.
    */
   function goTo(i: number) {
     setEditing(null);
-    setPreview(null);
     setStIdx(Math.max(0, Math.min(subjects.length - 1, i)));
     setQIdx(0);
     if (scroller.current) scroller.current.scrollTop = 0;
@@ -1077,7 +1070,7 @@ export function GradingScreen({
                   </button>
                 </div>
                 {subject.result.status === "scored" || subject.result.status === "needs_review" ? (
-                  <p className="fv-gnote" style={{ marginTop: 10 }}>
+                  <p className="fv-gline">
                     {subject.result.status === "needs_review"
                       ? "Sent for review."
                       : canRelease
@@ -1153,9 +1146,6 @@ export function GradingScreen({
                   // moved to another question still says why it scored.
                   const picked = ladder?.find((r) => r.id === pickedId) ?? null;
                   const rungs = rungsFor(q);
-                  const hovered =
-                    preview?.q === k ? rungs?.find((r) => r.item.id === preview.id)?.item : undefined;
-                  const shown = hovered ?? picked;
                   const open = levelsOpen.has(k);
                   return (
                     <section
@@ -1170,10 +1160,21 @@ export function GradingScreen({
                             {picked ? num(here.out - here.taken) : "—"} / {pts(here.out)}
                           </span>
                         ) : null}
+                        {rungs?.length || data.can.rubric ? (
+                          <button
+                            type="button"
+                            className="fv-btn ghost sm fv-glevels"
+                            aria-expanded={open}
+                            onClick={() => toggleLevels(k)}
+                          >
+                            All levels
+                            <FIcon name="chevronRight" size={12} />
+                          </button>
+                        ) : null}
                       </div>
 
                       {rungs == null ? (
-                        <p className="fv-gnote">Loading the ladder…</p>
+                        <p className="fv-gline">Loading the ladder…</p>
                       ) : (
                         <>
                           {rungs.length ? (
@@ -1187,40 +1188,16 @@ export function GradingScreen({
                                   aria-label={`${num(award)} ${award === 1 ? "point" : "points"}: ${item.description}`}
                                   title={item.description}
                                   onClick={() => void pick(q, item)}
-                                  onMouseEnter={() => setPreview({ q: k, id: item.id })}
-                                  onMouseLeave={() => setPreview(null)}
-                                  onFocus={() => setPreview({ q: k, id: item.id })}
-                                  onBlur={() => setPreview(null)}
                                 >
                                   {num(award)}
                                 </button>
                               ))}
                             </div>
-                          ) : null}
-                          <div className="fv-gcap">
-                            {/* The words of the rung in view, which is the
-                                only sentence this app holds about why the
-                                question scored what it did — and how two
-                                rungs worth the same are told apart. */}
-                            <p className={`fv-gcaptext${rungs.length && !shown ? " none" : ""}`}>
-                              {!rungs.length
-                                ? // Only the instructor can write criteria, so say
-                                  // that rather than an empty row that looks broken.
-                                  "No criteria yet. Ask the instructor to add some."
-                                : shown
-                                  ? shown.description
-                                  : "Not marked yet"}
-                            </p>
-                            <button
-                              type="button"
-                              className="fv-glevels"
-                              aria-expanded={open}
-                              onClick={() => toggleLevels(k)}
-                            >
-                              All levels
-                              <FIcon name="chevronRight" size={12} />
-                            </button>
-                          </div>
+                          ) : (
+                            // Only the instructor can write criteria, so say
+                            // that rather than an empty row that looks broken.
+                            <p className="fv-gline">No criteria yet. Ask the instructor to add some.</p>
+                          )}
                           {open ? (
                             <div className="fv-glevellist">
                               {rungs.map(({ item }) => (
@@ -1305,13 +1282,6 @@ export function GradingScreen({
                 }}
               />
               <CommentImages state={commentImages} canEdit={canAttach} />
-              {/* The same gate the grade itself passes through: a note is often
-                  typed days before release and edited in between, and a
-                  half-finished judgement must not reach the person it is about
-                  ahead of the mark it explains. */}
-              <p className="fv-gnote">
-                Shown to {half === "team" ? "the team" : "them"} once the grade is released.
-              </p>
             </div>
 
             {/* Where the class stands. Everything from here down is about the
@@ -1338,11 +1308,11 @@ export function GradingScreen({
                   — so the two disagree unless somebody says why. They do not
                   contradict: nine of twelve simply have nothing to mark yet. */}
               {elsewhere ? (
-                <p className="fv-gnote" style={{ marginTop: 6 }}>
+                <p className="fv-gline">
                   Answers are in {elsewhere}.
                 </p>
               ) : stat && stat.total > stat.submitted ? (
-                <p className="fv-gnote" style={{ marginTop: 6 }}>
+                <p className="fv-gline">
                   {stat.total - stat.submitted} of {stat.total} haven&rsquo;t handed in yet.
                 </p>
               ) : null}
@@ -1370,8 +1340,7 @@ export function GradingScreen({
           <div className="fv-gfoot">
             {forCompletion ? null : (
               <div className="fv-gtotal">
-                <div className="fv-eyebrow">Total</div>
-                <div className="fv-gtotalnum fv-num">
+                <div className="fv-gtotalnum fv-num" aria-label="Total">
                   {totalEarned == null ? "—" : num(totalEarned)} <small>/ {totalOut}</small>
                 </div>
               </div>
@@ -1395,11 +1364,8 @@ export function GradingScreen({
                     outOf={p.worth}
                   />
                 ))}
-                {week.pending ? (
-                  <p className="fv-gnote">A dash is not released yet — this total isn&rsquo;t final.</p>
-                ) : null}
                 {pricedAtWeek ? (
-                  <p role="alert" className="fv-gnote warn">
+                  <p role="alert" className="fv-galert">
                     This combo is set to {pts(pricedAtWeek.total)} but its questions add up
                     to {pts(pricedAtWeek.declared)} — the completions add their{" "}
                     {pts(pricedAtWeek.added)} on top, so every score reads{" "}

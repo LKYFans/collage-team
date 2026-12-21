@@ -145,7 +145,7 @@ const within = (el: Element, name: string) =>
 /** One question's block, by its label. */
 const section = (name: string) => host.querySelector(`section[aria-label="${name}"]`)!;
 /** What the footer total reads, e.g. "2 / 20". */
-const total = () => host.textContent?.match(/Total([\d.—]+ \/ [\d.]+)/)?.[1];
+const total = () => host.querySelector('[aria-label="Total"]')?.textContent?.replace(/\s+/g, " ").trim();
 
 describe("grading a combo nobody has set up", () => {
   it("writes the standard rubric in, then reads it back and refreshes", async () => {
