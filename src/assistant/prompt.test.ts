@@ -148,6 +148,42 @@ describe("systemPrompt — team evaluation builder", () => {
   });
 });
 
+describe("systemPrompt — a project rubric", () => {
+  const form = {
+    kind: "rubric" as const,
+    project: "Final\nproject",
+    categories: [
+      { name: "Run time", levels: ["Over 60 s", "", "", "", "Under 20 s"], measured: true, unit: "seconds" },
+      { name: "", levels: ["", "", "", "", ""], measured: false, unit: "" },
+    ],
+    graded: true,
+  };
+
+  it("shows the rubric by number, what graders give, and what a change costs once graded", () => {
+    const out = systemPrompt(snapshot, { form });
+    expect(out).toContain("Changing the project's rubric (fill_rubric)");
+    expect(out).not.toContain("fill_team_eval");
+    expect(out).toContain('rubric of the project "Final project" open');
+    expect(out).toContain('1. "Run time" — measured: graders also record a number in seconds');
+    expect(out).toContain("   1: Over 60 s\n   2: (empty)");
+    expect(out).toContain('2. "(no name)"');
+    expect(out).toContain("Total: out of 10 (5 per category)");
+    expect(out).toContain("GRADED: teams have already been graded");
+  });
+
+  it("says an ungraded, empty rubric is free to change", () => {
+    const out = systemPrompt(snapshot, { form: { ...form, categories: [], graded: false } });
+    expect(out).toContain("Categories: none yet");
+    expect(out).toContain("No team has been graded yet");
+  });
+
+  it("points her to the rubric, rather than a dead end, when none is open", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).not.toContain("fill_rubric");
+    expect(out).toContain("tell her to open the project from Projects and press Edit");
+  });
+});
+
 describe("systemPrompt — a linked Google Doc", () => {
   it("fences the doc so its own text cannot close the fence", () => {
     const out = systemPrompt(snapshot, {
