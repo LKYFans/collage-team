@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error a plain Node script, shared with the command line
 import { over } from "../scripts/small-print.mjs";
 
 describe("small print", () => {
