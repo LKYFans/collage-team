@@ -38,6 +38,10 @@
 
 /* ------------------------------------------------------------- builder */
 
+.te-label {
+  font-weight: 600;
+}
+
 .te-note {
   display: flex;
   gap: 8px;
@@ -47,8 +51,8 @@
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-300);
   border: 1px solid var(--fv-neutral-200);
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
+  color: var(--fv-navy);
 }
 .te-catgrid {
   display: grid;
@@ -198,7 +202,7 @@ textarea.te-catname {
   align-items: center;
   gap: 5px;
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  color: var(--fv-navy);
 }
 .te-reads.peer {
   color: var(--te-accent);
@@ -243,8 +247,8 @@ textarea.te-catname {
 }
 .te-problem {
   margin-left: auto;
-  font-size: var(--fv-xs);
-  color: var(--fv-amber);
+  font-size: var(--fv-sm);
+  color: var(--fv-destructive);
 }
 .te-pct {
   display: flex;
@@ -342,7 +346,7 @@ textarea.te-catname {
 }
 .te-tbl thead th {
   font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  color: var(--fv-navy);
 }
 .te-tbl tbody tr:last-child td {
   border-bottom: 0;
@@ -374,11 +378,6 @@ textarea.te-catname {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.te-self {
-  display: block;
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-}
 .fv-tbl.te-tbl .te-teamrow td {
   padding: 7px 10px;
   font-size: var(--fv-xs);
@@ -401,20 +400,18 @@ textarea.te-catname {
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--fv-neutral-300);
+  color: var(--fv-navy);
   font: inherit;
   font-size: var(--fv-xs);
   cursor: pointer;
 }
 .te-flag:hover:not(:disabled) {
-  color: var(--fv-amber);
   border-color: var(--fv-neutral-200);
 }
 .te-flag:disabled {
   cursor: default;
 }
 .te-flag.on {
-  color: var(--fv-amber);
   background: var(--fv-cream-400);
   border-color: transparent;
   font-weight: 600;
@@ -424,9 +421,8 @@ textarea.te-catname {
 
 .te-prompt {
   display: block;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   font-weight: 600;
-  color: var(--fv-muted);
 }
 
 /* ------------------------------------------------------------- student */
@@ -450,7 +446,7 @@ textarea.te-catname {
 }
 .te-pill.late {
   background: var(--fv-cream-400);
-  color: var(--fv-amber);
+  color: var(--fv-navy);
 }
 .te-intro .lq-h2 {
   margin-bottom: 4px;
@@ -487,7 +483,7 @@ textarea.te-catname {
 .te-who {
   margin-bottom: 14px;
 }
-.te-who .fv-sub {
+.te-who .te-ratedby {
   margin-top: 4px;
 }
 .te-boxtitle {
@@ -549,8 +545,7 @@ textarea.te-catname {
 }
 
 .te-by {
-  color: var(--fv-muted);
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
 }
 .te-cq + .te-cq {
   margin-top: 14px;
@@ -572,10 +567,6 @@ textarea.te-catname {
 
 /* ------------------------------------------- reused parts, at this scale */
 
-.te-fac .lq-bnote {
-  font-size: var(--fv-xs);
-  line-height: 1.45;
-}
 .te-fac .lq-bcardtitle {
   font-size: 18px;
 }
@@ -640,7 +631,7 @@ textarea.te-catname {
   text-align: right;
   margin-top: 4px;
   font-size: var(--fv-xs);
-  color: var(--fv-amber);
+  color: var(--fv-navy);
   font-variant-numeric: tabular-nums;
 }
 
@@ -726,26 +717,6 @@ textarea.te-catname {
   height: 8px;
   margin: -4px 0 0 -4px;
 }
-.te-key-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin: 0 4px 0 10px;
-  vertical-align: -1px;
-}
-.te-key-dot:first-child {
-  margin-left: 0;
-}
-.te-key-dot.team {
-  background: var(--te-accent);
-  transform: rotate(45deg);
-  border-radius: 2px;
-}
-.te-key-dot.self {
-  background: var(--fv-navy-700);
-  border-radius: 999px;
-}
-
 /* ------------------------------------------------------- flag chips */
 .te-chip-flag {
   display: inline-flex;
@@ -759,8 +730,8 @@ textarea.te-catname {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.te-chip-flag.late { background: var(--fv-cream-400); color: var(--fv-amber); }
-.te-chip-flag.missing { background: var(--fv-neutral-100); color: var(--fv-muted); }
+.te-chip-flag.late { background: var(--fv-cream-400); color: var(--fv-navy); }
+.te-chip-flag.missing { background: var(--fv-neutral-100); color: var(--fv-navy); }
 
 /* ------------------------------------------------------- needs attention */
 
@@ -834,17 +805,13 @@ textarea.te-catname {
   text-align: right;
 }
 .te-memberavg.low {
-  color: var(--fv-amber);
+  color: var(--te-s1);
 }
 .te-memberflags {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-start;
-}
-.te-cards .te-legend {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 
 /* ------------------------------------------------------- student panel */
@@ -872,7 +839,6 @@ textarea.te-catname {
 }
 .te-outof span {
   font-size: var(--fv-sm);
-  color: var(--fv-neutral-500);
 }
 
 /* ------------------------------------------------------- student form */
@@ -990,7 +956,7 @@ textarea.te-catname {
   font-size: var(--fv-xs);
   font-weight: 600;
   line-height: 1.2;
-  color: var(--fv-muted);
+  color: var(--fv-navy);
   white-space: nowrap;
 }
 .te-rhead > .te-ratename {
@@ -1063,7 +1029,7 @@ textarea.te-catname {
     white-space: normal;
     text-align: center;
     padding: 8px 2px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .te-rdesc {
     grid-template-columns: 26px minmax(0, 1fr);
@@ -1098,9 +1064,6 @@ textarea.te-catname {
   border-left: 2px solid var(--fv-neutral-200);
   color: var(--fv-navy);
 }
-.te-stable th.te-muted {
-  opacity: 0.55;
-}
 
 .te-grade {
   font-size: var(--fv-base);
@@ -1131,14 +1094,12 @@ textarea.te-catname {
 }
 .te-groupsub {
   font-weight: 400;
-  color: var(--fv-muted);
   margin-left: 4px;
 }
 
 /* A student's own score, set apart from the average it isn't part of. */
 .fv-tbl.te-tbl .te-selfcol {
   border-left: 2px solid var(--fv-neutral-200);
-  color: var(--fv-muted);
 }
 
 /* Who's still to finish, in the dialog the last page's Submit opens. */

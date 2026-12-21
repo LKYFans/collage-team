@@ -368,7 +368,7 @@ export function ProjectView({
     return (
       <div className="fv-panel te-fac pj">
         <TopBar onBack={() => back.go()} label={back.label} title={activityId ? "Video" : "Project"} />
-        <div className="fv-sub">{snapError ?? "Loading…"}</div>
+        <div>{snapError ?? "Loading…"}</div>
       </div>
     );
   }
@@ -401,7 +401,7 @@ export function ProjectView({
     return (
       <div className="fv-panel te-fac pj">
         <TopBar onBack={() => back.go()} label={back.label} title={snap.project.title} />
-        <div className="fv-sub">Loading teams…</div>
+        <div>Loading teams…</div>
       </div>
     );
   }

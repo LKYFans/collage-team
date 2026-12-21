@@ -1018,12 +1018,12 @@ export function GradingSheet({
         {readOnly ? (
           // Nothing to type into: the name is a fact about the sheet.
           <div className="pj-namerow">
-            <span className="fv-eyebrow">Graded by</span>
+            <span className="te-label">Graded by</span>
             <span className="pj-nameread">{serverName.trim() || "—"}</span>
           </div>
         ) : (
         <label className="pj-namerow">
-          <span className="fv-eyebrow">Graded by</span>
+          <span className="te-label">Graded by</span>
           <input
             id="pj-name"
             className="fv-in pj-namein"
@@ -1117,7 +1117,7 @@ function SaveNote({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
   if (save.kind === "idle") return null;
   if (save.kind === "failed") {
     return (
-      <span className="fv-sub pj-save failed" role="alert" title={save.message}>
+      <span className="pj-save failed" role="alert" title={save.message}>
         Not saved{" "}
         <button type="button" className="pj-retry" onClick={onRetry}>
           Retry
@@ -1126,7 +1126,7 @@ function SaveNote({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
     );
   }
   return (
-    <span className="fv-sub pj-save" role="status">
+    <span className="pj-save" role="status">
       {save.kind === "saving" ? "Saving…" : "Saved"}
     </span>
   );

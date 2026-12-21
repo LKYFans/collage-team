@@ -396,7 +396,6 @@ export function VideoPanel({
 
         {!narrow && (placed.marks.length || said.length) ? (
           <div className="gv-legend">
-            <span>{placed.marks.length ? "Green marks help the team. Orange marks count against it." : ""}</span>
             {said.length ? (
               <button type="button" className="gv-link" aria-expanded={saidOpen} onClick={() => setSaidOpen((o) => !o)}>
                 {saidOpen ? "Hide what was said" : "What was said"}
@@ -422,14 +421,14 @@ export function VideoPanel({
   }
 
   // ------------------------------------------------------------- team mode
-  if (!loaded) return <div className="fv-card pj-video fv-sub">Loading the video…</div>;
+  if (!loaded) return <div className="fv-card pj-video">Loading the video…</div>;
 
   return (
     <section className="fv-card pj-video" aria-label={`${team.name}'s video`}>
       <div className="pj-videohead">
-        <span className="fv-eyebrow">Video</span>
+        <span className="te-label">Video</span>
         {video ? (
-          <span className="fv-sub">
+          <span>
             {[
               video.duration_s ? fmtClock(video.duration_s) : null,
               fmtSize(video.size_bytes),
@@ -451,7 +450,7 @@ export function VideoPanel({
         playerEl
       ) : (
         <div className="pj-novideo">
-          <p className="fv-sub">
+          <p>
             {team.name} hasn&rsquo;t handed in a video yet.
           </p>
           {canGrade ? (

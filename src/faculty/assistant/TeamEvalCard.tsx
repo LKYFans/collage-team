@@ -44,14 +44,14 @@ export function TeamEvalCard(props: TeamEvalCardProps): JSX.Element {
   if (status === "dismissed") {
     return (
       <div className="fv-as-draft">
-        <div className="fv-as-quiet">Discarded.</div>
+        <div>Discarded.</div>
       </div>
     );
   }
 
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">Team evaluation</span>
+      <span className="fv-as-label">Team evaluation</span>
       {status === "applied" ? (
         changes.length ? (
           <>
@@ -73,7 +73,7 @@ export function TeamEvalCard(props: TeamEvalCardProps): JSX.Element {
 
       {leftOut.length ? (
         <>
-          <span className="fv-eyebrow">Left out</span>
+          <span className="fv-as-label">Left out</span>
           <ul>
             {leftOut.map((x) => (
               <li key={x}>{x}</li>

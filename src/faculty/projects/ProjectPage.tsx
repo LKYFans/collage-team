@@ -256,7 +256,6 @@ export function ProjectPage({
   const noTeams = (
     <div className="fv-card pj-empty">
       <div className="pj-emptytitle">No teams yet</div>
-      <p className="fv-sub">Form them on the Teams tab.</p>
     </div>
   );
 
@@ -378,7 +377,7 @@ export function ProjectPage({
           {teams.length === 0 ? (
             noTeams
           ) : !rows ? (
-            <div className="fv-sub">Loading videos…</div>
+            <div>Loading videos…</div>
           ) : (
             <div className="fv-scroll">
               <div className="pj-tt-card">
@@ -433,11 +432,6 @@ export function ProjectPage({
           <div className="pj-summary">
             <span>
               <b>{prog.teamsComplete}</b> of {teams.length} teams done
-            </span>
-            <span className="pj-legend" aria-hidden="true">
-              <span className="pj-dot done" /> done
-              <span className="pj-dot started" /> in progress
-              <span className="pj-dot empty" /> not started
             </span>
           </div>
 
@@ -584,8 +578,8 @@ function Status({
         </button>
       );
     case "watching":
-      return <span className="pj-tt-quiet">{watchingLabel(length)}</span>;
+      return <span>{watchingLabel(length)}</span>;
     case "waiting":
-      return <span className="pj-tt-quiet">Waiting for their video</span>;
+      return <span>Waiting for their video</span>;
   }
 }

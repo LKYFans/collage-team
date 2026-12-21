@@ -88,7 +88,7 @@ export function VideoSettings({
           <button type="button" className="fv-back" aria-label="Back" onClick={onLeave}>
             <Ic name="chevronLeft" size={16} />
           </button>
-          <span className="fv-sub">{activity.week === null ? "Video" : `Week ${activity.week} · Video`}</span>
+          <span>{activity.week === null ? "Video" : `Week ${activity.week} · Video`}</span>
         </div>
 
         <div className="fv-scroll lq-scroll">
@@ -112,16 +112,14 @@ export function VideoSettings({
                   disabled={switching}
                   onClick={() => void setVisible(!visible)}
                 />
-                <span className="fv-sub" style={visible ? undefined : { color: "var(--fv-amber)" }}>
-                  {visible ? "Open to students" : "Hidden from students"}
-                </span>
+                <span>{visible ? "Open to students" : "Hidden from students"}</span>
               </div>
               <DescriptionEditor initial={desc} files={[]} onChange={setDesc} placeholder="Description" />
             </section>
             <aside className="lq-bside" aria-label="Settings">
               <div className="fv-card lq-bcard">
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Week</span>
+                  <span className="te-label">Week</span>
                   <select
                     className="fv-in quiet"
                     value={week ?? ""}
@@ -136,7 +134,7 @@ export function VideoSettings({
                   </select>
                 </label>
                 <label className="fv-field">
-                  <span className="fv-eyebrow">Due</span>
+                  <span className="te-label">Due</span>
                   <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
                 </label>
               </div>

@@ -195,7 +195,7 @@ describe("the Rubric page", () => {
 
     expect(importRubricPdf.mock.calls[0][0]).toEqual({ courseId: "c1", file: first });
     expect(text()).toContain("ES55 final project rubric.pdf");
-    expect(text()).toContain("Read into 2 categories. Check it before saving.");
+    expect(text()).toContain("Read into 2 categories.");
     expect(text()).toContain("The PDF's scale had 3 levels; they are at 1, 3 and 5.");
     // The first is open to check, the other closed.
     expect(nameBoxes().map((b) => b.value)).toEqual(["Design process"]);
@@ -232,7 +232,7 @@ describe("the Rubric page", () => {
     importRubricPdf.mockRejectedValueOnce(new Error("No rubric was found in that PDF."));
     await mount();
     vi.spyOn(picker(), "click").mockImplementation(() => undefined);
-    await click(button("Upload a PDF"));
+    await click(button("Replace with a PDF"));
     await choose(pdf("syllabus.pdf"));
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("No rubric was found in that PDF.");
     expect(hasButton("Edit Robustness")).toBe(true);

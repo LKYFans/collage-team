@@ -242,10 +242,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
 
         <div className="fv-as-log" ref={log} aria-live="polite">
           {!entries.length ? (
-            <div className="fv-as-intro">
-              {openForm
-                ? "Paste a rubric or a Google Doc link, or ask for a change."
-                : "Describe a team change, or paste or attach a class list."}
+            <div>
               <div className="fv-as-tries">
                 {(openForm ? FORM_TRIES : tries(data)).map((t) => (
                   <button

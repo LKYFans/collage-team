@@ -38,7 +38,7 @@ export function ImportCard(props: {
 
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">
+      <span className="fv-as-label">
         Class list · {plural(rows.length, "student", "students")}
         {teams ? ` · ${plural(teams, "team", "teams")}` : ""}
         {withEmail < rows.length ? ` · ${rows.length - withEmail} without email` : ""}
@@ -60,9 +60,9 @@ export function ImportCard(props: {
       {listed ? (
         <ul>
           {rows.map((r, i) => (
-            <li key={`${i}-${r.name}`} className={r.email && odd.has(r.email.toLowerCase()) ? "fv-as-warn" : undefined}>
+            <li key={`${i}-${r.name}`} className={r.email && odd.has(r.email.toLowerCase()) ? "fv-as-odd" : undefined}>
               {r.name}
-              {r.email ? <span className="fv-as-arrow"> · {r.email}</span> : null}
+              {r.email ? ` · ${r.email}` : ""}
               {r.team != null ? ` · Team ${r.team}` : ""}
             </li>
           ))}
@@ -89,7 +89,7 @@ export function ImportCard(props: {
 export function FileImportCard(props: { table: Table; status: DraftStatus; onOpen: () => void }): JSX.Element {
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">
+      <span className="fv-as-label">
         {props.table.name} · {plural(props.table.rows.length, "row", "rows")}
       </span>
       <div style={{ marginTop: 6 }}>

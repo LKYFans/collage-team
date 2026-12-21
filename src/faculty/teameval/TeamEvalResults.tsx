@@ -152,7 +152,7 @@ export function TeamEvalResults({ data, activity, snap, onBack, reload, onChange
         </button>
         <div className="te-rtitle">
           <h1 className="fv-display">{activity.title}</h1>
-          <span className="fv-sub" role="status">
+          <span role="status">
             {status.join(" · ")}
           </span>
         </div>
@@ -181,7 +181,7 @@ export function TeamEvalResults({ data, activity, snap, onBack, reload, onChange
 
       <div className="fv-scroll lq-scroll">
         {rows.length === 0 ? (
-          <p className="fv-sub">No students yet.</p>
+          <p>No students yet.</p>
         ) : (
           <>
             <div className="fv-seg te-viewseg" role="tablist">
@@ -243,7 +243,7 @@ function NotesToYou({ snap }: { snap: TeamEvalSnapshot }) {
                 ))}
               </ul>
             ) : (
-              <p className="fv-sub">None yet</p>
+              <p>None yet</p>
             )}
           </div>
         );
@@ -261,7 +261,7 @@ function TeamCards({ groups, onOpen }: { groups: TeamGroup[]; onOpen: (id: strin
         <section key={g.team?.id ?? "none"} className="fv-card te-teamcard">
           <header className="te-teamhead">
             <h3 className="te-h3">{g.team?.name ?? "No team"}</h3>
-            <span className="fv-sub">
+            <span>
               {g.rows.filter((r) => r.submission).length}/{g.rows.length} submitted
             </span>
           </header>
@@ -284,9 +284,6 @@ function TeamCards({ groups, onOpen }: { groups: TeamGroup[]; onOpen: (id: strin
           </ul>
         </section>
       ))}
-      <p className="fv-sub te-legend">
-        <span className="te-key-dot team" /> teammates’ average, out of 5
-      </p>
     </div>
   );
 }
@@ -354,7 +351,7 @@ function StudentPage({
         </button>
         <div className="te-rtitle">
           <h1 className="fv-display">{row.student.name}</h1>
-          <span className="fv-sub">
+          <span>
             {row.team?.name ?? "No team"} · {row.submission ? `Submitted ${fmtWhen(row.submission.submitted_at)}` : "Not submitted"}
           </span>
         </div>
@@ -372,7 +369,7 @@ function StudentPage({
           ) : null}
           <span className="te-grade" title={gradeNote(row, snap.settings)}>
             <b className="fv-num">{row.grade === null ? "—" : fmtPoints(row.grade)}</b>
-            <span className="fv-sub"> / {fmtPoints(pointsTotal)}</span>
+            <span> / {fmtPoints(pointsTotal)}</span>
           </span>
           <button type="button" className="fv-iconbtn" aria-label="Previous student" disabled={!prev} onClick={() => prev && onGo(prev)}>
             <Ic name="chevronLeft" size={16} />
@@ -393,7 +390,7 @@ function StudentPage({
                   <tr>
                     <th>Category</th>
                     {mates.map((m) => (
-                      <th key={m.id} className={`te-num${submitted.has(m.id) ? "" : " te-muted"}`} title={submitted.has(m.id) ? undefined : "Hasn’t submitted"}>
+                      <th key={m.id} className="te-num" title={submitted.has(m.id) ? undefined : "Hasn’t submitted"}>
                         {first(m.name)}
                       </th>
                     ))}
@@ -411,7 +408,7 @@ function StudentPage({
                           const r = scoreOf(m.id, c.id);
                           return (
                             <td key={m.id} className="te-num">
-                              {r ? r.score : <span className="fv-sub">—</span>}
+                              {r ? r.score : "—"}
                             </td>
                           );
                         })}
@@ -429,7 +426,7 @@ function StudentPage({
                     <td colSpan={mates.length + 1}>Total</td>
                     <td className="te-num te-avgcol">
                       <b className="fv-num">{row.points === null ? "—" : fmtPoints(row.points)}</b>
-                      <span className="fv-sub"> / {fmtPoints(pointsTotal)}</span>
+                      <span> / {fmtPoints(pointsTotal)}</span>
                     </td>
                     <td className="te-selfcol" />
                   </tr>
@@ -437,7 +434,7 @@ function StudentPage({
               </table>
             </div>
             {row.late && row.points !== null && row.grade !== null ? (
-              <p className="fv-sub te-gradenote">
+              <p className="te-gradenote">
                 {snap.settings.late_on
                   ? `Late: −${fmtPoints(snap.settings.late_points)} pts → ${fmtPoints(row.grade)}`
                   : "Late · no penalty"}
@@ -466,7 +463,7 @@ function StudentPage({
                           ))}
                         </ul>
                       ) : (
-                        <p className="fv-sub">Nothing yet</p>
+                        <p>Nothing yet</p>
                       )}
                     </div>
                   );
@@ -569,7 +566,7 @@ function GroupRows({
       <tr className="fv-trteam te-teamrow">
         <td colSpan={cats.length + 4}>
           <b>{g.team?.name ?? "No team"}</b>
-          <span className="fv-sub">
+          <span>
             {" "}
             {g.rows.filter((r) => r.submission).length}/{g.rows.length}
           </span>
@@ -588,7 +585,7 @@ function GroupRows({
               <span className="te-avg">{fmtAvg(c.avg)}</span>
             </td>
           ))}
-          <td className="fv-sub te-when">{r.submission ? fmtWhen(r.submission.submitted_at) : "—"}</td>
+          <td className="te-when">{r.submission ? fmtWhen(r.submission.submitted_at) : "—"}</td>
           <td>
             {r.submission ? (
               <button

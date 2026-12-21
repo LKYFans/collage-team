@@ -140,6 +140,12 @@ const click = async (el: Element) => {
   await settle();
 };
 const section = (name: string) => host.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
+/** The line under the project's title (and under the team, when it's named). */
+const metaLine = () => {
+  let el = host.querySelector(".sv-pj > h1")?.nextElementSibling;
+  if (el?.classList.contains("sv-pjteam")) el = el.nextElementSibling;
+  return el?.textContent ?? "";
+};
 
 beforeEach(() => {
   projects = [];
@@ -214,7 +220,7 @@ describe("the student's Projects tab", () => {
     results = { p1: released };
     await mount("p1");
     expect(host.querySelector(".sv-pjteam")?.textContent).toBe("Team 1 · Bo, Cy and you");
-    const line = host.querySelector(".sv-pj .sv-sub")?.textContent ?? "";
+    const line = metaLine();
     expect(line).toMatch(/^Out of 10 · Results released /);
     expect(line).not.toContain("Team 1");
   });
@@ -225,7 +231,7 @@ describe("the student's Projects tab", () => {
     results = { p1: { ...released, team: { id: "t-old", name: "Team 7" } } };
     await mount("p1");
     expect(host.querySelector(".sv-pjteam")).toBeNull();
-    expect(host.querySelector(".sv-pj .sv-sub")?.textContent).toMatch(/Out of 10 · Team 7 · Results released/);
+    expect(metaLine()).toMatch(/Out of 10 · Team 7 · Results released/);
   });
 
   it("shows the released score on the list", async () => {
@@ -245,7 +251,7 @@ describe("the student's Projects tab", () => {
     expect(myProjectResults).toHaveBeenCalledWith("p1");
     expect(host.querySelector(".sv-pjtotal")?.textContent).toContain("8 / 10");
     expect(host.querySelector(".sv-pjtotal")?.textContent).toContain("Average of 2 graders");
-    expect(host.querySelector(".sv-pj .sv-sub")?.textContent).toMatch(/Out of 10 · Team 1 · Results released/);
+    expect(metaLine()).toMatch(/Out of 10 · Team 1 · Results released/);
 
     const rob = section("Robustness");
     expect(rob.querySelector(".sv-pjcatscore")?.textContent).toBe("3.5 / 5");

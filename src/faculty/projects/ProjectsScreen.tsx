@@ -220,12 +220,11 @@ function ProjectList({
           </div>
         ) : null}
 
-        {!overview && !error ? <div className="fv-sub">Loading…</div> : null}
+        {!overview && !error ? <div>Loading…</div> : null}
 
         {overview && overview.projects.length === 0 ? (
           <div className="fv-card pj-empty">
             <div className="pj-emptytitle">No projects yet</div>
-            {data.can.author ? null : <p className="fv-sub">When the instructor makes one, you&rsquo;ll grade it here.</p>}
             {data.can.author ? (
               <button type="button" className="fv-btn primary sm" onClick={onNew}>
                 <FIcon name="add" size={15} /> New project
@@ -253,7 +252,7 @@ function ProjectList({
                     <span className="pj-cardtitle">{p.title}</span>
                     {p.released_at ? <span className="fv-badge secondary">Results released</span> : null}
                     {!cats ? (
-                      <span className="fv-sub">No rubric yet</span>
+                      <span>No rubric yet</span>
                     ) : current && teamIds.length ? (
                       <>
                         <span className="pj-cardprog">

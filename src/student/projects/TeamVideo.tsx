@@ -74,6 +74,9 @@ export function teamLine(enrolment: Enrolment, teamId: string | null): string | 
 /** Up to this long ago, an upload is "just now". */
 const JUST_NOW_MS = 5 * 60_000;
 
+/** A line of text under the video: body size, the screen's own colour. */
+const LINE = { margin: 0, lineHeight: 1.5, maxWidth: "62ch" } as const;
+
 /** "3:20 · uploaded by you just now", "uploaded by Bo on Nov 16". */
 export function uploadedLine(video: ProjectVideo, enrolment: Enrolment, now: number): string {
   const by = video.uploaded_by;
@@ -182,7 +185,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           The video didn&rsquo;t load: {failed}
         </p>
       ) : !teamId ? (
-        <p className="sv-pjvideoline">You aren&rsquo;t on a team for this.</p>
+        <p style={LINE}>You aren&rsquo;t on a team for this.</p>
       ) : video ? (
         <div className="sv-pjhandedin">
           <div className="sv-pjplayer">
@@ -191,7 +194,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           <div className="sv-pjvideometa">
             <div>
               <div className="sv-pjdone">Handed in</div>
-              <div className="sv-pjvideoline">{uploadedLine(video, enrolment, Date.now())}</div>
+              <div style={LINE}>{uploadedLine(video, enrolment, Date.now())}</div>
             </div>
             {mayReplace ? (
               <button
@@ -205,18 +208,18 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
             ) : null}
           </div>
           {busy === "replace" ? (
-            <p className="sv-pjvideoline" role="status">
+            <p style={LINE} role="status">
               Uploading the new video… keep this page open.
             </p>
           ) : null}
           {mayReplace === false ? (
-            <p className="sv-pjvideoline">
+            <p style={LINE}>
               Grading has started, so this video can&rsquo;t be replaced.
             </p>
           ) : null}
         </div>
       ) : released ? (
-        <p className="sv-pjvideoline">Your team didn&rsquo;t hand in a video.</p>
+        <p style={LINE}>Your team didn&rsquo;t hand in a video.</p>
       ) : (
         <button
           type="button"
@@ -233,7 +236,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
           <span className="sv-pjuploadtitle">
             {busy === "upload" ? "Uploading… keep this page open" : "Upload your team's video"}
           </span>
-          <span className="sv-pjvideoline">Up to {fmtSize(MAX_VIDEO_BYTES)}.</span>
+          <span style={LINE}>Up to {fmtSize(MAX_VIDEO_BYTES)}.</span>
         </button>
       )}
 
@@ -259,7 +262,7 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
       ) : null}
 
       {ready ? (
-        <p className="sv-pjvideoline">
+        <p style={LINE}>
           {[
             "Only your team and course staff can watch your video.",
             aiOn ? "An AI first pass marks key moments for the grader." : null,

@@ -54,16 +54,10 @@
   flex-shrink: 0;
 }
 
-.fv-as-intro {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
-  line-height: 1.55;
-}
 .fv-as-tries {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 12px;
 }
 .fv-as-try {
   text-align: left;
@@ -72,7 +66,7 @@
   border-radius: var(--fv-r-md);
   padding: 8px 10px;
   font: inherit;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   color: var(--fv-navy);
   cursor: pointer;
 }
@@ -81,7 +75,7 @@
 }
 
 .fv-as-msg {
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -101,8 +95,7 @@
 }
 
 .fv-as-working {
-  font-size: var(--fv-xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
 }
 .fv-as-working::after {
   content: "…";
@@ -126,22 +119,20 @@
   background: var(--fv-cream-300);
   border-radius: var(--fv-r-md);
   padding: 11px 12px;
-  font-size: var(--fv-xs);
+  font-size: var(--fv-sm);
   line-height: 1.55;
 }
 .fv-as-draft ul {
   margin: 4px 0 0;
   padding-left: 18px;
 }
-.fv-as-draft .fv-eyebrow {
+.fv-as-label {
   display: block;
   margin-top: 10px;
+  font-weight: 600;
 }
-.fv-as-draft .fv-eyebrow:first-child {
+.fv-as-label:first-child {
   margin-top: 0;
-}
-.fv-as-arrow {
-  color: var(--fv-muted);
 }
 .fv-as-after {
   display: flex;
@@ -151,12 +142,18 @@
 .fv-as-after > span {
   white-space: nowrap;
 }
+/* A caution: what this draft can't do, or what to check before it goes. */
 .fv-as-warn {
-  color: var(--fv-amber);
+  margin: 6px 0 0;
+  padding: 8px 10px 8px 26px;
+  border: 1px solid var(--fv-amber);
+  border-radius: var(--fv-r-md);
 }
-.fv-as-quiet {
-  color: var(--fv-muted);
-  font-size: var(--fv-2xs);
+div.fv-as-warn {
+  padding-left: 10px;
+}
+.fv-as-odd {
+  font-weight: 600;
 }
 .fv-as-done {
   color: var(--fv-emerald);
@@ -182,10 +179,8 @@
   color: var(--fv-emerald);
   font-weight: 700;
 }
-.fv-as-checks li.no {
-  color: var(--fv-amber);
-}
 .fv-as-checks li.no span {
+  color: var(--fv-destructive);
   font-weight: 700;
 }
 .fv-as-teams {
@@ -199,8 +194,7 @@
 /* The file on her message, and the file waiting to go with the next one. */
 .fv-as-file {
   margin-top: 4px;
-  font-size: var(--fv-2xs);
-  opacity: 0.85;
+  font-size: var(--fv-xs);
 }
 .fv-as-chip {
   display: flex;
@@ -211,7 +205,7 @@
   border: 1px solid var(--fv-neutral-200);
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-100);
-  font-size: var(--fv-2xs);
+  font-size: var(--fv-xs);
   line-height: 1.45;
 }
 .fv-as-chip span {
@@ -239,8 +233,8 @@
 }
 .fv-as-hint {
   flex: 1;
-  font-size: var(--fv-2xs);
-  color: var(--fv-muted);
+  font-size: var(--fv-sm);
+  color: var(--fv-destructive);
 }
 
 /* The launcher: the same corner on every screen. Under the sheet (40) and under

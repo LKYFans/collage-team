@@ -47,14 +47,14 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
+  color: var(--fv-navy);
   cursor: pointer;
   overflow-wrap: anywhere;
   text-align: left;
 }
 .rb-back:hover {
-  color: var(--fv-navy);
+  text-decoration: underline;
 }
 .rb-h1 {
   margin: 0;
@@ -63,11 +63,6 @@
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.01em;
-}
-.rb-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
 }
 .rb-acts {
   display: flex;
@@ -105,10 +100,8 @@
   border-radius: var(--fv-r-md);
   background: var(--fv-cream-300);
   border: 1px solid var(--fv-neutral-200);
-  color: var(--fv-muted);
 }
 .rb-status {
-  color: var(--fv-muted);
 }
 .rb-error {
   color: var(--te-s1);
@@ -163,10 +156,6 @@
   font-size: 18px;
   font-weight: 600;
 }
-.rb-uploadsub {
-  font-size: 13px;
-  color: var(--fv-muted);
-}
 .rb .fv-btn.rb-write {
   width: 100%;
   height: auto;
@@ -196,14 +185,12 @@
   overflow-wrap: anywhere;
 }
 .rb-fileread {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .rb-notes {
   margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 
 /* ------------------------------------------------------------ categories */
@@ -246,8 +233,7 @@
   overflow-wrap: anywhere;
 }
 .rb-closedsum {
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -272,12 +258,9 @@
   flex-direction: column;
   gap: 6px;
 }
-.rb-eyebrow {
-  font-size: 12px;
+.rb-label {
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fv-muted);
 }
 .rb-in {
   width: 100%;
@@ -382,11 +365,6 @@
 .rb-unitin {
   height: 44px;
 }
-.rb-hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
-}
 
 .rb-openbtns {
   display: flex;
@@ -415,8 +393,7 @@
 }
 .rb-total {
   margin: 0;
-  font-size: 13px;
-  color: var(--fv-muted);
+  font-size: 14px;
 }
 .rb-pdfline {
   display: flex;
@@ -426,8 +403,6 @@
   gap: 10px 16px;
   padding-top: 16px;
   border-top: 1px solid var(--fv-neutral-200);
-  font-size: 13px;
-  color: var(--fv-muted);
 }
 
 .rb-upload:focus-visible,
@@ -450,7 +425,7 @@
   border: 1px solid var(--fv-neutral-200);
   background: var(--fv-cream-100);
 }
-.rb-elsewhere .fv-sub {
+.rb-elsewhere p {
   margin: 0;
   flex: 1 1 260px;
 }
