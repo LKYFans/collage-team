@@ -21,6 +21,7 @@ import { useAiOn } from "@/projects/drafts";
 import type { Project } from "@/projects/types";
 import { MAX_VIDEO_BYTES, fmtClock, fmtSize, type ProjectVideo } from "@/projects/video";
 import {
+  draftOnUpload,
   loadTeamVideo,
   mayReplaceVideo,
   myProjectTeam,
@@ -155,6 +156,8 @@ export function TeamVideo({ project, team, enrolment }: { project: Project; team
         ? await replaceTeamVideo(video, file)
         : await uploadTeamVideo({ projectId: project.id, teamId, file });
       setLoad({ kind: "ready", video: sent });
+      // The AI first pass starts now, not when a grader next looks.
+      if (aiOn) void draftOnUpload(project.id, teamId);
     } catch (e) {
       setProblem(messageOf(e));
     } finally {

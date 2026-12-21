@@ -23,6 +23,7 @@ const replaceTeamVideo = vi.fn(async (_old: ProjectVideo, file: File) =>
   theVideo({ path: `p1/t1/2-${file.name}`, created_at: new Date().toISOString() }),
 );
 const mayReplaceVideo = vi.fn(async (_p: string, _t: string) => mayReplace);
+const draftOnUpload = vi.fn(async (_p: string, _t: string) => undefined);
 
 vi.mock("@/projects/videoData", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/videoData")>();
@@ -35,6 +36,7 @@ vi.mock("@/projects/videoData", async (importOriginal) => {
     uploadTeamVideo,
     replaceTeamVideo,
     mayReplaceVideo,
+    draftOnUpload,
     videoUrl: vi.fn(async (path: string) => `https://signed.example/${path}`),
   };
 });
@@ -308,6 +310,33 @@ describe("who and what watches it", () => {
       "Only your team and course staff can watch your video. An AI first pass marks key moments for the grader. " +
         "A person gives every score.",
     );
+  });
+
+  it("sets the AI draft going the moment an upload or a replacement lands", async () => {
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(draftOnUpload).toHaveBeenCalledTimes(1);
+    expect(draftOnUpload).toHaveBeenCalledWith("p1", "t1");
+    await choose(mp4("take2.mp4"));
+    await settle();
+    expect(draftOnUpload).toHaveBeenCalledTimes(2);
+  });
+
+  it("sets no draft going when the upload failed, or the site has the AI off", async () => {
+    uploadTeamVideo.mockRejectedValueOnce(new Error("no room"));
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(draftOnUpload).not.toHaveBeenCalled();
+
+    aiOn = false;
+    resetDraftsForTests();
+    await mount();
+    await choose(mp4("demo.mp4"));
+    await settle();
+    expect(uploadTeamVideo).toHaveBeenCalledTimes(2);
+    expect(draftOnUpload).not.toHaveBeenCalled();
   });
 
   it("says nothing about AI when the site has it off", async () => {

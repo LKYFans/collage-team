@@ -67,6 +67,7 @@ const {
   purgeProjectVideos,
   removeTeamVideo,
   replaceTeamVideo,
+  draftOnUpload,
   requestReview,
   uploadTeamVideo,
 } = await import("./videoData");
@@ -353,5 +354,23 @@ describe("asking for a draft", () => {
     const failed = await requestReview(projectId, teamId).catch((e: unknown) => e);
     expect(failed).not.toBeInstanceOf(ReviewRefused);
     expect((failed as Error).message).toMatch(/took too long/);
+  });
+
+  it("is an ordinary error when a grader is sent no draft back", async () => {
+    answer(200, { ok: true, review: null });
+    await expect(requestReview(projectId, teamId)).rejects.toThrow(/unreadable/);
+  });
+
+  it("sets a team's draft going as them, outliving the page, and never throws", async () => {
+    answer(200, { ok: true, review: null });
+    await draftOnUpload(projectId, teamId);
+    expect(fetch).toHaveBeenCalledWith("/api/project-review", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer tok" },
+      body: JSON.stringify({ projectId, teamId }),
+      keepalive: true,
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    await expect(draftOnUpload(projectId, teamId)).resolves.toBeUndefined();
   });
 });

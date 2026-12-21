@@ -188,7 +188,8 @@ export interface ProjectReviewRequest {
   teamId: string;
 }
 
-export type ProjectReviewResponse = { ok: true; review: ProjectAiReview } | { ok: false; error: string };
+/** `review` is null for a team whose upload set the draft going: it is kept for the staff, not sent back. */
+export type ProjectReviewResponse = { ok: true; review: ProjectAiReview | null } | { ok: false; error: string };
 
 // ------------------------------------------------------ worked out from it
 

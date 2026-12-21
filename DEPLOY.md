@@ -130,6 +130,14 @@ their sheet and gives every score themselves; the draft is never shown to studen
   sentence saying so, and graded by hand.
 - **`ASSISTANT_ALLOWED_EMAILS` has to include the TFs who grade,** not only the
   instructor: whoever may grade the course can ask for a draft, and each one spends the key.
+- **To draft a video the moment a team uploads it, add `SUPABASE_SERVICE_ROLE_KEY`**
+  (Supabase → Project Settings → API keys → the secret / `service_role` key) to Vercel's
+  environment variables and redeploy. Never prefix it `NEXT_PUBLIC_`: it passes every
+  row-level rule. It is used for one thing — a student may not read the rubric or keep a
+  draft, so when a team's upload asks for one, the route reads the rubric and saves the
+  draft with this key. The course's owner has to be on `ASSISTANT_ALLOWED_EMAILS`, each
+  team gets three such drafts per half hour, and nothing of the draft is sent to the
+  student. Without the key, drafts start when a grader opens the project, as before.
 - **Raise the storage limit.** The bucket allows 200 MB a video, but Supabase's
   project-wide "Upload file size limit" (Storage → Settings) is 50 MB on Free and caps
   every bucket. On Pro, set it to at least 200 MB.
