@@ -18,12 +18,14 @@ import { fromLocalInput, toLocalInput } from "../ActivityDetail";
 import { DescriptionEditor } from "../DescriptionEditor";
 import type { FacultyData } from "../FacultyApp";
 import { nextPositionIn } from "../model";
+import { setVideoIndividual } from "@/projects/data";
 import { NEW_VIDEO_STEPS, Steps } from "../Steps";
 import "@/live/live.css";
 
 export function VideoSettings({
   data,
   activity,
+  individual,
   onLeave,
   onSaved,
   onChanged,
@@ -31,6 +33,8 @@ export function VideoSettings({
 }: {
   data: FacultyData;
   activity: Activity;
+  /** Each student hands in their own video (0072), as the project has it now. */
+  individual: boolean;
   onLeave: () => void;
   /** Saved and read again. `named` when this save gave it its first title. */
   onSaved: (named: boolean) => void;
@@ -45,6 +49,7 @@ export function VideoSettings({
   const dueWas = toLocalInput(activity.due_at ?? activity.individual_due_at);
   const [due, setDue] = useState(dueWas);
   const [desc, setDesc] = useState(activity.source_text ?? "");
+  const [solo, setSolo] = useState(individual);
   const [busy, setBusy] = useState(false);
 
   const weeks = useMemo(() => [...data.weeks].sort((a, b) => a.week - b.week), [data.weeks]);
@@ -62,6 +67,9 @@ export function VideoSettings({
         // A row arriving from another week goes at the end of it.
         ...(week !== activity.week ? { week, position: nextPositionIn(data.activities, week) } : {}),
       });
+      // After the rest, so a refusal (videos already handed in) loses nothing
+      // else that was typed.
+      if (solo !== individual) await setVideoIndividual(activity.id, solo);
       await onChanged();
       onSaved(unnamed);
     } catch (e) {
@@ -141,6 +149,19 @@ export function VideoSettings({
                     ))}
                   </select>
                 </label>
+                {data.can.author ? (
+                  <label className="fv-field">
+                    <span className="fv-eyebrow">Handed in by</span>
+                    <select
+                      className="fv-in quiet"
+                      value={solo ? "student" : "team"}
+                      onChange={(e) => setSolo(e.target.value === "student")}
+                    >
+                      <option value="team">Each team</option>
+                      <option value="student">Each student</option>
+                    </select>
+                  </label>
+                ) : null}
                 <label className="fv-field">
                   <span className="fv-eyebrow">Due</span>
                   <input className="fv-in quiet" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />

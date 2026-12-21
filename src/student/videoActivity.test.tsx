@@ -50,7 +50,7 @@ const assignment: Assignment = {
   teamGrade: "—",
   submitted: null,
   reopened: false,
-  video: { handedIn: false, released: false },
+  video: { handedIn: false, released: false, individual: false },
 };
 
 vi.mock("@/checkins/studentData", async (importOriginal) => {
@@ -73,6 +73,7 @@ const project = (released_at: string | null): Project => ({
   released_at,
   takes_video: true,
   activity_id: "v1",
+  individual: false,
   created_at: "",
   updated_at: "",
 });

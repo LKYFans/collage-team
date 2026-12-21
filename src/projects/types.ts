@@ -61,6 +61,12 @@ export interface Project {
    * the Projects lists leave it out. Null on a database without 0066.
    */
   activity_id: string | null;
+  /**
+   * A video activity each student hands in alone (0072). Its "teams" are then
+   * teams of one, named for the student, in a set the database keeps. False
+   * on a database without 0072.
+   */
+  individual: boolean;
   created_at: string;
   updated_at: string;
 }

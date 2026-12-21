@@ -388,6 +388,7 @@ describe("the team list, as one grader sees it", () => {
       released_at: null,
       takes_video: true,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },

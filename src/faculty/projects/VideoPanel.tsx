@@ -396,7 +396,7 @@ export function VideoPanel({
 
         {!narrow && (placed.marks.length || said.length) ? (
           <div className="gv-legend">
-            <span>{placed.marks.length ? "Green marks help the team. Orange marks count against it." : ""}</span>
+            <span>{placed.marks.length ? project.individual ? "Green marks help the student. Orange marks count against them." : "Green marks help the team. Orange marks count against it." : ""}</span>
             {said.length ? (
               <button type="button" className="gv-link" aria-expanded={saidOpen} onClick={() => setSaidOpen((o) => !o)}>
                 {saidOpen ? "Hide what was said" : "What was said"}
@@ -490,7 +490,7 @@ export function VideoPanel({
       {asking && video ? (
         <ConfirmDialog
           title={`Remove ${team.name}'s video?`}
-          body="The file is deleted. The team can hand in another."
+          body={project.individual ? "The file is deleted. The student can hand in another." : "The file is deleted. The team can hand in another."}
           confirmLabel="Remove video"
           busy={busy === "remove"}
           busyLabel="Removing…"

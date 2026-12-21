@@ -59,6 +59,7 @@ const projectFor = (activityId: string, over: Partial<ProjectSnapshot> = {}): Pr
     released_at: null,
     takes_video: true,
     activity_id: activityId,
+    individual: false,
     created_at: "",
     updated_at: "",
   },
@@ -169,12 +170,16 @@ const saveCategories = vi.fn(async (projectId: string, drafts: CategoryDraft[], 
   s.categories = drafts.map((d, position) => ({ ...category(d.id, projectId, d.name), levels: d.levels, position }));
 });
 const updateProject = vi.fn(async () => undefined);
+const setVideoIndividual = vi.fn(async (activityId: string, on: boolean) => {
+  projects.get(activityId)!.project.individual = on;
+});
 vi.mock("@/projects/data", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   loadVideoProject,
   releaseVideo,
   saveCategories,
   updateProject,
+  setVideoIndividual,
   loadProject: vi.fn(async () => null),
   watchProject: vi.fn(() => () => undefined),
 }));
@@ -462,6 +467,31 @@ describe("a video activity's settings", () => {
     expect(teamNames()).toEqual(["Team 1", "Team 2"]);
   });
 
+  it("is handed in by each team until Edit says each student, and then says Students", async () => {
+    aVideoActivity();
+    await mount("/ck?s=detail&a=v1&c=c1");
+    await click(button(/Edit/));
+    const by = [...host.querySelectorAll("select")].find((s) => s.closest("label")?.textContent?.includes("Handed in by"))!;
+    expect(by.value).toBe("team");
+
+    await act(async () => {
+      by.value = "student";
+      by.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("Save"));
+    expect(setVideoIndividual).toHaveBeenCalledWith("v1", true);
+    await settle();
+    expect(host.querySelector("th")?.textContent).toBe("Student");
+  });
+
+  it("leaves who hands in alone on a save that didn't change it", async () => {
+    aVideoActivity();
+    await mount("/ck?s=detail&a=v1&c=c1");
+    await click(button(/Edit/));
+    await click(button("Save"));
+    expect(setVideoIndividual).not.toHaveBeenCalled();
+  });
+
   it("hides it from students from the switch, there and then", async () => {
     aVideoActivity();
     await mount("/ck?s=detail&a=v1&c=c1&edit=edit");
@@ -477,7 +507,7 @@ describe("deleting and duplicating", () => {
     videos.set("t1", { path: "p-v1/t1/1-a.mp4", duration_s: 60 });
     await mount();
     await click(named("Delete Bridge video"));
-    expect(dialog()?.textContent).toContain("1 team video will be deleted with it.");
+    expect(dialog()?.textContent).toContain("1 video will be deleted with it.");
 
     await click(inDialog("Delete activity"));
     expect(calls).toEqual([

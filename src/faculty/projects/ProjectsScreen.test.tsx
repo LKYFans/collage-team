@@ -122,6 +122,7 @@ function freshSnapshot(): ProjectSnapshot {
       released_at: null,
       takes_video: false,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },
