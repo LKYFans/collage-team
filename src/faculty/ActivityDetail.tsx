@@ -2,14 +2,15 @@
 
 // Activity detail: the full-screen view reached by clicking a row on Activities.
 //
-// Left two-thirds is what the activity IS, right third is who has handed it in.
+// The left column is what the activity IS; the card on the right is who has
+// handed it in.
 // Everything on the right is keyed off SCOPE, so a team activity lists teams and
 // counts out of the number of teams — type only picks the label and the accent.
 
 import type { ResultRow } from "@/checkins/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
-import { deleteActivity, tintFor, updateActivity } from "@/checkins/data";
+import { deleteActivity, updateActivity } from "@/checkins/data";
 import { deleteActivityRecordings } from "@/checkins/audio";
 import { BriefText } from "@/checkins/BriefText";
 import { briefFiles } from "@/checkins/briefLinks";
@@ -41,14 +42,21 @@ import {
   seedRubricTemplate,
   setActivityPoints,
 } from "./facultyData";
-import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, kindOf, refuseFile } from "./activityFiles";
+import {
+  ATTACHMENT_ACCEPT,
+  MAX_ATTACHMENTS,
+  kindOf,
+  refuseFile,
+  type AttachmentKind,
+} from "./activityFiles";
 import { type SignedFiles, useSignedActivityFiles } from "./useSignedActivityFiles";
 import { DescriptionEditor } from "./DescriptionEditor";
 import { COMBO_TEMPLATE } from "./comboRubric";
 import { pointsLabel, nextPositionIn, pointsTotal, questionCount, questionsFor, statFor } from "./model";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FAvatar, FIcon } from "./icons";
+import { FIcon } from "./icons";
 import { teamsOf } from "@/checkins/rosters";
+import { groupBySection, inFilter, teamsIn, tfsOf, type SectionFilter } from "@/checkins/sections";
 import { linkToActivity } from "./FacultyApp";
 import type { FacultyData, GradeFocus } from "./FacultyApp";
 import { ActivityTeamPanel } from "./ActivityTeamPanel";
@@ -81,18 +89,46 @@ function dueOf(a: Activity): string | null {
 /** Types with a page of their own, made from "+ Activity": never one this page's type picker turns an activity into. */
 const OWN_PAGE: ActivityType[] = ["live", "teameval", "video"];
 
+/**
+ * Where one student's or team's work stands. Handed in, it is waiting on a
+ * grader, in review, or released. Released is status 'scored', the state the
+ * student's own screen reads to show them a number. In review sits between:
+ * the TF is done with it, the mark exists, and the student still reads
+ * "Turned in" until it is released.
+ */
+type Stage = "to_grade" | "in_review" | "released" | "missing";
+
+/**
+ * Each stage's place on the handed-in list, and how the end of its row reads.
+ * What is waiting on a grader sorts first. In review shows its mark beside the
+ * pill in muted ink: the class cannot see that mark yet, so it must not look
+ * like a released one.
+ */
+const STAGE: Record<
+  Stage,
+  {
+    rank: number;
+    pill: { text: string; tone: "amber" | "sky" } | null;
+    grade: "final" | "pending" | null;
+  }
+> = {
+  to_grade: { rank: 0, pill: { text: "To grade", tone: "amber" }, grade: null },
+  in_review: { rank: 1, pill: { text: "In review", tone: "sky" }, grade: "pending" },
+  released: { rank: 2, pill: null, grade: "final" },
+  missing: { rank: 3, pill: null, grade: null },
+};
+
 /** One person or team in the right-hand lists. */
 interface Subject {
   id: string;
   name: string;
-  tint: string | null;
+  stage: Stage;
+  /** When it came in. Null for someone who has not handed in. */
   stamp: string | null;
   /** Handed in after the individual deadline. Never true on the team list. */
   late: boolean;
-  /** What they got, on the released and sent-for-review lists. Null elsewhere. */
-  grade?: string | null;
-  /** Where their work stands, on the Reopened list: handed in, uploaded, nothing. */
-  note?: string | null;
+  /** What they got, once marked: in review and released. Null before. */
+  grade: string | null;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -179,26 +215,13 @@ function visibilityOf(a: Activity): { text: string; open: boolean } {
     : { text: "Not visible to students", open: false };
 }
 
-/**
- * When it arrived, and whether that was in time.
- *
- * One component for both lists, because "who is done" and "who was late" are
- * the same question asked of a graded row and an ungraded one, and answering it
- * twice is how the two lists start disagreeing.
- */
+/** When it arrived, and whether that was in time. */
 function Stamp({ s }: { s: Subject }): JSX.Element | null {
   // Late is only ever set from a stamp that parsed, so there is no late-without-
   // a-time case to render.
   if (!s.stamp) return null;
   return (
-    <span
-      className="fv-num"
-      style={{
-        fontSize: "var(--fv-2xs)",
-        color: s.late ? "var(--fv-amber)" : "var(--fv-muted)",
-        whiteSpace: "nowrap",
-      }}
-    >
+    <span className={`fv-hand-stamp${s.late ? " late" : ""}`}>
       {s.late ? `Late · ${s.stamp}` : s.stamp}
     </span>
   );
@@ -208,158 +231,118 @@ function Stamp({ s }: { s: Subject }): JSX.Element | null {
 const isIn = (r: Pick<ResultRow, "status">) =>
   r.status === "submitted" || r.status === "needs_review" || r.status === "scored";
 
-/** The collapsible heading over one pile of people: dot, label, count, chevron. */
-function PileHeader({
-  label,
-  dot,
-  count,
-  open,
-  onToggle,
-  first = false,
-}: {
-  label: string;
-  dot: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  first?: boolean;
-}): JSX.Element {
+/**
+ * The end of a row: when it came in, then what it waits on or what it got.
+ * The time stays beside the mark because a grade does not stop the hand-in
+ * time mattering, and a late one is exactly the row anyone goes looking for.
+ */
+function HandEnd({ s }: { s: Subject }): JSX.Element {
+  const { pill, grade } = STAGE[s.stage];
   return (
-    <button
-      type="button"
-      className="fv-group"
-      style={first ? { marginTop: 18 } : { marginTop: 12, borderTop: "1px solid var(--fv-neutral-200)" }}
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      <span className="fv-dot" style={{ background: dot }} />
-      <span style={{ flex: 1, textAlign: "left", fontWeight: 600 }}>{label}</span>
-      <span className="fv-sub fv-num">{count}</span>
-      <span className={`fv-chev${open ? " open" : ""}`} style={{ color: "var(--fv-muted)" }}>
-        <FIcon name="chevronRight" size={16} />
-      </span>
-    </button>
+    <>
+      <Stamp s={s} />
+      {pill ? <span className={`fv-hand-pill ${pill.tone}`}>{pill.text}</span> : null}
+      {grade && s.grade ? (
+        <span className={grade === "pending" ? "fv-hand-score pending" : "fv-hand-score"}>
+          {s.grade}
+        </span>
+      ) : null}
+    </>
   );
 }
 
 /**
- * One pile's rows: who, when it came in, and — on the piles that have one —
- * the mark. When it came in sits beside the mark because a grade does not
- * stop the hand-in time mattering, and a late one is exactly the row anyone
- * goes looking for.
+ * One row on the right: a button when there is work behind it to open, a
+ * plain row when there is not, so a name with nothing to open never reads as
+ * clickable. Controls at the end (Reopen, Close) go only on plain rows: a
+ * button inside a button is not something a browser or a screen reader can
+ * make sense of.
  */
-function PersonRows({
-  list,
-  empty,
-  gradeColor = "var(--fv-navy)",
+function HandRow({
+  name,
+  note,
   muted = false,
   onOpen,
-  action,
-}: {
-  list: Subject[];
-  empty: string;
-  /** Navy where the grade is settled; muted where it is still waiting. */
-  gradeColor?: string;
-  muted?: boolean;
-  /**
-   * Open this one's work on the grading page. Given on the piles that have
-   * work to open and to someone allowed to grade; a row without it is text.
-   */
-  onOpen?: (s: Subject) => void;
-  /**
-   * A control at the end of the row — Reopen, Close. Only on a pile whose rows
-   * are not themselves buttons: a button inside a button is not something a
-   * browser or a screen reader can make sense of, so `onOpen` wins.
-   */
-  action?: (s: Subject) => React.ReactNode;
-}): JSX.Element {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 1, paddingLeft: 2 }}>
-      {list.length === 0 ? (
-        <div className="fv-sub" style={{ padding: "4px 8px" }}>
-          {empty}
-        </div>
-      ) : (
-        list.map((s) => (
-          <PersonRow key={s.id} s={s} muted={muted} onOpen={onOpen} action={action}>
-            <FAvatar name={s.name} tint={s.tint} size={22} />
-            {/* The note goes under the name: the column is narrow, and beside it
-                the name and the row's buttons had no room left. */}
-            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {s.name}
-              </span>
-              {s.note ? (
-                <span
-                  className="fv-sub"
-                  style={{
-                    fontSize: "var(--fv-2xs)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {s.note}
-                </span>
-              ) : null}
-            </span>
-            <Stamp s={s} />
-            {s.grade ? (
-              <span
-                className="fv-num"
-                style={{
-                  fontSize: "var(--fv-2xs)",
-                  color: gradeColor,
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {s.grade}
-              </span>
-            ) : null}
-          </PersonRow>
-        ))
-      )}
-    </div>
-  );
-}
-
-/**
- * The row itself: a button when there is somewhere to go, a div when there is
- * not, so a name on the Not submitted pile never reads as clickable.
- */
-function PersonRow({
-  s,
-  muted,
-  onOpen,
-  action,
   children,
 }: {
-  s: Subject;
-  muted: boolean;
-  onOpen?: (s: Subject) => void;
-  action?: (s: Subject) => React.ReactNode;
-  children: React.ReactNode;
+  name: string;
+  /**
+   * A second line under the name, on Reopened. Under rather than beside: the
+   * column is narrow, and beside it the name and the row's buttons had no room.
+   */
+  note?: string;
+  muted?: boolean;
+  onOpen?: () => void;
+  children?: React.ReactNode;
 }): JSX.Element {
-  const style = muted ? { color: "var(--fv-muted)" } : undefined;
+  const cls = `fv-hand-row${muted ? " muted" : ""}`;
+  const who = (
+    <span className="fv-hand-who">
+      <span className="fv-hand-name">{name}</span>
+      {note ? <span className="fv-hand-note">{note}</span> : null}
+    </span>
+  );
   if (!onOpen) {
     return (
-      <div className="fv-person" style={style}>
+      <div className={cls}>
+        {who}
         {children}
-        {action?.(s)}
       </div>
     );
   }
   return (
     <button
       type="button"
-      className="fv-person fv-person-open"
-      style={style}
-      onClick={() => onOpen(s)}
-      aria-label={`Open ${s.name}'s work`}
+      className={cls}
+      onClick={onOpen}
+      aria-label={`Open ${name}'s work`}
       title="Open on the grading page"
     >
+      {who}
       {children}
+    </button>
+  );
+}
+
+/** Rows with a hairline between each, or the sentence saying there are none. */
+function HandList<T extends { id: string }>({
+  items,
+  empty,
+  row,
+}: {
+  items: T[];
+  empty?: string;
+  row: (item: T) => React.ReactNode;
+}): JSX.Element | null {
+  if (!items.length) return empty ? <div className="fv-hand-empty">{empty}</div> : null;
+  return (
+    <ul className="fv-hand-list">
+      {items.map((item) => (
+        <li key={item.id}>{row(item)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** The folding heading over Not submitted and Reopened: label, count, chevron. */
+function HandGroup({
+  label,
+  count,
+  open,
+  onToggle,
+}: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}): JSX.Element {
+  return (
+    <button type="button" className="fv-hand-group" aria-expanded={open} onClick={onToggle}>
+      <span className="fv-hand-grouplabel">{label}</span>
+      <span className="fv-hand-count">{count}</span>
+      <span className={`fv-chev${open ? " open" : ""}`}>
+        <FIcon name="chevronRight" size={16} />
+      </span>
     </button>
   );
 }
@@ -372,6 +355,9 @@ function PersonRow({
  * to — and only a real path has bytes behind it to delete.
  */
 const keyOf = (ref: FileRef) => ref.path ?? ref.name;
+
+/** What an attachment is, on the line under its name. Nothing for a kind with no plain name. */
+const KIND_WORD: Record<AttachmentKind, string | null> = { pdf: "PDF", image: "Image", other: null };
 
 /**
  * What is attached to this activity, under the words that describe it.
@@ -530,16 +516,18 @@ function ActivityFiles({
                 : !url
                   ? "Could not open. Reload to try again."
                   : null;
+            // "PDF · 92 KB", and why it will not open when it will not.
+            const meta = [KIND_WORD[kindOf(ref)], ref.size, note].filter(Boolean).join(" · ");
             return (
               <li className="fv-attachitem" key={ref.path ?? `${i}:${ref.name}`}>
                 <div className="fv-attachrow">
-                  <span className="fv-attachname">
-                    {ref.name}
-                    {ref.size ? <span className="fv-attachsize">{ref.size}</span> : null}
+                  <span className="fv-attachtext">
+                    <span className="fv-attachname">{ref.name}</span>
+                    {meta ? <span className="fv-attachmeta">{meta}</span> : null}
                   </span>
                   {url ? (
                     <a
-                      className="fv-btn ghost sm fv-attachopen"
+                      className="fv-btn outline sm fv-attachopen"
                       href={url}
                       target="_blank"
                       rel="noreferrer"
@@ -562,7 +550,6 @@ function ActivityFiles({
                     </button>
                   ) : null}
                 </div>
-                {note ? <div className="fv-attachnote">{note}</div> : null}
                 {/* Only an image, and only once it has a URL: an <img> with no
                     src is a broken-image glyph, and a 4000px photograph at its
                     own size takes the brief off the side of the page. The alt
@@ -570,7 +557,7 @@ function ActivityFiles({
                     wrote.
 
                     Deliberately not wrapped in a link, though clicking a
-                    picture to enlarge it is the habit — the name above already
+                    picture to enlarge it is the habit — Open above already
                     opens the same file, and doing it twice puts six more tab
                     stops between the brief and the buttons under it. */}
                 {kindOf(ref) === "image" && url ? (
@@ -753,11 +740,11 @@ export function ActivityDetail(props: {
   const dueAt = dueOf(activity);
   const dueLine = dueAt ? fmtInstant(dueAt) : null;
 
-  // A name on a pile with work behind it opens that work. Same permission as
-  // the button underneath — a TF who cannot grade gets a list they can read
-  // and nothing to press.
+  // A handed-in name opens that work. Same permission as the button
+  // underneath — a TF who cannot grade gets a list they can read and nothing
+  // to press.
   const openWork = data.can.grade
-    ? (s: Subject) => onGrade({ subjectId: s.id, kind: pileKind })
+    ? (s: Subject) => onGrade({ subjectId: s.id, kind: listKind })
     : undefined;
 
   // Scheduling is the check-in permission, not authoring: a TF trusted to run
@@ -790,7 +777,7 @@ export function ActivityDetail(props: {
   // it, but rows written elsewhere can still carry "".
   const brief = activity.source_text?.trim() ?? "";
 
-  const { released, inReview, submitted, missing, pileKind } = useMemo(() => {
+  const { allIn, allOut, listKind } = useMemo(() => {
     // A `both` activity owns two check-ins; its individual half is the one the
     // stat counts, so the lists have to read the same half.
     const kind: GradeFocus["kind"] = scope === "team" ? "team" : "individual";
@@ -814,22 +801,10 @@ export function ActivityDetail(props: {
     // flagged late.
     const cutoff = kind === "team" ? NaN : Date.parse(indivDueOf(activity) ?? "");
 
-    const people: Subject[] =
+    const people: { id: string; name: string }[] =
       kind === "team"
-        ? teamsOf(data, activity.id).map((t) => ({
-            id: t.id,
-            name: t.name,
-            tint: tintFor(t.name),
-            stamp: null,
-            late: false,
-          }))
-        : data.roster.map((s) => ({
-            id: s.id,
-            name: s.name,
-            tint: s.avatar_tint,
-            stamp: null,
-            late: false,
-          }));
+        ? teamsOf(data, activity.id).map((t) => ({ id: t.id, name: t.name }))
+        : data.roster.map((s) => ({ id: s.id, name: s.name }));
 
     const gradeOn = (r: ResultRow): string =>
       r.is_ci
@@ -840,14 +815,12 @@ export function ActivityDetail(props: {
           ? `${r.score ?? 0} / ${outOf}`
           : String(r.score ?? 0);
 
-    const releasedList: Subject[] = [];
-    const reviewList: Subject[] = [];
     const inList: Subject[] = [];
     const outList: Subject[] = [];
     for (const p of people) {
       const r = found.get(p.id);
       if (!r) {
-        outList.push(p);
+        outList.push({ ...p, stage: "missing", stamp: null, late: false, grade: null });
         continue;
       }
       const stamp = fmtStamp(r.submitted_at);
@@ -856,34 +829,50 @@ export function ActivityDetail(props: {
       // student marked after the deadline into a late one.
       const arrived = r.submitted_at ? Date.parse(r.submitted_at) : NaN;
       const late = !Number.isNaN(cutoff) && !Number.isNaN(arrived) && arrived > cutoff;
-      // Released — status 'scored' is the same state the student's own screen
-      // reads to show them a number, so somebody on this list can see their
-      // grade. Sent for review sits between: the TF is done with it, the mark
-      // exists, and the student still reads "Turned in" until it is released.
-      if (r.status === "scored") {
-        releasedList.push({ ...p, stamp, late, grade: gradeOn(r) });
-      } else if (r.status === "needs_review") {
-        reviewList.push({ ...p, stamp, late, grade: gradeOn(r) });
-      } else {
-        inList.push({ ...p, stamp, late });
-      }
+      const stage: Stage =
+        r.status === "scored" ? "released" : r.status === "needs_review" ? "in_review" : "to_grade";
+      inList.push({ ...p, stage, stamp, late, grade: stage === "to_grade" ? null : gradeOn(r) });
     }
-    // Four lists, no overlap: everyone with a row is in exactly one stage of
-    // submitted → graded and sent for review → released. The bar above still
-    // reads handed-in-at-all, which is a different question and the right one
-    // for it.
-    return {
-      released: releasedList,
-      inReview: reviewList,
-      submitted: inList,
-      missing: outList,
-      pileKind: kind,
-    };
+    // One list of everyone with a row, each in exactly one stage, ordered by
+    // STAGE's rank. The sort is stable, so roster order holds within a stage.
+    // The bar above still reads handed-in-at-all, which is a different
+    // question and the right one for it.
+    inList.sort((a, b) => STAGE[a.stage].rank - STAGE[b.stage].rank);
+    return { allIn: inList, allOut: outList, listKind: kind };
   }, [data.checkIns, data.results, data.roster, data.teams, data.ownTeams, data.frozenTeams, activity, scope]);
 
-  const [releasedOpen, setReleasedOpen] = useState(true);
-  const [reviewOpen, setReviewOpen] = useState(true);
-  const [subOpen, setSubOpen] = useState(true);
+  // SECTIONS (0069). One chip per section with anyone in it, then the students
+  // in none, then everyone; no chips on a course without sections. A TF who
+  // leads exactly one section lands on it. The count and the bar stay
+  // course-wide; the lists and the line under Grade now follow the chip.
+  const sectionChips = useMemo(() => {
+    const sections = data.sections ?? [];
+    if (!sections.length) return null;
+    return [
+      ...groupBySection(data.roster, sections).map((g) => {
+        const tfs = g.section ? tfsOf(g.section.id, data.tfs) : [];
+        return { key: g.key, label: tfs.length ? `${g.name} · ${tfs.join(", ")}` : g.name };
+      }),
+      { key: "all", label: "All sections" },
+    ];
+  }, [data.sections, data.roster, data.tfs]);
+  const known = useMemo(() => new Set((data.sections ?? []).map((s) => s.id)), [data.sections]);
+  const [sectionAsked, setSectionAsked] = useState<SectionFilter | null>(null);
+  const wanted = sectionAsked ?? (data.mySectionIds?.length === 1 ? data.mySectionIds[0] : "all");
+  const section: SectionFilter = sectionChips?.some((c) => c.key === wanted) ? wanted : "all";
+
+  // Who the chip leaves on the lists, by id. Null is everyone.
+  const shown = useMemo(() => {
+    if (section === "all") return null;
+    return new Set(
+      listKind === "team"
+        ? teamsIn(section, teamsOf(data, activity.id), known).map((t) => t.id)
+        : data.roster.filter((st) => inFilter(section, st, known)).map((st) => st.id),
+    );
+  }, [section, listKind, data.roster, data.teams, data.ownTeams, data.frozenTeams, activity.id, known]);
+  const handedIn = shown ? allIn.filter((x) => shown.has(x.id)) : allIn;
+  const missing = shown ? allOut.filter((x) => shown.has(x.id)) : allOut;
+
   const [notOpen, setNotOpen] = useState(false);
 
   // ------------------------------------------------------ reopened hand-ins
@@ -964,7 +953,7 @@ export function ActivityDetail(props: {
   }, [data.checkIns, data.results, activity.id, reopened]);
 
   // Uploading is not handing in. A reopened student who stopped at the upload
-  // has a draft row with a PDF on it, and no pile counted them as in, so they
+  // has a draft row with a PDF on it, and no list counted them as in, so they
   // sat here with nothing to press and never reached the grading page.
   const draftIds = [...reopenedRows.values()]
     .filter((r) => !isIn(r))
@@ -1021,18 +1010,11 @@ export function ActivityDetail(props: {
     }
   }
 
-  // Off the roster, not off the piles: a reopened student who has since handed
+  // Off the roster, not off the lists: a reopened student who has since handed
   // in has left Not submitted, and the reopen still stands until it is closed.
-  const reopenedList: Subject[] = data.roster
-    .filter((st) => reopened.has(st.id))
-    .map((st) => ({
-      id: st.id,
-      name: st.name,
-      tint: st.avatar_tint,
-      stamp: null,
-      late: false,
-      note: noteFor(st.id),
-    }));
+  const reopenedList = data.roster
+    .filter((st) => reopened.has(st.id) && (!shown || shown.has(st.id)))
+    .map((st) => ({ id: st.id, name: st.name, note: noteFor(st.id) }));
 
   // Which half of the activity is on screen. Scope decides which halves exist:
   // an individual-only activity has no team side to look at, and a team-only
@@ -1210,10 +1192,17 @@ export function ActivityDetail(props: {
   };
 
   const pct = stat.total > 0 ? (stat.submitted / stat.total) * 100 : 0;
+  // Counted the way stat.graded is, released only, so the number does not
+  // change meaning between one section and all of them.
+  const sectionGraded = handedIn.filter((x) => x.stage === "released").length;
   const gradeHint =
-    stat.graded > 0
-      ? `${stat.graded} of ${stat.submitted} already ${stat.verb}`
-      : `${stat.submitted} waiting`;
+    section !== "all"
+      ? handedIn.length
+        ? `${sectionGraded} of ${handedIn.length} ${stat.verb} in this section`
+        : "Nothing handed in from this section yet"
+      : stat.graded > 0
+        ? `${stat.graded} of ${stat.submitted} already ${stat.verb}`
+        : `${stat.submitted} waiting`;
   const noun = scope === "team" ? "teams" : "students";
 
   return (
@@ -1266,7 +1255,7 @@ export function ActivityDetail(props: {
         </div>
       ) : null}
 
-      <div className={`fv-split${onTeamHalf && !editing ? " fv-teamhalf" : ""}`}>
+      <div className={`fv-split${editing ? "" : onTeamHalf ? " fv-teamhalf" : " fv-handsplit"}`}>
         <div className="fv-left23" style={{ paddingRight: 4 }}>
           {/* Hidden while editing: the Type dropdown three fields down says
               "Combo · Individual" and is the control that CHANGES it, so the
@@ -1708,8 +1697,8 @@ export function ActivityDetail(props: {
             onOpenCheckIn={onCheckIn}
           />
         ) : (
-        <div className="fv-right13">
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+        <div className="fv-hand">
+          <div className="fv-hand-scroll">
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
               <span
                 className="fv-display fv-num"
@@ -1731,101 +1720,72 @@ export function ActivityDetail(props: {
               <i style={{ width: `${pct}%`, background: "var(--fv-emerald)" }} />
             </div>
 
-            {/* Top to bottom is done to not-started, one pile per stage:
-                Released the class can already see; Sent for review is marked
-                and waiting on the instructor; To grade is waiting on a TF;
-                Not submitted is waiting on the student. Each count is its
-                list's own length, not stat.graded — the bar above counts
-                everyone who handed in at all, which is a different question
-                and the right one for a bar. */}
-            <PileHeader
-              label="Released"
-              dot="var(--fv-navy)"
-              count={released.length}
-              open={releasedOpen}
-              onToggle={() => setReleasedOpen((v) => !v)}
-              first
-            />
-            {releasedOpen ? (
-              <PersonRows
-                list={released}
-                empty="Nothing released yet."
-                onOpen={openWork}
-              />
+            {sectionChips ? (
+              <div className="fv-secbar fv-hand-secs" role="radiogroup" aria-label="Section">
+                {sectionChips.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={section === c.key}
+                    className={`fv-secchip${section === c.key ? " on" : ""}`}
+                    title={c.label}
+                    onClick={() => setSectionAsked(c.key)}
+                  >
+                    <span className="fv-hand-seclabel">{c.label}</span>
+                  </button>
+                ))}
+              </div>
             ) : null}
 
-            <PileHeader
-              label="Sent for review"
-              dot="var(--fv-sky)"
-              count={inReview.length}
-              open={reviewOpen}
-              onToggle={() => setReviewOpen((v) => !v)}
+            {/* Everyone who has handed in, as one list: what waits on a
+                grader first, then what waits on release, then what the class
+                can already see. Not submitted and Reopened fold away under it,
+                because their buttons (Reopen, Close, Grade) live on their
+                rows. */}
+            <HandList
+              items={handedIn}
+              empty={
+                section === "all" ? "Nothing handed in yet." : "Nothing handed in from this section yet."
+              }
+              row={(s) => (
+                <HandRow name={s.name} onOpen={openWork ? () => openWork(s) : undefined}>
+                  <HandEnd s={s} />
+                </HandRow>
+              )}
             />
-            {reviewOpen ? (
-              <PersonRows
-                list={inReview}
-                empty="Nothing waiting on review."
-                gradeColor="var(--fv-muted)"
-                onOpen={openWork}
-              />
-            ) : null}
 
-            <PileHeader
-              label="To grade"
-              dot="var(--fv-emerald)"
-              count={submitted.length}
-              open={subOpen}
-              onToggle={() => setSubOpen((v) => !v)}
-            />
-            {subOpen ? (
-              <PersonRows list={submitted} empty="Nothing waiting to be graded." onOpen={openWork} />
-            ) : null}
-
-            <PileHeader
+            <HandGroup
               label="Not submitted"
-              dot="var(--fv-neutral-300)"
-              count={Math.max(stat.total - stat.submitted, 0)}
+              count={missing.length}
               open={notOpen}
               onToggle={() => setNotOpen((v) => !v)}
             />
             {notOpen ? (
               <>
                 {closedNow && dueLine ? (
-                  <div className="fv-sub" style={{ padding: "2px 8px 6px", lineHeight: 1.5 }}>
-                    Hand-ins closed {dueLine}.
-                  </div>
+                  <div className="fv-hand-closed">Hand-ins closed {dueLine}.</div>
                 ) : null}
-                <PersonRows
-                  list={missing}
+                <HandList
+                  items={missing}
                   empty="Everyone is in."
-                  muted
-                  action={
-                    closedNow
-                      ? (s) =>
-                          reopened.has(s.id) ? (
-                            <span
-                              style={{
-                                fontSize: "var(--fv-2xs)",
-                                color: "var(--fv-amber)",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              Reopened
-                            </span>
-                          ) : canReopen ? (
-                            <button
-                              type="button"
-                              className="fv-btn outline sm"
-                              style={{ height: 26, padding: "0 9px" }}
-                              disabled={reopenBusy !== null}
-                              onClick={() => void setHandInOpen(s.id, true)}
-                              title={`Let ${s.name} hand this in after the deadline`}
-                            >
-                              {reopenBusy === s.id ? "Reopening…" : "Reopen"}
-                            </button>
-                          ) : null
-                      : undefined
-                  }
+                  row={(s) => (
+                    <HandRow name={s.name} muted>
+                      {!closedNow ? null : reopened.has(s.id) ? (
+                        <span className="fv-hand-flag">Reopened</span>
+                      ) : canReopen ? (
+                        <button
+                          type="button"
+                          className="fv-btn outline sm"
+                          disabled={reopenBusy !== null}
+                          onClick={() => void setHandInOpen(s.id, true)}
+                          title={`Let ${s.name} hand this in after the deadline`}
+                        >
+                          {reopenBusy === s.id ? "Reopening…" : "Reopen"}
+                        </button>
+                      ) : null}
+                    </HandRow>
+                  )}
                 />
               </>
             ) : null}
@@ -1836,72 +1796,56 @@ export function ActivityDetail(props: {
                 closed. */}
             {reopenedList.length ? (
               <>
-                <PileHeader
+                <HandGroup
                   label="Reopened"
-                  dot="var(--fv-amber)"
                   count={reopenedList.length}
                   open={reopenedOpen}
                   onToggle={() => setReopenedOpen((v) => !v)}
                 />
                 {reopenedOpen ? (
-                  <>
-                    <PersonRows
-                      list={reopenedList}
-                      empty=""
-                      action={
-                        canReopen
-                          ? (s) => (
-                              <>
-                                {uploadOf(s.id) ? (
-                                  <button
-                                    type="button"
-                                    className="fv-btn outline sm"
-                                    style={{ height: 26, padding: "0 9px" }}
-                                    disabled={reopenBusy !== null || grading !== null}
-                                    onClick={() => void gradeUpload(s.id)}
-                                    title={`Hand in the PDF ${s.name} uploaded and open it to grade`}
-                                  >
-                                    {grading === s.id ? "Opening…" : "Grade"}
-                                  </button>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  className="fv-btn ghost sm"
-                                  style={{ height: 26, padding: "0 9px" }}
-                                  disabled={reopenBusy !== null || grading !== null}
-                                  onClick={() => void setHandInOpen(s.id, false)}
-                                  title={`Stop ${s.name} handing in or changing this`}
-                                >
-                                  {reopenBusy === s.id ? "Closing…" : "Close"}
-                                </button>
-                              </>
-                            )
-                          : undefined
-                      }
-                    />
-                  </>
+                  <HandList
+                    items={reopenedList}
+                    row={(s) => (
+                      <HandRow name={s.name} note={s.note}>
+                        {canReopen ? (
+                          <span className="fv-hand-acts">
+                            {uploadOf(s.id) ? (
+                              <button
+                                type="button"
+                                className="fv-btn outline sm"
+                                disabled={reopenBusy !== null || grading !== null}
+                                onClick={() => void gradeUpload(s.id)}
+                                title={`Hand in the PDF ${s.name} uploaded and open it to grade`}
+                              >
+                                {grading === s.id ? "Opening…" : "Grade"}
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="fv-btn ghost sm"
+                              disabled={reopenBusy !== null || grading !== null}
+                              onClick={() => void setHandInOpen(s.id, false)}
+                              title={`Stop ${s.name} handing in or changing this`}
+                            >
+                              {reopenBusy === s.id ? "Closing…" : "Close"}
+                            </button>
+                          </span>
+                        ) : null}
+                      </HandRow>
+                    )}
+                  />
                 ) : null}
               </>
             ) : null}
 
             {reopenError ? (
-              <div
-                role="alert"
-                className="fv-sub"
-                style={{ padding: "8px 8px 0", color: "var(--fv-amber)", lineHeight: 1.5 }}
-              >
+              <div role="alert" className="fv-hand-error">
                 {reopenError}
               </div>
             ) : null}
           </div>
 
-          <div
-            style={{
-              paddingTop: 16,
-              borderTop: "1px solid var(--fv-neutral-200)",
-              marginTop: 14,
-            }}
-          >
+          <div className="fv-hand-foot">
             <button
               type="button"
               className="fv-btn primary full"
@@ -1916,17 +1860,7 @@ export function ActivityDetail(props: {
             >
               {data.can.grade ? "Grade now" : "Grading not permitted"}
             </button>
-            <div
-              className="fv-num"
-              style={{
-                marginTop: 8,
-                textAlign: "center",
-                fontSize: "var(--fv-2xs)",
-                color: "var(--fv-muted)",
-              }}
-            >
-              {gradeHint}
-            </div>
+            <div className="fv-hand-hint">{gradeHint}</div>
           </div>
         </div>
         )}
