@@ -10,11 +10,12 @@
 // since; it is offered on the latest fill only, since putting back an older
 // one could also undo the newer.
 
-import type { TeamEvalProposal } from "@/assistant/types";
+import type { RubricProposal, TeamEvalProposal } from "@/assistant/types";
 import type { DraftStatus } from "./thread";
 
 interface TeamEvalCardProps {
-  proposal: TeamEvalProposal;
+  /** A project rubric's draft is shown the same way: it too goes straight into the page. */
+  proposal: TeamEvalProposal | RubricProposal;
   status: DraftStatus;
   /** Once filled: what changed, and what the form's locks kept out. */
   changes?: string[];
@@ -33,6 +34,7 @@ interface TeamEvalCardProps {
 export function TeamEvalCard(props: TeamEvalCardProps): JSX.Element {
   const { proposal, status, changes = [], skipped = [], saveLabel = "Save", canApply, canUndo } = props;
   const leftOut = [...skipped, ...proposal.notApplied];
+  const rubric = proposal.kind === "rubric";
 
   if (status === "undone") {
     return (
@@ -51,7 +53,7 @@ export function TeamEvalCard(props: TeamEvalCardProps): JSX.Element {
 
   return (
     <div className="fv-as-draft">
-      <span className="fv-eyebrow">Team evaluation</span>
+      <span className="fv-eyebrow">{rubric ? "Project rubric" : "Team evaluation"}</span>
       {status === "applied" ? (
         changes.length ? (
           <>
@@ -63,11 +65,15 @@ export function TeamEvalCard(props: TeamEvalCardProps): JSX.Element {
             </ul>
           </>
         ) : (
-          <div style={{ marginTop: 6 }}>Nothing to change — the form already says that.</div>
+          <div style={{ marginTop: 6 }}>Nothing to change — the {rubric ? "rubric" : "form"} already says that.</div>
         )
       ) : (
         <div style={{ marginTop: 6 }}>
-          {canApply ? "Ready to fill in." : "Open the evaluation and press Edit to fill this in."}
+          {canApply
+            ? "Ready to fill in."
+            : rubric
+              ? "Open the project's rubric to fill this in."
+              : "Open the evaluation and press Edit to fill this in."}
         </div>
       )}
 

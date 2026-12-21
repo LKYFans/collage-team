@@ -410,7 +410,7 @@ describe("handleAssistant — the team evaluation builder", () => {
   });
 });
 
-describe("handleAssistant — the rubric builder", () => {
+describe("handleAssistant — an activity's rubric", () => {
   const rubric = {
     kind: "criteria",
     activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
@@ -443,5 +443,36 @@ describe("handleAssistant — the rubric builder", () => {
     const out = await call(d, "Bearer tok", { ...body, form: { ...rubric, items: [{ ...rubric.items[0], question: "q7" }] } });
     expect(out.status).toBe(400);
     expect(d.model).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleAssistant — a project's rubric", () => {
+  const rubric = {
+    kind: "rubric",
+    project: "Final project",
+    categories: [{ name: "Design", levels: ["1", "2", "3", "4", "5"], measured: false, unit: "" }],
+    graded: false,
+  };
+  const teamwork = {
+    name: "fill_rubric",
+    input: { summary: "Adds a Teamwork category.", category_edits: [{ category: 2, name: "Teamwork" }] },
+  };
+
+  it("offers fill_rubric, and shows the rubric, only while it is open", async () => {
+    const d = deps({ model: vi.fn<Model>(async () => ({ text: "", toolCalls: [teamwork] })) });
+    await call(d);
+    const closed = vi.mocked(d.model as Model).mock.calls[0][0];
+    expect(closed.tools.map((t) => t.name)).not.toContain("fill_rubric");
+
+    const out = await call(d, "Bearer tok", { ...body, message: "add a teamwork category", form: rubric });
+    const open = vi.mocked(d.model as Model).mock.calls[1][0];
+    expect(open.tools.map((t) => t.name)).toContain("fill_rubric");
+    expect(open.tools.map((t) => t.name)).not.toContain("edit_criteria");
+    expect(open.tools.map((t) => t.name)).not.toContain("fill_team_eval");
+    expect(open.system).toContain('=== The project rubric on screen ===\nShe has the rubric of the project "Final project" open');
+    expect(out.body).toMatchObject({
+      ok: true,
+      reply: { kind: "proposal", proposals: [{ kind: "rubric", categoryEdits: [{ position: 2, name: "Teamwork" }] }] },
+    });
   });
 });

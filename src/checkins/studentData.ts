@@ -255,6 +255,8 @@ export interface Assignment {
 export interface VideoProgress {
   handedIn: boolean;
   released: boolean;
+  /** Each student hands in their own (0072), not one per team. */
+  individual: boolean;
 }
 
 export function statusOf(r: CheckInResult | null, stage: number): AssignmentStatus {
@@ -535,15 +537,18 @@ async function listMyLiveAbsences(studentId: string, activityIds: string[]): Pro
  */
 async function listVideoProgress(activityIds: string[]): Promise<Map<string, VideoProgress>> {
   const projects = (unwrap(
-    await db().from("projects").select("id,activity_id,released_at").in("activity_id", activityIds),
-  ) as { id: string; activity_id: string; released_at: string | null }[] | null) ?? [];
+    await db().from("projects").select("*").in("activity_id", activityIds),
+  ) as { id: string; activity_id: string; released_at: string | null; individual?: boolean }[] | null) ?? [];
   if (!projects.length) return new Map();
   const videos = (unwrap(
     await db().from("project_videos").select("project_id").in("project_id", projects.map((p) => p.id)),
   ) as { project_id: string }[] | null) ?? [];
   const handedIn = new Set(videos.map((v) => v.project_id));
   return new Map(
-    projects.map((p) => [p.activity_id, { handedIn: handedIn.has(p.id), released: Boolean(p.released_at) }]),
+    projects.map((p) => [
+      p.activity_id,
+      { handedIn: handedIn.has(p.id), released: Boolean(p.released_at), individual: p.individual === true },
+    ]),
   );
 }
 
@@ -755,20 +760,44 @@ export async function findMyResult(checkInId: string, studentId: string): Promis
  * work was submitted — so there was nothing for an upload to attach to. Created
  * as a DRAFT, which no count treats as handed in, so opening the hand-in screen
  * does not tell the instructor a student has submitted when they have not.
+ *
+ * Safe to call twice at once. The screen that calls this does so from a mount
+ * effect, and React runs those twice in development; both calls read "no row"
+ * and both inserted, the second hit uniq_result_student (0001), and the student
+ * was told "That already exists." over a hand-in that had just been made for
+ * them. So calls in flight for the same row share one promise, and an insert
+ * that still loses — the same student in a second tab — reads the row that won,
+ * which is the row this caller wanted.
  */
-export async function ensureMyResult(checkInId: string, studentId: string): Promise<string> {
+export function ensureMyResult(checkInId: string, studentId: string): Promise<string> {
+  const key = `${checkInId}:${studentId}`;
+  const pending = ensuring.get(key);
+  if (pending) return pending;
+
+  const made = makeMyResult(checkInId, studentId).finally(() => ensuring.delete(key));
+  ensuring.set(key, made);
+  return made;
+}
+
+const ensuring = new Map<string, Promise<string>>();
+
+async function makeMyResult(checkInId: string, studentId: string): Promise<string> {
   const existing = await findMyResult(checkInId, studentId);
   if (existing) return existing;
 
-  const rows = unwrap(
-    await db().from("check_in_results").insert({
-      check_in_id: checkInId,
-      subject_type: "student",
-      student_id: studentId,
-      status: "draft",
-    }).select("id"),
-  ) as { id: string }[];
-  return rows[0].id;
+  const { data, error } = await db().from("check_in_results").insert({
+    check_in_id: checkInId,
+    subject_type: "student",
+    student_id: studentId,
+    status: "draft",
+  }).select("id");
+
+  if (!error) return (data as { id: string }[])[0].id;
+  if (!/duplicate key|23505/i.test(error.message)) throw dbError(error);
+
+  const raced = await findMyResult(checkInId, studentId);
+  if (raced) return raced;
+  throw dbError(error);
 }
 
 /**

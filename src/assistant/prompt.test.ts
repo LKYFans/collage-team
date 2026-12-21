@@ -164,6 +164,9 @@ describe("systemPrompt — team evaluation builder", () => {
     expect(out).toContain("Grade: out of 5 (5 per category)");
     expect(out).toContain("Late penalty off (late students are still marked late).");
     expect(out).toContain("LOCKED: students have submitted");
+    // She can ask for a scale to be written, not only copied from a document.
+    expect(out).toContain("use category_edits");
+    expect(out).toContain("write the words yourself");
     expect(out).toContain("Anonymize cannot be turned off");
   });
 
@@ -179,7 +182,44 @@ describe("systemPrompt — team evaluation builder", () => {
   });
 });
 
-describe("systemPrompt — the rubric builder", () => {
+describe("systemPrompt — a project rubric", () => {
+  const form = {
+    kind: "rubric" as const,
+    project: "Final\nproject",
+    categories: [
+      { name: "Run time", levels: ["Over 60 s", "", "", "", "Under 20 s"], measured: true, unit: "seconds" },
+      { name: "", levels: ["", "", "", "", ""], measured: false, unit: "" },
+    ],
+    graded: true,
+  };
+
+  it("shows the rubric by number, what graders give, and what a change costs once graded", () => {
+    const out = systemPrompt(snapshot, { form });
+    expect(out).toContain("Changing the project's rubric (fill_rubric)");
+    expect(out).not.toContain("fill_team_eval");
+    expect(out).not.toContain("edit_criteria");
+    expect(out).toContain('rubric of the project "Final project" open');
+    expect(out).toContain('1. "Run time" — measured: graders also record a number in seconds');
+    expect(out).toContain("   1: Over 60 s\n   2: (empty)");
+    expect(out).toContain('2. "(no name)"');
+    expect(out).toContain("Total: out of 10 (5 per category)");
+    expect(out).toContain("GRADED: teams have already been graded");
+  });
+
+  it("says an ungraded, empty rubric is free to change", () => {
+    const out = systemPrompt(snapshot, { form: { ...form, categories: [], graded: false } });
+    expect(out).toContain("Categories: none yet");
+    expect(out).toContain("No team has been graded yet");
+  });
+
+  it("points her to the rubric, rather than a dead end, when none is open", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).not.toContain("fill_rubric");
+    expect(out).toContain("tell her to open the project from Projects and press Edit");
+  });
+});
+
+describe("systemPrompt — an activity's questions and criteria", () => {
   const rubric: CriteriaContext = {
     kind: "criteria",
     activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
@@ -208,6 +248,7 @@ describe("systemPrompt — the rubric builder", () => {
     // A TF is told she cannot change the total, so the model does not offer to.
     expect(out).toContain("not what the activity is out of");
     expect(out).not.toContain("fill_team_eval");
+    expect(out).not.toContain("fill_rubric");
   });
 
   it("says when the activity is marked for completion, so the model says so rather than drafting points", () => {
@@ -218,7 +259,7 @@ describe("systemPrompt — the rubric builder", () => {
   it("points her to the rubric, rather than a dead end, when none is open", () => {
     const out = systemPrompt(snapshot);
     expect(out).not.toContain("Changing an activity's questions and criteria (edit_criteria)");
-    expect(out).toContain("If she asks to change a rubric while none is open, do not say it cannot be done");
+    expect(out).toContain("If she asks to change an activity's rubric while none is open, do not say it cannot be done");
     expect(out).toContain("open the activity from Activities and press Rubric");
     // The old blanket refusal is gone: it would contradict the rubric rules.
     expect(out).not.toContain("You cannot change activities");

@@ -14,6 +14,7 @@
 
 import { Refusal, refuse } from "./refusal";
 import { EDIT_CRITERIA, parseEditCriteria } from "./criteriaTool";
+import { FILL_RUBRIC, parseFillRubric } from "./rubricTool";
 import { FILL_TEAM_EVAL, parseFillTeamEval } from "./teamEvalTool";
 import type { FormKind, ImportRow, Leftovers, Proposal, SeatMove, SectionMove } from "./types";
 
@@ -552,10 +553,11 @@ const always = () => true;
  * Every tool, in the order the model is offered them. A new tool is one more
  * row here; nothing else decides what is offered or how its answer is read.
  *
- * import_attachment needs a file to import, fill_team_eval and edit_criteria
- * their builder on screen, and set_sections a database with sections in it:
- * offered anywhere else, the model would draft something the browser has
- * nothing to apply to.
+ * import_attachment needs a file to import; fill_team_eval, fill_rubric and
+ * edit_criteria their own builder on screen (a team evaluation, a project's
+ * rubric, an activity's rubric); and set_sections a database with sections
+ * in it. Offered anywhere else, the model would draft something the browser
+ * has nothing to apply to.
  */
 const TABLE: readonly Tool[] = [
   { spec: SEAT_STUDENTS, parse: parseSeat, offered: always },
@@ -568,6 +570,7 @@ const TABLE: readonly Tool[] = [
     offered: (c) => c.attachment,
   },
   { spec: FILL_TEAM_EVAL, parse: parseFillTeamEval, offered: (c) => c.form === "teameval" },
+  { spec: FILL_RUBRIC, parse: parseFillRubric, offered: (c) => c.form === "rubric" },
   { spec: EDIT_CRITERIA, parse: parseEditCriteria, offered: (c) => c.form === "criteria" },
 ];
 

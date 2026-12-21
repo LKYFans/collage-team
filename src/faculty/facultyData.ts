@@ -38,7 +38,7 @@ import { COMBO_TEMPLATE, type RubricTemplate } from "./comboRubric";
 import { shareInFlight } from "./inFlight";
 import { copyLive } from "@/live/data";
 import { copyTeamEval } from "@/teameval/data";
-import { loadVideoProject, saveCategories } from "@/projects/data";
+import { loadVideoProject, saveCategories, setVideoIndividual } from "@/projects/data";
 import { listVideoTeams, purgeProjectVideos } from "@/projects/videoData";
 
 const db = () => requireSupabase();
@@ -865,6 +865,8 @@ export async function duplicateActivity(
  */
 async function copyVideoRubric(fromId: string, toId: string): Promise<number> {
   const [source, copy] = await Promise.all([loadVideoProject(fromId), loadVideoProject(toId)]);
+  // Who hands in is part of what the activity is (0072), rubric or no rubric.
+  if (source?.project.individual && copy) await setVideoIndividual(toId, true);
   if (!source?.categories.length) return 0;
   if (!copy) throw new Error("The copy has no rubric to fill. Run supabase/migrations/0066_video_activities.sql.");
   await saveCategories(

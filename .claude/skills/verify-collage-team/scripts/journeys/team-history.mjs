@@ -42,14 +42,14 @@ try {
   );
   await f.getByRole("button", { name: "Add to roster" }).click();
   await f.getByRole("button", { name: "Add to roster and set teams" }).click();
-  await expectVisible(f, f.getByText("4 teams of 3. These are the teams students see now."), "four teams of 3");
+  await expectVisible(f, f.getByText("4 teams of 3."), "four teams of 3");
   const first = db("01-db-first-set.txt", IN_USE);
 
   // ---- a second arrangement: teams of 2
   await f.getByRole("button", { name: "Form teams" }).click();
   await f.getByRole("radio", { name: "2", exact: true }).click();
   await f.getByRole("button", { name: "Apply" }).click();
-  await expectVisible(f, f.getByText("6 teams of 2. These are the teams students see now."), "six teams of 2");
+  await expectVisible(f, f.getByText("6 teams of 2."), "six teams of 2");
   const second = db("02-db-second-set.txt", IN_USE);
   expect(first !== second, "the class moved to a new set");
 
@@ -87,7 +87,7 @@ try {
   await f.getByRole("button", { name: "Back to team history" }).click();
   await expectVisible(f, boxes.nth(0).getByText(/4 teams · 12 students/), "the earlier arrangement is first now");
   await f.getByRole("button", { name: "Back to roster and teams" }).click();
-  await expectVisible(f, f.getByText("4 teams of 3. These are the teams students see now."), "the roster page shows four teams of 3");
+  await expectVisible(f, f.getByText("4 teams of 3."), "the roster page shows four teams of 3");
   await proof(f, "08-roster-after-switch");
   step("PASS team-history");
 } finally {

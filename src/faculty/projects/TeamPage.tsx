@@ -91,13 +91,13 @@ export function TeamPage({
         onBack={onBack}
         label={`Back to ${project.title}`}
         title={team.name}
-        sub={team.members.length ? team.members.map((m) => m.name).join(", ") : "No members"}
+        sub={project.individual ? undefined : team.members.length ? team.members.map((m) => m.name).join(", ") : "No members"}
       />
 
       <div className="fv-scroll">
         <div className="fv-card pj-teamtotal">
           <div>
-            <span className="fv-eyebrow">Team score</span>
+            <span className="fv-eyebrow">{project.individual ? "Score" : "Team score"}</span>
             <div className="pj-big">
               {fmt(result.total)}
               <span className="pj-outof"> / {max}</span>

@@ -63,7 +63,7 @@ try {
   await f.getByRole("button", { name: "Add to roster" }).last().click();
   await expectVisible(f, f.getByRole("radio", { name: "Section A 4" }), "a Section A filter with 4");
   await expectVisible(f, f.getByRole("radio", { name: "Section B 5" }), "a Section B filter with 5");
-  await expectVisible(f, f.getByText("VC-A · 9 students in 2 sections."), "the header counts the sections");
+  await expectVisible(f, f.getByText("VC-A · 9 students in 2 sections"), "the header counts the sections");
   expect((await f.getByRole("combobox", { name: "Section for Ada Lovelace" }).locator("option:checked").textContent()) === "Section A", "Ada's row reads Section A");
   await proof(f, "02-roster-with-sections");
   expect(db("03-db-sections.txt", `select sec.name, count(s.id) from course_sections sec left join students s on s.section_id = sec.id where sec.course_id = ${COURSE} group by sec.name order by 1`) === "Section A | 4\nSection B | 5", "two sections in the database, 4 and 5 students");
@@ -81,7 +81,7 @@ try {
   await f.getByRole("button", { name: /^Ada Lovelace/ }).click();
   await f.getByRole("button", { name: "Apply" }).click();
   await expectVisible(f, f.getByText(/^Made 4 teams in /), "Apply made 4 teams");
-  await expectVisible(f, f.getByText("2 teams of 3, 2 teams of 2. These are the teams students see now.").or(f.getByText("1 team of 3, 3 teams of 2. These are the teams students see now.")), "the teams line");
+  await expectVisible(f, f.getByText("2 teams of 3, 2 teams of 2.").or(f.getByText("1 team of 3, 3 teams of 2.")), "the teams line");
   await proof(f, "05-teams-all-sections");
   db("06-db-seats.txt", SEATS);
   expect(db("06-db-mixed.txt", MIXED) === "0", "no team holds two sections");

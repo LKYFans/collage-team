@@ -85,6 +85,7 @@ const fromDoc: TeamEvalProposal = {
     { name: "Contributing to the Team's Work", levels: levels("Contributing") },
     { name: "Interacting with Teammates", levels: levels("Interacting") },
   ],
+  categoryEdits: null,
   questions: [
     { audience: "peer", prompt: "What is one specific thing this teammate did that helped your team?" },
     { audience: "self", prompt: "What is one specific way you contributed?" },
@@ -206,6 +207,61 @@ describe("TeamEvalBuilder with the assistant", () => {
 
     await act(async () => button("Undo").click());
     expect(penaltyBox().value).toBe("2");
+  });
+
+  it("writes the scale she asks for into the category she cleared, and leaves the rest", async () => {
+    const scale = [
+      "Late 6+ times, or 3+ deadlines missed.",
+      "Late 4–5 times, or 2 deadlines missed.",
+      "Late 2–3 times, or 1 deadline missed.",
+      "Late once; no deadline missed.",
+      "On time to every meeting and deadline.",
+    ];
+    askAssistant.mockResolvedValue({
+      kind: "proposal",
+      text: "Writes a punctuality scale into category 3.",
+      proposals: [
+        {
+          ...fromDoc,
+          summary: "Writes a punctuality scale into category 3.",
+          instructions: null,
+          categories: null,
+          categoryEdits: [{ position: 3, name: "Punctuality", levels: scale }],
+          questions: null,
+          latePoints: null,
+          notApplied: [],
+        },
+      ],
+    });
+    mount();
+    // She cleared Reliability's name to make room: the builder will not save like this.
+    const name = host.querySelector('[aria-label="Category 3 name"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(name), "value")?.set?.call(name, "");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("Category 3 needs a name");
+
+    await ask("Make me a range scale for punctuality, use quantitative values");
+
+    // The model was shown the gap she left.
+    const [req] = askAssistant.mock.calls[0] as [{ form: { categories: { name: string }[] } }];
+    expect(req.form.categories[2].name).toBe("");
+
+    expect(field("Category 3 name")?.value).toBe("Punctuality");
+    expect(field("Punctuality: what 5 means")?.value).toBe("On time to every meeting and deadline.");
+    expect(field("Punctuality: what 1 means")?.value).toBe("Late 6+ times, or 3+ deadlines missed.");
+    expect(host.textContent).not.toContain("needs a name");
+    expect(host.textContent).toContain("Category 3 named Punctuality");
+    // Its neighbours are word for word what they were.
+    expect(field("Category 2 name")?.value).toBe("Communication");
+    expect(field("Communication: what 3 means")?.value).toBe("Keeps the team informed; replies promptly.");
+    expect(field("Category 4 name")?.value).toBe("Quality of work");
+    expect(host.querySelector(".te-outof b")?.textContent).toBe("25");
+
+    await act(async () => button("Undo").click());
+    expect(field("Category 3 name")?.value).toBe("");
+    expect(field("Category 3: what 5 means")?.value).toBe("Helps the team plan ahead and stay on schedule.");
   });
 
   it("turns the late penalty off — no points box, late still marked — and saves it off", async () => {

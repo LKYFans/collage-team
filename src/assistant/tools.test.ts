@@ -7,12 +7,18 @@ import { describe, expect, it } from "vitest";
 import { parseToolCall, toolsFor, type ToolContext } from "./tools";
 
 const everything: ToolContext = { attachment: true, form: "teameval", sections: true };
+const onRubric: ToolContext = { attachment: true, form: "rubric", sections: true };
 const onCriteria: ToolContext = { attachment: true, form: "criteria", sections: true };
 const nothing: ToolContext = { attachment: false, form: null, sections: false };
 
+/** Every tool, from every screen that offers one. */
+const allTools = () => [...new Map([everything, onRubric, onCriteria].flatMap(toolsFor).map((t) => [t.name, t])).values()];
+
 describe("toolsFor", () => {
   it("declares the proposal tools with an object schema", () => {
-    expect(toolsFor(everything).map((t) => t.name).sort()).toEqual([
+    expect(allTools().map((t) => t.name).sort()).toEqual([
+      "edit_criteria",
+      "fill_rubric",
       "fill_team_eval",
       "form_teams",
       "import_attachment",
@@ -20,7 +26,7 @@ describe("toolsFor", () => {
       "seat_students",
       "set_sections",
     ]);
-    for (const t of toolsFor(everything)) {
+    for (const t of allTools()) {
       expect(t.schema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
     }
@@ -44,11 +50,19 @@ describe("toolsFor", () => {
       "edit_criteria",
     ]);
     expect(names(everything)).not.toContain("edit_criteria");
+    expect(names({ ...nothing, form: "rubric" })).toEqual([
+      "seat_students",
+      "prepare_import",
+      "form_teams",
+      "fill_rubric",
+    ]);
+    expect(names(everything)).not.toContain("fill_rubric");
+    expect(names(onCriteria)).not.toContain("fill_rubric");
   });
 
   it("reads back every tool it offers, and none it does not", () => {
     // An empty draft is refused for what it lacks, never as a tool the assistant does not have.
-    for (const t of [...toolsFor(everything), ...toolsFor(onCriteria)]) {
+    for (const t of allTools()) {
       expect(parseToolCall(t.name, {})).toEqual({ ok: false, error: "the draft has no summary" });
     }
     expect(parseToolCall("delete_team", { summary: "x" })).toEqual({

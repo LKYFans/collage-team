@@ -9,7 +9,7 @@ import type { RubricItem } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
 import type { PointedQuestion } from "../model";
 import { ada, alan, grace, kj, roster, section, student, team1, team2, teams } from "./fixtures";
-import { createFormBridge, FormBridgeContext, type CriteriaHandle } from "./formBridge";
+import type { CriteriaHandle } from "./formBridge";
 import type { CriteriaOps, CriteriaState } from "./criteriaEdit";
 import type { TeamEvalForm } from "./teamEvalFill";
 
@@ -48,6 +48,9 @@ vi.mock("@/checkins/resources", () => ({ countResourcesForTeams: vi.fn(async () 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { AssistantPanel, IMPORT_SOURCE } = await import("./AssistantPanel");
+// After the mocks, as the panel is: the bridge reads an activity's rubric
+// through model.ts, which loads the data layer.
+const { createFormBridge, FormBridgeContext } = await import("./formBridge");
 
 const data = {
   course: { id: "c1", name: "AP 50", code: "AP50A", term: "Fall" },
@@ -593,6 +596,7 @@ describe("AssistantPanel — the team evaluation builder", () => {
     instructions: null,
     due: null,
     categories: null,
+    categoryEdits: null,
     questions: null,
     peerComments: null,
     releaseComments: null,

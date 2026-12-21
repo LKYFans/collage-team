@@ -494,11 +494,14 @@ export async function deleteActivity(id: string): Promise<void> {
 
 // ---------------- team sets / teams / membership ----------------
 export async function listTeamSets(courseId: string): Promise<TeamSet[]> {
-  return selectAll<TeamSet>((from, to) =>
+  const sets = await selectAll<TeamSet>((from, to) =>
     db().from("team_sets").select("*").eq("course_id", courseId)
       .order("created_at").order("id")
       .range(from, to),
   );
+  // An individual video activity's students, one "team" each (0072): the
+  // database's own bookkeeping, not teams to list, switch to or re-form.
+  return sets.filter((s) => !s.solo);
 }
 export async function createTeamSet(input: {
   courseId: string; activityId?: string | null; name?: string; teamSize?: number | null;

@@ -69,6 +69,7 @@ function freshSnapshot(takesVideo = true, withCategories = true): ProjectSnapsho
       released_at: null,
       takes_video: takesVideo,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },

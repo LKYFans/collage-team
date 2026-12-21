@@ -11,13 +11,18 @@
 // change sends one setting, so it cannot quietly reword a rubric by copying it
 // back badly. Categories and questions, when sent, are each the whole list.
 //
+// category_edits is the same idea one level down: "write me a punctuality
+// scale" or "make the 3 for Reliability stricter" names one category by its
+// number and sends only its new words, so the four she did not mention are
+// never retyped by the model at all.
+//
 // Levels come as {score, text} rather than a bare list of five: documents list
 // 5 first, the form stores 1 first, and an explicit score is the one form of
 // the answer that cannot come back upside down.
 
 import { refuse } from "./refusal";
 import type { ToolSpec } from "./tools";
-import { FORM_AUDIENCES, type FormCategory, type FormQuestion, type TeamEvalProposal } from "./types";
+import { FORM_AUDIENCES, type CategoryEdit, type FormCategory, type FormQuestion, type TeamEvalProposal } from "./types";
 
 /** What the builder keeps (TeamEvalBuilder, and 0058 for names and prompts). */
 export const NAME_MAX = 120;
@@ -25,7 +30,7 @@ export const PROMPT_MAX = 1000;
 export const LEVEL_MAX = 2000;
 export const TITLE_MAX = 200;
 export const INSTRUCTIONS_MAX = 20_000;
-const MAX_SUMMARY = 600;
+export const MAX_SUMMARY = 600;
 const MAX_CATEGORIES = 20;
 const MAX_QUESTIONS = 30;
 const MAX_NOTES = 20;
@@ -40,9 +45,11 @@ export const FILL_TEAM_EVAL: ToolSpec = {
     "Fill in or change the team evaluation form the instructor has open: its rating categories (each a " +
     "1–5 scale with a description for every point), its open-ended questions, its settings, title, " +
     "instructions and due date. Use it to set up the whole evaluation from a document — a rubric she " +
-    "pasted or a Google Doc she linked — and for single changes like 'make the late penalty 2 points' or " +
-    "'turn off anonymity'. Send ONLY what changes; leave every other field out. categories and questions " +
-    "each replace the whole list when sent. The form is filled at once and she presses Save to keep it.",
+    "pasted or a Google Doc she linked — to write or rewrite a rating scale she asks for ('make me a " +
+    "scale for punctuality', 'make Reliability stricter') with category_edits, and for single changes " +
+    "like 'make the late penalty 2 points' or 'turn off anonymity'. Send ONLY what changes; leave every " +
+    "other field out. categories and questions each replace the whole list when sent. The form is filled " +
+    "at once and she presses Save to keep it.",
   schema: {
     type: "object",
     properties: {
@@ -66,8 +73,9 @@ export const FILL_TEAM_EVAL: ToolSpec = {
       categories: {
         type: "array",
         description:
-          "The WHOLE list of rating categories, in order. To change one, send them all with the others " +
-          "copied exactly as the form has them.",
+          "The WHOLE list of rating categories, in order — for setting the rubric up from a document, " +
+          "or removing or reordering categories. To write, rename or reword particular categories use " +
+          "category_edits instead. Never send both.",
         items: {
           type: "object",
           properties: {
@@ -86,6 +94,36 @@ export const FILL_TEAM_EVAL: ToolSpec = {
             },
           },
           required: ["name", "levels"],
+        },
+      },
+      category_edits: {
+        type: "array",
+        description:
+          "Changes to particular categories, each named by its number on the form; every category and " +
+          "every score not listed stays exactly as it is. Use it to write a scale she asks for, rename a " +
+          "category, or reword some of its scores. One past the last number adds a new category.",
+        items: {
+          type: "object",
+          properties: {
+            category: {
+              type: "integer",
+              description: "The category's number as the form lists it (1 is the first). The count plus 1 adds a new one.",
+            },
+            name: { type: "string", description: "Its new name. Leave out to keep the name it has." },
+            levels: {
+              type: "array",
+              description: "Only the scores whose words change. A whole new scale sends all five.",
+              items: {
+                type: "object",
+                properties: {
+                  score: { type: "integer", description: "1, 2, 3, 4 or 5 — 5 is the best." },
+                  text: { type: "string", description: "What that score means, as one short line." },
+                },
+                required: ["score", "text"],
+              },
+            },
+          },
+          required: ["category"],
         },
       },
       questions: {
@@ -142,7 +180,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** A trimmed string, or null when it is absent, blank or not a string. */
-function text(v: unknown): string | null {
+export function text(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t ? t : null;
@@ -150,21 +188,21 @@ function text(v: unknown): string | null {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-function capped(v: unknown, what: string, max: number): string | null {
+export function capped(v: unknown, what: string, max: number): string | null {
   const t = text(v);
   if (t !== null && t.length > max) refuse(`${what} is longer than ${count(max)} characters`);
   return t;
 }
 
 /** Absent or null is "leave it"; anything else must be a true list. */
-function optList(v: unknown, what: string, max: number): unknown[] | null {
+export function optList(v: unknown, what: string, max: number): unknown[] | null {
   if (v === undefined || v === null) return null;
   if (!Array.isArray(v)) refuse(`${what} is not a list`);
   if (v.length > max) refuse(`${what} has more than ${max} entries`);
   return v;
 }
 
-function optBool(v: unknown, what: string): boolean | null {
+export function optBool(v: unknown, what: string): boolean | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== "boolean") refuse(`${what} is not on or off`);
   return v;
@@ -195,9 +233,10 @@ function latePointsOf(v: unknown): number | null {
   return Math.round(v * 100) / 100;
 }
 
-function levelsOf(v: unknown, what: string): string[] {
+/** One entry per score, 1 first; a score the list does not give is null. */
+export function scoredLevels(v: unknown, what: string): (string | null)[] {
   const list = optList(v, `${what}'s levels`, SCORES.length) ?? [];
-  const out = SCORES.map(() => "");
+  const out: (string | null)[] = SCORES.map(() => null);
   const seen = new Set<number>();
   list.forEach((l) => {
     if (!isObj(l)) refuse(`a level of ${what} is not an object`);
@@ -207,10 +246,15 @@ function levelsOf(v: unknown, what: string): string[] {
     }
     if (seen.has(score)) refuse(`${what} describes a ${score} twice`);
     seen.add(score);
-    out[score - 1] = capped(l.text, `${what}'s ${score}`, LEVEL_MAX) ?? "";
+    out[score - 1] = capped(l.text, `${what}'s ${score}`, LEVEL_MAX);
   });
   return out;
 }
+
+const levelsOf = (v: unknown, what: string): string[] => scoredLevels(v, what).map((l) => l ?? "");
+
+/** A category's name on one line: the builder's name box does not take a new line either. */
+export const oneLine = (name: string) => name.replace(/\s*\n\s*/g, " ");
 
 function categoriesOf(v: unknown): FormCategory[] | null {
   const list = optList(v, "categories", MAX_CATEGORIES);
@@ -220,10 +264,34 @@ function categoriesOf(v: unknown): FormCategory[] | null {
     if (!isObj(c)) refuse(`category ${i + 1} is not an object`);
     const name = capped(c.name, `category ${i + 1}'s name`, NAME_MAX);
     if (!name) refuse(`category ${i + 1} has no name`);
-    // One line: the builder's name box does not take a new line either.
-    const oneLine = name.replace(/\s*\n\s*/g, " ");
-    return { name: oneLine, levels: levelsOf(c.levels, oneLine) };
+    return { name: oneLine(name), levels: levelsOf(c.levels, oneLine(name)) };
   });
+}
+
+/**
+ * Edits to single categories, in the form's order. An edit that changes
+ * nothing is dropped rather than refused — models pad — but a list of nothing
+ * but those is "leave it".
+ */
+function categoryEditsOf(v: unknown): CategoryEdit[] | null {
+  const list = optList(v, "category_edits", MAX_CATEGORIES);
+  if (list === null) return null;
+  const seen = new Set<number>();
+  const edits = list.flatMap((e, i): CategoryEdit[] => {
+    if (!isObj(e)) refuse(`category edit ${i + 1} is not an object`);
+    const position = e.category;
+    if (typeof position !== "number" || !Number.isInteger(position) || position < 1 || position > MAX_CATEGORIES) {
+      refuse(`category edit ${i + 1} does not say which category, by its number`);
+    }
+    if (seen.has(position)) refuse(`category ${position} is edited twice`);
+    seen.add(position);
+    const what = `category ${position}`;
+    const name = capped(e.name, `${what}'s name`, NAME_MAX);
+    const levels = scoredLevels(e.levels, what);
+    if (name === null && levels.every((l) => l === null)) return [];
+    return [{ position, name: name === null ? null : oneLine(name), levels }];
+  });
+  return edits.length ? edits.sort((a, b) => a.position - b.position) : null;
 }
 
 function questionsOf(v: unknown): FormQuestion[] | null {
@@ -239,7 +307,7 @@ function questionsOf(v: unknown): FormQuestion[] | null {
   });
 }
 
-function notesOf(v: unknown): string[] {
+export function notesOf(v: unknown): string[] {
   const list = optList(v, "not_applied", 200) ?? [];
   return list
     .flatMap((x) => (text(x) ? [(text(x) as string).slice(0, MAX_NOTE)] : []))
@@ -260,6 +328,7 @@ export function parseFillTeamEval(input: Obj): TeamEvalProposal {
     instructions: capped(input.instructions, "the instructions", INSTRUCTIONS_MAX),
     due: dueOf(input.due),
     categories: categoriesOf(input.categories),
+    categoryEdits: categoryEditsOf(input.category_edits),
     questions: questionsOf(input.questions),
     peerComments: optBool(input.peer_comments, "\"Evaluate peer to peer\""),
     releaseComments: optBool(input.release_comments, "\"Release to students\""),
@@ -268,6 +337,9 @@ export function parseFillTeamEval(input: Obj): TeamEvalProposal {
     latePoints: latePointsOf(input.late_points),
     notApplied: notesOf(input.not_applied),
   };
+  if (proposal.categories && proposal.categoryEdits) {
+    refuse("the draft both replaces the whole list of categories and edits single ones");
+  }
   const { kind: _k, summary: _s, notApplied, ...fields } = proposal;
   if (Object.values(fields).every((f) => f === null) && !notApplied.length) refuse("the draft changes nothing");
   return proposal;

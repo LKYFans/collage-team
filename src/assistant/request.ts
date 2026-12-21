@@ -11,11 +11,13 @@ import {
   type AttachmentColumn,
   type AttachmentSummary,
   type FormCategory,
+  type FormContext,
   type FormQuestion,
-  type OpenForm,
   type CriteriaContext,
   type CriteriaItemContext,
   type CriteriaQuestionContext,
+  type RubricCategory,
+  type RubricFormContext,
   type Snapshot,
   type SnapshotSection,
   type SnapshotStudent,
@@ -216,6 +218,29 @@ function formQuestion(v: unknown): FormQuestion {
   return { audience, prompt: str(v.prompt, "a form question", FORM_TEXT) };
 }
 
+function rubricCategory(v: unknown): RubricCategory {
+  if (!isObj(v)) bad("a rubric category is not an object");
+  const levels = arr(v.levels, "a category's levels", 5).map((l) => str(l, "a category level", FORM_TEXT));
+  return {
+    name: str(v.name, "a category name", FORM_TEXT),
+    levels,
+    measured: bool(v.measured, "whether a category is measured"),
+    unit: str(v.unit, "a category's unit", MAX_NAME),
+  };
+}
+
+/** The project rubric she has open. */
+function rubric(v: Obj): RubricFormContext {
+  const out: RubricFormContext = {
+    kind: "rubric",
+    project: str(v.project, "the project's title", MAX_NAME),
+    categories: arr(v.categories, "the rubric's categories", FORM_ITEMS).map(rubricCategory),
+    graded: bool(v.graded, "whether teams have been graded"),
+  };
+  if (JSON.stringify(out).length > MAX_FORM_CHARS) bad("the open rubric is too long to send");
+  return out;
+}
+
 /** The team evaluation builder she has open — described to the model, never acted on here. */
 function teamEvalForm(v: Obj): TeamEvalFormContext {
   const due = str(v.due, "the form's due date", 16);
@@ -282,7 +307,7 @@ function criteriaItem(v: unknown, questions: Set<string>): CriteriaItemContext {
   };
 }
 
-/** The rubric she has open — described to the model, never acted on here. */
+/** The activity rubric she has open — described to the model, never acted on here. */
 function criteriaForm(v: Obj): CriteriaContext {
   if (!isObj(v.activity)) bad("the rubric has no activity");
   const questions = arr(v.questions, "the rubric's questions", CRITERIA_QUESTIONS).map(criteriaQuestion);
@@ -307,9 +332,10 @@ function criteriaForm(v: Obj): CriteriaContext {
 }
 
 /** The builder she has open, by its kind. */
-function form(v: unknown): OpenForm | undefined {
+function form(v: unknown): FormContext | undefined {
   if (v === undefined || v === null) return undefined;
   if (isObj(v) && v.kind === "teameval") return teamEvalForm(v);
+  if (isObj(v) && v.kind === "rubric") return rubric(v);
   if (isObj(v) && v.kind === "criteria") return criteriaForm(v);
   bad("the open form is not one the assistant knows");
 }

@@ -7,19 +7,33 @@ import type { SeatRecord } from "./seating";
 import type { SectionsRecord } from "./sectioning";
 import type { Table } from "./table";
 import type { Refs } from "./snapshot";
+import type { CategoryDraft } from "@/projects/defaults";
 import type { FormField, TeamEvalForm } from "./teamEvalFill";
 
-/** A team evaluation draft once it is in the form: what it replaced, so Undo can put it back. */
-export interface FormFill {
-  before: TeamEvalForm;
-  /** The builder it filled — see TeamEvalFormHandle.id. */
+interface Filled {
+  /** The builder or page it filled — see TeamEvalFormHandle.id and RubricFormHandle.id. */
   handleId: string;
-  /** The fields the fill changed — all its Undo puts back. */
-  fields: FormField[];
   changes: string[];
   skipped: string[];
   saveLabel: string;
 }
+
+/** A team evaluation draft once it is in the form: what it replaced, so Undo can put it back. */
+export interface TeamEvalFill extends Filled {
+  kind: "teameval";
+  before: TeamEvalForm;
+  /** The fields the fill changed — all its Undo puts back. */
+  fields: FormField[];
+}
+
+/** A project rubric draft once it is in the rubric on screen: the categories it replaced. */
+export interface RubricFill extends Filled {
+  kind: "rubric";
+  before: CategoryDraft[];
+}
+
+/** Undo puts a fill back only into a builder of its own kind. */
+export type FormFill = TeamEvalFill | RubricFill;
 
 /** A draft of an activity's criteria: the rubric it was written against, and the way back from its refs. */
 export interface CriteriaAsked {
@@ -66,7 +80,7 @@ export interface Entry {
   fileName?: string;
   /** The request failed; shown in place of an answer, never sent back. */
   error?: string;
-  /** For a team evaluation draft, once filled into the form. */
+  /** For a team evaluation or project rubric draft, once filled in on screen. */
   fill?: FormFill;
 }
 
@@ -83,6 +97,16 @@ const NOTE: Record<DraftStatus, string> = {
     '"Undo this import" at the top of Roster and teams.',
 };
 
+/** A project rubric draft goes into the rubric on screen, likewise. */
+const RUBRIC_NOTE: Record<DraftStatus, string> = {
+  open: "Shown to the instructor; not put into the rubric yet.",
+  applied:
+    "Put into the project rubric on screen. Nothing is saved until she presses the page's own Save; the card has Undo.",
+  undone: "The instructor undid this change; the rubric on screen was put back.",
+  dismissed: "The instructor discarded this draft.",
+  "handed-off": "Shown to the instructor.",
+};
+
 /** A team evaluation draft goes into the form, not the database — so its outcome reads differently. */
 const FORM_NOTE: Record<DraftStatus, string> = {
   open: "Shown to the instructor; not filled into the form yet.",
@@ -94,8 +118,12 @@ const FORM_NOTE: Record<DraftStatus, string> = {
   "handed-off": "Shown to the instructor.",
 };
 
-const noteFor = (e: Entry): string =>
-  e.proposal?.kind === "teameval" && e.status ? FORM_NOTE[e.status] : NOTE[e.status ?? "open"];
+const noteFor = (e: Entry): string => {
+  const status = e.status ?? "open";
+  if (e.proposal?.kind === "teameval") return FORM_NOTE[status];
+  if (e.proposal?.kind === "rubric") return RUBRIC_NOTE[status];
+  return NOTE[status];
+};
 
 /**
  * The turns to send with the next message.

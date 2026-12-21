@@ -354,6 +354,11 @@ export interface TeamSet {
   name: string | null;
   team_size: number | null;
   locked: boolean;
+  /**
+   * Made by the database for an individual video activity (0072): one team per
+   * student. Never teams anyone formed, so listTeamSets leaves it out.
+   */
+  solo?: boolean;
   created_at: string;
 }
 
