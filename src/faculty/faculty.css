@@ -487,6 +487,13 @@
   padding: 18px 20px;
   margin: 0 0 20px;
 }
+.fv-newcourse-pop {
+  max-width: 520px;
+}
+.fv-newcourse-pop .fv-newcourse-btns {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
 .fv-newcourse-title {
   font-family: var(--fv-serif);
   font-size: var(--fv-lg);
