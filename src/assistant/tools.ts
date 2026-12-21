@@ -329,8 +329,9 @@ const IMPORT_ATTACHMENT: ToolSpec = {
   name: "import_attachment",
   description:
     "The attached file is a class list to bring in as it stands — names, emails and, if it has them, " +
-    "team numbers. Opens it in the Teams screen's importer, which shows its own preview. Use this " +
-    "instead of prepare_import whenever the list is an attached file.",
+    "team numbers and sections. Opens it in the Teams screen's importer, which shows its own preview, " +
+    "makes any section the course lacks and puts each student in theirs. Use this instead of " +
+    "prepare_import whenever the list is an attached file.",
   schema: { type: "object", properties: { summary: SUMMARY }, required: ["summary"] },
 };
 

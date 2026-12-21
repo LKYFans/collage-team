@@ -82,6 +82,12 @@ describe("systemPrompt", () => {
     expect(out).not.toContain("Attached file");
   });
 
+  it("lets one answer import a list and then form teams from it, and never deletes a section", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).toContain("call both tools in the same answer, the list first");
+    expect(out).toContain("You cannot delete a section either");
+  });
+
   it("describes an attached file by its columns, with no student in it", () => {
     const out = systemPrompt(snapshot, { attachment: {
       name: "class.csv",
