@@ -7,7 +7,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantReply, RubricProposal } from "@/assistant/types";
+import type { AssistantReply, CriteriaProposal } from "@/assistant/types";
 import type { Activity, RubricItem } from "@/checkins/types";
 import type { FacultyData } from "./FacultyApp";
 import type { PointedQuestion } from "./model";
@@ -178,7 +178,7 @@ const questionNames = () =>
 const criteria = () =>
   [...host.querySelectorAll<HTMLTextAreaElement>('textarea[aria-label="What earns these points"]')].map((t) => t.value);
 
-const answer = (proposal: RubricProposal) => ({ kind: "proposal" as const, text: proposal.summary, proposals: [proposal] as [RubricProposal] });
+const answer = (proposal: CriteriaProposal) => ({ kind: "proposal" as const, text: proposal.summary, proposals: [proposal] as [CriteriaProposal] });
 const nothingElse = { edits: [], adds: [], questions: [], newQuestions: [], total: null, notApplied: [] };
 
 beforeEach(() => {
@@ -207,7 +207,7 @@ describe("RubricBuilder with the assistant", () => {
     askAssistant.mockResolvedValue(
       answer({
         ...nothingElse,
-        kind: "rubric",
+        kind: "criteria",
         summary: "Mostly complete earns 2, and question 2 gets a line for a blank answer.",
         edits: [{ item: "r2", description: null, award: 2 }],
         adds: [{ question: { kind: "existing", ref: "q2" }, description: "Blank answer", award: 0 }],
@@ -258,7 +258,7 @@ describe("RubricBuilder with the assistant", () => {
     askAssistant.mockResolvedValue(
       answer({
         ...nothingElse,
-        kind: "rubric",
+        kind: "criteria",
         summary: "Renames question 2 and gives it a line for a blank answer.",
         questions: [{ question: "q2", label: "Free response", points: 5 }],
         adds: [{ question: { kind: "existing", ref: "q2" }, description: "Blank answer", award: 0 }],

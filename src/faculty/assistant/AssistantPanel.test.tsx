@@ -4,13 +4,13 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantReply, RubricProposal, TeamEvalProposal } from "@/assistant/types";
+import type { AssistantReply, CriteriaProposal, TeamEvalProposal } from "@/assistant/types";
 import type { RubricItem } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
 import type { PointedQuestion } from "../model";
 import { ada, alan, grace, kj, roster, section, student, team1, team2, teams } from "./fixtures";
-import { createFormBridge, FormBridgeContext, type RubricHandle } from "./formBridge";
-import type { RubricOps, RubricState } from "./rubricEdit";
+import { createFormBridge, FormBridgeContext, type CriteriaHandle } from "./formBridge";
+import type { CriteriaOps, CriteriaState } from "./criteriaEdit";
 import type { TeamEvalForm } from "./teamEvalFill";
 
 const askAssistant = vi.fn<(...a: unknown[]) => Promise<AssistantReply>>();
@@ -723,8 +723,8 @@ describe("AssistantPanel — an activity's rubric", () => {
    * and the handle registered again after each one, the way RubricBuilder
    * registers on every saved change.
    */
-  function rubricScreen() {
-    const state: RubricState = {
+  function criteriaScreen() {
+    const state: CriteriaState = {
       activity: { title: "Week 3 Combo", type: "combo", points_total: 20, question_count: 0, points_per_question: 0 },
       completion: false,
       questions: [question("qa", EFFORT, 0, 3), question("qb", "2", 1, null)],
@@ -736,7 +736,7 @@ describe("AssistantPanel — an activity's rubric", () => {
     };
     const bridge = createFormBridge();
     let n = 0;
-    const ops: RubricOps = {
+    const ops: CriteriaOps = {
       addQuestion: vi.fn(async (label: string) => {
         const q = question(`new-q${++n}`, label, state.questions.length, null);
         state.questions = [...state.questions, q];
@@ -762,10 +762,10 @@ describe("AssistantPanel — an activity's rubric", () => {
       }),
       deleteQuestion: vi.fn(async () => undefined),
     };
-    let handle: RubricHandle | null = null;
+    let handle: CriteriaHandle | null = null;
     function open(id = "a1") {
       handle = {
-        kind: "rubric",
+        kind: "criteria",
         id,
         read: () => ({ ...state }),
         ops,
@@ -790,8 +790,8 @@ describe("AssistantPanel — an activity's rubric", () => {
     });
   }
 
-  const draft: RubricProposal = {
-    kind: "rubric",
+  const draft: CriteriaProposal = {
+    kind: "criteria",
     summary: "Mostly complete earns 2, and question 2 gets a criterion for a blank answer.",
     edits: [{ item: "r2", description: null, award: 2 }],
     adds: [{ question: { kind: "existing", ref: "q2" }, description: "Blank answer", award: 0 }],
@@ -800,11 +800,11 @@ describe("AssistantPanel — an activity's rubric", () => {
     total: null,
     notApplied: ["Removing “Work is complete” — the assistant does not delete criteria."],
   };
-  const reply = { kind: "proposal" as const, text: "Here is the change.", proposals: [draft] as [RubricProposal] };
+  const reply = { kind: "proposal" as const, text: "Here is the change.", proposals: [draft] as [CriteriaProposal] };
   const flush = () => act(async () => undefined);
 
   it("sends the rubric on screen by refs, and shows the draft as before → after without writing", async () => {
-    const screen = rubricScreen();
+    const screen = criteriaScreen();
     screen.open();
     askAssistant.mockResolvedValue(reply);
     mountWith(screen.bridge);
@@ -815,7 +815,7 @@ describe("AssistantPanel — an activity's rubric", () => {
     await flush();
     const [req] = askAssistant.mock.calls[0] as [{ form: unknown }];
     expect(req.form).toEqual({
-      kind: "rubric",
+      kind: "criteria",
       activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
       questions: [
         { ref: "q1", label: EFFORT, points: 3 },
@@ -838,7 +838,7 @@ describe("AssistantPanel — an activity's rubric", () => {
   });
 
   it("applies through the rubric's own edits, and Undo puts them back", async () => {
-    const screen = rubricScreen();
+    const screen = criteriaScreen();
     screen.open();
     askAssistant.mockResolvedValue(reply);
     mountWith(screen.bridge);
@@ -860,7 +860,7 @@ describe("AssistantPanel — an activity's rubric", () => {
   });
 
   it("waits for that activity's rubric to be open before Apply or Undo", async () => {
-    const screen = rubricScreen();
+    const screen = criteriaScreen();
     screen.open();
     let answer: (r: AssistantReply) => void = () => undefined;
     askAssistant.mockReturnValue(new Promise((r) => (answer = r)));
@@ -887,7 +887,7 @@ describe("AssistantPanel — an activity's rubric", () => {
   });
 
   it("names what keeps a draft out, and offers no Apply", async () => {
-    const screen = rubricScreen();
+    const screen = criteriaScreen();
     screen.open();
     askAssistant.mockResolvedValue({
       ...reply,

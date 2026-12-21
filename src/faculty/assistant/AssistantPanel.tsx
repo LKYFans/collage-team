@@ -11,7 +11,7 @@
 //
 // On an activity's rubric it drafts changes to the criteria and questions.
 // Those wait on their card for Apply, which writes through the rubric
-// screen's own edits (see RubricCard).
+// screen's own edits (see CriteriaCard).
 //
 // Kept mounted while closed, so the conversation survives a trip to another
 // screen and back. A course switch starts a new one (FacultyApp keys this on
@@ -34,9 +34,9 @@ import { buildSnapshot } from "./snapshot";
 import { fillThrough, undoThrough, useFormBridge, useOpenForm } from "./formBridge";
 import { formContext } from "./teamEvalFill";
 import { TeamEvalCard } from "./TeamEvalCard";
-import { RubricCard } from "./RubricCard";
-import { rubricContext } from "./rubricEdit";
-import { historyFor, type DraftStatus, type Entry, type RubricAsked } from "./thread";
+import { CriteriaCard } from "./CriteriaCard";
+import { criteriaContext } from "./criteriaEdit";
+import { historyFor, type DraftStatus, type Entry, type CriteriaAsked } from "./thread";
 import "./assistant.css";
 
 /** What the importer's preview says the rows came from. */
@@ -63,7 +63,7 @@ interface AssistantPanelProps {
 const FORM_TRIES = ["Fill this in from my Google Doc: ", "Set the late penalty to 2 points", "Turn off anonymity"];
 
 /** On an activity's rubric. */
-const RUBRIC_TRIES = [
+const CRITERIA_TRIES = [
   "Add a criterion to every question: blank answer, 0 points",
   "Make question 2 out of 5",
   "Reword the criteria so each says what earns the points",
@@ -128,7 +128,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     id: number,
     status: DraftStatus,
     outcome?: string,
-    written: Pick<Entry, "record" | "sectionsRecord" | "rubricRecord"> = {},
+    written: Pick<Entry, "record" | "sectionsRecord" | "criteriaRecord"> = {},
   ) => setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, ...written } : e)));
 
   function handOff(entry: Entry) {
@@ -156,14 +156,14 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     const asked = bridge?.get() ?? null;
     // A rubric is shown to the model by refs; the way back to its rows stays
     // here, with every draft written against it.
-    let rubric: RubricAsked | null = null;
+    let criteria: CriteriaAsked | null = null;
     let form: OpenForm | undefined;
     if (asked?.kind === "teameval") form = formContext(asked.read(), asked.limits, new Date());
-    else if (asked?.kind === "rubric") {
+    else if (asked?.kind === "criteria") {
       const state = asked.read();
-      const shown = rubricContext(state, asked.canAuthor);
+      const shown = criteriaContext(state, asked.canAuthor);
       form = shown.context;
-      rubric = { id: asked.id, refs: shown.refs, state, canAuthor: asked.canAuthor };
+      criteria = { id: asked.id, refs: shown.refs, state, canAuthor: asked.canAuthor };
     }
     setEntries((prev) => [...prev, { id: nextId.current++, role: "user", text, fileName: file?.table.name }]);
     setDraft("");
@@ -209,7 +209,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
               unseen: proposal.kind === "import" ? emailsNotIn(proposal.rows, known) : [],
               table: file?.table,
               ...(proposal.kind === "form" && waitsFor ? { waitsFor } : {}),
-              ...(proposal.kind === "rubric" && rubric ? { rubric } : {}),
+              ...(proposal.kind === "criteria" && criteria ? { criteria } : {}),
             }))
           : [{ id, role: "assistant", text: reply.text }];
       // Into the form at once — but only the form she asked about, and only
@@ -304,13 +304,13 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
             <div className="fv-as-intro">
               {openForm?.kind === "teameval"
                 ? "Paste a rubric or a Google Doc link, or ask for a change."
-                : openForm?.kind === "rubric"
+                : openForm?.kind === "criteria"
                   ? "Ask for a change to this rubric: reword or re-point a criterion, add criteria or questions, or change what a question is out of."
                   : data.sections
                     ? "Describe a change to the teams or sections, or paste or attach a class list."
                     : "Describe a team change, or paste or attach a class list."}
               <div className="fv-as-tries">
-                {(openForm?.kind === "teameval" ? FORM_TRIES : openForm?.kind === "rubric" ? RUBRIC_TRIES : tries(data)).map((t) => (
+                {(openForm?.kind === "teameval" ? FORM_TRIES : openForm?.kind === "criteria" ? CRITERIA_TRIES : tries(data)).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -327,7 +327,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
               <p style={{ marginTop: 14 }}>
                 Student names and emails are sent to the AI provider.
                 {openForm?.kind === "teameval" ? " A Google Doc must be viewable by anyone with the link." : ""}
-                {openForm?.kind === "rubric" ? " So are this rubric's questions and criteria." : ""}
+                {openForm?.kind === "criteria" ? " So are this rubric's questions and criteria." : ""}
               </p>
             </div>
           ) : null}
@@ -422,16 +422,16 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     onDismiss={() => setStatus(e.id, "dismissed")}
                   />
                 ) : null}
-                {e.proposal?.kind === "rubric" && e.rubric ? (
-                  <RubricCard
+                {e.proposal?.kind === "criteria" && e.criteria ? (
+                  <CriteriaCard
                     proposal={e.proposal}
-                    asked={e.rubric}
-                    open={openForm?.kind === "rubric" ? openForm : null}
+                    asked={e.criteria}
+                    open={openForm?.kind === "criteria" ? openForm : null}
                     status={e.status ?? "open"}
                     outcome={e.outcome}
-                    record={e.rubricRecord}
-                    onApplied={(outcome, rubricRecord) => {
-                      setStatus(e.id, "applied", outcome, { rubricRecord });
+                    record={e.criteriaRecord}
+                    onApplied={(outcome, criteriaRecord) => {
+                      setStatus(e.id, "applied", outcome, { criteriaRecord });
                       props.onChanged();
                     }}
                     onUndone={(outcome) => {
@@ -502,7 +502,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
             placeholder={
               openForm?.kind === "teameval"
                 ? "e.g. Fill this in from a Google Doc link — or set the late penalty to 2 points"
-                : openForm?.kind === "rubric"
+                : openForm?.kind === "criteria"
                   ? "e.g. Make question 2 out of 5 — or add a criterion for a blank answer"
                   : "e.g. Move Ada to Team 3 — or paste a list with team numbers"
             }

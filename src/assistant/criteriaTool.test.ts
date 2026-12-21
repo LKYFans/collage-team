@@ -1,22 +1,22 @@
-// What edit_rubric lets through to the browser. The browser checks a draft
+// What edit_criteria lets through to the browser. The browser checks a draft
 // against the rubric as it is; this checks only that the draft is one thing
 // and not another — each new criterion under exactly one question, every
 // change actually changing something — and refuses in words otherwise.
 
 import { describe, expect, it } from "vitest";
 import { parseToolCall } from "./tools";
-import type { RubricProposal } from "./types";
+import type { CriteriaProposal } from "./types";
 
-function read(input: Record<string, unknown>): RubricProposal {
-  const out = parseToolCall("edit_rubric", { summary: "Changes the rubric.", ...input });
+function read(input: Record<string, unknown>): CriteriaProposal {
+  const out = parseToolCall("edit_criteria", { summary: "Changes the rubric.", ...input });
   if (!out.ok) throw new Error(out.error);
-  if (out.proposal.kind !== "rubric") throw new Error(`read as ${out.proposal.kind}`);
+  if (out.proposal.kind !== "criteria") throw new Error(`read as ${out.proposal.kind}`);
   return out.proposal;
 }
 
-const refusal = (input: Record<string, unknown>) => parseToolCall("edit_rubric", { summary: "x", ...input });
+const refusal = (input: Record<string, unknown>) => parseToolCall("edit_criteria", { summary: "x", ...input });
 
-describe("parseToolCall — edit_rubric", () => {
+describe("parseToolCall — edit_criteria", () => {
   it("reads every kind of change, with null for what it leaves alone", () => {
     const p = read({
       edits: [{ criterion: "r2", award: 2 }, { criterion: "r3", description: "  Work is\n complete  " }],
@@ -31,7 +31,7 @@ describe("parseToolCall — edit_rubric", () => {
       not_applied: ["Deleting the shared ladder"],
     });
     expect(p).toEqual({
-      kind: "rubric",
+      kind: "criteria",
       summary: "Changes the rubric.",
       edits: [
         { item: "r2", description: null, award: 2 },

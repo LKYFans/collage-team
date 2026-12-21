@@ -21,7 +21,7 @@
 // are one at a time, though, so a failure part-way leaves the first half in;
 // Apply records each write as it lands, so Undo can take back exactly that.
 
-import type { RubricContext, RubricProposal } from "@/assistant/types";
+import type { CriteriaContext, CriteriaProposal } from "@/assistant/types";
 import type { Activity, RubricItem } from "@/checkins/types";
 import {
   awardFits,
@@ -34,7 +34,7 @@ import {
 } from "../model";
 
 /** The rubric screen as it stands — what the assistant reads, and what a draft is planned against. */
-export interface RubricState {
+export interface CriteriaState {
   activity: Pick<Activity, "title" | "type" | "points_total" | "question_count" | "points_per_question">;
   /** Marked Complete / Not complete: criteria and points are not used. */
   completion: boolean;
@@ -47,7 +47,7 @@ export interface RubricState {
  * so a draft writes exactly what typing it would, and the screen shows it.
  * Each rejects when the write is refused, with the screen put back.
  */
-export interface RubricOps {
+export interface CriteriaOps {
   /** A question at the end, named, with no points of its own. */
   addQuestion: (label: string) => Promise<PointedQuestion>;
   /** Renamed, taking its criteria with it. */
@@ -64,7 +64,7 @@ export interface RubricOps {
 }
 
 /** ref → row id, kept in the browser. */
-export interface RubricRefs {
+export interface CriteriaRefs {
   questions: Map<string, string>;
   items: Map<string, string>;
 }
@@ -90,9 +90,9 @@ const byRow = (a: RubricItem, b: RubricItem) => a.row_index - b.row_index;
  * screen's "not on the rubric" block) is left out: it has no question to be
  * read against, and the screen is where she sorts it out.
  */
-export function rubricContext(state: RubricState, canAuthor: boolean): { context: RubricContext; refs: RubricRefs } {
+export function criteriaContext(state: CriteriaState, canAuthor: boolean): { context: CriteriaContext; refs: CriteriaRefs } {
   const questions = inOrder(state.questions);
-  const refs: RubricRefs = { questions: new Map(), items: new Map() };
+  const refs: CriteriaRefs = { questions: new Map(), items: new Map() };
   questions.forEach((q, i) => refs.questions.set(`q${i + 1}`, q.id));
   const ladder: { item: RubricItem; question: PointedQuestion | null; ref: string | null }[] = [
     ...state.items
@@ -117,7 +117,7 @@ export function rubricContext(state: RubricState, canAuthor: boolean): { context
   });
   return {
     context: {
-      kind: "rubric",
+      kind: "criteria",
       activity: {
         title: clamp(state.activity.title, MAX_LABEL),
         type: state.activity.type,
@@ -166,7 +166,7 @@ export interface PlannedItemEdit {
   deduction: { from: number; to: number } | null;
 }
 
-export interface RubricPlan {
+export interface CriteriaPlan {
   newQuestions: { label: string; points: number | null }[];
   questionEdits: PlannedQuestionEdit[];
   adds: PlannedAdd[];
@@ -184,7 +184,7 @@ const quote = (s: string) => `“${s.length > 70 ? `${s.slice(0, 69)}…` : s}�
 const unit = (n: number) => (n === 1 ? "pt" : "pts");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function planRubric(proposal: RubricProposal, refs: RubricRefs, state: RubricState, canAuthor: boolean): RubricPlan {
+export function planCriteria(proposal: CriteriaProposal, refs: CriteriaRefs, state: CriteriaState, canAuthor: boolean): CriteriaPlan {
   const problems: string[] = [];
   const questions = inOrder(state.questions);
   const qById = new Map(questions.map((q) => [q.id, q]));
@@ -200,7 +200,7 @@ export function planRubric(proposal: RubricProposal, refs: RubricRefs, state: Ru
 
   // What the activity, and each question, will be out of once the draft is in.
   let nextTotal = total;
-  let totalChange: RubricPlan["total"] = null;
+  let totalChange: CriteriaPlan["total"] = null;
   if (proposal.total !== null && proposal.total !== total) {
     if (!canAuthor) problems.push("Only the course's instructor can change what the activity is out of.");
     nextTotal = proposal.total;
@@ -211,7 +211,7 @@ export function planRubric(proposal: RubricProposal, refs: RubricRefs, state: Ru
   // so no name may be in use twice at ANY point: new questions are made
   // first, then renames run one at a time.
   const taken = new Map(questions.map((q) => [q.label, q.id]));
-  const newQuestions: RubricPlan["newQuestions"] = [];
+  const newQuestions: CriteriaPlan["newQuestions"] = [];
   proposal.newQuestions.forEach((nq, i) => {
     if (taken.has(nq.label)) {
       problems.push(`There is already a question called ${quote(nq.label)}.`);
@@ -370,14 +370,14 @@ export function planRubric(proposal: RubricProposal, refs: RubricRefs, state: Ru
   };
 }
 
-export function isEmptyPlan(plan: RubricPlan): boolean {
+export function isEmptyPlan(plan: CriteriaPlan): boolean {
   return !plan.newQuestions.length && !plan.questionEdits.length && !plan.adds.length && !plan.itemEdits.length && !plan.total;
 }
 
 // ----------------------------------------------------------- apply and undo
 
 /** What an Apply wrote, kept so Undo can put it back. */
-export interface RubricRecord {
+export interface CriteriaRecord {
   newQuestions: { id: string; label: string; points: number | null }[];
   questionEdits: { id: string; label: { from: string; to: string } | null; points: { from: number | null; to: number } | null }[];
   adds: { id: string; questionLabel: string | null; description: string; deduction: number }[];
@@ -385,9 +385,9 @@ export interface RubricRecord {
   total: { from: number; to: number } | null;
 }
 
-export const emptyRecord = (): RubricRecord => ({ newQuestions: [], questionEdits: [], adds: [], itemEdits: [], total: null });
+export const emptyRecord = (): CriteriaRecord => ({ newQuestions: [], questionEdits: [], adds: [], itemEdits: [], total: null });
 
-export function recordIsEmpty(r: RubricRecord): boolean {
+export function recordIsEmpty(r: CriteriaRecord): boolean {
   return !r.newQuestions.length && !r.questionEdits.length && !r.adds.length && !r.itemEdits.length && !r.total;
 }
 
@@ -399,13 +399,13 @@ export function recordIsEmpty(r: RubricRecord): boolean {
  * Each write is recorded once it lands. A failure stops the run and comes back
  * with the record of what did land; nothing after it is tried.
  */
-export async function applyRubric(plan: RubricPlan, ops: RubricOps): Promise<{ record: RubricRecord; error: string | null }> {
+export async function applyCriteria(plan: CriteriaPlan, ops: CriteriaOps): Promise<{ record: CriteriaRecord; error: string | null }> {
   if (plan.problems.length) throw new Error(`This draft cannot be applied: ${plan.problems[0]}`);
   const record = emptyRecord();
   try {
     for (const nq of plan.newQuestions) {
       const row = await ops.addQuestion(nq.label);
-      const made: RubricRecord["newQuestions"][number] = { id: row.id, label: nq.label, points: null };
+      const made: CriteriaRecord["newQuestions"][number] = { id: row.id, label: nq.label, points: null };
       record.newQuestions.push(made);
       if (nq.points !== null) {
         await ops.setQuestionPoints(row.id, nq.points);
@@ -413,7 +413,7 @@ export async function applyRubric(plan: RubricPlan, ops: RubricOps): Promise<{ r
       }
     }
     for (const e of plan.questionEdits) {
-      const done: RubricRecord["questionEdits"][number] = { id: e.id, label: null, points: null };
+      const done: CriteriaRecord["questionEdits"][number] = { id: e.id, label: null, points: null };
       if (e.label) {
         await ops.renameQuestion(e.id, e.label.to);
         done.label = e.label;
@@ -449,7 +449,7 @@ export async function applyRubric(plan: RubricPlan, ops: RubricOps): Promise<{ r
   }
 }
 
-function doneParts(r: RubricRecord): string[] {
+function doneParts(r: CriteriaRecord): string[] {
   const renamed = r.questionEdits.filter((e) => e.label).length;
   const pointed = r.questionEdits.filter((e) => e.points).length;
   return [
@@ -462,7 +462,7 @@ function doneParts(r: RubricRecord): string[] {
   ].filter(Boolean);
 }
 
-export function rubricOutcomeText(record: RubricRecord, error: string | null): string {
+export function criteriaOutcomeText(record: CriteriaRecord, error: string | null): string {
   const parts = doneParts(record);
   if (error) {
     return (
@@ -494,10 +494,10 @@ export interface MarkCounts {
  * Something already back (an Undo that failed part-way and was pressed again)
  * is passed over without a word.
  */
-export async function undoRubric(
-  record: RubricRecord,
-  state: RubricState,
-  ops: RubricOps,
+export async function undoCriteria(
+  record: CriteriaRecord,
+  state: CriteriaState,
+  ops: CriteriaOps,
   marks: MarkCounts,
   canAuthor: boolean,
 ): Promise<string> {

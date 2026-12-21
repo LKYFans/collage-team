@@ -1,6 +1,6 @@
 "use client";
 
-// One edit_rubric draft, drawn against the rubric as it is right now.
+// One edit_criteria draft, drawn against the rubric as it is right now.
 //
 // Recomputed whenever the rubric screen saves a change, as SectionsCard is on
 // every render: a criterion she retyped between the answer and the press has
@@ -10,34 +10,34 @@
 // the screen.
 
 import { useEffect, useMemo, useState } from "react";
-import type { RubricProposal } from "@/assistant/types";
+import type { CriteriaProposal } from "@/assistant/types";
 import { AppliedCard } from "./AppliedCard";
-import type { RubricHandle } from "./formBridge";
+import type { CriteriaHandle } from "./formBridge";
 import {
-  applyRubric,
+  applyCriteria,
   isEmptyPlan,
-  planRubric,
+  planCriteria,
   recordIsEmpty,
-  rubricOutcomeText,
-  undoRubric,
-  type RubricRecord,
-} from "./rubricEdit";
-import type { DraftStatus, RubricAsked } from "./thread";
+  criteriaOutcomeText,
+  undoCriteria,
+  type CriteriaRecord,
+} from "./criteriaEdit";
+import type { DraftStatus, CriteriaAsked } from "./thread";
 
 const quote = (s: string) => `“${s}”`;
 const award = (n: number) => (n >= 0 ? `+${n}` : String(n));
 const outOf = (n: number | null) => (n === null ? "no points of its own" : `out of ${n}`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function RubricCard(props: {
-  proposal: RubricProposal;
-  asked: RubricAsked;
+export function CriteriaCard(props: {
+  proposal: CriteriaProposal;
+  asked: CriteriaAsked;
   /** The rubric open now, if any. Apply and Undo run only through the one the draft was written against. */
-  open: RubricHandle | null;
+  open: CriteriaHandle | null;
   status: DraftStatus;
   outcome?: string;
-  record?: RubricRecord;
-  onApplied: (outcome: string, record: RubricRecord) => void;
+  record?: CriteriaRecord;
+  onApplied: (outcome: string, record: CriteriaRecord) => void;
   onUndone: (outcome: string) => void;
   /** Re-read the class. Asked for after a failed Undo, before any retry. */
   onRefresh: () => void;
@@ -51,8 +51,8 @@ export function RubricCard(props: {
   const plan = useMemo(
     () =>
       open
-        ? planRubric(proposal, asked.refs, open.read(), open.canAuthor)
-        : planRubric(proposal, asked.refs, asked.state, asked.canAuthor),
+        ? planCriteria(proposal, asked.refs, open.read(), open.canAuthor)
+        : planCriteria(proposal, asked.refs, asked.state, asked.canAuthor),
     [proposal, asked, open],
   );
   const [busy, setBusy] = useState(false);
@@ -82,11 +82,11 @@ export function RubricCard(props: {
     setBusy(true);
     setError(null);
     try {
-      const out = await applyRubric(plan, open.ops);
+      const out = await applyCriteria(plan, open.ops);
       // Refused at the first write: nothing to undo, so the draft stays as it
       // was, redrawn against the rubric the refusal put back.
       if (out.error && recordIsEmpty(out.record)) setError(out.error);
-      else props.onApplied(rubricOutcomeText(out.record, out.error), out.record);
+      else props.onApplied(criteriaOutcomeText(out.record, out.error), out.record);
     } catch (e) {
       setError(String((e as Error)?.message ?? e));
     } finally {
@@ -102,7 +102,7 @@ export function RubricCard(props: {
       <AppliedCard
         status={status}
         outcome={props.outcome}
-        undo={record && open ? () => undoRubric(record, open.read(), open.ops, open.marks, open.canAuthor) : undefined}
+        undo={record && open ? () => undoCriteria(record, open.read(), open.ops, open.marks, open.canAuthor) : undefined}
         blocked={record && !open ? `${toOpen} undo this.` : undefined}
         subject="the rubric"
         loaded={open}

@@ -1,6 +1,6 @@
-// edit_rubric: changes to the rubric she has open — criteria reworded or
-// re-pointed, new criteria, questions renamed or given points, new questions,
-// and what the activity is out of.
+// edit_criteria: changes to the activity rubric she has open — criteria
+// reworded or re-pointed, new criteria, questions renamed or given points, new
+// questions, and what the activity is out of.
 //
 // A draft like every tool here, but a different kind of one from
 // fill_team_eval. The rubric screen writes each edit the moment it is made, so
@@ -20,7 +20,7 @@
 
 import { refuse } from "./refusal";
 import type { ToolSpec } from "./tools";
-import type { RubricAddTarget, RubricProposal } from "./types";
+import type { CriteriaAddTarget, CriteriaProposal } from "./types";
 
 const MAX_SUMMARY = 600;
 /** A question's name. The rubric screen has no limit of its own; 0014 keeps it as text. */
@@ -36,10 +36,10 @@ const MAX_NOTE = 300;
 /** Far past any activity; a typo of 2000 for 20 is still caught by the card's check. */
 const MAX_POINTS = 10_000;
 
-export const EDIT_RUBRIC: ToolSpec = {
-  name: "edit_rubric",
+export const EDIT_CRITERIA: ToolSpec = {
+  name: "edit_criteria",
   description:
-    "Draft changes to the rubric the instructor has open: reword a criterion or change the points it " +
+    "Draft changes to the activity rubric the instructor has open — its questions and the criteria that award points on them: reword a criterion or change the points it " +
     "awards, add criteria under a question, rename a question or set what it is out of, add questions, " +
     "and change what the activity is out of. Refer to questions and criteria by their refs (q1, r3). " +
     "Write every criterion as the points it AWARDS. Send ONLY what changes. Nothing can be deleted " +
@@ -165,7 +165,7 @@ function optPoints(v: unknown, what: string, min: number): number | null {
   return exact(v);
 }
 
-function target(a: Obj, i: number): RubricAddTarget {
+function target(a: Obj, i: number): CriteriaAddTarget {
   const ref = line(a.question);
   const label = capped(a.new_question, `new criterion ${i + 1}'s question`, LABEL_MAX);
   const every = a.every_question === true;
@@ -181,7 +181,7 @@ function target(a: Obj, i: number): RubricAddTarget {
  * The model's draft as something the browser can check and apply — or a
  * refusal, worded for the instructor, thrown as a Refusal.
  */
-export function parseEditRubric(input: Obj): RubricProposal {
+export function parseEditCriteria(input: Obj): CriteriaProposal {
   const summary = line(input.summary);
   if (!summary) refuse("the draft has no summary");
 
@@ -237,8 +237,8 @@ export function parseEditRubric(input: Obj): RubricProposal {
     })
     .slice(0, MAX_NOTES);
 
-  const proposal: RubricProposal = {
-    kind: "rubric",
+  const proposal: CriteriaProposal = {
+    kind: "criteria",
     summary: summary.slice(0, MAX_SUMMARY),
     edits,
     adds,

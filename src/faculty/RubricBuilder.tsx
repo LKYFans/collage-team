@@ -59,8 +59,8 @@ import {
   type PointedQuestion,
 } from "./model";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { useFormBridge, type RubricHandle } from "./assistant/formBridge";
-import type { MarkCounts, RubricOps } from "./assistant/rubricEdit";
+import { useFormBridge, type CriteriaHandle } from "./assistant/formBridge";
+import type { MarkCounts, CriteriaOps } from "./assistant/criteriaEdit";
 import { FIcon } from "./icons";
 import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
@@ -1471,7 +1471,7 @@ export function RubricBuilder({
   // deleted) is left to the panel, once a whole draft is in: a refetch
   // reloads this rubric, and a reload landing between two writes would hand
   // the next one rows from before the last.
-  const ops = useMemo<RubricOps>(
+  const ops = useMemo<CriteriaOps>(
     () => ({
       addQuestion: (label) => insertQuestion(label),
       renameQuestion,
@@ -1488,8 +1488,8 @@ export function RubricBuilder({
   const loaded = items != null && questions != null;
   useEffect(() => {
     if (!bridge || !canEdit || !loaded) return;
-    const handle: RubricHandle = {
-      kind: "rubric",
+    const handle: CriteriaHandle = {
+      kind: "criteria",
       id: activity.id,
       read: () => ({
         activity,

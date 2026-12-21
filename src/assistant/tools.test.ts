@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseToolCall, toolsFor, type ToolContext } from "./tools";
 
 const everything: ToolContext = { attachment: true, form: "teameval", sections: true };
-const onARubric: ToolContext = { attachment: true, form: "rubric", sections: true };
+const onCriteria: ToolContext = { attachment: true, form: "criteria", sections: true };
 const nothing: ToolContext = { attachment: false, form: null, sections: false };
 
 describe("toolsFor", () => {
@@ -37,18 +37,18 @@ describe("toolsFor", () => {
       "fill_team_eval",
     ]);
     expect(names({ ...nothing, sections: true })).toContain("set_sections");
-    expect(names({ ...nothing, form: "rubric" })).toEqual([
+    expect(names({ ...nothing, form: "criteria" })).toEqual([
       "seat_students",
       "prepare_import",
       "form_teams",
-      "edit_rubric",
+      "edit_criteria",
     ]);
-    expect(names(everything)).not.toContain("edit_rubric");
+    expect(names(everything)).not.toContain("edit_criteria");
   });
 
   it("reads back every tool it offers, and none it does not", () => {
     // An empty draft is refused for what it lacks, never as a tool the assistant does not have.
-    for (const t of [...toolsFor(everything), ...toolsFor(onARubric)]) {
+    for (const t of [...toolsFor(everything), ...toolsFor(onCriteria)]) {
       expect(parseToolCall(t.name, {})).toEqual({ ok: false, error: "the draft has no summary" });
     }
     expect(parseToolCall("delete_team", { summary: "x" })).toEqual({

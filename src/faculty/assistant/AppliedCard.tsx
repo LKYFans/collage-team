@@ -4,8 +4,8 @@
 //
 // Undo is deterministic — it replays Apply's own record backwards, checked
 // against the class as it is now (teamUndo.ts for teams, sectioning.ts for
-// sections, rubricEdit.ts for a rubric) — so it needs no model and no second
-// preview: what it will do is
+// sections, criteriaEdit.ts for an activity's criteria) — so it needs no
+// model and no second preview: what it will do is
 // "put back what the line above says was done", and what it could not put
 // back is listed once it has run.
 

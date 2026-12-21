@@ -17,7 +17,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { TeamEvalProposal } from "@/assistant/types";
-import type { MarkCounts, RubricOps, RubricState } from "./rubricEdit";
+import type { MarkCounts, CriteriaOps, CriteriaState } from "./criteriaEdit";
 import { fillForm, revertFill, type FormLimits, type TeamEvalForm } from "./teamEvalFill";
 import type { FormFill } from "./thread";
 
@@ -40,20 +40,20 @@ export interface TeamEvalFormHandle {
  * runs the screen's own edits — one way to write a rubric, and the screen
  * shows each change as it lands.
  */
-export interface RubricHandle {
-  kind: "rubric";
+export interface CriteriaHandle {
+  kind: "criteria";
   /** The activity. A draft's Apply and Undo belong to its rubric, on this visit or a later one. */
   id: string;
   /** The rubric as it stands. */
-  read: () => RubricState;
-  ops: RubricOps;
+  read: () => CriteriaState;
+  ops: CriteriaOps;
   /** Who is marked with what — for the preview, and for what Undo may remove. */
   marks: MarkCounts;
   /** She owns the course, so what the activity is out of is hers to change. */
   canAuthor: boolean;
 }
 
-export type FormHandle = TeamEvalFormHandle | RubricHandle;
+export type FormHandle = TeamEvalFormHandle | CriteriaHandle;
 
 export interface FormBridge {
   get: () => FormHandle | null;

@@ -1,4 +1,9 @@
-// What the model is told about the rubric she has open, and how to change it.
+// What the model is told about the activity rubric she has open — its
+// questions and the criteria that award points on them — and how to change it.
+//
+// Not a project's rubric, whose categories are scored 1 to 5. The words here
+// say "questions" and "criteria" on purpose, so the model never reads one
+// kind of rubric for the other.
 //
 // The scoring rule is restated from src/faculty/model.ts because the model
 // cannot read it, and the one fact it most needs is the one that surprises:
@@ -6,20 +11,20 @@
 // database keeps what each criterion takes off, not what it gives.
 
 import { flat } from "./text";
-import type { RubricContext } from "./types";
+import type { CriteriaContext } from "./types";
 
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 const signed = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
-export function renderRubric(rubric: RubricContext): string {
-  const { activity, questions, items } = rubric;
+export function renderCriteria(criteria: CriteriaContext): string {
+  const { activity, questions, items } = criteria;
   const total = activity.total;
   const lines = [
-    `She has the rubric of "${flat(activity.title)}" (${flat(activity.type)}) open. edit_rubric changes it.`,
+    `She has the rubric of the activity "${flat(activity.title)}" (${flat(activity.type)}) open: its questions, and the criteria that award points on each. edit_criteria changes them.`,
     activity.completion
       ? `It is marked Complete / Not complete, so its criteria and points are not used for grading right now. (Out of ${pts(total)} when marked for points.)`
       : `The activity is out of ${pts(total)}.`,
-    rubric.canAuthor
+    criteria.canAuthor
       ? "She owns the course, so she may change what the activity is out of."
       : "She is a TF: she may change questions and criteria, but not what the activity is out of.",
     "",
@@ -34,7 +39,7 @@ export function renderRubric(rubric: RubricContext): string {
   }
 
   const shared = items.filter((i) => i.question === null);
-  const rung = (i: RubricContext["items"][number]) => `${i.ref} ${signed(i.award)} "${flat(i.description)}"`;
+  const rung = (i: CriteriaContext["items"][number]) => `${i.ref} ${signed(i.award)} "${flat(i.description)}"`;
   lines.push("", "Criteria, each as the points it awards on its question:");
   if (shared.length) {
     lines.push(`Applies to every question (read against the activity's ${total}):`);
@@ -48,8 +53,8 @@ export function renderRubric(rubric: RubricContext): string {
   return lines.join("\n");
 }
 
-export const RUBRIC_RULES = `Changing the rubric (edit_rubric):
-- She has this activity's rubric open, so "make question 2 out of 5", "add a criterion for a blank answer", "reword these to be clearer", "rename question 1 to At Home Effort" or "add a question" all mean edit_rubric. Nothing is written until she presses Apply on the draft, so draft it straight away.
+export const CRITERIA_RULES = `Changing an activity's questions and criteria (edit_criteria):
+- She has this activity's rubric open — questions, and criteria that award points on them — so "make question 2 out of 5", "add a criterion for a blank answer", "reword these to be clearer", "rename question 1 to At Home Effort" or "add a question" all mean edit_criteria. Nothing is written until she presses Apply on the draft, so draft it straight away.
 - Refer to questions and criteria only by their refs (q1, r3). A criterion under a question this draft adds names that question in new_question, exactly as new_questions spells it.
 - A criterion is written as the points it AWARDS on its question — "+2 for complete work" is award 2 — from 0 up to what the question is out of. A question with no points of its own is read against the activity total. Never think in deductions.
 - Send only what changes. Anything you do not mention stays exactly as it is.

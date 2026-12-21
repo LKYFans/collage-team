@@ -6,7 +6,7 @@
 // silently narrowed by the browser, and an assistant that offers what the app
 // will not do is worse than one that says so up front.
 
-import { renderRubric, RUBRIC_RULES } from "./rubricPrompt";
+import { renderCriteria, CRITERIA_RULES } from "./criteriaPrompt";
 import { renderLinkedDoc, renderTeamEvalForm, TEAM_EVAL_RULES, type LinkedDoc } from "./teamEvalPrompt";
 import { flat } from "./text";
 import type { AttachmentSummary, OpenForm, Snapshot, Turn } from "./types";
@@ -131,8 +131,8 @@ function formSection(form: OpenForm): { rules: string; heading: string; body: st
   switch (form.kind) {
     case "teameval":
       return { rules: TEAM_EVAL_RULES, heading: "The team evaluation on screen", body: renderTeamEvalForm(form) };
-    case "rubric":
-      return { rules: RUBRIC_RULES, heading: "The rubric on screen", body: renderRubric(form) };
+    case "criteria":
+      return { rules: CRITERIA_RULES, heading: "The activity's questions and criteria on screen", body: renderCriteria(form) };
   }
 }
 

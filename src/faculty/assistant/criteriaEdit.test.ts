@@ -3,20 +3,20 @@
 // so every check reads the rubric back rather than counting calls.
 
 import { describe, expect, it } from "vitest";
-import type { RubricProposal } from "@/assistant/types";
+import type { CriteriaProposal } from "@/assistant/types";
 import type { RubricItem } from "@/checkins/types";
 import type { PointedQuestion } from "../model";
 import {
-  applyRubric,
+  applyCriteria,
   isEmptyPlan,
-  planRubric,
-  rubricContext,
-  rubricOutcomeText,
-  undoRubric,
+  planCriteria,
+  criteriaContext,
+  criteriaOutcomeText,
+  undoCriteria,
   type MarkCounts,
-  type RubricOps,
-  type RubricState,
-} from "./rubricEdit";
+  type CriteriaOps,
+  type CriteriaState,
+} from "./criteriaEdit";
 
 const question = (id: string, label: string, position: number, points: number | null): PointedQuestion => ({
   id,
@@ -41,7 +41,7 @@ const item = (id: string, label: string | null, description: string, deduction: 
 const EFFORT = "Challenge Problem 1: At Home Effort";
 
 /** Kelly's shape: a 3-point question, an unpointed one read against the 20, and the old shared ladder. */
-function start(): RubricState {
+function start(): CriteriaState {
   return {
     activity: { title: "Week 3 Combo", type: "combo", points_total: 20, question_count: 0, points_per_question: 0 },
     completion: false,
@@ -59,10 +59,10 @@ function start(): RubricState {
 }
 
 /** The rubric screen, in memory. */
-function rubric(state: RubricState = start()) {
+function rubric(state: CriteriaState = start()) {
   const s = state;
   let n = 0;
-  const ops: RubricOps = {
+  const ops: CriteriaOps = {
     addQuestion: async (label) => {
       if (s.questions.some((q) => q.label === label)) throw new Error(`Another question is already called “${label}”.`);
       const q = question(`new-q${++n}`, label, s.questions.length, null);
@@ -100,8 +100,8 @@ function rubric(state: RubricState = start()) {
   return { s, ops };
 }
 
-const draft = (over: Partial<RubricProposal>): RubricProposal => ({
-  kind: "rubric",
+const draft = (over: Partial<CriteriaProposal>): CriteriaProposal => ({
+  kind: "criteria",
   summary: "x",
   edits: [],
   adds: [],
@@ -115,16 +115,16 @@ const draft = (over: Partial<RubricProposal>): RubricProposal => ({
 const noMarks: MarkCounts = { criterion: async () => 0, question: async () => 0 };
 
 /** What a criterion awards on the rubric as it stands. */
-function awardOf(s: RubricState, description: string): number | undefined {
+function awardOf(s: CriteriaState, description: string): number | undefined {
   const it = s.items.find((x) => x.description === description);
   if (!it) return undefined;
   const q = s.questions.find((x) => x.label === it.question_label);
   return (q?.points ?? s.activity.points_total) - it.deduction;
 }
 
-describe("rubricContext", () => {
+describe("criteriaContext", () => {
   it("hands out refs in the screen's order, and shows each criterion as what it awards", () => {
-    const { context, refs } = rubricContext(start(), true);
+    const { context, refs } = criteriaContext(start(), true);
     expect(context.questions).toEqual([
       { ref: "q1", label: EFFORT, points: 3 },
       { ref: "q2", label: "2", points: null },
@@ -144,9 +144,9 @@ describe("rubricContext", () => {
   });
 });
 
-describe("planRubric", () => {
-  const plan = (p: Partial<RubricProposal>, state = start(), canAuthor = true) =>
-    planRubric(draft(p), rubricContext(state, canAuthor).refs, state, canAuthor);
+describe("planCriteria", () => {
+  const plan = (p: Partial<CriteriaProposal>, state = start(), canAuthor = true) =>
+    planCriteria(draft(p), criteriaContext(state, canAuthor).refs, state, canAuthor);
 
   it("turns an award into what it takes off its own question, and drops what changes nothing", () => {
     const out = plan({
@@ -180,9 +180,9 @@ describe("planRubric", () => {
 
   it("shows an award the re-pointing alone gives, and stores nothing for it", async () => {
     const r = rubric();
-    const out = planRubric(
+    const out = planCriteria(
       draft({ questions: [{ question: "q1", label: null, points: 5 }], edits: [{ item: "r3", description: null, award: 3 }] }),
-      rubricContext(r.s, true).refs,
+      criteriaContext(r.s, true).refs,
       r.s,
       true,
     );
@@ -190,7 +190,7 @@ describe("planRubric", () => {
     expect(out.itemEdits).toEqual([
       { id: "i-most", name: "Mostly complete", heading: EFFORT, description: null, award: { from: 1, to: 3 }, deduction: null },
     ]);
-    const { record } = await applyRubric(out, r.ops);
+    const { record } = await applyCriteria(out, r.ops);
     expect(record.itemEdits).toEqual([]);
     expect(awardOf(r.s, "Mostly complete")).toBe(3);
   });
@@ -261,9 +261,9 @@ describe("planRubric", () => {
 
   it("names a criterion that was deleted after the draft was written", () => {
     const state = start();
-    const refs = rubricContext(state, true).refs;
+    const refs = criteriaContext(state, true).refs;
     state.items = state.items.filter((it) => it.id !== "i-most");
-    expect(planRubric(draft({ edits: [{ item: "r3", description: "x", award: null }] }), refs, state, true).problems).toEqual([
+    expect(planCriteria(draft({ edits: [{ item: "r3", description: "x", award: null }] }), refs, state, true).problems).toEqual([
       "A criterion the draft changes (r3) has since been deleted.",
     ]);
   });
@@ -281,7 +281,7 @@ describe("planRubric", () => {
   });
 });
 
-describe("applyRubric and undoRubric", () => {
+describe("applyCriteria and undoCriteria", () => {
   const everything = draft({
     newQuestions: [{ label: "Mark-up", points: 2 }],
     questions: [{ question: "q1", label: "At Home Effort", points: 5 }],
@@ -296,8 +296,8 @@ describe("applyRubric and undoRubric", () => {
   async function applied() {
     const r = rubric();
     const before = structuredClone(r.s);
-    const p = planRubric(everything, rubricContext(r.s, true).refs, r.s, true);
-    const out = await applyRubric(p, r.ops);
+    const p = planCriteria(everything, criteriaContext(r.s, true).refs, r.s, true);
+    const out = await applyCriteria(p, r.ops);
     return { ...r, before, out };
   }
 
@@ -317,7 +317,7 @@ describe("applyRubric and undoRubric", () => {
     expect(s.activity.points_total).toBe(25);
     // Left alone, and so moved by the re-pointing: what it takes off stays 0.
     expect(awardOf(s, "Work is complete")).toBe(5);
-    expect(rubricOutcomeText(out.record, out.error)).toBe(
+    expect(criteriaOutcomeText(out.record, out.error)).toBe(
       "Applied — changed 1 criterion, added 2 criteria, added 1 question, renamed 1 question, set what 1 question is out of, " +
         "made the activity out of 25. Nothing was deleted.",
     );
@@ -325,7 +325,7 @@ describe("applyRubric and undoRubric", () => {
 
   it("puts the rubric back as it was", async () => {
     const { s, ops, before, out } = await applied();
-    const said = await undoRubric(out.record, structuredClone(s), ops, noMarks, true);
+    const said = await undoCriteria(out.record, structuredClone(s), ops, noMarks, true);
     expect(said).toBe(
       "Undone — put back 1 criterion, removed 2 criteria it added, put back 1 question, removed 1 question it added, " +
         "made the activity out of 20 again.",
@@ -336,14 +336,14 @@ describe("applyRubric and undoRubric", () => {
     );
     expect([...s.items].sort((a, b) => a.id.localeCompare(b.id))).toEqual([...before.items].sort((a, b) => a.id.localeCompare(b.id)));
     // Pressed again: nothing left, and nothing said about what is already back.
-    expect(await undoRubric(out.record, structuredClone(s), ops, noMarks, true)).toBe("Nothing was left to undo.");
+    expect(await undoCriteria(out.record, structuredClone(s), ops, noMarks, true)).toBe("Nothing was left to undo.");
   });
 
   it("keeps what she changed since, a criterion somebody was marked with, and the question it sits on", async () => {
     const { s, ops, out } = await applied();
     await ops.updateCriterion("i-most", { description: "Her own words" });
     const marked: MarkCounts = { criterion: async (id) => (s.items.find((it) => it.id === id)?.description === "All corrections" ? 3 : 0), question: async () => 0 };
-    const said = await undoRubric(out.record, structuredClone(s), ops, marked, true);
+    const said = await undoCriteria(out.record, structuredClone(s), ops, marked, true);
     expect(said.split("\n")).toEqual([
       "Undone — put back 1 criterion, removed 1 criterion it added, put back 1 question, made the activity out of 20 again.",
       "“Her own words” has been changed since, so what changed after stays.",
@@ -357,7 +357,7 @@ describe("applyRubric and undoRubric", () => {
 
   it("does not take a TF's Undo past what she may change", async () => {
     const { s, ops, out } = await applied();
-    const said = await undoRubric(out.record, structuredClone(s), ops, noMarks, false);
+    const said = await undoCriteria(out.record, structuredClone(s), ops, noMarks, false);
     expect(said).toContain("The activity stays out of 25: only the course's instructor can change that.");
     expect(s.activity.points_total).toBe(25);
   });
@@ -365,22 +365,22 @@ describe("applyRubric and undoRubric", () => {
   it("records what landed before a write failed, so Undo takes back exactly that", async () => {
     const r = rubric();
     const before = structuredClone(r.s);
-    const failing: RubricOps = {
+    const failing: CriteriaOps = {
       ...r.ops,
       addCriterion: async () => {
         throw new Error("That criterion was not saved.");
       },
     };
-    const out = await applyRubric(planRubric(everything, rubricContext(r.s, true).refs, r.s, true), failing);
+    const out = await applyCriteria(planCriteria(everything, criteriaContext(r.s, true).refs, r.s, true), failing);
     expect(out.error).toBe("That criterion was not saved.");
     expect(out.record.adds).toEqual([]);
     expect(out.record.itemEdits).toEqual([]);
     expect(out.record.total).toBeNull();
-    expect(rubricOutcomeText(out.record, out.error)).toBe(
+    expect(criteriaOutcomeText(out.record, out.error)).toBe(
       "Applied part of it — added 1 question, renamed 1 question, set what 1 question is out of. Then: That criterion " +
         "was not saved. The rest was not written; Undo takes back what was.",
     );
-    await undoRubric(out.record, structuredClone(r.s), r.ops, noMarks, true);
+    await undoCriteria(out.record, structuredClone(r.s), r.ops, noMarks, true);
     expect(r.s.questions).toEqual(before.questions);
     expect(r.s.activity).toEqual(before.activity);
   });

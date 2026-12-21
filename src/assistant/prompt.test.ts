@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { conversation, renderSnapshot, systemPrompt } from "./prompt";
-import type { RubricContext, Snapshot } from "./types";
+import type { CriteriaContext, Snapshot } from "./types";
 
 const snapshot: Snapshot = {
   course: { name: "Applied Physics 50", code: "AP50A", term: "Fall" },
@@ -180,8 +180,8 @@ describe("systemPrompt — team evaluation builder", () => {
 });
 
 describe("systemPrompt — the rubric builder", () => {
-  const rubric: RubricContext = {
-    kind: "rubric",
+  const rubric: CriteriaContext = {
+    kind: "criteria",
     activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
     questions: [
       { ref: "q1", label: "Challenge Problem 1: At Home Effort", points: 3 },
@@ -197,8 +197,8 @@ describe("systemPrompt — the rubric builder", () => {
 
   it("shows each question with what it is out of, and each criterion as what it awards", () => {
     const out = systemPrompt(snapshot, { form: rubric });
-    expect(out).toContain("Changing the rubric (edit_rubric)");
-    expect(out).toContain('She has the rubric of "Week 3 Combo" (combo) open.');
+    expect(out).toContain("Changing an activity's questions and criteria (edit_criteria)");
+    expect(out).toContain('She has the rubric of the activity "Week 3 Combo" (combo) open');
     expect(out).toContain("The activity is out of 20 points.");
     expect(out).toContain('q1 "Challenge Problem 1: At Home Effort" — out of 3');
     expect(out).toContain("q2 \"2\" — no points of its own: its criteria are read against the activity's 20");
@@ -217,7 +217,7 @@ describe("systemPrompt — the rubric builder", () => {
 
   it("points her to the rubric, rather than a dead end, when none is open", () => {
     const out = systemPrompt(snapshot);
-    expect(out).not.toContain("Changing the rubric (edit_rubric)");
+    expect(out).not.toContain("Changing an activity's questions and criteria (edit_criteria)");
     expect(out).toContain("If she asks to change a rubric while none is open, do not say it cannot be done");
     expect(out).toContain("open the activity from Activities and press Rubric");
     // The old blanket refusal is gone: it would contradict the rubric rules.

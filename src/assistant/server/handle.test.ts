@@ -412,29 +412,29 @@ describe("handleAssistant — the team evaluation builder", () => {
 
 describe("handleAssistant — the rubric builder", () => {
   const rubric = {
-    kind: "rubric",
+    kind: "criteria",
     activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
     questions: [{ ref: "q1", label: "1", points: 3 }],
     items: [{ ref: "r1", question: "q1", description: "Work is complete", award: 3 }],
     canAuthor: true,
   };
-  const edit = { name: "edit_rubric", input: { summary: "Makes question 1 out of 5.", questions: [{ question: "q1", points: 5 }] } };
+  const edit = { name: "edit_criteria", input: { summary: "Makes question 1 out of 5.", questions: [{ question: "q1", points: 5 }] } };
 
-  it("offers edit_rubric, and shows the rubric, only while it is open", async () => {
+  it("offers edit_criteria, and shows the rubric, only while it is open", async () => {
     const d = deps({ model: vi.fn<Model>(async () => ({ text: "", toolCalls: [edit] })) });
     await call(d);
     const closed = vi.mocked(d.model as Model).mock.calls[0][0];
-    expect(closed.tools.map((t) => t.name)).not.toContain("edit_rubric");
-    expect(closed.system).not.toContain("The rubric on screen");
+    expect(closed.tools.map((t) => t.name)).not.toContain("edit_criteria");
+    expect(closed.system).not.toContain("The activity's questions and criteria on screen");
 
     const out = await call(d, "Bearer tok", { ...body, message: "make question 1 out of 5", form: rubric });
     const open = vi.mocked(d.model as Model).mock.calls[1][0];
-    expect(open.tools.map((t) => t.name)).toContain("edit_rubric");
+    expect(open.tools.map((t) => t.name)).toContain("edit_criteria");
     expect(open.tools.map((t) => t.name)).not.toContain("fill_team_eval");
-    expect(open.system).toContain('=== The rubric on screen ===\nShe has the rubric of "Week 3 Combo"');
+    expect(open.system).toContain(`=== The activity's questions and criteria on screen ===\nShe has the rubric of the activity "Week 3 Combo"`);
     expect(out.body).toMatchObject({
       ok: true,
-      reply: { kind: "proposal", proposals: [{ kind: "rubric", questions: [{ question: "q1", label: null, points: 5 }] }] },
+      reply: { kind: "proposal", proposals: [{ kind: "criteria", questions: [{ question: "q1", label: null, points: 5 }] }] },
     });
   });
 
