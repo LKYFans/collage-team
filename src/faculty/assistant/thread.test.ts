@@ -3,7 +3,7 @@ import type { Proposal } from "@/assistant/types";
 import { historyFor, MAX_HISTORY, type Entry } from "./thread";
 
 const seat: Proposal = { kind: "seat", summary: "Moves Ada.", moves: [], renames: [], unresolved: [] };
-const refs = { students: new Map(), teams: new Map() };
+const refs = { students: new Map(), teams: new Map(), sections: new Map() };
 
 describe("historyFor", () => {
   it("tells the model what became of each draft", () => {

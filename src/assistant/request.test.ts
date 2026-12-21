@@ -65,6 +65,35 @@ describe("parseRequest", () => {
     expect(parseRequest({ ...good, snapshot: bad }).ok).toBe(false);
   });
 
+  it("reads each student's section, and a snapshot without sections as a database without them", () => {
+    const sectioned = {
+      ...snapshot,
+      students: [{ ...snapshot.students[0], section: "c2" }, snapshot.students[1]],
+      sections: [
+        { ref: "c1", name: "Tuesday" },
+        { ref: "c2", name: "Thursday" },
+      ],
+    };
+    const out = parseRequest({ ...good, snapshot: sectioned });
+    expect(out.ok && out.request.snapshot.sections).toEqual(sectioned.sections);
+    expect(out.ok && out.request.snapshot.students.map((s) => s.section)).toEqual(["c2", null]);
+    const old = parseRequest(good);
+    expect(old.ok && old.request.snapshot.sections).toBeNull();
+  });
+
+  it("refuses a section ref that is not one, a repeated one, and a student in a section it does not list", () => {
+    const withSections = (sections: unknown, section: unknown = null) => ({
+      ...good,
+      snapshot: { ...snapshot, students: [{ ...snapshot.students[0], section }], sections },
+    });
+    expect(parseRequest(withSections([{ ref: "c1", name: "Tuesday" }], "c1")).ok).toBe(true);
+    expect(parseRequest(withSections([{ ref: "t1", name: "Tuesday" }])).ok).toBe(false);
+    expect(parseRequest(withSections([{ ref: "c1", name: "A" }, { ref: "c1", name: "B" }])).ok).toBe(false);
+    expect(parseRequest(withSections([{ ref: "c1", name: "Tuesday" }], "c2")).ok).toBe(false);
+    expect(parseRequest(withSections(null, "c1")).ok).toBe(false);
+    expect(parseRequest(withSections("c1")).ok).toBe(false);
+  });
+
   it("accepts a file summary, and refuses one that carries more than a summary", () => {
     const attachment = {
       name: "class.csv",

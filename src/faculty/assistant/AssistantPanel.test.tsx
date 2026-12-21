@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantReply, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
-import { ada, alan, roster, team1, team2, teams } from "./fixtures";
+import { ada, alan, grace, kj, roster, section, team1, team2, teams } from "./fixtures";
 import { createFormBridge, FormBridgeContext } from "./formBridge";
 import type { TeamEvalForm } from "./teamEvalFill";
 
@@ -17,11 +17,24 @@ const moveStudents = vi.fn(async () => undefined);
 const renameTeam = vi.fn(async () => undefined);
 const createTeam = vi.fn(async () => ({ id: "new" }));
 const deleteTeam = vi.fn(async () => undefined);
+const addSection = vi.fn(async (_course: string, name: string, position: number) => ({
+  id: `sec-${name}`,
+  course_id: "c1",
+  name,
+  position,
+  created_at: "",
+}));
+const removeSection = vi.fn(async () => undefined);
+const setStudentsSection = vi.fn(async () => undefined);
 vi.mock("@/checkins/data", () => ({
   moveStudents,
   renameTeam,
   createTeam,
   deleteTeam,
+  addSection,
+  renameSection: vi.fn(async () => undefined),
+  removeSection,
+  setStudentsSection,
   createTeamSet: vi.fn(),
   listTeamSets: vi.fn(),
   countOneTeamResults: vi.fn(async () => 0),
@@ -37,6 +50,7 @@ const data = {
   course: { id: "c1", name: "AP 50", code: "AP50A", term: "Fall" },
   roster,
   teams,
+  tfs: [],
 } as unknown as FacultyData;
 
 let host: HTMLDivElement;
@@ -44,10 +58,10 @@ let root: Root;
 const onChanged = vi.fn();
 const onImport = vi.fn();
 
-function mount() {
+function mount(with_: FacultyData = data) {
   act(() => {
     root.render(
-      <AssistantPanel data={data} hidden={false} onClose={() => undefined} onChanged={onChanged} onImport={onImport} />,
+      <AssistantPanel data={with_} hidden={false} onClose={() => undefined} onChanged={onChanged} onImport={onImport} />,
     );
   });
 }
@@ -291,6 +305,49 @@ describe("AssistantPanel", () => {
       expect.stringMatching(/^Adds Mary, and moves Alan to Team 2\.\n\[Opened in the Teams importer/),
       "Moves Alan.\n[The instructor applied this draft. It has an Undo button.]",
     ]);
+  });
+
+  it("sends the sections, and applies and undoes a sections draft", async () => {
+    const tue = section("sec-tue", "Tuesday", 0);
+    const before = { ...data, roster: [{ ...ada, section_id: tue.id }, alan, grace, kj], sections: [tue] } as FacultyData;
+    askAssistant.mockResolvedValue({
+      kind: "proposal",
+      text: "Puts Alan in a new section, Lab B.",
+      proposals: [
+        {
+          kind: "sections",
+          summary: "x",
+          newSections: [],
+          renames: [],
+          moves: [{ student: "s2", to: { kind: "new", name: "Lab B" } }],
+          unresolved: [],
+        },
+      ],
+    });
+    mount(before);
+    await ask("Put Alan in a new section called Lab B");
+
+    const [req] = askAssistant.mock.calls[0] as [{ snapshot: { sections: unknown; students: { section: string | null }[] } }];
+    expect(req.snapshot.sections).toEqual([{ ref: "c1", name: "Tuesday" }]);
+    expect(req.snapshot.students.map((s) => s.section)).toEqual(["c1", null, null, null]);
+    expect(host.textContent).toContain("Alan Turing — no section →");
+    expect(host.textContent).toContain("Lab B (new) · 1 student");
+    expect(setStudentsSection).not.toHaveBeenCalled();
+
+    await act(async () => button("Apply").click());
+    expect(addSection).toHaveBeenCalledWith("c1", "Lab B", 1);
+    expect(setStudentsSection).toHaveBeenCalledWith([alan.id], "sec-Lab B");
+    expect(host.textContent).toContain("Applied — moved 1 student, made 1 section. Nothing was deleted.");
+    expect(onChanged).toHaveBeenCalledTimes(1);
+
+    // The refresh after Apply: Alan is in Lab B now.
+    const labB = section("sec-Lab B", "Lab B", 1);
+    mount({ ...before, roster: [before.roster[0], { ...alan, section_id: labB.id }, grace, kj], sections: [tue, labB] } as FacultyData);
+    await act(async () => button("Undo").click());
+    expect(setStudentsSection).toHaveBeenLastCalledWith([alan.id], null);
+    expect(removeSection).toHaveBeenCalledWith(labB.id);
+    expect(host.textContent).toContain("Undone — moved 1 student back, removed 1 section it made.");
+    expect(deleteTeam).not.toHaveBeenCalled();
   });
 
   it("writes nothing on Discard", async () => {

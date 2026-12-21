@@ -18,6 +18,14 @@ export interface SnapshotStudent {
   ref: string;
   name: string;
   email: string | null;
+  /** The section they are in, by ref ("c2"); null for none. */
+  section: string | null;
+}
+
+/** One section of the course (0069) as the model sees it. Refs are "c1", "c2": s is taken. */
+export interface SnapshotSection {
+  ref: string;
+  name: string;
 }
 
 /** One team as the model sees it, with its members by ref. */
@@ -32,6 +40,12 @@ export interface Snapshot {
   course: { name: string; code: string | null; term: string | null };
   students: SnapshotStudent[];
   teams: SnapshotTeam[];
+  /**
+   * The course's sections, in order. Null when its database has none to keep
+   * (before 0069): nobody is in one then, and set_sections is not offered,
+   * because the browser would have nowhere to write the draft.
+   */
+  sections: SnapshotSection[] | null;
 }
 
 /**
@@ -141,6 +155,33 @@ export interface SeatProposal {
   unresolved: { entry: string; reason: string }[];
 }
 
+/** Where a sections draft puts one student: an existing section by ref, a new one by name, or none. */
+export type SectionTarget =
+  | { kind: "section"; section: string }
+  | { kind: "new"; name: string }
+  | { kind: "none" };
+
+export interface SectionMove {
+  student: string;
+  to: SectionTarget;
+}
+
+/**
+ * Changes to the course's sections: new ones, renames, and who is in which.
+ * Nothing here deletes a section — Roster and teams does that, with its own
+ * confirmation — and nothing here touches a team.
+ */
+export interface SectionsProposal {
+  kind: "sections";
+  summary: string;
+  /** Sections to make, by name, whether or not a move below names them too. */
+  newSections: string[];
+  renames: { section: string; name: string }[];
+  moves: SectionMove[];
+  /** Things the request named that the model could not pin to one student. */
+  unresolved: { entry: string; reason: string }[];
+}
+
 /** A class list rewritten as rows for the Teams screen's own importer. */
 export interface ImportRow {
   name: string;
@@ -223,7 +264,13 @@ export interface TeamEvalProposal {
   notApplied: string[];
 }
 
-export type Proposal = SeatProposal | ImportProposal | FormProposal | FileImportProposal | TeamEvalProposal;
+export type Proposal =
+  | SeatProposal
+  | SectionsProposal
+  | ImportProposal
+  | FormProposal
+  | FileImportProposal
+  | TeamEvalProposal;
 
 /**
  * The most drafts one answer may carry. "Here is my list with sections, make

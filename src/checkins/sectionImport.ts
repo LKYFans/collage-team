@@ -7,6 +7,7 @@
 // same promise the team column makes.
 
 import type { ParsedStudent } from "./rosterImport";
+import { sectionNameKey as fold } from "./sections";
 import { matchRows } from "./teamImport";
 import type { CourseSection, Student } from "./types";
 
@@ -18,8 +19,6 @@ export interface SectionPlan {
   /** Rows already in the section the file gives them. */
   unchanged: number;
 }
-
-const fold = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 export function planSectionImport(roster: Student[], rows: ParsedStudent[], sections: CourseSection[]): SectionPlan {
   const { hits } = matchRows(roster, rows);

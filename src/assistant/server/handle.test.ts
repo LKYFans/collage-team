@@ -133,6 +133,14 @@ describe("handleAssistant", () => {
     expect(ok.body.ok && ok.body.reply.kind === "proposal" && ok.body.reply.proposals).toHaveLength(3);
   });
 
+  it("offers set_sections only when the course's database keeps sections", async () => {
+    const d = deps();
+    await call(d);
+    expect(vi.mocked(d.model as Model).mock.calls[0][0].tools.map((t) => t.name)).not.toContain("set_sections");
+    await call(d, "Bearer tok", { ...body, snapshot: { ...body.snapshot, sections: [] } });
+    expect(vi.mocked(d.model as Model).mock.calls[1][0].tools.map((t) => t.name)).toContain("set_sections");
+  });
+
   it("answers plain text as a message", async () => {
     const d = deps({ model: vi.fn<Model>(async () => ({ text: "Ada is on Team 1.", toolCalls: [] })) });
     const out = await call(d);

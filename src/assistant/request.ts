@@ -13,6 +13,7 @@ import {
   type FormCategory,
   type FormQuestion,
   type Snapshot,
+  type SnapshotSection,
   type SnapshotStudent,
   type SnapshotTeam,
   type TeamEvalFormContext,
@@ -25,6 +26,7 @@ const MAX_TURNS = 24;
 const MAX_HISTORY_CHARS = 80_000;
 const MAX_STUDENTS = 2_000;
 const MAX_TEAMS = 500;
+const MAX_SECTIONS = 200;
 const MAX_NAME = 200;
 const MAX_EMAIL = 320;
 
@@ -32,6 +34,7 @@ const MAX_EMAIL = 320;
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STUDENT_REF = /^s\d{1,5}$/;
 const TEAM_REF = /^t\d{1,5}$/;
+const SECTION_REF = /^c\d{1,5}$/;
 
 export type ParsedRequest = { ok: true; request: AssistantRequest } | { ok: false; error: string };
 
@@ -66,15 +69,38 @@ function turn(v: unknown): Turn {
   return { role: v.role, text: str(v.text, "a history turn", MAX_MESSAGE) };
 }
 
-function student(v: unknown): SnapshotStudent {
+function student(v: unknown, sections: Set<string>): SnapshotStudent {
   if (!isObj(v)) bad("a student is not an object");
   const ref = str(v.ref, "a student's ref", 8);
   if (!STUDENT_REF.test(ref)) bad(`"${ref}" is not a student ref`);
+  const section = v.section === undefined || v.section === null ? null : str(v.section, "a student's section", 8);
+  if (section !== null && !sections.has(section)) bad(`student ${ref} is in ${section}, which is not in the snapshot`);
   return {
     ref,
     name: str(v.name, "a student's name", MAX_NAME),
     email: optStr(v.email, "a student's email", MAX_EMAIL),
+    section,
   };
+}
+
+function section(v: unknown): SnapshotSection {
+  if (!isObj(v)) bad("a section is not an object");
+  const ref = str(v.ref, "a section's ref", 8);
+  if (!SECTION_REF.test(ref)) bad(`"${ref}" is not a section ref`);
+  return { ref, name: str(v.name, "a section's name", MAX_NAME) };
+}
+
+/**
+ * Absent reads as null — a database with no sections — rather than as a bad
+ * request: a page loaded before sections reached the assistant sends none,
+ * and that page could not draw a sections draft, so it is right not to be
+ * offered one.
+ */
+function sectionsOf(v: unknown): SnapshotSection[] | null {
+  if (v === undefined || v === null) return null;
+  const sections = arr(v, "the snapshot's sections", MAX_SECTIONS).map(section);
+  if (new Set(sections.map((s) => s.ref)).size !== sections.length) bad("the snapshot repeats a section ref");
+  return sections;
 }
 
 function team(v: unknown, known: Set<string>): SnapshotTeam {
@@ -92,7 +118,9 @@ function team(v: unknown, known: Set<string>): SnapshotTeam {
 function snapshot(v: unknown): Snapshot {
   if (!isObj(v)) bad("the snapshot is missing");
   if (!isObj(v.course)) bad("the snapshot has no course");
-  const students = arr(v.students, "the snapshot's students", MAX_STUDENTS).map(student);
+  const sections = sectionsOf(v.sections);
+  const sectionRefs = new Set((sections ?? []).map((s) => s.ref));
+  const students = arr(v.students, "the snapshot's students", MAX_STUDENTS).map((s) => student(s, sectionRefs));
   const known = new Set(students.map((s) => s.ref));
   if (known.size !== students.length) bad("the snapshot repeats a student ref");
   const teams = arr(v.teams, "the snapshot's teams", MAX_TEAMS).map((t) => team(t, known));
@@ -105,6 +133,7 @@ function snapshot(v: unknown): Snapshot {
     },
     students,
     teams,
+    sections,
   };
 }
 

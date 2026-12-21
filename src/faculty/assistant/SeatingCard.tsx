@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import type { SeatProposal } from "@/assistant/types";
 import type { Student, TeamWithMembers } from "@/checkins/types";
-import { AppliedCard } from "./AppliedCard";
+import { AppliedCard, undoTeams } from "./AppliedCard";
 import { applySeating, planSeating, type SeatOutcome, type SeatRecord } from "./seating";
 import type { Refs } from "./snapshot";
 import type { DraftStatus } from "./thread";
@@ -46,7 +46,7 @@ export function SeatingCard(props: {
   onRefresh: () => void;
   onDismiss: () => void;
 }): JSX.Element {
-  const { proposal, refs, roster, teams, status } = props;
+  const { proposal, refs, roster, teams, status, record } = props;
   const seating = useMemo(() => planSeating(proposal, refs, roster, teams), [proposal, refs, roster, teams]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,9 +93,8 @@ export function SeatingCard(props: {
       <AppliedCard
         status={status}
         outcome={props.outcome}
-        record={props.record}
-        roster={roster}
-        teams={teams}
+        undo={record ? () => undoTeams(record, roster, teams) : undefined}
+        loaded={teams}
         onUndone={props.onUndone}
         onRefresh={props.onRefresh}
       />

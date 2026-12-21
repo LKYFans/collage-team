@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import type { FormProposal, Leftovers } from "@/assistant/types";
 import { teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
 import type { CourseSection, Student, TeamWithMembers } from "@/checkins/types";
-import { AppliedCard } from "./AppliedCard";
+import { AppliedCard, undoTeams } from "./AppliedCard";
 import { planForm } from "./formPlan";
 import { outcomeText } from "./SeatingCard";
 import { applyNewSet, applySeating, planSeating, type SeatRecord } from "./seating";
@@ -48,7 +48,7 @@ interface FormTeamsCardProps {
 }
 
 export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
-  const { proposal, table, roster, teams, status } = props;
+  const { proposal, table, roster, teams, status, record } = props;
   const [seed, setSeed] = useState(1);
   const [leftovers, setLeftovers] = useState<Leftovers>(proposal.leftovers ?? "either");
   const [busy, setBusy] = useState(false);
@@ -86,9 +86,8 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
       <AppliedCard
         status={status}
         outcome={props.outcome}
-        record={props.record}
-        roster={roster}
-        teams={teams}
+        undo={record ? () => undoTeams(record, roster, teams) : undefined}
+        loaded={teams}
         onUndone={props.onUndone}
         onRefresh={props.onRefresh}
       />

@@ -10,10 +10,24 @@ import { renderLinkedDoc, renderTeamEvalForm, TEAM_EVAL_RULES, type LinkedDoc } 
 import { flat } from "./text";
 import type { AttachmentSummary, Snapshot, TeamEvalFormContext, Turn } from "./types";
 
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A student's section rides on their line as a ref: three tokens, not a second list of 300 names. */
 function who(ref: string, byRef: Map<string, Snapshot["students"][number]>): string {
   const s = byRef.get(ref);
   if (!s) return ref;
-  return `${ref} ${flat(s.name)} ${s.email ? `<${flat(s.email)}>` : "(no email)"}`;
+  return `${ref} ${flat(s.name)} ${s.email ? `<${flat(s.email)}>` : "(no email)"}${s.section ? ` in ${s.section}` : ""}`;
+}
+
+function sectionsLine(snapshot: Snapshot): string | null {
+  const { sections, students } = snapshot;
+  if (!sections?.length) return null;
+  const listed = sections.map((c) => `${c.ref} "${flat(c.name)}" ${count(students.filter((s) => s.section === c.ref).length, "student")}`);
+  const none = students.filter((s) => !s.section).length;
+  return (
+    `Sections (${sections.length}), each student's after their name as "in c1": ${listed.join("; ")}.` +
+    (none ? ` ${count(none, "student")} in no section.` : "")
+  );
 }
 
 /** The class as the model sees it. Refs first on every line, so they are easy to copy. */
@@ -21,9 +35,11 @@ export function renderSnapshot(snapshot: Snapshot): string {
   const { course, students, teams } = snapshot;
   const byRef = new Map(students.map((s) => [s.ref, s]));
   const detail = [course.code, course.term].filter(Boolean).map((x) => flat(x as string));
+  const sectioned = sectionsLine(snapshot);
   const lines = [
     `Course: ${flat(course.name)}${detail.length ? ` (${detail.join(", ")})` : ""}`,
-    `Roster: ${students.length} student${students.length === 1 ? "" : "s"}.`,
+    `Roster: ${count(students.length, "student")}.`,
+    ...(sectioned ? [sectioned] : []),
     "",
   ];
 

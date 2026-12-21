@@ -188,7 +188,11 @@ export async function handleAssistant(
     result = await deps.model({
       system: systemPrompt(request.snapshot, { attachment: request.attachment, form: request.form, doc }),
       turns: conversation(request.history, request.message),
-      tools: toolsFor({ attachment: Boolean(request.attachment), form: request.form?.kind ?? null }),
+      tools: toolsFor({
+        attachment: Boolean(request.attachment),
+        form: request.form?.kind ?? null,
+        sections: request.snapshot.sections !== null,
+      }),
     });
   } catch (e) {
     return providerFailure(e, deps.log);

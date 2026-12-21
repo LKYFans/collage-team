@@ -10,14 +10,15 @@ import type { Snapshot } from "./types";
 const snapshot: Snapshot = {
   course: { name: "Applied Physics 50", code: "AP50A", term: "Fall" },
   students: [
-    { ref: "s1", name: "Ada Lovelace", email: "ada@x.edu" },
-    { ref: "s2", name: "Alan Turing", email: null },
-    { ref: "s3", name: "Grace\nHopper", email: "grace@x.edu" },
+    { ref: "s1", name: "Ada Lovelace", email: "ada@x.edu", section: null },
+    { ref: "s2", name: "Alan Turing", email: null, section: null },
+    { ref: "s3", name: "Grace\nHopper", email: "grace@x.edu", section: null },
   ],
   teams: [
     { ref: "t1", name: "Team 1", members: ["s1"] },
     { ref: "t2", name: "Team Helix", members: [] },
   ],
+  sections: null,
 };
 
 describe("renderSnapshot", () => {
@@ -43,6 +44,33 @@ describe("renderSnapshot", () => {
 
   it("says plainly when there are no teams yet", () => {
     expect(renderSnapshot({ ...snapshot, teams: [] })).toContain("No teams yet.");
+  });
+
+  it("lists the sections and puts each student's on their line", () => {
+    const sectioned: Snapshot = {
+      ...snapshot,
+      students: [
+        { ...snapshot.students[0], section: "c2" },
+        { ...snapshot.students[1], section: "c1" },
+        snapshot.students[2],
+      ],
+      sections: [
+        { ref: "c1", name: "Tuesday" },
+        { ref: "c2", name: "Thursday\nLab" },
+      ],
+    };
+    const text = renderSnapshot(sectioned);
+    expect(text).toContain(
+      'Sections (2), each student\'s after their name as "in c1": c1 "Tuesday" 1 student; c2 "Thursday Lab" 1 student. 1 student in no section.',
+    );
+    expect(text).toContain('t1 "Team 1" — 1 student: s1 Ada Lovelace <ada@x.edu> in c2');
+    // No ref at all for a student in no section.
+    expect(text).toMatch(/Not on any team \(2\): s2 Alan Turing \(no email\) in c1; s3 Grace Hopper <grace@x\.edu>$/);
+  });
+
+  it("renders a course without sections as it always has", () => {
+    expect(renderSnapshot({ ...snapshot, sections: [] })).toBe(renderSnapshot(snapshot));
+    expect(renderSnapshot(snapshot)).not.toMatch(/Sections| in c\d/);
   });
 });
 

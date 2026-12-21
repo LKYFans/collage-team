@@ -2,6 +2,7 @@
 
 import type { Proposal, Turn } from "@/assistant/types";
 import type { SeatRecord } from "./seating";
+import type { SectionsRecord } from "./sectioning";
 import type { Table } from "./table";
 import type { Refs } from "./snapshot";
 import type { FormField, TeamEvalForm } from "./teamEvalFill";
@@ -33,6 +34,8 @@ export interface Entry {
   outcome?: string;
   /** What Apply wrote, kept so Undo can put it back. */
   record?: SeatRecord;
+  /** The same, for a sections draft. */
+  sectionsRecord?: SectionsRecord;
   /** For a class list: addresses in it that she never wrote. See emailsNotIn. */
   unseen?: string[];
   /** The file attached when this was asked — what a form or file-import draft works from. */

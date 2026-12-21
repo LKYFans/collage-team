@@ -25,6 +25,7 @@ import { FormTeamsCard } from "./FormTeamsCard";
 import { parseTable, summarize, type Table } from "./table";
 import { emailsNotIn, rowsToCsv } from "./importRows";
 import { SeatingCard } from "./SeatingCard";
+import { SectionsCard } from "./SectionsCard";
 import { buildSnapshot } from "./snapshot";
 import { fillThrough, undoThrough, useFormBridge, useOpenForm } from "./formBridge";
 import { formContext } from "./teamEvalFill";
@@ -99,8 +100,12 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries, busy]);
 
-  const setStatus = (id: number, status: DraftStatus, outcome?: string, record?: Entry["record"]) =>
-    setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, record: record ?? e.record } : e)));
+  const setStatus = (
+    id: number,
+    status: DraftStatus,
+    outcome?: string,
+    written: Pick<Entry, "record" | "sectionsRecord"> = {},
+  ) => setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, ...written } : e)));
 
   function handOff(entry: Entry) {
     if (entry.proposal?.kind === "import") props.onImport(rowsToCsv(entry.proposal.rows), IMPORT_SOURCE);
@@ -117,7 +122,12 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       setNote("That is too long to send. For a whole term's roster, use Add students on Roster and teams.");
       return;
     }
-    const { snapshot, refs } = buildSnapshot({ course: data.course, roster: data.roster, teams: data.teams });
+    const { snapshot, refs } = buildSnapshot({
+      course: data.course,
+      roster: data.roster,
+      teams: data.teams,
+      sections: data.sections ?? null,
+    });
     const history = historyFor(entries);
     const file = attached;
     const asked = bridge?.get() ?? null;
@@ -301,7 +311,31 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     outcome={e.outcome}
                     record={e.record}
                     onApplied={(outcome, record) => {
-                      setStatus(e.id, "applied", outcome, record);
+                      setStatus(e.id, "applied", outcome, { record });
+                      props.onChanged();
+                    }}
+                    onUndone={(outcome) => {
+                      setStatus(e.id, "undone", outcome);
+                      props.onChanged();
+                    }}
+                    onRefresh={props.onChanged}
+                    onDismiss={() => setStatus(e.id, "dismissed")}
+                  />
+                ) : null}
+                {e.proposal?.kind === "sections" && e.refs ? (
+                  <SectionsCard
+                    courseId={data.course.id}
+                    proposal={e.proposal}
+                    refs={e.refs}
+                    roster={data.roster}
+                    sections={data.sections ?? null}
+                    teams={data.teams}
+                    tfs={data.tfs}
+                    status={e.status ?? "open"}
+                    outcome={e.outcome}
+                    record={e.sectionsRecord}
+                    onApplied={(outcome, sectionsRecord) => {
+                      setStatus(e.id, "applied", outcome, { sectionsRecord });
                       props.onChanged();
                     }}
                     onUndone={(outcome) => {
@@ -359,7 +393,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     outcome={e.outcome}
                     record={e.record}
                     onApplied={(outcome, record) => {
-                      setStatus(e.id, "applied", outcome, record);
+                      setStatus(e.id, "applied", outcome, { record });
                       props.onChanged();
                     }}
                     onUndone={(outcome) => {

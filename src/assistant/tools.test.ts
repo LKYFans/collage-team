@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { parseToolCall, toolsFor, type ToolContext } from "./tools";
 
-const everything: ToolContext = { attachment: true, form: "teameval" };
+const everything: ToolContext = { attachment: true, form: "teameval", sections: true };
+const nothing: ToolContext = { attachment: false, form: null, sections: false };
 
 describe("toolsFor", () => {
   it("declares the proposal tools with an object schema", () => {
@@ -16,6 +17,7 @@ describe("toolsFor", () => {
       "import_attachment",
       "prepare_import",
       "seat_students",
+      "set_sections",
     ]);
     for (const t of toolsFor(everything)) {
       expect(t.schema.type).toBe("object");
@@ -25,14 +27,15 @@ describe("toolsFor", () => {
 
   it("offers each screen-bound tool only where it has something to work on", () => {
     const names = (open: ToolContext) => toolsFor(open).map((t) => t.name);
-    expect(names({ attachment: false, form: null })).toEqual(["seat_students", "prepare_import", "form_teams"]);
-    expect(names({ attachment: true, form: null })).toContain("import_attachment");
-    expect(names({ attachment: false, form: "teameval" })).toEqual([
+    expect(names(nothing)).toEqual(["seat_students", "prepare_import", "form_teams"]);
+    expect(names({ ...nothing, attachment: true })).toContain("import_attachment");
+    expect(names({ ...nothing, form: "teameval" })).toEqual([
       "seat_students",
       "prepare_import",
       "form_teams",
       "fill_team_eval",
     ]);
+    expect(names({ ...nothing, sections: true })).toContain("set_sections");
   });
 
   it("reads back every tool it offers, and none it does not", () => {
@@ -136,6 +139,55 @@ describe("parseToolCall — seat_students", () => {
       moves: [{ student: "s1", to_new_team: "x".repeat(81) }],
     });
     expect(out.ok).toBe(false);
+  });
+});
+
+describe("parseToolCall — set_sections", () => {
+  it("reads new sections, renames, and moves into a section, a new one, or none", () => {
+    const out = parseToolCall("set_sections", {
+      summary: " Makes Lab B and moves three students. ",
+      new_sections: [" Lab C "],
+      renames: [{ section: "c1", name: "Tuesday" }],
+      moves: [
+        { student: "s1", to_section: "c2" },
+        { student: "s2", to_new_section: " Lab B ", to_section: "", none: false },
+        { student: "s3", none: true, to_new_section: null },
+      ],
+      unresolved: [{ entry: "Jon S.", reason: "Two Jons." }],
+    });
+    expect(out).toEqual({
+      ok: true,
+      proposal: {
+        kind: "sections",
+        summary: "Makes Lab B and moves three students.",
+        newSections: ["Lab C"],
+        renames: [{ section: "c1", name: "Tuesday" }],
+        moves: [
+          { student: "s1", to: { kind: "section", section: "c2" } },
+          { student: "s2", to: { kind: "new", name: "Lab B" } },
+          { student: "s3", to: { kind: "none" } },
+        ],
+        unresolved: [{ entry: "Jon S.", reason: "Two Jons." }],
+      },
+    });
+  });
+
+  it("needs only a summary: an empty section on its own is a draft", () => {
+    const out = parseToolCall("set_sections", { summary: "Makes Lab B.", new_sections: ["Lab B"] });
+    expect(out.ok && out.proposal).toMatchObject({ kind: "sections", newSections: ["Lab B"], moves: [], renames: [] });
+  });
+
+  it("refuses a move with no section, or with more than one", () => {
+    const move = (m: Record<string, unknown>) => parseToolCall("set_sections", { summary: "x", moves: [{ student: "s1", ...m }] });
+    expect(move({})).toEqual({ ok: false, error: "move 1 names no section" });
+    expect(move({ none: false, to_section: " " })).toEqual({ ok: false, error: "move 1 names no section" });
+    expect(move({ to_section: "c1", none: true })).toEqual({ ok: false, error: "move 1 names more than one section" });
+    expect(move({ to_section: "c1", to_new_section: "Lab B" })).toEqual({ ok: false, error: "move 1 names more than one section" });
+  });
+
+  it("refuses a section name that is blank or too long to be a name", () => {
+    expect(parseToolCall("set_sections", { summary: "x", new_sections: [" "] }).ok).toBe(false);
+    expect(parseToolCall("set_sections", { summary: "x", renames: [{ section: "c1", name: "x".repeat(81) }] }).ok).toBe(false);
   });
 });
 

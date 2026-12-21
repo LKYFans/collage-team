@@ -7,13 +7,15 @@
 // when Apply is pressed.
 
 import type { Snapshot } from "@/assistant/types";
-import type { Course, Student, TeamWithMembers } from "@/checkins/types";
+import type { Course, CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 
 export interface Refs {
   /** ref → student id */
   students: Map<string, string>;
   /** ref → team id */
   teams: Map<string, string>;
+  /** ref → section id */
+  sections: Map<string, string>;
 }
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
@@ -31,18 +33,26 @@ export function buildSnapshot(input: {
   course: Pick<Course, "name" | "code" | "term">;
   roster: Student[];
   teams: TeamWithMembers[];
+  /** Null on a database without sections (0069) — and the snapshot then says so. */
+  sections: CourseSection[] | null;
 }): { snapshot: Snapshot; refs: Refs } {
   const students = [...input.roster].sort(byPosition);
   const teams = [...input.teams].sort(byPosition);
+  const sections = input.sections ? [...input.sections].sort(byPosition) : null;
 
   const refOf = new Map<string, string>();
-  const refs: Refs = { students: new Map(), teams: new Map() };
+  const refs: Refs = { students: new Map(), teams: new Map(), sections: new Map() };
   students.forEach((s, i) => {
     const ref = `s${i + 1}`;
     refOf.set(s.id, ref);
     refs.students.set(ref, s.id);
   });
   teams.forEach((t, i) => refs.teams.set(`t${i + 1}`, t.id));
+  const sectionRef = new Map<string, string>();
+  sections?.forEach((c, i) => {
+    sectionRef.set(c.id, `c${i + 1}`);
+    refs.sections.set(`c${i + 1}`, c.id);
+  });
 
   return {
     snapshot: {
@@ -51,6 +61,8 @@ export function buildSnapshot(input: {
         ref: refOf.get(s.id) as string,
         name: clamp(s.name, MAX_NAME),
         email: s.email ? clamp(s.email, MAX_EMAIL) : null,
+        // A section this page did not read is no section here, as on every screen (sectionKey).
+        section: (s.section_id && sectionRef.get(s.section_id)) || null,
       })),
       teams: teams.map((t, i) => ({
         ref: `t${i + 1}`,
@@ -61,6 +73,7 @@ export function buildSnapshot(input: {
           .sort(byPosition)
           .flatMap((m) => (refOf.has(m.id) ? [refOf.get(m.id) as string] : [])),
       })),
+      sections: sections && sections.map((c, i) => ({ ref: `c${i + 1}`, name: clamp(c.name, MAX_NAME) })),
     },
     refs,
   };

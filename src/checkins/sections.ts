@@ -16,6 +16,16 @@ import type { CourseSection, CourseTF, Student, TeamWithMembers } from "./types"
 /** What a screen is showing: everyone, one section, or the students in none. */
 export type SectionFilter = "all" | "none" | (string & {});
 
+/**
+ * Two section names are one section when they differ only in capitals and
+ * spacing. The database's unique index (0069) folds less — case and the ends —
+ * so this is the stricter of the two, and a name it calls new is one the
+ * database will take.
+ */
+export function sectionNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /** A group's key: the section id, or "none". */
 export const NO_SECTION = "none";
 
