@@ -14,7 +14,7 @@
 
 import { Refusal, refuse } from "./refusal";
 import { FILL_TEAM_EVAL, parseFillTeamEval } from "./teamEvalTool";
-import type { ImportRow, Leftovers, Proposal, SeatMove } from "./types";
+import type { FormKind, ImportRow, Leftovers, Proposal, SeatMove } from "./types";
 
 /** A tool as any provider needs it: a name, when to use it, and its input. */
 export interface ToolSpec {
@@ -131,7 +131,7 @@ export const PREPARE_IMPORT: ToolSpec = {
   },
 };
 
-export const FORM_TEAMS: ToolSpec = {
+const FORM_TEAMS: ToolSpec = {
   name: "form_teams",
   description:
     "Form a whole new set of teams for the class by rules, using code. Use this whenever the " +
@@ -253,7 +253,7 @@ export const FORM_TEAMS: ToolSpec = {
   },
 };
 
-export const IMPORT_ATTACHMENT: ToolSpec = {
+const IMPORT_ATTACHMENT: ToolSpec = {
   name: "import_attachment",
   description:
     "The attached file is a class list to bring in as it stands — names, emails and, if it has them, " +
@@ -261,19 +261,6 @@ export const IMPORT_ATTACHMENT: ToolSpec = {
     "instead of prepare_import whenever the list is an attached file.",
   schema: { type: "object", properties: { summary: SUMMARY }, required: ["summary"] },
 };
-
-export const TOOLS: ToolSpec[] = [SEAT_STUDENTS, PREPARE_IMPORT, FORM_TEAMS, IMPORT_ATTACHMENT, FILL_TEAM_EVAL];
-
-/**
- * What to offer: import_attachment only when a file is attached, and
- * fill_team_eval only while a team evaluation's builder is the screen she is
- * on — there is no form for it to fill anywhere else.
- */
-export function toolsFor(open: { attachment: boolean; form: boolean }): ToolSpec[] {
-  return TOOLS.filter(
-    (t) => (t !== IMPORT_ATTACHMENT || open.attachment) && (t !== FILL_TEAM_EVAL || open.form),
-  );
-}
 
 export type ParsedCall = { ok: true; proposal: Proposal } | { ok: false; error: string };
 
@@ -435,6 +422,46 @@ function parseImport(input: Obj): Proposal {
   return { kind: "import", summary, rows };
 }
 
+/** What a request brings that decides which tools make sense to offer. */
+export interface ToolContext {
+  attachment: boolean;
+  /** The builder on her screen, or null when none is. */
+  form: FormKind | null;
+}
+
+/** One thing the assistant may draft: how it is offered, when, and how its answer is read. */
+interface Tool {
+  spec: ToolSpec;
+  parse: (input: Obj) => Proposal;
+  offered: (context: ToolContext) => boolean;
+}
+
+const always = () => true;
+
+/**
+ * Every tool, in the order the model is offered them. A new tool is one more
+ * row here; nothing else decides what is offered or how its answer is read.
+ *
+ * import_attachment needs a file to import, and fill_team_eval a builder on
+ * screen to fill: offered anywhere else, the model would draft something the
+ * browser has nothing to apply to.
+ */
+const TABLE: readonly Tool[] = [
+  { spec: SEAT_STUDENTS, parse: parseSeat, offered: always },
+  { spec: PREPARE_IMPORT, parse: parseImport, offered: always },
+  { spec: FORM_TEAMS, parse: parseForm, offered: always },
+  {
+    spec: IMPORT_ATTACHMENT,
+    parse: (input) => ({ kind: "import-file", summary: summaryOf(input) }),
+    offered: (c) => c.attachment,
+  },
+  { spec: FILL_TEAM_EVAL, parse: parseFillTeamEval, offered: (c) => c.form === "teameval" },
+];
+
+export function toolsFor(context: ToolContext): ToolSpec[] {
+  return TABLE.filter((t) => t.offered(context)).map((t) => t.spec);
+}
+
 /**
  * The model's tool call as a proposal the browser can draw — or why not.
  *
@@ -445,12 +472,9 @@ function parseImport(input: Obj): Proposal {
 export function parseToolCall(name: string, input: unknown): ParsedCall {
   try {
     if (!isObj(input)) refuse("the draft came back empty");
-    if (name === SEAT_STUDENTS.name) return { ok: true, proposal: parseSeat(input) };
-    if (name === PREPARE_IMPORT.name) return { ok: true, proposal: parseImport(input) };
-    if (name === FORM_TEAMS.name) return { ok: true, proposal: parseForm(input) };
-    if (name === IMPORT_ATTACHMENT.name) return { ok: true, proposal: { kind: "import-file", summary: summaryOf(input) } };
-    if (name === FILL_TEAM_EVAL.name) return { ok: true, proposal: parseFillTeamEval(input) };
-    return refuse(`it asked for "${name}", which the assistant cannot do`);
+    const tool = TABLE.find((t) => t.spec.name === name);
+    if (!tool) refuse(`it asked for "${name}", which the assistant cannot do`);
+    return { ok: true, proposal: tool.parse(input) };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message };
     throw e;

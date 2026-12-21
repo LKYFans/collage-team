@@ -109,6 +109,10 @@ export interface TeamEvalFormContext {
   anonLocked: boolean;
 }
 
+/** A builder the assistant can fill while it is on screen. One member per kind of form. */
+export type OpenForm = TeamEvalFormContext;
+export type FormKind = OpenForm["kind"];
+
 export interface AssistantRequest {
   courseId: string;
   message: string;
@@ -116,8 +120,8 @@ export interface AssistantRequest {
   snapshot: Snapshot;
   /** The file attached to this message, summarised. */
   attachment?: AttachmentSummary;
-  /** The team evaluation builder, when it is the screen she is on. */
-  form?: TeamEvalFormContext;
+  /** The builder she has open, when one is the screen she is on. */
+  form?: OpenForm;
 }
 
 /** One student moved onto a team: an existing one by ref, or a new one by name. */
