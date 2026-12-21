@@ -22,7 +22,7 @@ import {
   setTeamSetSize,
 } from "./data";
 import type { ProjectTeams } from "@/projects/types";
-import { moveOf, pointAll } from "./ownSets";
+import { moveOf, pointAll, type OwnTarget } from "./ownSets";
 import { deleteTeamResourceObjects, deleteTeamStorage } from "./purge";
 import { countResourcesForTeams } from "./resources";
 import type { Activity, Student, TeamSet, TeamWithMembers } from "./types";
@@ -90,12 +90,29 @@ export function TeamsPillar(
     /** The set to open on, when the host came here for one (team history). */
     initialSetId?: string | null;
     /** The course's projects: a project fair can share a set with activities (0073). */
-    projects?: Pick<ProjectTeams, "id" | "title" | "team_set_id" | "activity_id" | "graded">[];
+    projects?: Pick<ProjectTeams, "id" | "title" | "team_set_id" | "activity_id" | "graded" | "individual">[];
   },
 ) {
-  const { courseId, roster, activities, refresh } = props;
-  // A video activity is ticked as the activity; a project fair as itself.
+  const { courseId, roster, refresh } = props;
+  // A project fair is ticked as itself. A video activity is ticked as the
+  // activity, and its tick points its project, whose set its hand-in and
+  // grading read (0066); one each student hands in alone has no teams to give
+  // (0072) and is not offered. The same choices Form teams offers.
   const fairs = useMemo(() => (props.projects ?? []).filter((p) => p.activity_id === null), [props.projects]);
+  const videoOf = useMemo(
+    () => new Map((props.projects ?? []).flatMap((p) => (p.activity_id ? [[p.activity_id, p] as const] : []))),
+    [props.projects],
+  );
+  const activities = useMemo(
+    () => props.activities.filter((a) => !videoOf.get(a.id)?.individual),
+    [props.activities, videoOf],
+  );
+  /** Graded: it keeps the teams it was graded in (0059). Only a video's project can be. */
+  const gradedVideo = (a: Activity) => Boolean(videoOf.get(a.id)?.graded);
+  const targetOf = (a: Activity): OwnTarget => {
+    const video = videoOf.get(a.id);
+    return video ? { kind: "project", project: video } : { kind: "activity", activity: a };
+  };
 
   const [sets, setSets] = useState<TeamSet[]>([]);
   const [activeSetId, setActiveSetId] = useState<string | null>(props.initialSetId ?? null);
@@ -327,7 +344,7 @@ export function TeamsPillar(
    */
   const onCreateSet = async () => {
     // In week order, whatever order they were ticked in.
-    const forActivities = activities.filter((a) => newSetActivities.includes(a.id));
+    const forActivities = activities.filter((a) => newSetActivities.includes(a.id) && !gradedVideo(a));
     // A graded project keeps the teams it was graded in (0059).
     const forProjects = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
     // The set's own column holds one activity; the rest are told by each
@@ -354,7 +371,7 @@ export function TeamsPillar(
         }
       }
       await pointAll([
-        ...forActivities.map((a) => moveOf({ kind: "activity", activity: a }, created.id)),
+        ...forActivities.map((a) => moveOf(targetOf(a), created.id)),
         ...forProjects.map((p) => moveOf({ kind: "project", project: p }, created.id)),
       ]);
       setSets(await listTeamSets(courseId));
@@ -607,7 +624,7 @@ export function TeamsPillar(
 
   // Several activities and projects can share one set, so this is a list of
   // ticks, not a pick of one. Nothing ticked is the whole class.
-  const picked = activities.filter((a) => newSetActivities.includes(a.id));
+  const picked = activities.filter((a) => newSetActivities.includes(a.id) && !gradedVideo(a));
   const pickedFairs = fairs.filter((p) => newSetActivities.includes(p.id) && !p.graded);
   const setPicker = (
     <details className="t-multi">
@@ -629,16 +646,17 @@ export function TeamsPillar(
         <label>
           <input
             type="checkbox"
-            checked={picked.length === 0}
+            checked={picked.length + pickedFairs.length === 0}
             onChange={() => setNewSetActivities([])}
           />
           Whole class
         </label>
         {activities.map((a) => (
-          <label key={a.id}>
+          <label key={a.id} title={gradedVideo(a) ? "Teams are graded on it, so it keeps the teams they were graded in." : undefined}>
             <input
               type="checkbox"
-              checked={newSetActivities.includes(a.id)}
+              checked={!gradedVideo(a) && newSetActivities.includes(a.id)}
+              disabled={gradedVideo(a)}
               onChange={(e) =>
                 setNewSetActivities((prev) =>
                   e.target.checked ? [...prev, a.id] : prev.filter((id) => id !== a.id),
@@ -697,7 +715,13 @@ export function TeamsPillar(
   const activeUsers = activeSet
     ? [
         ...activities
-          .filter((a) => a.id === activeSet.activity_id || a.team_set_id === activeSet.id)
+          .filter((a) => {
+            if (a.id === activeSet.activity_id) return true;
+            const video = videoOf.get(a.id);
+            // A video's project points at the class's set too; only a set of
+            // its own is one it is "used by".
+            return video ? !isClassSet(activeSet) && video.team_set_id === activeSet.id : a.team_set_id === activeSet.id;
+          })
           .map((a) => `${weekLabel(a)} · ${a.title}`),
         ...(isClassSet(activeSet) ? [] : fairs.filter((p) => p.team_set_id === activeSet.id)).map(
           (p) => `Project · ${p.title}`,
