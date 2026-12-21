@@ -94,7 +94,7 @@ const DOC_UNREACHABLE = "I couldn't reach Google to read that doc just now. Try 
  * model to work from a document it cannot see.
  *
  * A link from earlier in the chat is read again only while a team evaluation
- * builder is open, where "use the revised scales instead" needs it. Anywhere
+ * builder or a project rubric is open, where "use the revised scales instead" needs it. Anywhere
  * else it would cost every later turn a trip to Google for nothing.
  */
 async function readLinkedDoc(
@@ -169,7 +169,11 @@ export async function handleAssistant(
     result = await deps.model({
       system: systemPrompt(request.snapshot, { attachment: request.attachment, form: request.form, doc }),
       turns: conversation(request.history, request.message),
-      tools: toolsFor({ attachment: Boolean(request.attachment), form: Boolean(request.form) }),
+      tools: toolsFor({
+        attachment: Boolean(request.attachment),
+        form: request.form?.kind === "teameval",
+        rubric: request.form?.kind === "rubric",
+      }),
     });
   } catch (e) {
     return providerFailure(e, deps.log);

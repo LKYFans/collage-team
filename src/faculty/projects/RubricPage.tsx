@@ -9,6 +9,10 @@
 // editor's import does) or write it here. Either way it becomes a list of
 // categories, one open at a time. Nothing is saved until "Save rubric", which
 // says first what the change does to grades already given, as the editor does.
+//
+// While it is open the assistant can read and change these categories
+// (formBridge.ts). That changes only what is on screen: Save is still what
+// writes, exactly as if she had typed it.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
@@ -17,6 +21,8 @@ import { blankCategory, problemWith, type CategoryDraft } from "@/projects/defau
 import { isMeasured, outOf } from "@/projects/model";
 import { RUBRIC_LEVEL_MAX, RUBRIC_NAME_MAX, toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
+import { useFormBridge, type RubricFormHandle } from "../assistant/formBridge";
+import type { RubricForm } from "../assistant/rubricFill";
 import type { FacultyData } from "../FacultyApp";
 import { ConsequencesDialog, rubricConsequences } from "./rubricConsequences";
 import { importRubricPdf } from "./rubricImportClient";
@@ -145,6 +151,28 @@ export function RubricPage({
 
   const empty = drafts.length === 0 && !imported;
   const given = snap.scores.some((s) => s.score !== null);
+
+  // The assistant's way in: what the rubric says now, and how to change it.
+  const bridge = useFormBridge();
+  const [handleId] = useState(() => crypto.randomUUID());
+  const latest = useRef<RubricForm>({ project: project.title, categories: drafts });
+  latest.current = { project: project.title, categories: drafts };
+  useEffect(() => {
+    if (!bridge) return;
+    const handle: RubricFormHandle = {
+      kind: "rubric",
+      id: handleId,
+      read: () => latest.current,
+      fill: (categories, { show }) => {
+        setDrafts(categories);
+        setOpen(show);
+      },
+      graded: given,
+      saveLabel: "Save rubric",
+    };
+    bridge.open(handle);
+    return () => bridge.close(handle);
+  }, [bridge, handleId, given]);
 
   return (
     <div className="fv-panel te-fac pj rb" ref={page}>

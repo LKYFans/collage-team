@@ -30,7 +30,7 @@ export const PROMPT_MAX = 1000;
 export const LEVEL_MAX = 2000;
 export const TITLE_MAX = 200;
 export const INSTRUCTIONS_MAX = 20_000;
-const MAX_SUMMARY = 600;
+export const MAX_SUMMARY = 600;
 const MAX_CATEGORIES = 20;
 const MAX_QUESTIONS = 30;
 const MAX_NOTES = 20;
@@ -180,7 +180,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** A trimmed string, or null when it is absent, blank or not a string. */
-function text(v: unknown): string | null {
+export function text(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t ? t : null;
@@ -188,21 +188,21 @@ function text(v: unknown): string | null {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-function capped(v: unknown, what: string, max: number): string | null {
+export function capped(v: unknown, what: string, max: number): string | null {
   const t = text(v);
   if (t !== null && t.length > max) refuse(`${what} is longer than ${count(max)} characters`);
   return t;
 }
 
 /** Absent or null is "leave it"; anything else must be a true list. */
-function optList(v: unknown, what: string, max: number): unknown[] | null {
+export function optList(v: unknown, what: string, max: number): unknown[] | null {
   if (v === undefined || v === null) return null;
   if (!Array.isArray(v)) refuse(`${what} is not a list`);
   if (v.length > max) refuse(`${what} has more than ${max} entries`);
   return v;
 }
 
-function optBool(v: unknown, what: string): boolean | null {
+export function optBool(v: unknown, what: string): boolean | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== "boolean") refuse(`${what} is not on or off`);
   return v;
@@ -234,7 +234,7 @@ function latePointsOf(v: unknown): number | null {
 }
 
 /** One entry per score, 1 first; a score the list does not give is null. */
-function scoredLevels(v: unknown, what: string): (string | null)[] {
+export function scoredLevels(v: unknown, what: string): (string | null)[] {
   const list = optList(v, `${what}'s levels`, SCORES.length) ?? [];
   const out: (string | null)[] = SCORES.map(() => null);
   const seen = new Set<number>();
@@ -254,7 +254,7 @@ function scoredLevels(v: unknown, what: string): (string | null)[] {
 const levelsOf = (v: unknown, what: string): string[] => scoredLevels(v, what).map((l) => l ?? "");
 
 /** A category's name on one line: the builder's name box does not take a new line either. */
-const oneLine = (name: string) => name.replace(/\s*\n\s*/g, " ");
+export const oneLine = (name: string) => name.replace(/\s*\n\s*/g, " ");
 
 function categoriesOf(v: unknown): FormCategory[] | null {
   const list = optList(v, "categories", MAX_CATEGORIES);
@@ -307,7 +307,7 @@ function questionsOf(v: unknown): FormQuestion[] | null {
   });
 }
 
-function notesOf(v: unknown): string[] {
+export function notesOf(v: unknown): string[] {
   const list = optList(v, "not_applied", 200) ?? [];
   return list
     .flatMap((x) => (text(x) ? [(text(x) as string).slice(0, MAX_NOTE)] : []))

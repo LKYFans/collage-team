@@ -9,6 +9,7 @@ import { parseToolCall, TOOLS, toolsFor } from "./tools";
 describe("TOOLS", () => {
   it("declares the proposal tools with an object schema", () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual([
+      "fill_rubric",
       "fill_team_eval",
       "form_teams",
       "import_attachment",
