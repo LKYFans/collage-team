@@ -85,8 +85,8 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function setUpCourse(page, { name = "Verify Course", code = "", term = "" } = {}) {
   await page.getByRole("button", { name: "Set up my course" }).click();
   await page.getByRole("heading", { name: "Courses", level: 1 }).waitFor();
-  const add = page.getByRole("button", { name: "New course" });
-  if (await add.count()) await add.click();
+  // An account with no course gets the popup already open; otherwise New course opens it.
+  if (!(await page.getByRole("dialog").count())) await page.getByRole("button", { name: "New course" }).click();
   await page.getByRole("textbox", { name: "Course name" }).fill(name);
   if (code) await page.getByRole("textbox", { name: /^Section or code/ }).fill(code);
   if (term) await page.getByRole("textbox", { name: /^Term/ }).fill(term);
