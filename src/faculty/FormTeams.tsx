@@ -27,12 +27,34 @@
 // was recorded with — one made for that activity alone included. The
 // team-former keeps those pairs apart, and when it cannot, it keeps the pair
 // who worked together least often and longest ago.
+//
+// SECTION (0069). A team works inside one section, so a draft is drawn section
+// by section and never across two; the students in no section are drawn among
+// themselves. A name can be moved between teams of its own section only. All
+// sections draws every one; picking one draws that section alone, and Apply
+// then leaves the other sections on the teams they have: in the set in use
+// (applyIntoSet) for the class, carried over as they are for one activity.
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { pairWeights, teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
-import { activityLabel, type Activity, type Course, type CourseTF, type Student } from "@/checkins/types";
-import { formTeams } from "./assistant/formTeams";
-import { applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
+import {
+  formBySection,
+  freeTeamNames,
+  groupBySection,
+  tfsOf,
+  type DraftTeam,
+  type SectionFilter,
+} from "@/checkins/sections";
+import {
+  activityLabel,
+  type Activity,
+  type Course,
+  type CourseSection,
+  type CourseTF,
+  type Student,
+  type TeamWithMembers,
+} from "@/checkins/types";
+import { applyIntoSet, applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
 import { FIcon } from "./icons";
 import { pairsSoFar, repeatsIn, repeatsText } from "./teammateLog";
 
@@ -74,6 +96,8 @@ function andList(names: string[]): string {
 export function TeamCard(props: {
   name: string;
   members: Student[];
+  /** The team's section, beside its name; `warn` when it mixes two. */
+  tag?: { text: string; warn?: boolean };
   /** Student id → the names of the teammates on this card they have worked with before. */
   workedWith?: Map<string, string[]>;
   /** Present on a draft: the name picked up, and where it can be put down. */
@@ -81,20 +105,26 @@ export function TeamCard(props: {
     picked: string | null;
     /** The picked student is on this team. */
     holdsPicked: boolean;
+    /** False when the name picked up or being dragged is from another section. Default true. */
+    takes?: boolean;
+    /** A drag has started on this name (null: it ended), so other cards know whose it is. */
+    onGrab?: (studentId: string | null) => void;
     onPick: (studentId: string | null) => void;
     onDrop: (studentId: string) => void;
     disabled?: boolean;
   };
 }): JSX.Element {
-  const { name, members, workedWith, move } = props;
+  const { name, members, workedWith, move, tag } = props;
   const [over, setOver] = useState(false);
-  const target = Boolean(move?.picked && !move.holdsPicked);
+  const takes = move?.takes !== false;
+  const target = Boolean(move?.picked && !move.holdsPicked && takes);
   const repeat = members.some((m) => workedWith?.has(m.id));
 
   const dropProps = move
     ? {
         onDragOver: (e: DragEvent) => {
-          if (move.disabled) return;
+          // Not preventing the default is what refuses the drop.
+          if (move.disabled || !takes) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = "move";
           setOver(true);
@@ -104,7 +134,7 @@ export function TeamCard(props: {
           e.preventDefault();
           setOver(false);
           const id = e.dataTransfer.getData("text/x-student") || e.dataTransfer.getData("text/plain");
-          if (id) move.onDrop(id);
+          if (id && takes) move.onDrop(id);
         },
       }
     : {};
@@ -116,7 +146,10 @@ export function TeamCard(props: {
       {...dropProps}
     >
       <div className="fv-tcard-head">
-        <span className="fv-tcard-name">{name}</span>
+        <span className="fv-tcard-name">
+          {name}
+          {tag ? <span className={`fv-tcard-tag${tag.warn ? " warn" : ""}`}>{tag.text}</span> : null}
+        </span>
         {move && target ? (
           <button
             type="button"
@@ -163,8 +196,12 @@ export function TeamCard(props: {
                       // row is a new element there and this one is thrown away.
                       const row = e.currentTarget;
                       setTimeout(() => row.classList.add("dragging"));
+                      move.onGrab?.(m.id);
                     }}
-                    onDragEnd={(e) => e.currentTarget.classList.remove("dragging")}
+                    onDragEnd={(e) => {
+                      e.currentTarget.classList.remove("dragging");
+                      move.onGrab?.(null);
+                    }}
                     onClick={() => move.onPick(move.picked === m.id ? null : m.id)}
                   >
                     <FIcon name="grip" size={14} />
@@ -198,9 +235,14 @@ export interface FormTeamsProps {
   inUseSize: number | null;
   /** Who has worked with whom; null when it could not be read. */
   log: TeamLog | null;
-  /** Every section this account can switch between, for the Section field. */
-  sections: Course[];
-  onSection?: (courseId: string) => void;
+  /** The course's sections (0069), in order. Empty: it has none, and the class is drawn as one. */
+  sections: CourseSection[];
+  /** The section the page is showing, which is the one first offered here. */
+  initialScope?: SectionFilter;
+  /** The class's teams now: what one section's new teams are made beside. */
+  teams?: TeamWithMembers[];
+  /** An activity's teams now, for carrying the other sections over. */
+  activityTeams?: (activityId: string) => TeamWithMembers[];
   onApplied: (text: string, record: SeatRecord) => void;
   onDiscard: () => void;
   onError: (e: unknown) => void;
@@ -215,8 +257,11 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const [size, setSize] = useState<number | null>(null);
   const [avoid, setAvoid] = useState(true);
   const [seed, setSeed] = useState(1);
-  const [draft, setDraft] = useState<string[][]>([]);
+  const [draft, setDraft] = useState<DraftTeam[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
+  /** The name being dragged, so a team of another section can refuse it. */
+  const [grabbed, setGrabbed] = useState<string | null>(null);
+  const [scopeAsked, setScope] = useState<SectionFilter>(props.initialScope ?? "all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -229,14 +274,21 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const teamSize = size ?? props.inUseSize ?? DEFAULT_SIZE;
   const sizes = SIZES.includes(teamSize) ? SIZES : [...SIZES, teamSize].sort((a, b) => a - b);
 
+  // Who the draft draws from. A section nobody is in is not on offer, and a
+  // pick that has gone (its last student moved out) falls back to everyone.
+  const groups = useMemo(() => groupBySection(roster, sections), [roster, sections]);
+  const scope: SectionFilter = groups.some((g) => g.key === scopeAsked) ? scopeAsked : "all";
+  const scoped = useMemo(() => (scope === "all" ? groups : groups.filter((g) => g.key === scope)), [groups, scope]);
+  const scopedRoster = useMemo(() => scoped.flatMap((g) => g.students), [scoped]);
+  const partial = scope !== "all" && groups.length > 1;
+
   // The draft, drawn again whenever what it is drawn from changes. Seeded, so
   // the same settings give the same teams and "Draw teams again" is a new seed.
   const drawn = useMemo(() => {
-    if (!roster.length) return null;
-    return formTeams({
-      people: roster.map((s) => ({ id: s.id, values: {} })),
-      currentTeam: new Map(),
-      spec: {
+    if (!scopedRoster.length) return null;
+    return formBySection(
+      scoped,
+      {
         teamSize,
         avoidCurrent: false,
         avoidColumns: [],
@@ -244,8 +296,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         pastPairs: avoid && log ? log.weights : undefined,
       },
       seed,
-    }).teams.map((t) => t.members);
-  }, [roster, log, avoid, teamSize, seed]);
+    );
+  }, [scoped, scopedRoster, log, avoid, teamSize, seed]);
 
   useEffect(() => {
     setDraft(drawn ?? []);
@@ -254,8 +306,14 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
 
   const byId = useMemo(() => new Map(roster.map((s) => [s.id, s])), [roster]);
   const nameOf = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
-  const pastPairs = useMemo(() => (log ? pairsSoFar(log.history, roster.map((s) => s.id)) : 0), [log, roster]);
-  const repeats = useMemo(() => (avoid && log ? repeatsIn(draft, log.history) : []), [avoid, draft, log]);
+  const pastPairs = useMemo(
+    () => (log ? pairsSoFar(log.history, scopedRoster.map((s) => s.id)) : 0),
+    [log, scopedRoster],
+  );
+  const repeats = useMemo(
+    () => (avoid && log ? repeatsIn(draft.map((t) => t.ids), log.history) : []),
+    [avoid, draft, log],
+  );
   const workedWith = useMemo(() => {
     const out = new Map<string, string[]>();
     const add = (id: string, mate: string) => out.set(id, [...(out.get(id) ?? []), nameOf.get(mate) ?? "?"]);
@@ -265,17 +323,27 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     }
     return out;
   }, [repeats, nameOf]);
-  const filled = draft.filter((t) => t.length);
+  const filled = draft.filter((t) => t.ids.length);
+
   const edited = drawn !== null && draft !== drawn;
+  /** The section group a drafted student is in. */
+  const keyOf = (studentId: string | null) =>
+    studentId ? (draft.find((t) => t.ids.includes(studentId))?.key ?? null) : null;
+  const held = picked ?? grabbed;
+  const heldKey = keyOf(held);
 
   const moveTo = (studentId: string, teamIndex: number) => {
-    setDraft((prev) =>
-      prev.map((t, i) => {
-        const without = t.filter((id) => id !== studentId);
-        return i === teamIndex && !t.includes(studentId) ? [...without, studentId] : without;
-      }),
-    );
+    setDraft((prev) => {
+      const from = prev.find((t) => t.ids.includes(studentId));
+      // A team is in one section: a name goes to a team of its own, or nowhere.
+      if (!from || from.key !== prev[teamIndex]?.key) return prev;
+      return prev.map((t, i) => {
+        const without = t.ids.filter((id) => id !== studentId);
+        return { ...t, ids: i === teamIndex && !t.ids.includes(studentId) ? [...without, studentId] : without };
+      });
+    });
     setPicked(null);
+    setGrabbed(null);
   };
 
   const sortedActivities = useMemo(() => [...activities].sort(byWeek), [activities]);
@@ -289,24 +357,67 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     : picked1
       ? { kind: "activity", activity: picked1 }
       : null;
-  const targetName = !one ? sectionName : picked1 ? activityLabel(picked1) : "one activity";
+  const scopeName = partial ? (scoped[0]?.name ?? null) : null;
+  const targetName =
+    (!one ? (scopeName ?? sectionName) : picked1 ? activityLabel(picked1) : "one activity") +
+    (one && scopeName ? ` · ${scopeName}` : "");
+
+  // Where one section's draft lands. `others` is everyone it does not draw,
+  // on the teams they have now: the other sections.
+  const { activityTeams, teams: classTeams } = props;
+  const landing = useMemo(() => {
+    const drawnIds = new Set(scopedRoster.map((s) => s.id));
+    const now =
+      !partial || !target ? [] : target.kind === "activity" ? (activityTeams?.(target.activity.id) ?? []) : (classTeams ?? []);
+    const others = now
+      .map((t) => ({ name: t.name, studentIds: t.members.filter((m) => !drawnIds.has(m.id)).map((m) => m.id) }))
+      .filter((t) => t.studentIds.length);
+    // The class's other sections stay on their rows, so the new teams are made
+    // beside them in the set in use. Nobody else seated: a new set, as ever.
+    const inSetId = target?.kind === "class" && others.length ? target.currentSetId : null;
+    // For one activity the other sections' teams come along as they are: the
+    // activity is the whole course's, and its set has to seat them too.
+    const carried = target?.kind === "activity" ? others : [];
+    // Every name the new teams must not take: each row of the set they join.
+    const taken = inSetId ? now.map((t) => t.name) : carried.map((t) => t.name);
+    return { now, inSetId, carried, taken };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partial, one, picked1, props.currentSetId, scopedRoster, activityTeams, classTeams]);
+  const draftNames = freeTeamNames(draft.length, landing.taken);
 
   async function apply() {
     if (!filled.length || !target) return;
     setBusy(true);
     setError(null);
     try {
+      const { now, inSetId, carried } = landing;
+      // Numbered in the order they are on screen, emptied ones left out: a
+      // team nobody is on is not a team anyone can be called to.
+      const names = freeTeamNames(filled.length, landing.taken);
+      if (inSetId) {
+        const out = await applyIntoSet(
+          inSetId,
+          now,
+          filled.map((t, i) => ({ name: names[i], studentIds: t.ids })),
+        );
+        props.onApplied(
+          `Made ${plural(out.created, "team", "teams")} for ${scopeName}. Everyone in the other sections is on ` +
+            "the team they were on, and nothing recorded on any team was touched.",
+          out.record,
+        );
+        return;
+      }
+
       const out = await applyNewSet(course.id, {
         size: teamSize,
         target,
-        // Numbered in the order they are on screen, emptied ones left out: a
-        // team nobody is on is not a team anyone can be called to.
-        groups: filled.map((ids, i) => ({ name: `Team ${i + 1}`, studentIds: ids })),
+        groups: [...filled.map((t, i) => ({ name: names[i], studentIds: t.ids })), ...carried],
         baseName: target.kind === "activity" && picked1 ? `${picked1.title} teams` : `Whole session · teams of ${teamSize}`,
       });
       props.onApplied(
         target.kind === "activity"
-          ? `Made ${plural(out.created, "team", "teams")} for ${targetName}, in "${out.setName}". ` +
+          ? `Made ${plural(filled.length, "team", "teams")} for ${targetName}, in "${out.setName}". ` +
+              (carried.length ? "The other sections keep the teams they had for it. " : "") +
               "The class's teams are as they were."
           : `Made ${plural(out.created, "team", "teams")} in "${out.setName}" and moved the class onto ` +
               "them. The teams you had are kept exactly as they were, with every check-in and hand-in on them.",
@@ -328,28 +439,36 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
         <label className="fv-flabel" htmlFor="fv-ft-section">
           Section
         </label>
-        {/* A section is its own class here, so choosing another one moves the
-            whole page — the sidebar switcher, from where the teams are made. */}
+        {/* A team works inside one section, so this picks whose teams are
+            drawn: every section, each on its own, or one alone. */}
         <select
           id="fv-ft-section"
           className="fv-select"
-          value={course.id}
-          disabled={busy || sections.length < 2 || !props.onSection}
-          onChange={(e) => props.onSection?.(e.target.value)}
+          value={scope}
+          disabled={busy || groups.length < 2}
+          title={
+            sections.length
+              ? undefined
+              : "This course has no sections. Add them under Sections, on the roster below, to form teams section by section."
+          }
+          onChange={(e) => setScope(e.target.value)}
         >
-          {(sections.length ? sections : [course]).map((c) =>
-            c.id === course.id ? (
-              <option key={c.id} value={c.id}>
-                {[sectionName, tfs.length ? tfs.map((t) => t.name).join(", ") : "", plural(roster.length, "student", "students")]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </option>
-            ) : (
-              <option key={c.id} value={c.id}>
-                {c.code ?? c.name}
-              </option>
-            ),
-          )}
+          {groups.length > 1 ? (
+            <option value="all">
+              All sections · {plural(roster.length, "student", "students")}, each section drawn on its own
+            </option>
+          ) : null}
+          {groups.map((g) => (
+            <option key={g.key} value={groups.length > 1 ? g.key : "all"}>
+              {[
+                sections.length ? g.name : sectionName,
+                g.section ? tfsOf(g.section.id, tfs).join(", ") : sections.length ? "" : tfs.map((t) => t.name).join(", "),
+                plural(g.students.length, "student", "students"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </option>
+          ))}
         </select>
 
         <div className="fv-optrow">
@@ -490,23 +609,36 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           </div>
         ) : null}
 
-        <div className="fv-tcards">
-          {draft.map((ids, i) => (
-            <TeamCard
-              key={i}
-              name={`Team ${i + 1}`}
-              members={ids.map((id) => byId.get(id)).filter((s): s is Student => Boolean(s))}
-              workedWith={workedWith}
-              move={{
-                picked,
-                holdsPicked: picked !== null && ids.includes(picked),
-                onPick: setPicked,
-                onDrop: (id) => moveTo(id, i),
-                disabled: busy,
-              }}
-            />
-          ))}
-        </div>
+        {scoped.map((g) => (
+          <div key={g.key} className="fv-draftgroup">
+            {scoped.length > 1 ? (
+              <div className="fv-eyebrow fv-draftgroup-h">
+                {g.name} · {plural(g.students.length, "student", "students")}
+              </div>
+            ) : null}
+            <div className="fv-tcards">
+              {draft.map((t, i) =>
+                t.key !== g.key ? null : (
+                  <TeamCard
+                    key={i}
+                    name={draftNames[i]}
+                    members={t.ids.map((id) => byId.get(id)).filter((s): s is Student => Boolean(s))}
+                    workedWith={workedWith}
+                    move={{
+                      picked,
+                      holdsPicked: picked !== null && t.ids.includes(picked),
+                      takes: heldKey === null || heldKey === t.key,
+                      onGrab: setGrabbed,
+                      onPick: setPicked,
+                      onDrop: (id) => moveTo(id, i),
+                      disabled: busy,
+                    }}
+                  />
+                ),
+              )}
+            </div>
+          </div>
+        ))}
         <div className="fv-vh" role="status">
           {picked ? `${nameOf.get(picked) ?? ""} picked up. Press Move here on another team.` : ""}
         </div>

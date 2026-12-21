@@ -19,7 +19,8 @@
 
 import type { FormProposal, SeatProposal } from "@/assistant/types";
 import { pairWeights, type TeammateHistory } from "@/checkins/teammateHistory";
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import { groupBySection } from "@/checkins/sections";
+import type { CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 import { repeatsIn, repeatsText } from "../teammateLog";
 import { formTeams, layoutTotal, present, type FormResult, type Person } from "./formTeams";
 import type { Refs } from "./snapshot";
@@ -129,6 +130,11 @@ export function planForm(
    */
   canMakeSet = false,
   log: { history: TeammateHistory; now: Date } | null = null,
+  /**
+   * The course's sections (0069). With two or more in use, teams are formed
+   * inside each and never across two, like Form teams on Roster and teams.
+   */
+  sections: CourseSection[] = [],
 ): FormPlan {
   const intoNewSet = canMakeSet && teams.some((t) => t.members.length > 0);
   const refs: Refs = {
@@ -169,6 +175,33 @@ export function planForm(
     }
   }
 
+  // A team works inside one section. Every rule is then kept section by
+  // section, which a count of teams or a written-out layout cannot be: those
+  // describe the class as one room.
+  const groups = groupBySection(roster, sections);
+  const bySection = groups.length > 1;
+  if (bySection && p.layout.length) {
+    return {
+      problems: [
+        `This course has ${groups.length} sections, and teams are formed inside each one, so team sizes written ` +
+          "out for the whole class cannot be used. Ask again with one team size.",
+      ],
+      notes,
+      result: null,
+      targets: [],
+      intoNewSet,
+      proposal: empty,
+      refs,
+    };
+  }
+  const teamSize =
+    bySection && p.teamCount ? Math.max(2, Math.round(people.length / p.teamCount)) : p.teamSize;
+  if (bySection && p.teamCount) {
+    notes.push(
+      `Teams are formed inside each section, so ${p.teamCount} teams for the whole class became teams of about ${teamSize} in each.`,
+    );
+  }
+
   // A layout she wrote out has to place exactly the class: the code will not
   // invent a team for the difference, or leave somebody off one to fit.
   if (p.layout.length && layoutTotal(p.layout) !== people.length) {
@@ -193,8 +226,9 @@ export function planForm(
     people,
     currentTeam,
     seed,
+    groups: bySection ? groups.map((g) => g.students.map((s) => s.id)) : undefined,
     spec: {
-      teamSize: p.teamSize,
+      teamSize,
       leftovers: p.leftovers,
       teamCount: p.teamCount,
       layout: p.layout,
@@ -206,10 +240,32 @@ export function planForm(
       balance: cols.balance,
     },
   });
-  const result: FormResult =
-    p.avoidPast && log
-      ? { ...formed, checks: [formed.checks[0], repeatsCheck(formed, log.history, roster), ...formed.checks.slice(1)] }
-      : formed;
+  // Counted from the draft, not assumed: the line is the proof she can check.
+  const groupOf = new Map(groups.flatMap((g) => g.students.map((s) => [s.id, g.name] as const)));
+  const perSection = groups.map((g) => ({
+    name: g.name,
+    teams: formed.teams.filter((t) => t.members.some((id) => groupOf.get(id) === g.name)).length,
+  }));
+  const mixedTeams = formed.teams.filter((t) => new Set(t.members.map((id) => groupOf.get(id))).size > 1).length;
+  const sectionCheck = !bySection
+    ? []
+    : [
+        mixedTeams
+          ? { ok: false, text: `Sections: ${mixedTeams} ${mixedTeams === 1 ? "team mixes" : "teams mix"} two sections.` }
+          : {
+              ok: true,
+              text: `Sections: every team is inside one section (${perSection.map((x) => `${x.name} ${x.teams}`).join(", ")}). Each rule below is kept within a section and reported against the whole class.`,
+            },
+      ];
+  const result: FormResult = {
+    ...formed,
+    checks: [
+      formed.checks[0],
+      ...sectionCheck,
+      ...(p.avoidPast && log ? [repeatsCheck(formed, log.history, roster)] : []),
+      ...formed.checks.slice(1),
+    ],
+  };
   const targets = targetsFor(result.teams.length, intoNewSet ? [] : teams);
   const proposal: SeatProposal = {
     ...empty,

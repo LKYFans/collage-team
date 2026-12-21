@@ -324,6 +324,33 @@ export async function applyNewSet(
 }
 
 /**
+ * New teams for PART of the class — one section — made in the set already in
+ * use. The people named move onto them; everyone else stays on the row they
+ * are on, with its files, recordings and marks, which a whole new set would
+ * have taken from under them. Teams this empties are left standing, like
+ * every other move here.
+ */
+export async function applyIntoSet(
+  setId: string,
+  teams: TeamWithMembers[],
+  groups: { name: string; studentIds: string[] }[],
+): Promise<SeatOutcome> {
+  const onNow = new Map<string, string[]>();
+  for (const t of teams) for (const m of t.members) onNow.set(m.id, [...(onNow.get(m.id) ?? []), t.id]);
+  const teamIds = teams.map((t) => t.id);
+  let position = teams.reduce((n, t) => Math.max(n, t.position), -1) + 1;
+  const created: SeatRecord["created"] = [];
+  const moved: SeatRecord["moved"] = [];
+  for (const g of groups) {
+    const team = await createTeam(setId, g.name, position++);
+    created.push({ teamId: team.id, name: g.name });
+    await moveStudents(g.studentIds, team.id, teamIds);
+    for (const id of g.studentIds) moved.push({ studentId: id, from: onNow.get(id) ?? [], to: team.id });
+  }
+  return { moved: moved.length, created: created.length, renamed: 0, record: { moved, created, renamed: [] } };
+}
+
+/**
  * Rename, create, then move. Every new team exists before anyone moves, so each
  * move is told about every team in the set and a student can never be left on
  * two at once.

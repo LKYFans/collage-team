@@ -430,6 +430,17 @@ select '0068 teams for one activity',
              and to_regprocedure('public.activity_team_set(uuid)') is not null
             then 'applied'
             else 'NOT APPLIED — run 0068_activity_teams.sql (after 0067)' end
+union all
+select '0069 sections inside a course',
+       case when to_regclass('public.course_sections') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'students'
+                            and column_name = 'section_id')
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'course_tfs'
+                            and column_name = 'section_ids')
+            then 'applied'
+            else 'NOT APPLIED — run 0069_sections.sql (after 0068)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

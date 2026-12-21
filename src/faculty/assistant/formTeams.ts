@@ -408,19 +408,14 @@ export function sizesText(sizes: number[]): string {
 /** How far a layout's sizes stray from the size asked for — the tie-breaker. */
 const stray = (sizes: number[], size: number) => sizes.reduce((d, x) => d + Math.abs(x - size), 0);
 
-export function formTeams(input: {
-  people: Person[];
-  currentTeam: Map<string, string>;
-  spec: FormSpec;
-  seed?: number;
-}): FormResult {
-  const { people, currentTeam, spec } = input;
+/** The best arrangement found for these people, as indexes into `people`. */
+function arrange(people: Person[], currentTeam: Map<string, string>, spec: FormSpec, seed: number): number[][] {
   const p = prepare(people, currentTeam, spec);
   let best: Arrangement | null = null;
   let bestStray = Infinity;
   for (const sizes of layoutsFor(people.length, spec)) {
     for (let s = 0; s < STARTS; s++) {
-      const found = search(p, sizes, rng((input.seed ?? 1) * 7919 + s + sizes.length * 104729));
+      const found = search(p, sizes, rng(seed * 7919 + s + sizes.length * 104729));
       const d = stray(sizes, spec.teamSize);
       // Lower cost wins; between equals, the sizes nearer the ask.
       if (!best || found.cost < best.cost - 1e-9 || (Math.abs(found.cost - best.cost) <= 1e-9 && d < bestStray)) {
@@ -429,7 +424,40 @@ export function formTeams(input: {
       }
     }
   }
-  return describe(people, p, spec, best?.teams ?? []);
+  return best?.teams ?? [];
+}
+
+export function formTeams(input: {
+  people: Person[];
+  currentTeam: Map<string, string>;
+  spec: FormSpec;
+  seed?: number;
+  /**
+   * Student ids by group — a course's sections (0069). Teams are formed inside
+   * each group and never across two, every rule applied within the group.
+   * Anyone in no group is a group of their own. A written-out layout or a
+   * team count describes the whole class and cannot be split, so the caller
+   * turns those into a size first. Absent, or one group: the whole class.
+   */
+  groups?: string[][];
+}): FormResult {
+  const { people, currentTeam, spec } = input;
+  const seed = input.seed ?? 1;
+  const at = new Map(people.map((x, i) => [x.id, i]));
+  const parts = (input.groups ?? [])
+    .map((g) => g.map((id) => at.get(id)).filter((i): i is number => i !== undefined))
+    .filter((g) => g.length);
+  const p = prepare(people, currentTeam, spec);
+  if (parts.length < 2) return describe(people, p, spec, arrange(people, currentTeam, spec, seed));
+
+  const grouped = new Set(parts.flat());
+  const rest = people.map((_, i) => i).filter((i) => !grouped.has(i));
+  const each = { ...spec, layout: undefined, teamCount: undefined };
+  const arranged = [...parts, ...(rest.length ? [rest] : [])].flatMap((idx, gi) =>
+    arrange(idx.map((i) => people[i]), currentTeam, each, seed + gi * 101).map((t) => t.map((i) => idx[i])),
+  );
+  // Described over the whole class: each check compares a team with the class.
+  return describe(people, p, spec, arranged);
 }
 
 function describe(people: Person[], p: Prepared, spec: FormSpec, arranged: number[][]): FormResult {
