@@ -41,7 +41,7 @@ export function FeedbackImageGrid({ state }: { state: FeedbackImagesState }): JS
                   <img src={url} alt={label} />
                 </button>
               ) : (
-                <span className="sv-sub">Image</span>
+                <span>Image</span>
               )}
             </li>
           );

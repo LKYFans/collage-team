@@ -163,7 +163,7 @@ describe("the assignment page", () => {
 
     expect(button("Submit assignment")).toBeFalsy();
     expect(button("Closed")?.disabled).toBe(true);
-    expect(host.textContent).toContain("ask your instructor if you need it reopened");
+    expect(host.textContent).toContain("The deadline has passed");
     expect(host.textContent).toContain("Hand-ins closed. Nothing was handed in.");
   });
 
@@ -207,7 +207,7 @@ describe("the hand-in screen", () => {
 
     expect(button("Submit")).toBeFalsy();
     expect(host.textContent).toContain("Closed");
-    expect(host.textContent).toContain("ask your instructor to reopen it");
+    expect(host.textContent).toContain("Hand-ins closed");
     // 0044 refuses the insert; asking would only put an error on screen.
     expect(ensureMyResult).not.toHaveBeenCalled();
     expect(findMyResult).toHaveBeenCalled();
@@ -245,13 +245,13 @@ describe("the hand-in screen", () => {
   it("says an uploaded PDF is not handed in until Submit", async () => {
     hasFile.value = true;
     await showSubmit(assignment({ due: iso(DAY), result: { status: "draft" } }));
-    expect(host.textContent).toContain("Not handed in until you press Submit");
+    expect(host.textContent).toContain("Not handed in yet");
   });
 
   it("says nothing about Submit once it is pressed", async () => {
     hasFile.value = true;
     await showSubmit(assignment({ due: iso(DAY), result: { status: "submitted" } }));
-    expect(host.textContent).not.toContain("Not handed in until you press Submit");
+    expect(host.textContent).not.toContain("Not handed in yet");
   });
 
   it("tells a student whose upload was never submitted, once closed, that it did not go in", async () => {

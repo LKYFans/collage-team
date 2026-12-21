@@ -154,10 +154,10 @@ const CSS = `
   align-items:center; justify-content:center; padding:28px; border:0;
   background:rgba(0,35,65,.72); cursor:zoom-out; }
 .sv-tr-filetile { display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:6px; background:var(--cream-200); color:var(--muted-foreground);
+  gap:6px; background:var(--cream-200); color:var(--navy);
   font-size:var(--text-xs); font-weight:var(--weight-semibold); letter-spacing:var(--tracking-wide);
   text-decoration:none; }
-.sv-tr-filetile:hover { background:var(--cream-300); color:var(--foreground); }
+.sv-tr-filetile:hover { background:var(--cream-300); }
 .sv-tr-lightbox img { max-width:100%; max-height:100%; border-radius:var(--radius-lg); }
 /* The viewer: a bar that names the file and lets you out, and a body that
    scrolls — a PDF is several pages and a CSV is longer than the screen. */
@@ -176,14 +176,13 @@ const CSS = `
   font-size:var(--text-xs); line-height:1.55; color:var(--navy);
   background:var(--cream-200); border:1px solid var(--neutral-200);
   border-radius:var(--radius-md); padding:12px; }
-.sv-fv-note { margin:0; font-size:var(--text-xs); color:var(--muted-foreground); }
+.sv-fv-note { margin:0; font-size:var(--text-sm); color:var(--navy); }
 /* A deck, slide by slide. Each one is a card so the eye can tell where a
    slide ends, which a run of paragraphs cannot say on its own. */
 .sv-fv-slide { width:100%; border:1px solid var(--neutral-200); border-radius:var(--radius-md);
   background:var(--cream-200); padding:14px 16px; }
-.sv-fv-slideno { font-size:var(--text-2xs); letter-spacing:var(--tracking-wide);
-  text-transform:uppercase; font-weight:var(--weight-semibold);
-  color:var(--muted-foreground); margin-bottom:6px; }
+.sv-fv-slideno { font-size:var(--text-sm); font-weight:var(--weight-semibold);
+  color:var(--navy); margin-bottom:6px; }
 .sv-fv-slidetitle { margin:0 0 4px; font-family:var(--font-serif); font-size:var(--text-base);
   font-weight:var(--weight-bold); color:var(--navy); }
 .sv-fv-slideline { margin:0 0 3px; font-size:var(--text-sm); line-height:1.5; color:var(--navy); }
@@ -353,31 +352,18 @@ export function TeamResources(props: {
           }}
         >
           <h1 className="sv-h1">Team files</h1>
-          <span className="sv-sub">
-            Visible to your team and your instructor.
-          </span>
+          <span>Visible to your team and your instructor.</span>
         </div>
       </div>
 
       <div className="sv-scroll">
       {!teamId ? (
         <div className="sv-card" style={{ marginTop: 18 }}>
-          <div className="sv-eyebrow">No team yet</div>
-          <p
-            style={{
-              margin: "8px 0 0",
-              fontSize: "var(--text-sm)",
-              color: "var(--muted-foreground)",
-              lineHeight: 1.6,
-            }}
-          >
-            Your folders appear once you are on a team.
-          </p>
+          <p style={{ margin: 0, lineHeight: 1.6 }}>No folders yet.</p>
         </div>
       ) : openId != null ? (
         <div className="sv-card" style={{ marginTop: 18 }}>
-          <div className="sv-eyebrow">Not found</div>
-          <p style={{ margin: "8px 0 0", fontSize: "var(--text-sm)" }}>
+          <p style={{ margin: 0 }}>
             That folder is no longer in your session.
           </p>
           <button
@@ -464,7 +450,7 @@ export function TeamResources(props: {
 
         {folders.length || loose.length ? (
           <>
-            <div className="sv-eyebrow" style={{ marginTop: 20 }}>
+            <div className="sv-label" style={{ marginTop: 20 }}>
               Your folders
             </div>
             <div
@@ -521,14 +507,7 @@ export function TeamResources(props: {
                       >
                         Not in a folder
                       </span>
-                      <span
-                        style={{
-                          display: "block",
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted-foreground)",
-                          marginTop: 2,
-                        }}
-                      >
+                      <span style={{ display: "block", marginTop: 2 }}>
                         {countLabel(loose.length)}
                       </span>
                     </span>
@@ -581,14 +560,7 @@ export function TeamResources(props: {
                       >
                         {f.name}
                       </span>
-                      <span
-                        style={{
-                          display: "block",
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted-foreground)",
-                          marginTop: 2,
-                        }}
-                      >
+                      <span style={{ display: "block", marginTop: 2 }}>
                         {countLabel(countIn(inFolder(f.id)))}
                       </span>
                     </span>
@@ -599,20 +571,12 @@ export function TeamResources(props: {
           </>
         ) : null}
 
-        <div className="sv-eyebrow" style={{ marginTop: folders.length ? 20 : 18 }}>
+        <div className="sv-label" style={{ marginTop: folders.length ? 20 : 18 }}>
           Assignment folders
         </div>
         {assignments.length === 0 ? (
           <div className="sv-card" style={{ marginTop: 8 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: "var(--text-sm)",
-                color: "var(--muted-foreground)",
-              }}
-            >
-              One appears for each activity your instructor posts.
-            </p>
+            <p style={{ margin: 0 }}>No assignment folders yet.</p>
           </div>
         ) : (
         <div
@@ -662,11 +626,8 @@ export function TeamResources(props: {
                     <span
                       style={{
                         display: "block",
-                        fontSize: "var(--text-2xs)",
-                        letterSpacing: "var(--tracking-wide)",
-                        textTransform: "uppercase",
+                        fontSize: "var(--text-xs)",
                         fontWeight: "var(--weight-semibold)",
-                        color: accent,
                       }}
                     >
                       {TYPE_LABEL[a.activity.type]}
@@ -684,14 +645,7 @@ export function TeamResources(props: {
                     >
                       {a.activity.title}
                     </span>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "var(--text-xs)",
-                        color: "var(--muted-foreground)",
-                        marginTop: 2,
-                      }}
-                    >
+                    <span style={{ display: "block", marginTop: 2 }}>
                       {weekLabel(a)} · {countLabel(n)}
                     </span>
                   </span>
@@ -1072,7 +1026,7 @@ function Folder({
           </button>
         </span>
       </div>
-      <div style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)", marginTop: 5 }}>
+      <div style={{ marginTop: 5 }}>
         {assignment ? `${weekLabel(assignment)} · ` : ""}
         {countLabel(total)} · your team only
       </div>
@@ -1080,25 +1034,14 @@ function Folder({
 
       <div className="sv-scroll">
       {error ? (
-        <div
-          role="alert"
-          style={{
-            marginTop: 12,
-            padding: "8px 10px",
-            border: "1px solid var(--cream-500)",
-            borderRadius: 8,
-            fontSize: "var(--text-xs)",
-            color: "var(--amber-700)",
-            lineHeight: 1.5,
-          }}
-        >
+        <div role="alert" className="sv-error" style={{ marginTop: 12 }}>
           {error}
         </div>
       ) : null}
 
       {takes.length ? (
         <div style={{ marginTop: 16 }}>
-          <div className="sv-eyebrow" style={{ marginBottom: 8 }}>
+          <div className="sv-label" style={{ marginBottom: 8 }}>
             Recordings
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1122,9 +1065,7 @@ function Folder({
                 >
                   {t.title || "Recording"}
                 </span>
-                <span className="sv-sub" style={{ fontSize: "var(--text-2xs)" }}>
-                  {stamp(t.created_at)}
-                </span>
+                <span>{stamp(t.created_at)}</span>
                 {takeUrls[t.id] ? (
                   // eslint-disable-next-line jsx-a11y/media-has-caption
                   <audio src={takeUrls[t.id]} controls className="sv-tr-audio" />
@@ -1172,9 +1113,7 @@ function Folder({
       ) : null}
 
       {loading ? (
-        <div className="sv-sub" style={{ marginTop: 18 }}>
-          Loading…
-        </div>
+        <div style={{ marginTop: 18 }}>Loading…</div>
       ) : items.length === 0 && takes.length === 0 ? (
         <button
           type="button"
@@ -1254,12 +1193,7 @@ function Folder({
                   >
                     <span
                       className="sv-ellip"
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: "var(--text-2xs)",
-                        color: "var(--muted-foreground)",
-                      }}
+                      style={{ flex: 1, minWidth: 0 }}
                     >
                       {stamp(r.created_at)}
                       {r.size_bytes ? ` · ${sizeLabel(r.size_bytes)}` : ""}

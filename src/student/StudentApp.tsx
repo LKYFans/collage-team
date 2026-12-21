@@ -261,7 +261,7 @@ function TeamStack({ enrolment }: { enrolment: Enrolment }) {
 
       {open && (
         <div className="sv-stackpop" id={popId} role="group" aria-label={`${team.name} members`}>
-          <div className="sv-eyebrow">{team.name}</div>
+          <div className="sv-label">{team.name}</div>
           <ul className="sv-stacklist">
             {members.map((m) => (
               <li key={m.id}>
@@ -336,7 +336,6 @@ export function JoinPanel({
   footer?: React.ReactNode;
 }) {
   const [code, setCode] = useState("");
-  const [fromLink, setFromLink] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState<JoinedCourse | null>(null);
@@ -363,8 +362,8 @@ export function JoinPanel({
     };
   }, []);
 
-  // A code can arrive in a link (?join=…). Prefill it, and say where it came
-  // from so the filled box is not a mystery — but never redeem on load. A link
+  // A code can arrive in a link (?join=…). Prefill it, but never redeem on
+  // load. A link
   // that enrols you the moment you open it is a link somebody else can send
   // you, and the press is the only thing standing between the two.
   //
@@ -375,7 +374,6 @@ export function JoinPanel({
     const linked = params.get("join") ?? params.get("code");
     if (!linked) return;
     setCode(linked);
-    setFromLink(true);
   }, []);
 
   /**
@@ -444,14 +442,7 @@ export function JoinPanel({
           You&rsquo;re on {joined.course_name}
           {joined.course_code ? ` · ${joined.course_code}` : ""}
         </div>
-        <p
-          style={{
-            fontSize: "var(--text-sm)",
-            color: "var(--muted-foreground)",
-            lineHeight: 1.6,
-            marginTop: 8,
-          }}
-        >
+        <p style={{ lineHeight: 1.6, marginTop: 8 }}>
           {joined.kind === "tf"
             ? "You joined as a teaching fellow. Opening the course…"
             : "Opening your assignments…"}
@@ -467,22 +458,13 @@ export function JoinPanel({
 
   const invitationCards = invitations.map((inv) => (
     <div key={inv.invitation_id} className="sv-card" style={{ maxWidth: 620, marginBottom: 14 }}>
-      <div className="sv-eyebrow">Invitation</div>
-      <div className="sv-h1" style={{ fontSize: "var(--text-xl)", marginTop: 6 }}>
+      <div className="sv-h1" style={{ fontSize: "var(--text-xl)" }}>
         {inv.invited_by ? `${inv.invited_by} invited you` : "You have been invited"} to be a
         teaching fellow on {inv.course_name}
         {inv.course_code ? ` · ${inv.course_code}` : ""}
       </div>
-      <p
-        style={{
-          fontSize: "var(--text-sm)",
-          color: "var(--muted-foreground)",
-          lineHeight: 1.6,
-          marginTop: 8,
-          maxWidth: "62ch",
-        }}
-      >
-        You&rsquo;ll be listed under <strong style={{ color: "var(--navy)" }}>{account}</strong>.
+      <p style={{ lineHeight: 1.6, marginTop: 8, maxWidth: "62ch" }}>
+        You&rsquo;ll be listed under <strong>{account}</strong>.
       </p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
         <button
@@ -509,22 +491,12 @@ export function JoinPanel({
     inviteError || declined ? (
       <div className="sv-card" style={{ maxWidth: 620, marginBottom: 14 }}>
         {inviteError ? (
-          <p
-            role="alert"
-            style={{ fontSize: "var(--text-sm)", color: "var(--amber-700)", lineHeight: 1.6 }}
-          >
+          <p role="alert" className="sv-error">
             {inviteError}
           </p>
         ) : null}
-        {/* Declining is not a door closing. The TF code still works, and the
-            person who added them is the one who can hand it over — so name
-            them, rather than leaving "you won't be asked again" as the last
-            word to somebody who has just realised they pressed the wrong one. */}
         {declined ? (
-          <p className="sv-sub" style={{ lineHeight: 1.6, maxWidth: "62ch" }}>
-            You turned down {declined.course_name}. {declined.invited_by ?? "Whoever added you"}{" "}
-            can send you the code if that was a mistake.
-          </p>
+          <p style={{ lineHeight: 1.6, maxWidth: "62ch" }}>You turned down {declined.course_name}.</p>
         ) : null}
       </div>
     ) : null;
@@ -537,13 +509,13 @@ export function JoinPanel({
         <div className="sv-h1" style={{ fontSize: "var(--text-xl)" }}>
           Join your course
         </div>
-        <p id={noteId} className="sv-sub" style={{ lineHeight: 1.6, marginTop: 6, maxWidth: "62ch" }}>
-          Signed in as <strong style={{ color: "var(--navy)" }}>{account}</strong>.
+        <p id={noteId} style={{ lineHeight: 1.6, marginTop: 6, maxWidth: "62ch" }}>
+          Signed in as <strong>{account}</strong>.
         </p>
 
         <label
           htmlFor={fieldId}
-          className="sv-eyebrow"
+          className="sv-label"
           style={{ display: "block", marginTop: 16, marginBottom: 6 }}
         >
           Class code
@@ -585,25 +557,9 @@ export function JoinPanel({
           }}
         />
 
-        {fromLink && (
-          <p className="sv-sub" style={{ marginTop: 8, maxWidth: "62ch" }}>
-            From the link you opened.
-          </p>
-        )}
-
         {error && (
-          <p
-            role="alert"
-            style={{
-              fontSize: "var(--text-sm)",
-              color: "var(--amber-700)",
-              lineHeight: 1.6,
-              marginTop: 12,
-              maxWidth: "62ch",
-            }}
-          >
+          <p role="alert" className="sv-error" style={{ marginTop: 12, maxWidth: "62ch" }}>
             {error}
-
           </p>
         )}
 
@@ -1028,7 +984,7 @@ export function StudentApp({
             <span className="sv-avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
               {enrolment.team.name.replace(/[^0-9A-Za-z]/g, "").slice(0, 2).toUpperCase()}
             </span>
-            <span className="sv-ellip" style={{ minWidth: 0, fontSize: "var(--text-xs)", fontWeight: 600 }}>
+            <span className="sv-ellip" style={{ minWidth: 0, fontWeight: 600 }}>
               {enrolment.team.name}
             </span>
           </div>
@@ -1048,12 +1004,7 @@ export function StudentApp({
             <SIcon name="assignment" size={18} />
             <span className="lbl">Assignments</span>
             {dueCount > 0 && (
-              <span
-                className="sv-num"
-                style={{ fontSize: "var(--text-2xs)", color: "var(--amber-700)" }}
-              >
-                {dueCount} due
-              </span>
+              <span className="sv-badge warning sv-num">{dueCount} due</span>
             )}
           </button>
           <button
@@ -1091,7 +1042,6 @@ export function StudentApp({
             justifyContent: "flex-start",
             padding: "8px 10px",
             margin: "0 0 4px",
-            fontSize: "var(--text-xs)",
           }}
           onClick={() => setJoining(true)}
         >
@@ -1101,7 +1051,7 @@ export function StudentApp({
           <div className="sv-acct">
             <span
               className="sv-ellip"
-              style={{ maxWidth: "100%", fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}
+              style={{ maxWidth: "100%" }}
               title={account}
             >
               {account}
@@ -1112,7 +1062,7 @@ export function StudentApp({
           </div>
           <button
             className="sv-btn outline sm"
-            style={{ height: 26, padding: "0 10px", fontSize: "var(--text-2xs)" }}
+            style={{ height: 26, padding: "0 10px" }}
             onClick={() => void onSignOut()}
           >
             Sign out
@@ -1148,7 +1098,7 @@ export function StudentApp({
               <button
                 type="button"
                 className="sv-btn link"
-                style={{ padding: 0, fontSize: "var(--text-xs)" }}
+                style={{ padding: 0 }}
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -1165,13 +1115,13 @@ export function StudentApp({
     </div>
   );
 
-  if (!ready) return shell(<div style={{ color: "var(--muted-foreground)" }}>Loading…</div>);
+  if (!ready) return shell(<div>Loading…</div>);
 
   if (error) {
     return shell(
       <div className="sv-card" style={{ maxWidth: 560 }}>
         <div className="sv-h2">Something went wrong</div>
-        <p style={{ fontSize: "var(--text-sm)", color: "var(--muted-foreground)" }}>{error}</p>
+        <p className="sv-error">{error}</p>
       </div>,
     );
   }
@@ -1269,7 +1219,7 @@ export function StudentApp({
   // A class was chosen and its assignments are on the way. Without this the
   // last class's list sat under the new one's name until they arrived.
   if (!enrolment || (multi && enrolment.course.id !== chosen)) {
-    return shell(<div style={{ color: "var(--muted-foreground)" }}>Loading…</div>);
+    return shell(<div>Loading…</div>);
   }
 
   // Live questions open on their own screen: answering, team voting and

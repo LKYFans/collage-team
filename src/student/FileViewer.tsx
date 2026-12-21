@@ -223,7 +223,7 @@ export function FileViewer({
               ))}
               <p className="sv-fv-note">
                 {pages.length === FIRST_PAGES
-                  ? `First ${FIRST_PAGES} pages. Download it for the rest.`
+                  ? `First ${FIRST_PAGES} pages.`
                   : `${pages.length} ${pages.length === 1 ? "page" : "pages"}.`}
               </p>
             </>
@@ -312,7 +312,7 @@ export function FileViewer({
             <video controls src={media} style={{ maxWidth: "100%", maxHeight: "70vh" }} />
           ) : (
             <p className="sv-fv-note">
-              This kind of file can&rsquo;t be shown here. Download it to open it.
+              This kind of file can&rsquo;t be shown here.
             </p>
           )}
         </div>
