@@ -50,6 +50,7 @@ import {
   awardFits,
   awardForDeduction,
   deductionForAward,
+  headingFor,
   pointsTotal,
   tallyQuestionPoints,
   worthOf,
@@ -91,11 +92,6 @@ function numbered(label: string): boolean {
  */
 function isSubLabel(label: string): boolean {
   return /^\d+[a-z]+$/i.test(label) || /\s\([a-z]\)$/i.test(label);
-}
-
-/** What a block is called: "Question 2", or just the name she typed. */
-function headingFor(label: string): string {
-  return /^\d/.test(label) ? `Question ${label}` : label;
 }
 
 /** "2" then "2a" then "2b" — numbers before their own sub-questions. */
