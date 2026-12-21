@@ -13,8 +13,8 @@
 //
 // A project that takes a video (0065) has one more thing on its page, before
 // and after release: the team's video, to hand in and watch back (TeamVideo),
-// and under its title the team it is judged with, when that is the team the
-// student is on now. Since 0066 that is a video activity's page: it opens
+// and under its title the team it is judged with: the class's, or one made
+// for that project alone (0072). Since 0066 that is a video activity's page: it opens
 // from Assignments (VideoAssignment), on the project the database links to
 // it, which this list leaves out. Only a video project made before 0066 still
 // shows its video here.

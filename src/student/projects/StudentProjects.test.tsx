@@ -118,8 +118,10 @@ const onBack = vi.fn(() => {
   render();
 });
 
+/** The student signed in: Ada, unless a test says otherwise. */
+let who: Enrolment = enrolment;
 function render() {
-  root.render(<StudentProjects enrolment={enrolment} openId={openId} onOpen={onOpen} onBack={onBack} />);
+  root.render(<StudentProjects enrolment={who} openId={openId} onOpen={onOpen} onBack={onBack} />);
 }
 
 const settle = () =>
@@ -127,8 +129,9 @@ const settle = () =>
     for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
   });
 
-async function mount(open: string | null = null) {
+async function mount(open: string | null = null, as: Enrolment = enrolment) {
   openId = open;
+  who = as;
   await act(async () => render());
   await settle();
 }
@@ -223,6 +226,19 @@ describe("the student's Projects tab", () => {
     const line = metaLine();
     expect(line).toMatch(/^Out of 10 · Results released /);
     expect(line).not.toContain("Team 1");
+  });
+
+  it("names the team made for this project alone, not the class's, with who is on it", async () => {
+    projectTeam = "duo";
+    projects = [fair(null, true)];
+    await mount("p1", {
+      ...enrolment,
+      teams: [
+        ...enrolment.teams,
+        { id: "duo", team_set_id: "pitch", name: "Duo 1", members: [{ id: "s1", name: "Ada" }, { id: "s4", name: "Di Evans" }] },
+      ],
+    } as unknown as Enrolment);
+    expect(host.querySelector(".sv-pjteam")?.textContent).toBe("Duo 1 · Di and you");
   });
 
   it("doesn't name members when the project judges them with a team from another time", async () => {

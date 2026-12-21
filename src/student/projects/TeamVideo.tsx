@@ -61,13 +61,22 @@ export function useProjectTeam(projectId: string, enabled: boolean): ProjectTeam
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
- * "Team 4 · Ada, Bo and you", when the project's team is the one the student
- * is on now: the only team whose members this page knows. Null otherwise.
+ * A team this student is on and who is on it: the class's team, or one made
+ * for one project (0072). Null for a team they are not on.
+ */
+function onTeam(enrolment: Enrolment, teamId: string): { name: string; members: Enrolment["teammates"] } | null {
+  if (enrolment.team?.id === teamId) return { name: enrolment.team.name, members: enrolment.teammates };
+  return enrolment.teams.find((t) => t.id === teamId) ?? null;
+}
+
+/**
+ * "Team 4 · Ada, Bo and you": the team the project judges them with, the
+ * class's or the project's own. Null when they are on none of its teams.
  */
 export function teamLine(enrolment: Enrolment, teamId: string | null): string | null {
-  const { student, team, teammates } = enrolment;
-  if (!teamId || team?.id !== teamId) return null;
-  const others = teammates.filter((t) => t.id !== student.id).map((t) => firstName(t.name));
+  const team = teamId ? onTeam(enrolment, teamId) : null;
+  if (!team) return null;
+  const others = team.members.filter((t) => t.id !== enrolment.student.id).map((t) => firstName(t.name));
   return `${team.name} · ${others.length ? `${others.join(", ")} and you` : "just you"}`;
 }
 
@@ -80,7 +89,7 @@ const LINE = { margin: 0, lineHeight: 1.5, maxWidth: "62ch" } as const;
 /** "3:20 · uploaded by you just now", "uploaded by Bo on Nov 16". */
 export function uploadedLine(video: ProjectVideo, enrolment: Enrolment, now: number): string {
   const by = video.uploaded_by;
-  const mate = by ? enrolment.teammates.find((t) => t.user_id === by) : undefined;
+  const mate = by ? onTeam(enrolment, video.team_id)?.members.find((t) => t.user_id === by) : undefined;
   const who = by && by === enrolment.student.user_id ? "you" : mate ? firstName(mate.name) : "a teammate";
   const at = new Date(video.created_at).getTime();
   const when = Number.isNaN(at)
