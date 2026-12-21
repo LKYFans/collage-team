@@ -2858,15 +2858,12 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 
 /* ------------------------------------------------------------ attachments */
 
-/* The files hanging off a brief, on the activity page. The student half of
-   this lives at .sv-attach* in student.css and the two are deliberately the
-   same shape — an instructor checking what the class can see should not be
-   reading a different layout from the one they are about to publish. */
+/* The files hanging off a brief, on the activity page: one card per file, its
+   name, what it is, and Open. The student's copy (.sv-attach* in student.css)
+   is a plain list of links and is not this shape. */
 
 .fv-attach {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--fv-neutral-200);
+  margin-top: 24px;
   display: grid;
   gap: 10px;
   justify-items: stretch;
@@ -2877,10 +2874,14 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .fv-attachitem {
   min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-lg);
+  background: var(--fv-cream-100);
 }
 .fv-attachrow {
   display: flex;
@@ -2888,20 +2889,26 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
   gap: 8px;
   min-width: 0;
 }
+.fv-attachtext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 /* A filename is the one string on this screen nobody wrote to be read, so it
    breaks anywhere rather than pushing the two buttons off the side. */
 .fv-attachname {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fv-xs);
-  line-height: 1.5;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fv-navy);
   overflow-wrap: anywhere;
 }
-.fv-attachsize {
-  margin-left: 8px;
-  font-size: var(--fv-2xs);
+.fv-attachmeta {
+  font-size: var(--fv-xs);
+  line-height: 1.5;
   color: var(--fv-muted);
-  white-space: nowrap;
 }
 .fv-attachopen,
 .fv-attachdrop {
@@ -2924,13 +2931,13 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
    run it off the side. */
 .fv-attachimg {
   display: block;
-  margin-top: 8px;
+  margin-top: 12px;
   max-width: 100%;
   max-height: 320px;
   width: auto;
   height: auto;
   border: 1px solid var(--fv-neutral-200);
-  border-radius: var(--fv-r-lg);
+  border-radius: var(--fv-r-md);
 }
 .fv-attachrefused {
   list-style: none;

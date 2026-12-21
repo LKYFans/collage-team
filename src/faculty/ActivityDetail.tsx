@@ -41,7 +41,13 @@ import {
   seedRubricTemplate,
   setActivityPoints,
 } from "./facultyData";
-import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, kindOf, refuseFile } from "./activityFiles";
+import {
+  ATTACHMENT_ACCEPT,
+  MAX_ATTACHMENTS,
+  kindOf,
+  refuseFile,
+  type AttachmentKind,
+} from "./activityFiles";
 import { type SignedFiles, useSignedActivityFiles } from "./useSignedActivityFiles";
 import { DescriptionEditor } from "./DescriptionEditor";
 import { COMBO_TEMPLATE } from "./comboRubric";
@@ -373,6 +379,9 @@ function PersonRow({
  */
 const keyOf = (ref: FileRef) => ref.path ?? ref.name;
 
+/** What an attachment is, on the line under its name. Nothing for a kind with no plain name. */
+const KIND_WORD: Record<AttachmentKind, string | null> = { pdf: "PDF", image: "Image", other: null };
+
 /**
  * What is attached to this activity, under the words that describe it.
  *
@@ -530,16 +539,18 @@ function ActivityFiles({
                 : !url
                   ? "Could not open. Reload to try again."
                   : null;
+            // "PDF · 92 KB", and why it will not open when it will not.
+            const meta = [KIND_WORD[kindOf(ref)], ref.size, note].filter(Boolean).join(" · ");
             return (
               <li className="fv-attachitem" key={ref.path ?? `${i}:${ref.name}`}>
                 <div className="fv-attachrow">
-                  <span className="fv-attachname">
-                    {ref.name}
-                    {ref.size ? <span className="fv-attachsize">{ref.size}</span> : null}
+                  <span className="fv-attachtext">
+                    <span className="fv-attachname">{ref.name}</span>
+                    {meta ? <span className="fv-attachmeta">{meta}</span> : null}
                   </span>
                   {url ? (
                     <a
-                      className="fv-btn ghost sm fv-attachopen"
+                      className="fv-btn outline sm fv-attachopen"
                       href={url}
                       target="_blank"
                       rel="noreferrer"
@@ -562,7 +573,6 @@ function ActivityFiles({
                     </button>
                   ) : null}
                 </div>
-                {note ? <div className="fv-attachnote">{note}</div> : null}
                 {/* Only an image, and only once it has a URL: an <img> with no
                     src is a broken-image glyph, and a 4000px photograph at its
                     own size takes the brief off the side of the page. The alt
@@ -570,7 +580,7 @@ function ActivityFiles({
                     wrote.
 
                     Deliberately not wrapped in a link, though clicking a
-                    picture to enlarge it is the habit — the name above already
+                    picture to enlarge it is the habit — Open above already
                     opens the same file, and doing it twice puts six more tab
                     stops between the brief and the buttons under it. */}
                 {kindOf(ref) === "image" && url ? (
