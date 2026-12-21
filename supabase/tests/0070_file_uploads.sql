@@ -112,8 +112,9 @@ begin
   perform pg_temp.ok(o, format(
     'insert into activities (id, course_id, title, type) values (%L, %L, %L, %L)', u, c, 'Essay', 'upload'),
     'the owner makes an Assignment');
-  -- A Combo exists here however this course came to hold one; 0071 is about
-  -- which courses may make them, and this file is about what they take.
+  -- A Combo exists here because the course is an AP 50 course (0071); which
+  -- courses may make them is 0071's test, and this file is about what they take.
+  update courses set legacy_types = true where id = c;
   insert into activities (id, course_id, title, type) values (k, c, 'Combo 1', 'combo');
   perform pg_temp.refused(o, format(
     'insert into activities (course_id, title, type) values (%L, %L, %L)', c, 'Nope', 'essay'),
