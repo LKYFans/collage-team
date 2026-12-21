@@ -19,6 +19,7 @@ describe("parseFillTeamEval", () => {
       instructions: null,
       due: null,
       categories: null,
+      categoryEdits: null,
       questions: null,
       peerComments: null,
       releaseComments: null,
@@ -137,5 +138,73 @@ describe("FILL_TEAM_EVAL", () => {
     const json = JSON.stringify(FILL_TEAM_EVAL.schema);
     expect(json).not.toMatch(/oneOf|anyOf|allOf|\$ref/);
     expect(FILL_TEAM_EVAL.schema.required).toEqual(["summary"]);
+  });
+});
+
+describe("parseFillTeamEval — category_edits", () => {
+  const punctuality = [
+    { score: 5, text: "On time to every meeting and deadline." },
+    { score: 4, text: "Late once; no deadline missed." },
+    { score: 3, text: "Late 2–3 times, or 1 deadline missed." },
+    { score: 2, text: "Late 4–5 times, or 2 deadlines missed." },
+    { score: 1, text: "Late 6+ times, or 3+ deadlines missed." },
+  ];
+
+  it("reads a scale written for one category, by its number, 1 first", () => {
+    const out = parseFillTeamEval({
+      summary: "Writes a punctuality scale into category 3.",
+      category_edits: [{ category: 3, name: "Punctuality", levels: punctuality }],
+    });
+    expect(out.categories).toBeNull();
+    expect(out.categoryEdits).toEqual([
+      { position: 3, name: "Punctuality", levels: [...punctuality].reverse().map((l) => l.text) },
+    ]);
+  });
+
+  it("leaves the name and the scores it does not mention alone", () => {
+    const out = parseFillTeamEval({
+      summary: "Makes a 3 for Reliability stricter.",
+      category_edits: [{ category: 2, levels: [{ score: 3, text: "Misses at most 1 deadline." }] }],
+    });
+    expect(out.categoryEdits).toEqual([{ position: 2, name: null, levels: [null, null, "Misses at most 1 deadline.", null, null] }]);
+  });
+
+  it("puts edits in the form's order and drops one that changes nothing", () => {
+    const out = parseFillTeamEval({
+      summary: "x",
+      category_edits: [{ category: 4, name: "Quality" }, { category: 2 }, { category: 1, name: " Effort\n" }],
+    });
+    expect(out.categoryEdits?.map((e) => [e.position, e.name])).toEqual([[1, "Effort"], [4, "Quality"]]);
+    expect(() => parseFillTeamEval({ summary: "x", category_edits: [{ category: 2 }] })).toThrow("changes nothing");
+  });
+
+  it("refuses an edit that cannot be placed", () => {
+    const edit = (category: unknown) => () => parseFillTeamEval({ summary: "x", category_edits: [{ category, name: "A" }] });
+    expect(edit(0)).toThrow("does not say which category");
+    expect(edit("Reliability")).toThrow("does not say which category");
+    expect(edit(2.5)).toThrow("does not say which category");
+    expect(() =>
+      parseFillTeamEval({ summary: "x", category_edits: [{ category: 2, name: "A" }, { category: 2, name: "B" }] }),
+    ).toThrow("category 2 is edited twice");
+    expect(() =>
+      parseFillTeamEval({
+        summary: "x",
+        category_edits: [{ category: 1, levels: [{ score: 6, text: "Beyond" }] }],
+      }),
+    ).toThrow("no score from 1 to 5");
+  });
+
+  it("refuses the whole list and single edits in one draft", () => {
+    expect(() =>
+      parseFillTeamEval({
+        summary: "x",
+        categories: [{ name: "Quality", levels: [] }],
+        category_edits: [{ category: 1, name: "Effort" }],
+      }),
+    ).toThrow("both replaces the whole list");
+  });
+
+  it("offers the model the field", () => {
+    expect(Object.keys((FILL_TEAM_EVAL.schema as { properties: object }).properties)).toContain("category_edits");
   });
 });

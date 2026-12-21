@@ -70,6 +70,19 @@ export interface FormCategory {
   levels: string[];
 }
 
+/**
+ * A change to one category where it stands: a new name, new words for some of
+ * its scores, or a new category one past the last.
+ */
+export interface CategoryEdit {
+  /** The category's number on the form, from 1. One past the last adds a category. */
+  position: number;
+  /** Null leaves the name as it is. */
+  name: string | null;
+  /** Five entries, levels[0] for a 1; null leaves that score's words as they are. */
+  levels: (string | null)[];
+}
+
 /** peer: about each teammate. self: about themselves. instructor: an optional, anonymous note to the instructor. */
 export type FormAudience = "peer" | "self" | "instructor";
 
@@ -197,7 +210,8 @@ export interface FileImportProposal {
 
 /**
  * Changes to the team evaluation form on screen. Every field is "leave as it
- * is" when null; categories and questions, when given, are the whole new list.
+ * is" when null; categories and questions, when given, are the whole new list,
+ * and categoryEdits changes single categories in place.
  * The browser fills them into the form, and the form's own Save is what writes.
  */
 export interface TeamEvalProposal {
@@ -208,6 +222,8 @@ export interface TeamEvalProposal {
   /** "YYYY-MM-DDTHH:mm" local. */
   due: string | null;
   categories: FormCategory[] | null;
+  /** Changes to single categories, every other one left exactly as it is. Never sent with `categories`. */
+  categoryEdits: CategoryEdit[] | null;
   questions: FormQuestion[] | null;
   peerComments: boolean | null;
   releaseComments: boolean | null;
