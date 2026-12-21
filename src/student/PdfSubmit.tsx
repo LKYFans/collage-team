@@ -345,14 +345,6 @@ export function PdfSubmit({
                 ? "Checking for a submission…"
                 : "Upload your work as a PDF"}
           </span>
-          <span
-            className="sv-sub"
-            style={{ maxWidth: "48ch", textAlign: "center", lineHeight: 1.5 }}
-          >
-            {mapPages
-              ? "One file for the whole assignment. Once it\u2019s up you\u2019ll mark which pages answer which question, so your marker opens straight to the right page."
-              : "One file for the whole assignment. Once it\u2019s up, press Submit above to hand it in."}
-          </span>
         </button>
       </div>
     );
@@ -416,26 +408,19 @@ export function PdfSubmit({
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
         {locked ? (
           <span className="sv-sub">
-            {lockedWhy ?? "This has been graded, so it can no longer be changed."}
+            {lockedWhy ?? "Graded — it can no longer be changed."}
           </span>
         ) : armedReplace ? (
-          <>
-            <button
-              type="button"
-              className="sv-btn"
-              style={{ color: "var(--amber-700)" }}
-              disabled={busy != null}
-              onBlur={() => setArmedReplace(false)}
-              onClick={() => void replace()}
-            >
-              {mapPages ? "Replace it and lose the page assignments?" : "Replace it?"}
-            </button>
-            {mapPages ? (
-              <span className="sv-sub" style={{ fontSize: "var(--text-2xs)" }}>
-                Page 3 of a new scan isn&rsquo;t page 3 of this one.
-              </span>
-            ) : null}
-          </>
+          <button
+            type="button"
+            className="sv-btn"
+            style={{ color: "var(--amber-700)" }}
+            disabled={busy != null}
+            onBlur={() => setArmedReplace(false)}
+            onClick={() => void replace()}
+          >
+            {mapPages ? "Replace it and lose the page assignments?" : "Replace it?"}
+          </button>
         ) : (
           <button
             type="button"
@@ -448,20 +433,13 @@ export function PdfSubmit({
         )}
       </div>
 
-      {!mapPages ? (
+      {!mapPages ? null : !questions.length ? (
         <div className="sv-sub" style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
-          This is what your marker will see. Press Submit above when it&rsquo;s the version you
-          want to hand in.
-        </div>
-      ) : !questions.length ? (
-        <div className="sv-sub" style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
-          Your instructor hasn&rsquo;t listed the questions for this activity, so there is
-          nothing to map pages to yet. Your PDF is handed in.
+          No questions to map pages to yet.
         </div>
       ) : (
         <div className="sv-sub" style={{ marginTop: 14, lineHeight: 1.55, maxWidth: "62ch" }}>
-          Pick a question on the left, then click the pages that answer it. A page can answer
-          more than one, and a question can span several.
+          Pick a question, then click its pages.
         </div>
       )}
 
@@ -511,8 +489,7 @@ export function PdfSubmit({
                   lineHeight: 1.5,
                 }}
               >
-                No pages yet for {unanswered.map((q) => q.label).join(", ")}. Your marker will
-                see nothing for {unanswered.length === 1 ? "it" : "those"}.
+                No pages yet for {unanswered.map((q) => q.label).join(", ")}.
               </div>
             ) : (
               <div

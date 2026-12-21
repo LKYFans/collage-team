@@ -193,7 +193,7 @@ describe("the editor, for a project that took a video before video activities", 
     await mount("edit=edit");
     expect(categoryNames()).toEqual([]);
     expect(host.querySelector('input[aria-label="Rubric PDF"]')).toBeNull();
-    expect(host.textContent).toContain("2 categories · 10 points in all, kept on a page of its own.");
+    expect(host.textContent).toContain("2 categories · 10 points");
 
     await click(button("Open the rubric"));
     // What the editor holds is saved on the way; the rubric isn't touched.
@@ -249,8 +249,7 @@ describe("the editor, for a project without a video", () => {
 
     expect(importRubricPdf.mock.calls[0][0]).toEqual({ courseId: "c1", file });
     expect(categoryNames()).toEqual(["Design process", "Run time"]);
-    expect(host.textContent).toContain("Drafted from ES55-rubric.pdf");
-    expect(host.textContent).toContain("it is your rubric, and the draft can be wrong");
+    expect(host.textContent).toContain("Drafted from ES55-rubric.pdf. Check it before saving.");
     expect(host.textContent).toContain("The PDF's scale had 3 levels; they are at 1, 3 and 5.");
     // The project already had a title: the PDF's doesn't replace it.
     expect(titleBox().value).toBe("Final project");

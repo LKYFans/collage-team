@@ -108,8 +108,7 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
         });
         props.onApplied(
           `Made ${out.created} teams in a new set, "${out.setName}", and moved the class onto it. ` +
-            "The teams you had are kept exactly as they were, with every check-in and hand-in on them — " +
-            "rename the new set, or switch back, on Teams.",
+            "The teams you had are kept.",
           out.record,
         );
         return;
@@ -225,10 +224,8 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
 
       <div className="fv-as-quiet" style={{ marginTop: 10 }}>
         {plan.intoNewSet
-          ? "Apply makes these a new team set and moves the class onto it. The teams in use now stay exactly as " +
-            "they are, with every check-in, hand-in and file on them. Undo moves the class back."
-          : "Students move onto the teams already there, in order, and new teams are made for the rest. A team " +
-            "left with nobody stays standing. Undo puts everyone back."}
+          ? "Makes a new team set. Current teams are kept."
+          : "Fills the existing teams, then adds new ones."}
       </div>
       {error ? <div className="fv-as-msg error" style={{ marginTop: 8 }}>{error}</div> : null}
       <div className="fv-as-btns">

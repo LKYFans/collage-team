@@ -433,10 +433,7 @@ export function ClearArtifacts({
           <FIcon name="check" size={15} />
         </span>
         <span>
-          Uploaded media was cleared on {fmtDay(clearedAt)}. The recordings, the handed-in PDFs
-          and the team photos are gone — everything else on this page is the record of the year
-          and is still here: the grades, the marks, what students wrote, your feedback, the
-          roster, the teams, and every activity with its questions and rubric.
+          Uploaded media was cleared on {fmtDay(clearedAt)}. Grades and written work remain.
         </span>
       </div>
     );
@@ -497,10 +494,7 @@ export function ClearArtifacts({
             >
               {since.dated
                 ? `Nothing has been due, handed in or marked on this course since ${fmtDay(since.at)}.`
-                : `Nothing on this course carries a date, and the last week on it was added ${fmtDay(since.at)}.`}{" "}
-              When you are done with it you can clear what was uploaded — the recordings, the
-              handed-in PDFs and the team photos. The grades stay, and so does everything students
-              wrote and every document you gave them.
+                : `Nothing on this course carries a date, and the last week on it was added ${fmtDay(since.at)}.`}
             </p>
           </div>
           <button
@@ -693,8 +687,8 @@ function Ready({
     <>
       <p style={{ margin: 0 }}>
         {empty
-          ? "There is nothing uploaded left on this course. Clearing now only writes the date, so this stops being offered."
-          : "These are counted the same way they will be deleted, not estimated. They go from storage and from the database, permanently, and there is no undo in this app."}
+          ? "Nothing uploaded is left. Clearing only records the date."
+          : "These are deleted permanently. There is no undo."}
       </p>
 
       {empty ? null : (
@@ -717,7 +711,7 @@ function Ready({
           <Goes
             what="Which page answers which question"
             files={n(found.submissionPages)}
-            note="rows, not files — they point into PDFs that are about to go"
+            note="rows, not files"
           />
           <div
             style={{
@@ -736,10 +730,6 @@ function Ready({
               {n(files)}
             </span>
           </div>
-          <p style={{ marginTop: 8, marginBottom: 0, fontSize: "var(--fv-2xs)" }}>
-            Only the photos carry a size in the database, so the recordings and the PDFs are
-            counted rather than measured. A total in gigabytes here would be a guess.
-          </p>
         </div>
       )}
 
@@ -754,14 +744,11 @@ function Ready({
       >
         <div className="fv-eyebrow">What stays</div>
         <ul style={{ margin: "7px 0 0", paddingLeft: 17, lineHeight: 1.6 }}>
-          <li>Every grade and every mark, exactly as they stand.</li>
-          <li>Every answer a student typed, and every word of feedback you wrote back.</li>
-          <li>The roster, the teams and the team sets.</li>
-          <li>Every activity, with its questions and its rubric.</li>
-          <li>
-            Your assignment documents. Those are yours, they are tiny, and next year starts from
-            them — nothing here touches them.
-          </li>
+          <li>Grades and marks.</li>
+          <li>Typed answers and your feedback.</li>
+          <li>The roster and teams.</li>
+          <li>Activities, questions and rubrics.</li>
+          <li>Your assignment documents.</li>
         </ul>
       </div>
 
@@ -769,8 +756,7 @@ function Ready({
 
       <label style={{ display: "block", marginTop: 14 }}>
         <span style={{ display: "block", marginBottom: 6 }}>
-          Type <strong style={{ color: "var(--fv-navy)" }}>{expected}</strong> to confirm you mean
-          this course.
+          Type <strong style={{ color: "var(--fv-navy)" }}>{expected}</strong> to confirm.
         </span>
         <input
           className="fv-in"
@@ -824,13 +810,7 @@ function Exports({
     >
       <div className="fv-eyebrow">Take the record first</div>
       <p style={{ margin: "7px 0 0", lineHeight: 1.6 }}>
-        The manifest is one row per uploaded file: who it came from, which activity it belongs to,
-        when it arrived, its size where the database holds one, and where it sits in storage. It is
-        the record of what was here — it is not the files. Nothing on this screen downloads a
-        recording, a PDF or a photo, and the nightly backup does not hold them either: that backup
-        covers the database, and storage objects are not in it. After this runs the files are gone
-        for good unless they were pulled out of the buckets separately
-        (docs/backup-runbook.md).
+        The manifest lists every uploaded file — not the files themselves. No backup holds them.
       </p>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
@@ -854,14 +834,14 @@ function Exports({
             <FIcon name="check" size={14} />
           </span>
           <span>
-            Manifest saved — {n(taken)} files listed. Once this runs it is the only record of them.
+            Manifest saved — {n(taken)} files listed.
           </span>
         </div>
       ) : (
         <p style={{ marginTop: 9, marginBottom: 0 }}>
           {required
-            ? "The confirmation below stays locked until you have taken it."
-            : "There are no files left to list, so there is nothing for a manifest to record."}
+            ? "Required before you can confirm."
+            : "No files left to list."}
         </p>
       )}
 
@@ -882,7 +862,7 @@ function Running({ progress }: { progress: ClearProgress | null }) {
   return (
     <>
       <p style={{ margin: 0 }}>
-        Working through it a hundred files at a time. On a full year this takes a few minutes.
+        This can take a few minutes.
       </p>
 
       <div style={{ marginTop: 12 }} role="status" aria-live="polite">
@@ -924,11 +904,7 @@ function Running({ progress }: { progress: ClearProgress | null }) {
       </div>
 
       <p style={{ marginTop: 12, marginBottom: 0 }}>
-        Leave this tab open. If it stops anyway — you close it, the connection drops — nothing is
-        left half-deleted in a way you have to repair: what has gone is gone and the rest is
-        untouched, so opening this again finishes the job. It starts each set of files from the
-        beginning rather than from the one it stopped on, though, so a second run late in a big
-        course can take about as long as the first.
+        Leave this tab open. If it stops, open this again to finish.
       </p>
     </>
   );
@@ -942,8 +918,7 @@ function Finished({ outcome }: { outcome: ClearOutcome }) {
         PDFs, {n(outcome.resources)} team photos and {n(outcome.submissionPages)} page mappings.
       </p>
       <p style={{ marginTop: 10, marginBottom: 0 }}>
-        Every grade, every mark, every written answer and every rubric is still here, and the
-        course is marked cleared as of {fmtDay(outcome.clearedAt)}.
+        Marked cleared as of {fmtDay(outcome.clearedAt)}. Grades and written work remain.
       </p>
     </>
   );
@@ -955,8 +930,8 @@ function Failed({ problem }: { problem: Problem }) {
       <p style={{ margin: 0, color: "var(--fv-destructive)" }}>{problem.text}</p>
       <p style={{ marginTop: 10, marginBottom: 0 }}>
         {problem.retry === "count"
-          ? "Nothing has been touched — this was only the count. Try again, and if it keeps failing your sign-in may have lapsed: reload the page."
-          : "It stopped part-way. What was deleted is gone, the rest is exactly where it was, and nothing is half-deleted, so running it again is safe. It does not resume at the file it stopped on: it walks each set from the start and re-sends the deletes for files that have already gone. That is harmless, but on a slow connection near the end of a large course the second run can take as long as the first. Count what is left first — the numbers on screen were true before this failed, not after."}
+          ? "Nothing was deleted. Try again, or reload the page."
+          : "It stopped part-way. Running it again is safe — count what is left first."}
       </p>
     </>
   );

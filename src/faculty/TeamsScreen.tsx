@@ -40,8 +40,6 @@ import {
   hasTeamNumbers,
   missReason,
   planTeamImport,
-  KEEPS_THEIR_TEAM,
-  NOTHING_IS_DELETED,
   type TeamImportOutcome,
   type TeamPlan,
 } from "@/checkins/teamImport";
@@ -136,25 +134,22 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
   const { plan } = props;
   const named = plan.teams.filter((t) => t.number != null);
   const emptied = plan.teams.filter((t) => t.emptied);
-  const stay = plan.teams.reduce((n, t) => n + t.kept.length, 0);
   const byName = plan.placements.filter((p) => p.by === "name").length;
   const notes: string[] = [];
 
   if (plan.notInFile.length || plan.noNumber.length) {
     notes.push(
       `${plural(plan.notInFile.length + plan.noNumber.length, "student is", "students are")} ` +
-        `on the roster with no team in this file. ${KEEPS_THEIR_TEAM}` +
-        (stay ? ` ${stay} of them ${stay === 1 ? "is" : "are"} on a team today, and stay on it.` : ""),
+        `on the roster with no team in this file. They keep the team they are on now.`,
     );
   }
   if (emptied.length) {
     notes.push(
       `${emptied.map((t) => t.name).join(", ")} ${emptied.length === 1 ? "ends" : "end"} up with ` +
         `nobody on ${emptied.length === 1 ? "it" : "them"}, and ${emptied.length === 1 ? "is" : "are"} ` +
-        `left in place. Deleting a team deletes its photos and recordings, so that stays on Form teams.`,
+        `left in place.`,
     );
   }
-  notes.push(NOTHING_IS_DELETED);
 
   return (
     <>
@@ -201,25 +196,26 @@ function TeamPlanPreview(props: { plan: TeamPlan }): JSX.Element {
           ))}
           {plan.unplaced.length > SHOW_MISSES ? (
             <li>
-              {plan.unplaced.length - SHOW_MISSES} more rows the roster has nobody for. Nothing was
-              moved for any of them.
+              {plan.unplaced.length - SHOW_MISSES} more rows match nobody on the roster.
             </li>
           ) : null}
         </ul>
       ) : null}
-      <ul
-        style={{
-          margin: "6px 0 0",
-          paddingLeft: 18,
-          fontSize: "var(--fv-2xs)",
-          color: "var(--fv-muted)",
-          lineHeight: 1.6,
-        }}
-      >
-        {notes.map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-      </ul>
+      {notes.length ? (
+        <ul
+          style={{
+            margin: "6px 0 0",
+            paddingLeft: 18,
+            fontSize: "var(--fv-2xs)",
+            color: "var(--fv-muted)",
+            lineHeight: 1.6,
+          }}
+        >
+          {notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }
@@ -267,8 +263,7 @@ function rosterAfterImport(
 function wipeCostLine(cost: RosterRemoval | null, failed: boolean): string {
   if (failed) {
     return (
-      "Their work could not be counted just now, so this cannot say how much goes with them — " +
-      "only that it does, and that none of it comes back."
+      "Their work could not be counted. It goes with them and cannot be brought back."
     );
   }
   if (cost === null) return "Counting what would go with them…";
@@ -516,7 +511,7 @@ export function TeamsScreen(props: {
   /** Why this address cannot go on this row, or null. */
   function emailRefusal(s: Student, next: string): string | null {
     if (!EMAIL_RE.test(next)) {
-      return `"${next}" is not an email address — it is what matches this row to the account they join with, so it has to be exact.`;
+      return `"${next}" is not an email address.`;
     }
     // Two rows on one address means whoever signs in claims an arbitrary one.
     const taken = roster.find(
@@ -528,10 +523,7 @@ export function TeamsScreen(props: {
     const tf = tfByEmail.get(next.toLowerCase());
     if (tf) {
       return (
-        `${next} is ${tf}'s address on this course's TF roster. At sign-in the TF list wins, so ` +
-        `they would get the teaching-fellow view of this course and this row would never be ` +
-        `claimed — it would sit on a team, ungraded, with no way to hand anything in. Take ` +
-        `them off the TF roster first if they are really taking the course.`
+        `${next} is ${tf}'s address on this course's TF roster. Take them off the TF roster first.`
       );
     }
     return null;
@@ -557,8 +549,7 @@ export function TeamsScreen(props: {
 
     if (renames && !nextName) {
       setNote(
-        `Every row needs a name — it is what ${s.name} is called on the roster, on their team ` +
-          `and in the gradebook. Press Escape to put it back.`,
+        "Every row needs a name. Press Escape to put it back.",
       );
       return;
     }
@@ -693,8 +684,7 @@ export function TeamsScreen(props: {
         `Removed ${plural(out.students, "student", "students")} from the roster` +
           (out.work ? `, with ${plural(out.work, "piece", "pieces")} of their work` : "") +
           (out.files ? ` and ${plural(out.files, "file", "files")}` : "") +
-          `. The teams are still here, empty — re-import your class list and everyone lands ` +
-          `back on the team it gives them.`,
+          `. The teams are still here, empty.`,
       );
       onChanged();
     } catch (e) {
@@ -704,8 +694,7 @@ export function TeamsScreen(props: {
       // because the whole thing re-counts from the database.
       stopWiping();
       setNote(
-        "The roster was not fully cleared. Some students may still be there — the numbers are " +
-          "read again each time, so clearing again is safe.",
+        "The roster was not fully cleared. Clearing again is safe.",
       );
       fail(e);
     } finally {
@@ -796,8 +785,7 @@ export function TeamsScreen(props: {
         ...Array.from(
           tfHits,
           ([email, tf]) =>
-            `${email} is ${tf}'s address on this course's TF roster — at sign-in the TF list wins, ` +
-            `so a row here would never be claimed and would sit on a team, ungraded.`,
+            `${email} is ${tf}'s address on this course's TF roster — a row here would never be claimed.`,
         ),
       ],
     });
@@ -811,9 +799,7 @@ export function TeamsScreen(props: {
     }
     if (f.size > MAX_ROSTER_BYTES) {
       setNote(
-        `${f.name} is ${Math.round(f.size / 1024 / 1024)} MB, which is far larger than any class ` +
-          `list — a roster of 500 students is about 30 KB. Nothing was read. Check it is the ` +
-          `right file, and that it was exported as CSV rather than as a workbook.`,
+        `${f.name} is ${Math.round(f.size / 1024 / 1024)} MB — too large for a class list. Nothing was read.`,
       );
       return;
     }
@@ -1064,10 +1050,7 @@ export function TeamsScreen(props: {
       const forExport = { students: roster, activities: weekActivities, rows };
       if (!checkInColumns(forExport).length) {
         setExportProblem(
-          `Nothing has been marked on the week ${gradeWeek} check-in, so there is no file to ` +
-            `write and nothing was downloaded. Check the week above, and that these are the ` +
-            `teams that were in the room — marks belong to the teams they were given to, and ` +
-            `re-forming teams deletes them.`,
+          `Nothing has been marked on the week ${gradeWeek} check-in, so nothing was downloaded.`,
         );
         return;
       }
@@ -1282,17 +1265,8 @@ export function TeamsScreen(props: {
               ) : null}
             </div>
 
-            <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
-              One row per student. Completion marks are written as points, not as the words
-              Complete and Not complete — a gradebook adds a column, it does not read one. The
-              total is the sum of the columns beside it: work that is in but not released yet is
-              left blank rather than scored 0, so a mark nobody has made cannot arrive in Canvas
-              as a fail. The check-in file scores each session day as the <strong>average</strong>{" "}
-              of its marked 1&ndash;5 numbers, out of 5 — a 0 there is an absence.
-            </div>
-
             {gradeCols.length ? (
-              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6 }}>
+              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
                 Week {gradeWeek} is <strong>{gradeTotal} points</strong>:{" "}
                 {gradeCols.map((c, i) => (
                   <span key={c.activity.id}>
@@ -1302,9 +1276,8 @@ export function TeamsScreen(props: {
                 ))}
               </div>
             ) : (
-              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6 }}>
-                Week {gradeWeek} has nothing students are marked on their own for, so there is no
-                Canvas file to write. Team-only activities are left out — Canvas grades people.
+              <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 10 }}>
+                Week {gradeWeek} has no individual marks to export.
               </div>
             )}
 
@@ -1313,20 +1286,14 @@ export function TeamsScreen(props: {
                 className="fv-sub"
                 style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6, color: "var(--fv-amber)" }}
               >
-                {unpriced.map((c) => c.label).join(", ")}{" "}
-                {unpriced.length === 1 ? "is" : "are"} not worth anything yet, so{" "}
-                {unpriced.length === 1 ? "its column comes out" : "those columns come out"} as
-                zeros. Set what it is out of on the activity — that number is what a Complete
-                pays here.
+                {unpriced.map((c) => c.label).join(", ")}: no points set, so exported as zeros.
               </div>
             ) : null}
 
             <div className="fv-sub" style={{ maxWidth: "72ch", lineHeight: 1.55, marginTop: 6 }}>
-              Canvas matches these rows on <strong>email</strong>. This course holds no SIS id —
-              there is no column for one — so if your Canvas matches on that instead, the headers
-              are plain English with the points in brackets and map by hand.{" "}
+              Canvas matches rows on <strong>email</strong>.{" "}
               {withoutEmail > 0
-                ? `${plural(withoutEmail, "student has", "students have")} no address on this roster and will not match.`
+                ? `${plural(withoutEmail, "student has", "students have")} no address and will not match.`
                 : null}
             </div>
 
@@ -1391,9 +1358,8 @@ export function TeamsScreen(props: {
                 lineHeight: 1.5,
               }}
             >
-              Drop a <strong>.csv</strong>, <strong>.tsv</strong> or <strong>.txt</strong> here, or
-              click to choose. Names, optionally with emails, and a <strong>team number</strong> if
-              you already have your teams in a spreadsheet — other columns are ignored.
+              Drop a <strong>.csv</strong>, <strong>.tsv</strong> or <strong>.txt</strong>, or click
+              to choose. Columns: name, email, <strong>team number</strong>.
             </span>
           </button>
 
@@ -1573,7 +1539,7 @@ export function TeamsScreen(props: {
             </h2>
             <div className="fv-sub">
               {teams.length
-                ? `${layoutText(inUseSizes)}. These are the teams students see now.`
+                ? `${layoutText(inUseSizes)}.`
                 : "No teams yet."}
             </div>
           </div>
@@ -1596,7 +1562,7 @@ export function TeamsScreen(props: {
         ) : (
           <div className="fv-emptybox">
             {canEdit
-              ? `Press Form teams to draw teams from the ${plural(roster.length, "student", "students")} on the roster. Nothing changes for students until you press Apply.`
+              ? "Press Form teams to draw teams."
               : "No teams have been formed yet."}
           </div>
         )}
@@ -1655,8 +1621,7 @@ export function TeamsScreen(props: {
         <div>
           <h1 className="fv-h1">Roster and teams</h1>
           <div className="fv-sub">
-            {course.code ?? course.name} · {plural(roster.length, "student", "students")}. Teams are
-            assigned by faculty; self-selection is not offered.
+            {course.code ?? course.name} · {plural(roster.length, "student", "students")}
           </div>
         </div>
         <div style={{ flex: 1 }} />
@@ -1779,9 +1744,6 @@ export function TeamsScreen(props: {
                 <h2 className="fv-h2" id="fv-import-h">
                   Add students
                 </h2>
-                <div className="fv-sub">
-                  A class list, or names pasted one per line. Nothing is written until you confirm.
-                </div>
               </div>
               <div style={{ flex: 1 }} />
               <button type="button" className="fv-btn ghost sm" onClick={toggleImport}>
@@ -2161,19 +2123,15 @@ export function TeamsScreen(props: {
                 is. */}
             {roster.length === 0 ? (
               <div className="fv-sub" style={{ padding: "10px 4px", lineHeight: 1.5 }}>
-                {canEdit
-                  ? "No students yet. Names appear here as students enter the class code — you do not have to add anyone first. Drop a class list below to put the names in place before they join, and if it carries a team number the teams are made at the same time."
-                  : "No students yet. Names appear here as students enter the class code."}
+                No students yet. Names appear as students enter the class code.
               </div>
             ) : null}
           </div>
 
           {withoutEmail > 0 ? (
             <div className="fv-sub" style={{ margin: "0 4px 12px", lineHeight: 1.5 }}>
-              {plural(withoutEmail, "student has", "students have")} no address — a row added by
-              name only. The class code still gets them in, but nothing ties their account to this
-              row, so they arrive as a second one and this stays here unclaimed. Fill the address
-              in, or delete the row and let their own join make it.
+              {plural(withoutEmail, "student has", "students have")} no address. Add one so their
+              account links to this row.
             </div>
           ) : null}
 
@@ -2202,9 +2160,7 @@ export function TeamsScreen(props: {
             <>
               <p style={{ margin: 0, lineHeight: 1.6 }}>{wipeCostLine(wipeCost, wipeCountFailed)}</p>
               <p style={{ margin: "8px 0 0", lineHeight: 1.6 }}>
-                The teams stay, empty — team photos, team recordings and team scores belong to the
-                team and survive this. Re-import your class list and everyone lands back on the
-                team it gives them. The class code still works, so anyone can join again.
+                The teams stay, empty. The class code still works.
               </p>
             </>
           }

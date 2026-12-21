@@ -285,7 +285,7 @@ function TeamCards({ groups, onOpen }: { groups: TeamGroup[]; onOpen: (id: strin
         </section>
       ))}
       <p className="fv-sub te-legend">
-        <span className="te-key-dot team" /> teammates’ average across categories, out of 5
+        <span className="te-key-dot team" /> teammates’ average, out of 5
       </p>
     </div>
   );

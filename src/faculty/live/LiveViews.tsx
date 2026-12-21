@@ -552,7 +552,7 @@ export function QuestionsView({ m, reveal }: { m: LiveModel; reveal: boolean }) 
                   {reveal && teamN ? <em className="fv-num"> · {Math.round((100 * rightOf(team)) / teamN)}% right</em> : null}
                 </span>
               ) : null}
-              {q.kind === "multi" ? <span className="fv-sub">Select all that apply · each bar counts who ticked that option</span> : null}
+              {q.kind === "multi" ? <span className="fv-sub">Select all that apply</span> : null}
             </div>
             <div className="lq-opts">
               {rows.length === 0 ? <div className="fv-sub">No answers yet.</div> : null}

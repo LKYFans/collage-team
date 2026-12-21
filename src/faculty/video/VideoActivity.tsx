@@ -72,8 +72,7 @@ export function VideoActivity({
   const notice = hidden ? (
     <div className="pj-note pj-clash" role="note">
       <span>
-        <strong>Hidden from students.</strong> They can&rsquo;t see this activity or hand in a video until it&rsquo;s
-        open.
+        <strong>Hidden from students.</strong>
       </span>
       {data.can.author ? (
         <button type="button" className="fv-btn primary sm" disabled={opening} onClick={() => void open()}>

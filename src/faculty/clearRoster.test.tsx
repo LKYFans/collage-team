@@ -236,7 +236,7 @@ describe("who sees it at all", () => {
 
     expect(dialog()).toBeFalsy();
     expect(host.textContent).toContain("not fully cleared");
-    expect(host.textContent).toContain("clearing again is safe");
+    expect(host.textContent).toContain("Clearing again is safe");
   });
 
   it("says so plainly when the class has handed nothing in", async () => {

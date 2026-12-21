@@ -836,8 +836,7 @@ export function GradingScreen({
             Grading is turned off for teaching fellows
           </div>
           <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-            The instructor controls this on the TFs tab, for every fellow on the course at once.
-            Ask them to turn on <strong>Grading</strong> and reload.
+            Ask the instructor to turn on <strong>Grading</strong>.
           </p>
         </div>
       </div>
@@ -873,10 +872,8 @@ export function GradingScreen({
           </div>
           <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
             {elsewhere
-              ? `This half is answered in ${elsewhere}, so there is nothing to hand in — but there ` +
-                `is nobody on the roster yet either, and a mark has to belong to somebody.`
-              : `No ${half === "team" ? "team has" : "student has"} handed this in. Once work ` +
-                `arrives it will appear here.`}
+              ? "Nobody is on the roster yet."
+              : `No ${half === "team" ? "team has" : "student has"} handed this in.`}
           </p>
         </div>
       </div>
@@ -945,10 +942,7 @@ export function GradingScreen({
             <div className="fv-card" style={{ padding: 20, margin: 14, maxWidth: 560 }}>
               <div className="fv-eyebrow">Answered in {elsewhere}</div>
               <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "58ch" }}>
-                Nothing is handed in here for this half — students answer in {elsewhere}, so open
-                their {elsewhere} report alongside this and record what you see. The marks, the
-                feedback and the release all work exactly as they do anywhere else, and the grade
-                reaches the gradebook and the Canvas export the same way.
+                Mark from the {elsewhere} report.
               </p>
             </div>
           ) : (
@@ -1038,18 +1032,18 @@ export function GradingScreen({
                         outOf={p.worth}
                       />
                     ))}
-                    <p
-                      style={{
-                        fontSize: "var(--fv-2xs)",
-                        color: "var(--fv-muted)",
-                        lineHeight: 1.5,
-                        margin: "6px 0 0",
-                      }}
-                    >
-                      {week.pending
-                        ? "A dash is a completion not yet released, so this total isn\u2019t final."
-                        : "The completions were released on their own pages."}
-                    </p>
+                    {week.pending ? (
+                      <p
+                        style={{
+                          fontSize: "var(--fv-2xs)",
+                          color: "var(--fv-muted)",
+                          lineHeight: 1.5,
+                          margin: "6px 0 0",
+                        }}
+                      >
+                        A dash is not released yet — this total isn&rsquo;t final.
+                      </p>
+                    ) : null}
                     {pricedAtWeek ? (
                       <p
                         role="alert"
@@ -1120,26 +1114,22 @@ export function GradingScreen({
                   <span className="fv-cititle">Not complete</span>
                 </button>
               </div>
-              <p
-                style={{
-                  fontSize: "var(--fv-2xs)",
-                  color: "var(--fv-muted)",
-                  lineHeight: 1.5,
-                  margin: "10px 0 0",
-                }}
-              >
-                {subject.result.status === "scored"
-                  ? canRelease
-                    ? "Released. Pick the other answer and finalise again to change it."
-                    : "Released by the instructor. Only they can change it now."
-                  : subject.result.status === "needs_review"
-                    ? canRelease
-                      ? "Sent for review. Finalise to release it, or pick the other answer first."
-                      : "Sent for review. Pick the other answer and send again to change it."
+              {subject.result.status === "scored" || subject.result.status === "needs_review" ? (
+                <p
+                  style={{
+                    fontSize: "var(--fv-2xs)",
+                    color: "var(--fv-muted)",
+                    lineHeight: 1.5,
+                    margin: "10px 0 0",
+                  }}
+                >
+                  {subject.result.status === "needs_review"
+                    ? "Sent for review."
                     : canRelease
-                      ? "Pick one, then finalise. You can change it afterwards."
-                      : "Pick one, then send it for review. You can change it until it is released."}
-              </p>
+                      ? "Released."
+                      : "Released by the instructor. Only they can change it."}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -1265,19 +1255,6 @@ export function GradingScreen({
 
                     {expanded ? (
                       <div style={{ padding: "4px 10px 12px" }}>
-                        <p
-                          style={{
-                            fontSize: "var(--fv-2xs)",
-                            color: "var(--fv-muted)",
-                            lineHeight: 1.5,
-                            margin: "0 4px 8px",
-                          }}
-                        >
-                          Pick one — what it awards is this question&rsquo;s score, out of{" "}
-                          {pts(worthOf(activity, q))}.
-                          {data.can.rubric ? " Use the pencil to edit a line." : ""}
-                        </p>
-
                         {forQuestion == null ? (
                           <div className="fv-sub" style={{ margin: "0 4px" }}>
                             Loading the ladder…
@@ -1286,9 +1263,7 @@ export function GradingScreen({
                           // Only the instructor can write criteria, so say that
                           // rather than showing an empty list that looks broken.
                           <div className="fv-sub" style={{ margin: "0 4px", lineHeight: 1.6 }}>
-                            No criteria have been written for this question yet. Ask the
-                            instructor to open the <strong>Rubric</strong> on the activity and add
-                            some, then reload.
+                            No criteria yet. Ask the instructor to add some.
                           </div>
                         ) : (
                           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -1381,8 +1356,7 @@ export function GradingScreen({
                   typed days before release and edited in between, and a
                   half-finished judgement must not reach the person it is about
                   ahead of the mark it explains. */}
-              Shown to {half === "team" ? "the team" : "them"} with their grade, once it is released
-              {canAttach ? " — images too. Paste or drop a screenshot to attach it." : "."}
+              Shown to {half === "team" ? "the team" : "them"} once the grade is released.
             </div>
           </div>
 
@@ -1439,8 +1413,8 @@ export function GradingScreen({
                     ))}
                   </ul>
                   <div style={{ marginTop: 8 }}>
-                    Releasing now sends {num(week?.earned ?? 0)} / {pts(week?.outOf ?? 0)}, and the
-                    total will move when the rest is marked.
+                    Releasing now sends {num(week?.earned ?? 0)} / {pts(week?.outOf ?? 0)}. The
+                    total will change later.
                   </div>
                 </>
               }
@@ -1481,16 +1455,14 @@ export function GradingScreen({
                 className="fv-sub"
                 style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
               >
-                Everyone is ready to mark: the answers are in {elsewhere}, so nothing has to be
-                handed in here first.
+                Answers are in {elsewhere}.
               </div>
             ) : stat && stat.total > stat.submitted ? (
               <div
                 className="fv-sub"
                 style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
               >
-                {stat.total - stat.submitted} of {stat.total} haven&rsquo;t handed in yet, so there
-                is nothing to mark for them.
+                {stat.total - stat.submitted} of {stat.total} haven&rsquo;t handed in yet.
               </div>
             ) : null}
           </div>
@@ -1941,8 +1913,8 @@ function ReleaseMany({
               className="fv-sub"
               style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
             >
-              {unready.length} {unready.length === 1 ? noun : `${noun}s`} left out — their marking
-              is not finished, so there is no grade to send.
+              {unready.length} {unready.length === 1 ? noun : `${noun}s`} left out — not fully
+              marked.
             </div>
           ) : null}
 

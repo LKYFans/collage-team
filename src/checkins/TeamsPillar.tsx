@@ -514,8 +514,7 @@ export function TeamsPillar(
       })
       .catch(() =>
         setSetCost(
-          "Any team scores and whiteboard photos go with them — we couldn't reach the " +
-            "database to count how many.",
+          "Any team scores and photos go with them — we couldn't count how many.",
         ),
       );
   };
@@ -566,7 +565,7 @@ export function TeamsPillar(
         <div style={{ marginTop: 14 }}>
           <EmptyState
             title="No students to form teams from"
-            body="Teams are built from the class roster. Add your students on the Roster screen above, then come back here to form and publish teams."
+            body="Add your students on the Roster screen first."
           />
         </div>
       </section>
@@ -613,7 +612,7 @@ export function TeamsPillar(
         </div>
         <EmptyState
           title="No team set yet"
-          body={`Create the first set, then auto-form teams from your ${roster.length} students or place them yourself. Pick the activity it belongs to, or keep it all-class. Teams are assigned by faculty — self-selection is not offered.`}
+          body="Create the first set, then form teams."
           action={
             <div style={{ display: "flex", gap: 9, alignItems: "flex-end", flexWrap: "wrap" }}>
               {setPicker}
@@ -670,7 +669,7 @@ export function TeamsPillar(
         <span style={{ fontSize: 11.5, color: "var(--ink2)" }}>
           {activeActivity
             ? `Used by ${weekLabel(activeActivity)} · ${activeActivity.title}`
-            : "Whole-session set — not tied to an activity"}
+            : "Whole-session set"}
         </span>
       </div>
 
@@ -701,14 +700,12 @@ export function TeamsPillar(
           <span className="t-spacer" />
           {activeInUse ? (
             <span style={{ fontSize: 12, color: "var(--ink2)", maxWidth: 420 }}>
-              <strong>In use.</strong> Students see these teams, the assistant changes them, and check-ins
-              not yet marked use them.
+              <strong>In use.</strong>
             </span>
           ) : confirmSwitch ? (
             <>
               <span style={{ fontSize: 12, color: "var(--amber)", maxWidth: 460 }}>
-                Students will see these teams from now on, and check-ins not yet marked will use them.
-                Check-ins already marked keep the teams they were marked with.
+                Students will see these teams from now on. Check-ins already marked keep their teams.
               </span>
               <button className="t-btn primary" onClick={() => void onUseSet()} disabled={busy}>
                 Switch the class
@@ -792,9 +789,6 @@ export function TeamsPillar(
           <button className="t-btn primary" onClick={onCreateSet} disabled={busy}>
             {busy ? "Creating…" : "Create set"}
           </button>
-          <span style={{ fontSize: 11.5, color: "var(--ink3)", maxWidth: 360 }}>
-            The class stays on the set it is using until you choose “Use these teams now”.
-          </span>
         </div>
       )}
 
@@ -869,13 +863,12 @@ export function TeamsPillar(
         <div className="t-confirmbar">
           <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
             {confirmReform.counted
-              ? `Re-forming teams deletes the current ones — ${costPhrase(
+              ? `Re-forming deletes the current teams and ${costPhrase(
                   confirmReform.scores,
                   confirmReform.photos,
-                )} would go with them, from every week, for good.`
-              : "Re-forming teams deletes the current ones, and every score and photo they " +
-                "hold, from every week, for good. We could not reach the database to say how " +
-                "much that is — so check before you go ahead."}
+                )}, for good.`
+              : "Re-forming deletes the current teams and every score and photo they hold, " +
+                "for good. We couldn't count how many."}
           </span>
           <button className="t-btn amber" onClick={() => void doReform(confirmReform.n)} disabled={busy}>
             Re-form anyway
@@ -896,7 +889,7 @@ export function TeamsPillar(
         <div className="t-confirmbar">
           <span style={{ fontSize: 11.5, color: "var(--amber)", flex: 1, minWidth: 240 }}>
             Delete this set and its {teams.length} team{teams.length === 1 ? "" : "s"}.{" "}
-            {setCost ?? "Checking what would go with them…"} Students stay on the roster.
+            {setCost ?? "Checking what would go with them…"}
           </span>
           {/* Disabled until the count lands: the whole point of this bar is the
               number in it, and a click that beats it is the unwarned delete all
@@ -978,10 +971,6 @@ export function TeamsPillar(
         >
           <div style={{ fontFamily: "var(--serif)", fontSize: 16, fontWeight: 700 }}>
             No teams in this set yet
-          </div>
-          <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4 }}>
-            Auto-form teams of {activeSetSize} from the {roster.length} students on the roster, or
-            add an empty team and place students yourself.
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 11, flexWrap: "wrap" }}>
             <button className="t-btn primary" onClick={onAutoForm} disabled={busy}>
@@ -1187,7 +1176,7 @@ export function TeamsPillar(
             marginBottom: 8,
           }}
         >
-          <span className="t-kicker">Unassigned roster · select, then move to a team</span>
+          <span className="t-kicker">Unassigned roster</span>
           <span className="t-num" style={{ fontSize: 11.5, color: "var(--ink2)" }}>
             {unassigned.length} of {roster.length}
           </span>
@@ -1221,9 +1210,6 @@ export function TeamsPillar(
           ) : (
             <span style={{ fontSize: 12, color: "var(--ink3)" }}>Every student is placed.</span>
           )}
-        </div>
-        <div style={{ marginTop: 9, fontSize: 11.5, color: "var(--ink3)" }}>
-          Students are added or removed on the Roster screen — this pool follows the class list.
         </div>
       </div>
     </section>

@@ -351,7 +351,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
             </div>
             {ro ? (
               // Submitting took the student's name off it, so it can't be shown back to them.
-              <p className="fv-sub">Sent without your name, so it isn’t shown here.</p>
+              <p className="fv-sub">Sent anonymously — not shown here.</p>
             ) : (
               notes.map((q) => (
                 <label key={q.id} className="te-qfield">

@@ -173,13 +173,12 @@ export function TFsScreen(props: {
       const work = await countWorkForStudent(s.id);
       if (work > 0) {
         said.push(
-          `${s.name} is on the student roster too, with ${plural(work, "submission", "submissions")} — ` +
-            `left alone. Remove that row on Roster and teams if it should go.`,
+          `${s.name} is on the student roster too, with ${plural(work, "submission", "submissions")} — left alone.`,
         );
         continue;
       }
       await removeStudentWithStorage(s.id);
-      said.push(`Took ${s.name} off the student roster — that row had no work on it.`);
+      said.push(`Took ${s.name} off the student roster.`);
     }
     return said;
   }
@@ -256,8 +255,8 @@ export function TFsScreen(props: {
       setNote(
         [
           one.email
-            ? `Invited ${name} (${one.email}). They see it the next time they sign in and join when they accept.`
-            : `Added ${name}. Without an address there is nothing to invite — remove the row and add them by email.`,
+            ? `Invited ${name} (${one.email}).`
+            : `Added ${name} with no address, so nothing was sent.`,
           ...cleared,
         ].join(" "),
       );
@@ -350,9 +349,6 @@ export function TFsScreen(props: {
       <div className="fv-head">
         <div>
           <h1 className="fv-h1">TFs and sections</h1>
-          <div className="fv-sub">
-            Add the teaching staff for each section, then set what they can do.
-          </div>
         </div>
         <div style={{ flex: 1 }} />
         <div className="fv-headbtns">
@@ -549,8 +545,7 @@ export function TFsScreen(props: {
                 </div>
               ) : null}
               <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
-                Drop a <strong>.csv</strong> of names and emails on this card to invite several at
-                once. Each joins when they accept.
+                Drop a <strong>.csv</strong> of names and emails here to invite several.
               </div>
               {note ? (
                 <div className="fv-sub fv-note" role="status">
@@ -566,26 +561,26 @@ export function TFsScreen(props: {
                 Permissions
               </div>
               <div className="fv-sub" style={{ marginTop: 6, marginBottom: 6, lineHeight: 1.5 }}>
-                Applies to every TF on this section. You can always do all of these.
+                Applies to every TF on this section.
               </div>
 
               {permRow(
                 "Grading",
-                "Can score submissions and edit rubric criteria and questions.",
+                "Score submissions and edit rubrics.",
                 grading,
                 () => void setPerm("tf_can_grade", !grading),
               )}
               {grading
                 ? permRow(
                     "Release grades",
-                    "Off: grades go to your Review tab, and you release them.",
+                    "Off: you release from Review.",
                     releasing,
                     () => void setPerm("tf_can_release", !releasing),
                   )
                 : null}
               {permRow(
                 "Check-in",
-                "Can post and unpost check-ins and set which week is live. Not grading — that is the switch above.",
+                "Post check-ins and set the live week.",
                 checkin,
                 () => void setPerm("tf_can_checkin", !checkin),
               )}

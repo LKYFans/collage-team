@@ -127,7 +127,7 @@ export function InviteCodeCard({
       setInvite(fresh);
       setSaid(
         invite
-          ? "New code. The old one stopped working — hand this one to anyone still waiting to join."
+          ? "New code. The old one stopped working."
           : "Code created.",
       );
     } catch (e) {
@@ -144,14 +144,13 @@ export function InviteCodeCard({
   // people already in stay in.
   const studentCost =
     waiting === 0
-      ? "The old code stops working the moment you replace it, for everyone holding it — not only the people on the roster below. Anyone already in stays in; anyone else needs the new one from you."
-      : `${waiting} ${waiting === 1 ? `${one} you added by hand has` : `${many} you added by hand have`} not joined yet and would need the new code — so would anyone else holding the old one, on the roster or not. It stops working immediately. Anyone already in stays in.`;
+      ? "The old code stops working immediately. Anyone already in stays in."
+      : `${waiting} ${waiting === 1 ? `${one} has` : `${many} have`} not joined yet and will need the new code. The old one stops working immediately.`;
 
   const tfCost =
     waiting === 0
-      ? `Everyone on the ${rosterName} has already joined, so nobody is left needing a code — but the old one stops working the moment you replace it.`
-      : `${waiting} ${waiting === 1 ? `${one} has` : `${many} have`} not joined yet, and every one of them needs the new code. ` +
-        `The old one stops working immediately. Anyone already signed in stays in.`;
+      ? `Everyone on the ${rosterName} has joined. The old code stops working immediately.`
+      : `${waiting} ${waiting === 1 ? `${one} has` : `${many} have`} not joined yet and will need the new code. The old one stops working immediately.`;
 
   const cost = student ? studentCost : tfCost;
 
@@ -195,20 +194,12 @@ export function InviteCodeCard({
           roster that no longer stops anyone. */}
       <div className="fv-sub" style={{ maxWidth: "68ch", lineHeight: 1.55 }}>
         {student ? (
-          <>
-            Read it out or send it on. Anyone who enters it joins {where} as a student and
-            appears on the roster below — you do not add them first, the code does it. So the code
-            is the door: <strong>everyone you give it to can walk in</strong>, and replacing it is
-            how you shut it.
-          </>
+          <>Anyone with this code joins as a student.</>
         ) : (
           <>
-            Hand this to your teaching fellows in person — never read it out, and do not put it
-            anywhere it can be screenshotted. Anyone who enters it becomes a TF on {where}{" "}
-            with the permissions set on this screen, which means they can{" "}
-            <strong>read every student&rsquo;s work and change any grade</strong>. Removing them
-            afterwards does not undo what they read or re-mark. Once your teaching fellows are in,
-            replace this code — that is what shuts the door.
+            Anyone with this code can{" "}
+            <strong>read every student&rsquo;s work and change any grade</strong>. Replace it once
+            your TFs are in.
           </>
         )}
       </div>

@@ -134,7 +134,7 @@ describe("an Amplify individual half", () => {
     ];
     await mount(facultyData("amplify", rows));
 
-    expect(host.textContent).toContain("Everyone is ready to mark");
+    expect(host.textContent).toContain("Answers are in Amplify");
     expect(host.textContent).not.toContain("haven't handed in yet");
   });
 
@@ -153,7 +153,7 @@ describe("an Amplify individual half", () => {
     await mount(facultyData("amplify", rows));
 
     expect(host.textContent).toContain("PAGES VIEWER");
-    expect(host.textContent).not.toContain("open their Amplify report alongside");
+    expect(host.textContent).not.toContain("Mark from the Amplify report");
   });
 
   it("grades the whole class, not only the people who handed in", async () => {
@@ -175,7 +175,7 @@ describe("an Amplify individual half", () => {
     await mount(facultyData("amplify", rows));
 
     expect(host.textContent).toContain("Answered in Amplify");
-    expect(host.textContent).toContain("open their Amplify report alongside");
+    expect(host.textContent).toContain("Mark from the Amplify report");
     expect(host.textContent).not.toContain("PAGES VIEWER");
   });
 });

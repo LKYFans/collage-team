@@ -240,7 +240,6 @@ describe("grading a combo nobody has set up", () => {
 
       // A rubric that exists is never re-seeded, whoever is looking.
       expect(seedComboIfBlank).not.toHaveBeenCalled();
-      expect(host.textContent).toContain("Use the pencil to edit a line");
       const add = [...host.querySelectorAll("button")].find((b) =>
         b.textContent?.includes("Add rubric item"),
       )!;
@@ -259,7 +258,6 @@ describe("grading a combo nobody has set up", () => {
         ],
       } as unknown as FacultyData);
 
-      expect(host.textContent).not.toContain("Use the pencil");
       const add = [...host.querySelectorAll("button")].find((b) =>
         b.textContent?.includes("Add rubric item"),
       )!;

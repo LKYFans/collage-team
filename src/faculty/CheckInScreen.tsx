@@ -124,8 +124,7 @@ function TeamsChangedNote(props: {
           <>
             <strong>Teams have changed since this sheet was started.</strong>{" "}
             {namesOf(props.moved)} {props.moved.length === 1 ? "is" : "are"} on a different team
-            now. The sheet keeps the teams as they were at the first mark — if the move happened
-            before or during this session, put today&apos;s teams on it.
+            now.
           </>
         ) : (
           <>
@@ -133,8 +132,7 @@ function TeamsChangedNote(props: {
             {when ? ` (${when})` : ""}.{" "}
             {props.sameTeams
               ? `${namesOf(props.moved)} ${props.moved.length === 1 ? "has" : "have"} changed team since.`
-              : "The class has moved to a different team set since."}{" "}
-            Marks stay with the people who were in the room.
+              : "The class has moved to a different team set since."}
           </>
         )}
       </span>
@@ -589,7 +587,6 @@ export function CheckInScreen({
         <div className="fv-head">
           <div>
             <h1 className="fv-h1">Check-in</h1>
-            <div className="fv-sub">Pick the activity you are checking in on.</div>
           </div>
         </div>
         {errorBox}
@@ -611,10 +608,6 @@ export function CheckInScreen({
         </button>
         <div>
           <h1 className="fv-h1">{selected.title}</h1>
-          <div className="fv-sub">
-            One row per check-in, stacked under its team. Fill it in while the tutorial is
-            running — it saves as you go.
-          </div>
         </div>
         <div style={{ flex: 1 }} />
         {saving > 0 ? (
@@ -644,8 +637,7 @@ export function CheckInScreen({
               No teams yet
             </div>
             <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-              This sheet has a row per check-in, stacked under its team. Form them on the
-              Teams tab and they will appear here.
+              Form them on the Teams tab.
             </p>
           </div>
         ) : (

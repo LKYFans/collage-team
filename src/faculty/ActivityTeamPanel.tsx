@@ -95,14 +95,13 @@ export function ActivityTeamPanel({
         <div className="fv-sub">Loading…</div>
       ) : teams.length === 0 ? (
         <p className="fv-sub" style={{ lineHeight: 1.6, maxWidth: "56ch" }}>
-          No teams yet. Form them on the Teams tab and they will appear here, one row each.
+          No teams yet.
         </p>
       ) : (
         <>
           {!anything ? (
             <p className="fv-sub" style={{ lineHeight: 1.6, maxWidth: "60ch", marginBottom: 10 }}>
-              Nothing recorded for this activity yet. Every team is listed as fully present until
-              the check-in says otherwise.
+              Nothing recorded yet.
             </p>
           ) : null}
 

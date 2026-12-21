@@ -51,12 +51,10 @@ const RULE = `${fmtPoints(TRY_CREDIT[0])} point first try, then ${TRY_CREDIT.sli
 function howLine(rule: "any" | "all", n: number, leader: boolean): string {
   if (!leader) {
     return rule === "any"
-      ? "See each other’s answers, agree, then one of you submits."
-      : `See each other’s answers, then all ${n} pick the same one.`;
+      ? "Agree, then one of you submits."
+      : `All ${n} pick the same answer.`;
   }
-  return rule === "any"
-    ? "First, pick who submits for the team. Then see each other’s answers, agree, and they submit."
-    : `First, pick who submits for the team. Then see each other’s answers; once all of you pick the same one, they lock it in.`;
+  return "First, pick who submits for the team.";
 }
 
 export function TeamIntro({
@@ -88,7 +86,7 @@ export function TeamIntro({
         </div>
         <p className="lq-introline">{howLine(rule, team.members.length, leader)}</p>
         <p className="lq-introline lq-introrule">
-          You’ll know straight away if it’s right. If it isn’t, try again — {RULE}.
+          {RULE}.
         </p>
         <button type="button" className="fv-btn primary lq-teambtn" onClick={onStart}>
           Start <Ic name="arrowRight" size={16} />
@@ -780,9 +778,7 @@ export function TeamDone({ m, team, meId, onRoll, onLeader, onBack, onPick }: Te
               together
             </p>
           ) : null}
-          <p className="fv-sub">
-            {finished ? "How you did on your own shows here when your instructor closes the session." : "Tap a question to go to it."}
-          </p>
+          {finished ? <p className="fv-sub">Your own results show when the session closes.</p> : null}
         </div>
         <div className="lq-scard">
           <div className="lq-reviewlist">

@@ -37,7 +37,7 @@ The whole flow is the ready-made journey: `ck drive courses`. Its steps:
 - **Leave.** `All courses`. Heading `Courses`; the URL is a bare `/ck`. `New course` opens the form again, now with `Cancel`.
 - **Back.** After entering a second course, `goBack()` lands on `Courses`, and again on the first course's `Activities`.
 - **Database.** `select c.name, c.code, c.term from courses c join auth.users o on o.id = c.owner_id where lower(o.email) = lower('<facultyEmail>')` returns exactly the courses named, nothing else; a blank section or term is NULL.
-- **Student, two classes.** A student signs up with one course's code (`Continue`), then `Join another class` → `Class code` → `Join course` with the other's. They land in the class just joined (`When your instructor posts an activity in <that course>…`) with `All courses` in the sidebar. `All courses` shows heading `Your courses` and a card per class.
+- **Student, two classes.** A student signs up with one course's code (`Continue`), then `Join another class` → `Class code` → `Join course` with the other's. They land in the class just joined (the course name shows in the sidebar) with `All courses` in the sidebar. `All courses` shows heading `Your courses` and a card per class.
 - **Fresh tab.** `goto(BASE + "/ck")` shows `Courses` for the instructor and `Your courses` for a student on two classes.
 
 `setUpCourse(page, { name, code, term })` in `lib.mjs` does the instructor's half for other recipes: `Set up my course`, name it, open its card, wait for `Activities`.

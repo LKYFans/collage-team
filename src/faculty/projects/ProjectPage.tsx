@@ -240,8 +240,7 @@ export function ProjectPage({
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
           <span>
-            These are the teams this project was graded with. The class has moved to different teams
-            since; grades stay with the teams that earned them.
+            Graded with an earlier set of teams.
           </span>
         </div>
       ) : null}
@@ -249,7 +248,7 @@ export function ProjectPage({
       {categories.length === 0 ? (
         <div className="pj-note" role="note">
           <FIcon name="assignment" size={15} />
-          <span>This project has no rubric yet{canEdit ? " — add a category before grading." : "."}</span>
+          <span>This project has no rubric yet.</span>
         </div>
       ) : null}
     </>
@@ -257,7 +256,7 @@ export function ProjectPage({
   const noTeams = (
     <div className="fv-card pj-empty">
       <div className="pj-emptytitle">No teams yet</div>
-      <p className="fv-sub">Form them on the Teams tab and they&rsquo;ll appear here, one row each.</p>
+      <p className="fv-sub">Form them on the Teams tab.</p>
     </div>
   );
 
@@ -278,10 +277,7 @@ export function ProjectPage({
           title={project.title}
           sub={
             video ? (
-              <>
-                <span className="pj-tt-line">Each team hands in one video. You grade from it.</span>
-                <span className={`pj-tt-line${released ? " pj-released" : ""}`}>{releaseLine}</span>
-              </>
+              <span className={`pj-tt-line${released ? " pj-released" : ""}`}>{releaseLine}</span>
             ) : (
               <>
                 Out of {total} · <span className={released ? "pj-released" : undefined}>{releaseLine}</span>
@@ -429,12 +425,6 @@ export function ProjectPage({
                   </tbody>
                 </table>
               </div>
-              {aiOn === true ? (
-                <p className="pj-tt-foot">
-                  An AI first pass watches each video when a grader opens this list, so a team is usually ready
-                  by the time you open it.
-                </p>
-              ) : null}
             </div>
           )}
         </>
@@ -517,11 +507,10 @@ export function ProjectPage({
           title={`Release ${project.title} results to students?`}
           body={
             <>
-              Each student will see the rubric, their own team&rsquo;s score in every category and the
-              reason each grader gave &mdash; not who gave it. Only gradings marked done are shown, and
-              anything a grader changes afterwards shows up for students too.
+              Students see the rubric, their team&rsquo;s scores and each reason &mdash; not who gave it. Only
+              gradings marked done are shown.
               {postsGrades
-                ? ` Each member of a graded team also gets the team's score, out of ${total}, as their grade in the gradebook.`
+                ? ` Each member also gets the team's score, out of ${total}, in the gradebook.`
                 : null}
               {ungraded > 0 ? (
                 <>
@@ -533,7 +522,7 @@ export function ProjectPage({
                   ; {ungraded === 1 ? "its" : "their"} students will see that nothing is graded.
                 </>
               ) : null}{" "}
-              You can hide the results again at any time.
+              You can hide them again.
             </>
           }
           confirmLabel="Release results"

@@ -703,14 +703,14 @@ export function GradingSheet({
   const readOnlyNote = !canGrade ? (
     <div className="pj-note" role="note">
       <FIcon name="assignment" size={15} />
-      <span>Grading is turned off for TFs on this course, so this sheet is read-only.</span>
+      <span>Grading is off for TFs: read-only.</span>
     </div>
   ) : null;
   const clashNote = clash ? (
     <div className="pj-note pj-clash" role="alert">
       <span>
-        <strong>{serverName.trim()}</strong> is grading this slot too, so you&rsquo;d write over each
-        other.{freeSlot === null ? " Agree between you who grades it." : " Take another one."}
+        <strong>{serverName.trim()}</strong> is grading this slot too.
+        {freeSlot === null ? " Agree who grades it." : " Take another one."}
       </span>
       {freeSlot !== null ? (
         <button type="button" className="fv-btn primary sm" onClick={() => onSlot(freeSlot)}>
@@ -723,7 +723,6 @@ export function GradingSheet({
     categories.length === 0 ? (
       <div className="fv-card pj-empty">
         <div className="pj-emptytitle">No rubric yet</div>
-        <p className="fv-sub">The instructor adds the categories to grade on this project&rsquo;s page.</p>
       </div>
     ) : null;
   const graders = (

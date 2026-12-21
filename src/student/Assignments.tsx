@@ -437,13 +437,11 @@ function ActivityRow({ a, onSelect }: { a: Assignment; onSelect: (id: string) =>
 }
 
 function AssignmentsList({
-  enrolment,
   assignments,
   filter,
   onFilter,
   onSelect,
 }: {
-  enrolment: Enrolment;
   assignments: Assignment[];
   filter: Filter;
   onFilter: (f: Filter) => void;
@@ -472,7 +470,6 @@ function AssignmentsList({
       <div className="sv-head">
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap", marginBottom: 6 }}>
           <h1 className="sv-h1">Assignments</h1>
-          <span className="sv-sub">Everything you owe, and everything your team owes together.</span>
         </div>
 
         {assignments
@@ -516,14 +513,11 @@ function AssignmentsList({
       {assignments.length === 0 ? (
         <div className="sv-card" style={{ padding: "34px 20px", textAlign: "center" }}>
           <div className="sv-h2">Nothing assigned yet</div>
-          <p className="sv-sub" style={{ margin: "8px 0 0" }}>
-            When your instructor posts an activity in {enrolment.course.name}, it shows up here.
-          </p>
         </div>
       ) : groups.length === 0 ? (
         <div className="sv-card" style={{ padding: "26px 20px", textAlign: "center" }}>
           <p className="sv-sub" style={{ margin: 0 }}>
-            Nothing in this filter. {counts.all} assignment{counts.all === 1 ? "" : "s"} in total.
+            Nothing in this filter.
           </p>
         </div>
       ) : (
@@ -760,8 +754,7 @@ function DescriptionCard({
         </p>
       ) : (
         <p style={{ ...CARD_BODY, color: "var(--muted-foreground)" }}>
-          Your instructor hasn&rsquo;t written a brief for this one. Ask in the session if
-          you&rsquo;re not sure what it asks for.
+          Your instructor hasn&rsquo;t written a brief for this one.
         </p>
       )}
       <Attachments refs={files} signed={signed} />
@@ -789,18 +782,10 @@ function DescriptionCard({
  */
 function whyNoAudio(a: Assignment): string | null {
   if (!a.teamCheckIn) {
-    return (
-      "This activity has no team check-in, so there is no shared submission for a " +
-      "recording to belong to. Your instructor adds one when the discussion is part " +
-      "of the work."
-    );
+    return "This activity has no team check-in.";
   }
   if (!a.teamId) {
-    return (
-      "You are not on a team yet, and a recording belongs to a team rather than to " +
-      "one person. Your instructor assigns teams — once you are on one, the recorder " +
-      "appears here."
-    );
+    return "You are not on a team yet.";
   }
   return null;
 }
@@ -889,8 +874,8 @@ function ResourceStrip({
           }}
         >
           {teamId
-            ? "Nothing here yet. Whatever your team keeps for this activity — a whiteboard photo, the data you worked from — goes in Team files, in this assignment's folder."
-            : "You are not on a team yet, and these belong to a team."}
+            ? "Nothing here yet."
+            : "You are not on a team yet."}
         </p>
       ) : (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -1065,8 +1050,8 @@ function StatusCard({ a, scope }: { a: Assignment; scope: Scope }) {
           }}
         >
           {closed
-            ? "Nothing was handed in before the deadline, and hand-ins are now closed."
-            : "Nothing has been handed in yet, so there is no mark to wait for."}
+            ? "Hand-ins closed. Nothing was handed in."
+            : "Nothing handed in yet."}
         </div>
       )}
     </div>
@@ -1123,9 +1108,6 @@ function LiveGrading({
           />
         ) : null}
       </div>
-      <div style={{ fontSize: "var(--text-2xs)", color: "var(--muted-foreground)", marginTop: 5 }}>
-        Marked by your instructor during the session
-      </div>
 
       {loading ? (
         <div className="sv-sub" style={{ marginTop: 14, fontSize: "var(--text-xs)" }}>
@@ -1140,8 +1122,7 @@ function LiveGrading({
             lineHeight: 1.55,
           }}
         >
-          Nothing recorded for your team on this activity yet. It appears here during or
-          after the tutorial.
+          Nothing recorded for your team yet.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
@@ -1639,10 +1620,6 @@ export function Assignments(props: {
         </button>
         <div className="sv-card" style={{ marginTop: 14, padding: "26px 20px", textAlign: "center" }}>
           <div className="sv-h2">That assignment is not available</div>
-          <p className="sv-sub" style={{ margin: "8px 0 0" }}>
-            Your instructor either removed it or has not opened it yet — an activity can be
-            scheduled to appear later in the term. Go back to the list to pick another one.
-          </p>
         </div>
       </section>
     );
@@ -1666,7 +1643,6 @@ export function Assignments(props: {
 
   return (
     <AssignmentsList
-      enrolment={enrolment}
       assignments={assignments}
       filter={filter}
       onFilter={setFilter}

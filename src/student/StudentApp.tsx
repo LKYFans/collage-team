@@ -482,10 +482,7 @@ export function JoinPanel({
           maxWidth: "62ch",
         }}
       >
-        Accepting opens their course for you — the roster, and the marking and check-ins
-        they have turned on. You&rsquo;ll be listed under{" "}
-        <strong style={{ color: "var(--navy)" }}>{account}</strong>. Nothing happens until you
-        press it.
+        You&rsquo;ll be listed under <strong style={{ color: "var(--navy)" }}>{account}</strong>.
       </p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
         <button
@@ -525,9 +522,8 @@ export function JoinPanel({
             word to somebody who has just realised they pressed the wrong one. */}
         {declined ? (
           <p className="sv-sub" style={{ lineHeight: 1.6, maxWidth: "62ch" }}>
-            You turned down {declined.course_name}, and won&rsquo;t be asked again.{" "}
-            {declined.invited_by ?? "Whoever added you"} can send you the teaching fellow code if
-            it was meant for you.
+            You turned down {declined.course_name}. {declined.invited_by ?? "Whoever added you"}{" "}
+            can send you the code if that was a mistake.
           </p>
         ) : null}
       </div>
@@ -541,21 +537,8 @@ export function JoinPanel({
         <div className="sv-h1" style={{ fontSize: "var(--text-xl)" }}>
           Join your course
         </div>
-        <p
-          style={{
-            fontSize: "var(--text-sm)",
-            color: "var(--muted-foreground)",
-            lineHeight: 1.6,
-            marginTop: 8,
-            maxWidth: "62ch",
-          }}
-        >
-          Your instructor hands out a class code — eight characters, on the board or in an email.
-          Entering it puts you on their roster. There is no list you have to be on first.
-        </p>
         <p id={noteId} className="sv-sub" style={{ lineHeight: 1.6, marginTop: 6, maxWidth: "62ch" }}>
-          You&rsquo;ll appear on the roster under the name and address on this account. You&rsquo;re
-          signed in as <strong style={{ color: "var(--navy)" }}>{account}</strong>.
+          Signed in as <strong style={{ color: "var(--navy)" }}>{account}</strong>.
         </p>
 
         <label
@@ -604,7 +587,7 @@ export function JoinPanel({
 
         {fromLink && (
           <p className="sv-sub" style={{ marginTop: 8, maxWidth: "62ch" }}>
-            This came from the link you opened. Check it matches the code you were given, then join.
+            From the link you opened.
           </p>
         )}
 
@@ -931,7 +914,7 @@ export function StudentApp({
     // not readable, so the sentence must cover both without guessing.
     if (linked.current && linked.current === selId) {
       setNotice(
-        "That link points to an assignment you can't open yet. Your instructor may not have posted it, or it may belong to another class.",
+        "That link points to an assignment you can't open yet.",
       );
     }
     linked.current = null;

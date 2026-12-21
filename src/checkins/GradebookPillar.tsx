@@ -561,9 +561,6 @@ export function GradebookPillar(props: PillarProps) {
   const header = (
     <div className="t-row">
       <h1 className="t-h1">Check-ins</h1>
-      <span className="t-sub">
-        two check-ins a week — an individual iRAT then a team tRAT — grouped by week.
-      </span>
       <span className="t-spacer" />
       <button
         className="t-btn primary"
@@ -729,21 +726,21 @@ export function GradebookPillar(props: PillarProps) {
     body = (
       <EmptyState
         title="No students to grade yet"
-        body="This session has no roster yet. Load the session roster in Roster, then its weekly check-in columns fill in here."
+        body="Load the session roster in Roster first."
       />
     );
   } else if (!activities.length) {
     body = (
       <EmptyState
         title="No weeks yet"
-        body="Every check-in belongs to a week. Add an activity in Activities — each one becomes a week group here, with its individual iRAT and its team tRAT underneath."
+        body="Add an activity in Activities first."
       />
     );
   } else if (!columns.length) {
     body = (
       <EmptyState
         title="No check-ins yet"
-        body={`${activities.length} week${activities.length === 1 ? "" : "s"} and ${roster.length} student${roster.length === 1 ? "" : "s"} are ready. Give a week its two check-ins — an individual iRAT, then the team tRAT — and the grid fills in.`}
+        body="Give a week its iRAT and tRAT to start."
         action={
           currentWeekAct ? (
             <button className="t-btn primary" disabled={saving} onClick={() => onSeedWeek(currentWeekAct)}>
@@ -893,8 +890,7 @@ export function GradebookPillar(props: PillarProps) {
       <>
         {!teams.length && columns.some((c) => c.checkIn.kind === "team") ? (
           <div className="t-warn" style={{ marginTop: 0, marginBottom: 10 }}>
-            Team check-ins have nowhere to land yet — form teams in Roster and the tRAT rows appear
-            here.
+            No teams yet — form teams in Roster for the tRAT rows.
           </div>
         ) : null}
         <div className="t-gbwrap" ref={wrapRef}>

@@ -75,7 +75,7 @@ export function VideoAssignment({
         {load.kind === "loading" ? <p className="sv-sub">Loading…</p> : null}
         {load.kind === "failed" ? <Note>{load.message}</Note> : null}
         {load.kind === "missing" ? (
-          <Note>This assignment isn&rsquo;t open right now. Your instructor may have hidden or removed it.</Note>
+          <Note>This assignment isn&rsquo;t open right now.</Note>
         ) : null}
         {load.kind === "ready" ? (
           <ProjectDetail

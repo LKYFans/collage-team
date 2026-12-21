@@ -154,10 +154,6 @@ export function ReviewScreen({
         <div className="fv-head">
           <div>
             <h1 className="fv-h1">Review</h1>
-            <div className="fv-sub">
-              Pick an activity to check your TFs&rsquo; marking. Students see nothing until you
-              release it.
-            </div>
           </div>
           <div style={{ flex: 1 }} />
           <button
@@ -233,9 +229,6 @@ function NothingWaiting() {
       <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
         Nothing waiting
       </div>
-      <p className="fv-sub" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: "56ch" }}>
-        When a TF finishes marking, it lands here for you to check and release.
-      </p>
     </div>
   );
 }

@@ -234,7 +234,7 @@ function CurrentLeader({ m, team, meId, onError, onChanged, onBack }: SetupProps
       {asking ? (
         <ConfirmDialog
           title="Change leader?"
-          body={`${team.name} votes again for who submits, and nobody submits until you’ve agreed on someone.`}
+          body={`${team.name} votes again before anyone can submit.`}
           confirmLabel="Change leader"
           busyLabel="Changing…"
           busy={busy}

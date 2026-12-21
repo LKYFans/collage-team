@@ -157,7 +157,7 @@ describe("handing in a team's video", () => {
     await mount();
     expect(loadTeamVideo).toHaveBeenCalledWith("p1", "t1");
     const upload = button(/Upload your team's video/);
-    expect(upload.textContent).toContain("One video for the whole team. Up to 200 MB.");
+    expect(upload.textContent).toContain("Up to 200 MB.");
     expect(await opensPicker(upload)).toBe(true);
     expect(host.querySelector("video")).toBeNull();
     expect(host.textContent).not.toContain("You are graded on");
@@ -229,7 +229,7 @@ describe("replacing it", () => {
     expect(host.querySelector("video")?.getAttribute("src")).toBe("https://signed.example/p1/t1/1-demo.mp4");
     expect(button("Replacing…").disabled).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(
-      "Uploading the new video… keep this page open. This one stays handed in until it\u2019s done.",
+      "Uploading the new video… keep this page open.",
     );
 
     await act(async () => finish(theVideo({ path: "p1/t1/2-take2.mp4", created_at: new Date().toISOString() })));
@@ -279,7 +279,7 @@ describe("replacing it", () => {
     expect(buttons().map((b) => b.textContent)).toEqual([]);
     expect(host.querySelector('input[type="file"]')).toBeNull();
     expect(host.textContent).toContain(
-      "Grading has started, so this video can\u2019t be replaced. Ask your instructor if something is wrong.",
+      "Grading has started, so this video can\u2019t be replaced.",
     );
   });
 
@@ -350,7 +350,7 @@ describe("who and what watches it", () => {
 
 it("tells a student on no team that there's nothing for them to hand in", async () => {
   await mount(project(), { kind: "ready", teamId: null });
-  expect(host.textContent).toContain("You aren\u2019t on a team for this,");
+  expect(host.textContent).toContain("You aren\u2019t on a team for this.");
   expect(loadTeamVideo).not.toHaveBeenCalled();
   expect(host.querySelector('input[type="file"]')).toBeNull();
 });

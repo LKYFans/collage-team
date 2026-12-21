@@ -453,7 +453,6 @@ export function VideoPanel({
         <div className="pj-novideo">
           <p className="fv-sub">
             {team.name} hasn&rsquo;t handed in a video yet.
-            {canGrade ? " If they sent you the file, you can add it for them." : ""}
           </p>
           {canGrade ? (
             <>

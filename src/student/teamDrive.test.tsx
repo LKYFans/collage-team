@@ -308,7 +308,7 @@ describe("inside a folder", () => {
     expect(viewer?.textContent).toContain("Method");
     expect(viewer?.textContent).toContain("2 slides");
     // And it does not claim to be the deck itself.
-    expect(viewer?.textContent).toContain("not the layout");
+    expect(viewer?.textContent).toContain("Text and pictures only");
     expect(viewer?.textContent).not.toContain("can’t be shown here");
     vi.unstubAllGlobals();
   });

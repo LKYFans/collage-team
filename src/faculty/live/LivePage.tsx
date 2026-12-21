@@ -208,7 +208,8 @@ function IndividualHalf({
           <div className="lq-published" role="status">
             <Ic name="check" size={15} />
             <span>
-              <b>Published.</b> {due ? `Students can answer on their own until ${due}.` : "Students can answer on their own now."}
+              <b>Published.</b>
+              {due ? ` Due ${due}.` : ""}
             </span>
             <button type="button" className="lq-x" aria-label="Dismiss" onClick={onDismissPublished}>
               <Ic name="close" size={13} />
@@ -607,7 +608,7 @@ function TeamHalf({ data, activity, m, reload, onError }: Props) {
           <QuestionsView m={m} reveal={reveal} />
         ) : tab === "teams" ? (
           m.teams.length === 0 ? (
-            <div className="fv-sub lq-empty">No teams yet. Form them on the Teams page before class.</div>
+            <div className="fv-sub lq-empty">No teams yet. Form them on the Teams page.</div>
           ) : phase === "closed" ? (
             <TeamResults m={m} onTeam={(id) => setDrill({ kind: "team", id })} onExport={() => exportTeamCsv(activity.title, m)} />
           ) : (

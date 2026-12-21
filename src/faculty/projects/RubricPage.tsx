@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
 import { saveCategories } from "@/projects/data";
 import { blankCategory, problemWith, type CategoryDraft } from "@/projects/defaults";
-import { useAiOn } from "@/projects/drafts";
 import { isMeasured, outOf } from "@/projects/model";
 import { RUBRIC_LEVEL_MAX, RUBRIC_NAME_MAX, toCategoryDrafts } from "@/projects/rubricDraft";
 import { UNIT_MAX, type CategoryKind, type ProjectSnapshot } from "@/projects/types";
@@ -54,7 +53,6 @@ export function RubricPage({
   onError: (e: unknown) => void;
 }) {
   const project = snap.project;
-  const aiOn = useAiOn(project.takes_video) === true;
   const [drafts, setDrafts] = useState<CategoryDraft[]>(() =>
     snap.categories.map((c) => ({ id: c.id, name: c.name, levels: [...c.levels], kind: c.kind, unit: c.unit })),
   );
@@ -166,10 +164,6 @@ export function RubricPage({
             <span aria-hidden="true">&lsaquo;</span> {project.title}
           </button>
           <h1 className="rb-h1">Rubric</h1>
-          <p className="rb-sub">
-            {aiOn ? "Graders and the AI first pass both score against this." : "Graders score against this."} Each
-            category is scored 1 to 5.
-          </p>
         </div>
         {empty ? null : (
           <div className="rb-acts">
@@ -197,7 +191,7 @@ export function RubricPage({
                   <path d="M12 16V5M7 10l5-5 5 5M5 19h14" />
                 </svg>
                 <span className="rb-uploadtitle">Upload your rubric</span>
-                <span className="rb-uploadsub">A PDF of your rubric. It is read into categories you can edit.</span>
+                <span className="rb-uploadsub">PDF</span>
               </button>
               <button type="button" className="fv-btn outline rb-write" disabled={importing !== null} onClick={add}>
                 Or write it here
@@ -214,7 +208,7 @@ export function RubricPage({
               <div className="rb-filetext">
                 <div className="rb-filename">{imported.file}</div>
                 <div className="rb-fileread" role="status">
-                  Read into {imported.count} {categoriesWord(imported.count)}. Check the wording before you save.
+                  Read into {imported.count} {categoriesWord(imported.count)}. Check it before saving.
                 </div>
                 {imported.notes.length ? (
                   <ul className="rb-notes">
@@ -232,7 +226,7 @@ export function RubricPage({
 
           {importing !== null ? (
             <p className="rb-status" role="status">
-              Reading {importing}. This can take a minute.
+              Reading {importing}…
             </p>
           ) : null}
           {importError ? (
@@ -330,9 +324,6 @@ export function RubricPage({
                               onChange={(e) => setCat(c.id, { unit: e.target.value })}
                             />
                           </label>
-                          <p className="rb-hint">
-                            Graders type the number as well as picking a score. It counts as their reason.
-                          </p>
                         </div>
                       ) : null}
                     </div>
@@ -359,7 +350,7 @@ export function RubricPage({
               </p>
               {imported ? null : (
                 <div className="rb-pdfline">
-                  <span>Have the rubric as a PDF? Uploading it replaces these categories.</span>
+                  <span>Uploading a PDF replaces these categories.</span>
                   <button type="button" className="fv-btn outline rb-btn" disabled={importing !== null} onClick={pick}>
                     Upload a PDF
                   </button>

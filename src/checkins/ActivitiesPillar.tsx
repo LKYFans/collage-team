@@ -470,9 +470,6 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
       <section>
         <div className="t-row">
           <h1 className="t-h1">Activities</h1>
-          <span className="t-sub">
-            Each activity runs the loop once and owns its weekly check-in columns.
-          </span>
           <span className="t-spacer" />
           <button className="t-btn primary" onClick={startNew} disabled={newOpen}>
             + New activity
@@ -490,7 +487,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
           !newOpen && (
             <EmptyState
               title="No activities yet"
-              body="An activity is one week of the loop: students attempt it alone, discuss it in their team, then resubmit. Start with week 1 — you can add its iRAT and tRAT columns at the same time."
+              body="Start with week 1."
               action={
                 <button className="t-btn primary" onClick={startNew}>
                   Create week 1
@@ -1094,7 +1091,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
         {teams.length === 0 ? (
           <EmptyState
             title="No teams for this week"
-            body="The discussion step needs teams. Build this week's team set in Teams, then each team's Round 2 submission shows up here."
+            body="Build this week's team set in Teams first."
             action={null}
           />
         ) : (
@@ -1358,7 +1355,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
       return (
         <EmptyState
           title="Nobody to preview as"
-          body="The student lens shows one student's view of this week. Add the roster first, then pick a student to preview."
+          body="Add the roster first."
           action={null}
         />
       );
@@ -1570,8 +1567,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
           <div className="t-warn" style={{ marginBottom: 11 }}>
             <span>⚑</span>
             <span>
-              This week has no individual check-in column, so Round 1 has nowhere to land. Add the
-              standard cadence from the Progress tab.
+              This week has no individual check-in column. Add one from the Progress tab.
             </span>
           </div>
         )}
@@ -1723,8 +1719,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
           <div className="t-warn">
             <span>⚑</span>
             <span>
-              {me.name.split(" ")[0]} is not on a team for {weekLabel(a)} yet. Ask your instructor to
-              place you — Round 1 still counts on its own.
+              {me.name.split(" ")[0]} is not on a team for {weekLabel(a)} yet.
             </span>
           </div>
         ) : (
@@ -1878,9 +1873,7 @@ export function ActivitiesPillar({ courseId, roster, activities, refresh }: Pill
             <div className="t-warn">
               <span>⚑</span>
               <span>
-                A team answer needs a team. {me.name.split(" ")[0]} is not placed in{" "}
-                {weekLabel(a)}&rsquo;s team set yet
-                {mode === "choice" ? " — you can submit your own answer instead." : "."}
+                {me.name.split(" ")[0]} is not on a team for {weekLabel(a)} yet.
               </span>
             </div>
             {mode === "choice" && (

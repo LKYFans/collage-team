@@ -160,8 +160,8 @@ export function ProjectEditor({
   const count = categories.length;
   /** The rubric section, when the rubric is kept on its own page. */
   const rubricElsewhere = count
-    ? `${count} ${count === 1 ? "category" : "categories"} · ${outOf(categories)} points in all, kept on a page of its own.`
-    : "No rubric yet. Upload a PDF of it or write it on its own page.";
+    ? `${count} ${count === 1 ? "category" : "categories"} · ${outOf(categories)} points`
+    : "No rubric yet.";
 
   return (
     <div className="fv-panel te-fac pj">
@@ -253,7 +253,7 @@ export function ProjectEditor({
           <>
             {importing !== null ? (
               <p className="fv-sub" role="status">
-                Reading {importing}. This can take a minute.
+                Reading {importing}…
               </p>
             ) : null}
             {importError ? (
@@ -264,8 +264,7 @@ export function ProjectEditor({
             {imported ? (
               <div className="pj-note" role="status" style={{ flexDirection: "column" }}>
                 <span>
-                  Drafted from <strong>{imported.file}</strong>. Read every level before you save: it is your rubric, and
-                  the draft can be wrong.
+                  Drafted from <strong>{imported.file}</strong>. Check it before saving.
                 </span>
                 {imported.notes.length ? (
                   <ul className="pj-importnotes">
@@ -326,9 +325,6 @@ export function ProjectEditor({
                           onChange={(e) => setCat(c.id, { unit: e.target.value })}
                         />
                       </label>
-                      <p className="fv-sub pj-unithint">
-                        Graders type the number as well as picking a score. It counts as their reason.
-                      </p>
                     </div>
                   ) : null}
                   <div className="te-levels">

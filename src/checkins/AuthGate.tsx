@@ -163,8 +163,7 @@ export function AuthGate({
           That reset link didn&rsquo;t work
         </div>
         <div style={{ fontSize: 13, color: "var(--ink2)", marginTop: 6, lineHeight: 1.55 }}>
-          {linkError} You are still signed in as before — request a new link from the sign-in
-          screen if you want to change your password.
+          {linkError} You are still signed in.
         </div>
         <button className="t-btn primary" style={{ marginTop: 14 }} onClick={() => setLinkError(null)}>
           Continue
@@ -415,7 +414,7 @@ function SignIn({
           // of the confirmation link.
           setNotice(
             "Account created. Check your email for the confirmation link, then sign in." +
-              (wanted ? " Your class code is saved for when you get back." : ""),
+              (wanted ? " Your class code is saved." : ""),
           );
           setMode("in");
         }
@@ -441,18 +440,21 @@ function SignIn({
       <Heading />
 
       <form className="t-card" style={{ padding: 22 }} onSubmit={submit}>
-        <div style={{ fontFamily: "var(--serif)", fontSize: 19, fontWeight: 700 }}>
+        <div
+          style={{
+            fontFamily: "var(--serif)",
+            fontSize: 19,
+            fontWeight: 700,
+            marginBottom: mode === "forgot" ? undefined : 14,
+          }}
+        >
           {mode === "in" ? "Sign in" : mode === "up" ? "Create an account" : "Reset your password"}
         </div>
-        <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4, marginBottom: 14 }}>
-          {mode === "in"
-            ? "Your sessions, rosters and grades are private to your account."
-            : mode === "up"
-              ? pick === "teach"
-                ? "Your name is what students see on the courses you set up."
-                : "Your name and email go on your instructor's roster when you enter their class code."
-              : "We'll email you a link that lets you set a new password."}
-        </div>
+        {mode === "forgot" ? (
+          <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4, marginBottom: 14 }}>
+            We&apos;ll email you a link to set a new password.
+          </div>
+        ) : null}
 
         {cameByClassLink && mode !== "forgot" && (
           <div
@@ -468,9 +470,9 @@ function SignIn({
               background: "var(--paper3)",
             }}
           >
-            You followed a class link. Creating an account? The code it carries is filled in below
-            — check it matches the one you were given. Signing in? It&rsquo;s waiting for you on the
-            join screen.
+            {mode === "up"
+              ? "The class code from your link is filled in below."
+              : "The class code from your link is saved for after you sign in."}
           </div>
         )}
 
@@ -494,14 +496,10 @@ function SignIn({
                   I&rsquo;m teaching a course
                 </button>
               </div>
-              {/* The second sentence on the teaching side is a promise the app
-                  has to keep — app/ck/page.tsx offers the code box to a
-                  teaching account that owns no course, before anything is
-                  created in their name. Change one and change the other. */}
               <span style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 4 }}>
                 {pick === "join"
-                  ? "Students and teaching fellows. Enter the code your instructor handed out and you are on their roster — or leave it blank and enter one on the next screen."
-                  : "Sets up a course of your own: rosters, teams, weeks and grading. Taking the course, or a TF on it? Pick the other one — and if you pick this by mistake, the next screen still offers the code box."}
+                  ? "Students and teaching fellows."
+                  : "Instructors setting up their own course."}
               </span>
             </div>
           )}
@@ -590,10 +588,6 @@ function SignIn({
                 placeholder="ABCD-EFGH"
                 style={{ textTransform: "uppercase", letterSpacing: "0.1em" }}
               />
-              <span style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 4 }}>
-                Eight characters, from the board or an email. Don&rsquo;t have it yet? Leave this
-                empty — you can enter one any time, and your account is made either way.
-              </span>
             </label>
           )}
 
@@ -616,9 +610,8 @@ function SignIn({
             <>
               <NoticeLine
                 text={
-                  "If that address has an account, a reset link is on its way to it. " +
-                  "Check your spam folder — and use the link soon, it expires in about an hour " +
-                  "and only works once."
+                  "If that address has an account, a reset link is on its way. " +
+                  "It expires in about an hour."
                 }
               />
               {/* For the person nothing ever arrives for. The built-in sender is
@@ -635,9 +628,7 @@ function SignIn({
               <div
                 style={{ fontSize: 11.5, color: "var(--ink3)", lineHeight: 1.55, marginTop: -4 }}
               >
-                Check the address you typed was the right one, and look in filtered mail too. If
-                nothing arrives, ask your instructor — this prototype&rsquo;s mail doesn&rsquo;t
-                reach every address.
+                Nothing arriving? Check spam, then ask your instructor.
               </div>
             </>
           )}
@@ -735,8 +726,7 @@ function RedeemCollectedCode({ code, onDone }: { code: string; onDone: () => voi
           // sends you somewhere different. Shown as-is, then the part only this
           // screen knows: the account survived.
           <>
-            {error} Your account is made and you are signed in — you can enter a code on the next
-            screen.
+            {error} Your account is made — enter a code on the next screen.
           </>
         )}
       </div>
@@ -799,11 +789,8 @@ function SetNewPassword({ onLeave }: { onLeave: () => void }) {
       <Heading />
 
       <form className="t-card" style={{ padding: 22 }} onSubmit={submit}>
-        <div style={{ fontFamily: "var(--serif)", fontSize: 19, fontWeight: 700 }}>
+        <div style={{ fontFamily: "var(--serif)", fontSize: 19, fontWeight: 700, marginBottom: 14 }}>
           Set a new password
-        </div>
-        <div style={{ fontSize: 12.5, color: "var(--ink2)", marginTop: 4, marginBottom: 14 }}>
-          You followed a reset link. Choose a new password and you&apos;ll be signed in.
         </div>
 
         <div style={{ display: "grid", gap: 10 }}>
