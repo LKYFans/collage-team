@@ -85,3 +85,21 @@ export function ownTeamsChoices(
     .map((p) => forProject(p, p.id, `Project · ${p.title}`, p.title));
   return [...activities, ...fairs];
 }
+
+/**
+ * The teams a project grades when they were made for it (0072), and the
+ * name of that set. Null when it grades the class's teams, or a set that
+ * Roster and teams has not read.
+ */
+export function projectOwnTeams(
+  data: Pick<FacultyData, "projects" | "projectTeams" | "teamSets">,
+  project: { id: string; title: string; team_set_id: string | null },
+): { name: string; teams: TeamWithMembers[] } | null {
+  const setId = project.team_set_id;
+  // Read when the course loaded: a project since pointed elsewhere is not its.
+  if (!setId || data.projects?.find((p) => p.id === project.id)?.team_set_id !== setId) return null;
+  const teams = data.projectTeams?.get(project.id);
+  if (!teams) return null;
+  const set = data.teamSets?.find((s) => s.id === setId);
+  return { name: set?.name ?? `${project.title} teams`, teams };
+}

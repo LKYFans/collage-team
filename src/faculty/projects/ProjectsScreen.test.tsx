@@ -560,6 +560,53 @@ describe("the Projects tab", () => {
 
 // A grader at a fair on bad wifi: what they entered is never lost without
 // them being told.
+describe("a project with teams of its own (0072)", () => {
+  const pairs: TeamWithMembers[] = [
+    { id: "r1", team_set_id: "robot", name: "Pair 1", position: 0, created_at: "", members: [member("s1", "Ada"), member("s3", "Cy")] },
+    { id: "r2", team_set_id: "robot", name: "Pair 2", position: 1, created_at: "", members: [member("s2", "Bo")] },
+    { id: "r3", team_set_id: "robot", name: "Pair 3", position: 2, created_at: "", members: [member("s4", "Di")] },
+  ];
+  const ownData = (): FacultyData =>
+    ({
+      ...facultyData(),
+      projects: [{ id: "p1", title: "Project fair", activity_id: null, team_set_id: "robot", graded: false }],
+      projectTeams: new Map([["p1", pairs]]),
+      teamSets: [
+        { id: "set1", course_id: "c1", activity_id: null, project_id: null, name: null, team_size: 2, locked: false, created_at: "" },
+        { id: "robot", course_id: "c1", activity_id: null, project_id: "p1", name: "Robot fair teams", team_size: 2, locked: false, created_at: "" },
+      ],
+    }) as FacultyData;
+  beforeEach(() => {
+    snapshot.project.team_set_id = "robot";
+    snapshot.gradings = [];
+    snapshot.scores = [];
+  });
+
+  it("counts its own teams on the card, and grades those teams, not the class's", async () => {
+    await mount(ownData());
+    const card = host.querySelector(".pj-card") as HTMLElement;
+    expect(card.textContent).toContain("Own teams");
+    expect(card.textContent).toContain("0 of 3 teams done");
+
+    await click(button(/Project fair/));
+    expect(host.querySelector(".pj-note.pj-own")?.textContent).toBe("Own teams · Robot fair teams");
+    const rows = [...host.querySelectorAll(".pj-teamrow")];
+    expect(rows.map((r) => r.querySelector(".pj-teamname")?.textContent)).toEqual(["Pair 1", "Pair 2", "Pair 3"]);
+  });
+
+  it("is the class's again once it points back at the class's teams", async () => {
+    snapshot.project.team_set_id = null;
+    await mount(ownData());
+    const card = host.querySelector(".pj-card") as HTMLElement;
+    expect(card.textContent).not.toContain("Own teams");
+    expect(card.textContent).toContain("0 of 2 teams done");
+    await click(button(/Project fair/));
+    expect(host.querySelector(".pj-note.pj-own")).toBeNull();
+    const rows = [...host.querySelectorAll(".pj-teamrow")];
+    expect(rows.map((r) => r.querySelector(".pj-teamname")?.textContent)).toEqual(["Team 1", "Team 2"]);
+  });
+});
+
 describe("leaving a sheet that isn't saved", () => {
   const SHEET = "?s=projects&proj=p1&team=t1&slot=1";
   const backButton = () => host.querySelector('[aria-label="Back to Team 1"]') as Element;

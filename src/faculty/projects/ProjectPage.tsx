@@ -111,6 +111,7 @@ export function ProjectPage({
   canGrade = canEdit,
   canRelease,
   postsGrades,
+  ownTeams,
   fixedToOtherSet,
   board,
   onBoard,
@@ -141,6 +142,8 @@ export function ProjectPage({
   canRelease: boolean;
   /** Releasing also posts each member's grade to the gradebook: a video activity (0066). */
   postsGrades: boolean;
+  /** The name of the teams made for this project alone (0072), or null when it has none. */
+  ownTeams?: string | null;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
   /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
@@ -328,7 +331,14 @@ export function ProjectPage({
           ) : null}
         </div>
       ) : null}
-      {fixedToOtherSet ? (
+      {ownTeams ? (
+        <div className="pj-note pj-own" role="note">
+          <FIcon name="groups" size={15} />
+          <span>
+            <strong>Own teams</strong> · {ownTeams}
+          </span>
+        </div>
+      ) : fixedToOtherSet ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
           <span>

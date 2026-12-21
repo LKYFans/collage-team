@@ -26,6 +26,7 @@ import type { ProjectGrading, ProjectScore, ProjectSnapshot } from "@/projects/t
 import { nextToGrade, teamRows, type DraftIndex, type ProjectAiReview, type VideoIndex } from "@/projects/video";
 import { listDraftPaths, listVideoTeams } from "@/projects/videoData";
 import type { FacultyData } from "../FacultyApp";
+import { projectOwnTeams } from "../ownTeams";
 import { ProjectPage, type HiddenFromStudents } from "./ProjectPage";
 import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
@@ -318,11 +319,13 @@ export function ProjectView({
   const watching = useDraftsRunning(projectId ?? "");
 
   // --------------------------------------------------------- the teams
-  // A project grades the teams of one set: the course's current set until the
-  // first grade, then whichever set that was (0059).
+  // A project grades the teams of one set: its own, made for it before the
+  // first grade (0072); else the course's current set until the first grade,
+  // then whichever set that was (0059).
   const setId = snap?.project.team_set_id ?? null;
+  const own = snap ? projectOwnTeams(data, snap.project) : null;
   const [otherTeams, setOtherTeams] = useState<{ setId: string; teams: TeamWithMembers[] } | null>(null);
-  const needsOther = Boolean(setId && setId !== data.teamSetId);
+  const needsOther = Boolean(setId && setId !== data.teamSetId && !own);
   useEffect(() => {
     if (!needsOther || !setId || otherTeams?.setId === setId) return;
     let alive = true;
@@ -333,11 +336,13 @@ export function ProjectView({
       alive = false;
     };
   }, [needsOther, setId, otherTeams, data.roster, fail]);
-  const teams: TeamWithMembers[] | null = needsOther
-    ? otherTeams?.setId === setId
-      ? otherTeams.teams
-      : null
-    : data.teams;
+  const teams: TeamWithMembers[] | null = own
+    ? own.teams
+    : needsOther
+      ? otherTeams?.setId === setId
+        ? otherTeams.teams
+        : null
+      : data.teams;
 
   // A team that isn't on the project (a stale link, a team deleted since)
   // falls back to the project rather than an empty page.
@@ -464,6 +469,7 @@ export function ProjectView({
       // video activity's go to the gradebook, so they follow its rule (0055).
       canRelease={activityId ? can.release : can.author}
       postsGrades={activityId !== null}
+      ownTeams={own?.name ?? null}
       fixedToOtherSet={needsOther}
       board={place.board}
       // A tab, not a page: Back from either goes to the list.

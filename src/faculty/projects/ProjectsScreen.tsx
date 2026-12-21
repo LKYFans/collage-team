@@ -19,6 +19,7 @@ import { listProjects, ProjectsNotInstalledError } from "@/projects/data";
 import { progressOf } from "@/projects/model";
 import type { ProjectsOverview } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
+import { projectOwnTeams } from "../ownTeams";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectView } from "./ProjectView";
@@ -237,29 +238,35 @@ function ProjectList({
           <ul className="pj-cards">
             {overview.projects.map((p) => {
               const cats = overview.categoryCount.get(p.id) ?? 0;
-              // Progress against the class's teams, which is what a project
-              // grades until its first grade; one fixed to an older set just
-              // counts its done gradings.
-              const current = !p.team_set_id || p.team_set_id === data.teamSetId;
+              // Progress against the teams it grades: its own (0072), or the
+              // class's, which is what a project grades until its first grade;
+              // one fixed to an older set just counts its done gradings.
+              const own = projectOwnTeams(data, p);
+              const counted = own
+                ? own.teams.map((t) => t.id)
+                : !p.team_set_id || p.team_set_id === data.teamSetId
+                  ? teamIds
+                  : null;
               const prog = progressOf(
                 overview.gradings,
                 p,
-                current ? teamIds : overview.gradings.filter((g) => g.project_id === p.id).map((g) => g.team_id),
+                counted ?? overview.gradings.filter((g) => g.project_id === p.id).map((g) => g.team_id),
               );
               return (
                 <li key={p.id}>
                   <button type="button" className="fv-card pj-card" onClick={() => onOpen(p.id)}>
                     <span className="pj-cardtitle">{p.title}</span>
                     {p.released_at ? <span className="fv-badge secondary">Results released</span> : null}
+                    {own ? <span className="fv-badge">Own teams</span> : null}
                     {!cats ? (
                       <span>No rubric yet</span>
-                    ) : current && teamIds.length ? (
+                    ) : counted?.length ? (
                       <>
                         <span className="pj-cardprog">
-                          <b>{prog.teamsComplete}</b> of {teamIds.length} teams done
+                          <b>{prog.teamsComplete}</b> of {counted.length} teams done
                         </span>
                         <span className="pj-bar" aria-hidden="true">
-                          <span style={{ width: `${(100 * prog.teamsComplete) / teamIds.length}%` }} />
+                          <span style={{ width: `${(100 * prog.teamsComplete) / counted.length}%` }} />
                         </span>
                       </>
                     ) : (

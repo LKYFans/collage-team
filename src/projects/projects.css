@@ -702,6 +702,13 @@
   color: var(--fv-ink, var(--fv-navy));
 }
 
+/* Which teams the project grades when they are its own (0072): a label read
+   as body text, not a caption. */
+.pj-note.pj-own {
+  align-items: center;
+  font-size: var(--fv-sm);
+}
+
 @media (max-width: 900px) {
   .pj-sheetfoot {
     margin: 10px -16px -14px;
