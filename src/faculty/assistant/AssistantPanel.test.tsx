@@ -165,7 +165,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Rows.",
-      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] }],
+      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1, section: null }] }],
     });
     mount();
     const box = host.querySelector("textarea") as HTMLTextAreaElement;
@@ -186,7 +186,7 @@ describe("AssistantPanel", () => {
       release({
         kind: "proposal",
         text: "Rows.",
-        proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] }],
+        proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1, section: null }] }],
       }),
     );
     expect(onImport).not.toHaveBeenCalled();
@@ -280,7 +280,7 @@ describe("AssistantPanel", () => {
       kind: "proposal",
       text: "Adds Mary, and moves Alan to Team 2.",
       proposals: [
-        { kind: "import", summary: "Adds Mary.", rows: [{ name: "Mary Jackson", email: "mary@x.edu", team: null }] },
+        { kind: "import", summary: "Adds Mary.", rows: [{ name: "Mary Jackson", email: "mary@x.edu", team: null, section: null }] },
         { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
       ],
     });
@@ -290,7 +290,7 @@ describe("AssistantPanel", () => {
 
     expect(host.textContent).toContain("Adds Mary, and moves Alan to Team 2.");
     expect(host.textContent).toContain("Class list · 1 student");
-    expect(onImport).toHaveBeenCalledWith("name,email,team\nMary Jackson,mary@x.edu,", IMPORT_SOURCE);
+    expect(onImport).toHaveBeenCalledWith("name,email,team,section\nMary Jackson,mary@x.edu,,", IMPORT_SOURCE);
     expect(host.textContent).toContain("Alan Turing — Team 1 →");
     // The words once, not over each card.
     expect(host.textContent?.split("Adds Mary, and moves Alan to Team 2.")).toHaveLength(2);
@@ -383,22 +383,46 @@ describe("AssistantPanel", () => {
         kind: "import",
         summary: "x",
         rows: [
-          { name: "Ada Lovelace", email: "ada@x.edu", team: 1 },
-          { name: "Mary Jackson", email: null, team: 1 },
+          { name: "Ada Lovelace", email: "ada@x.edu", team: 1, section: null },
+          { name: "Mary Jackson", email: null, team: 1, section: null },
         ],
       }],
     });
     mount();
     await ask("Team 1: Ada, Mary Jackson");
-    expect(onImport).toHaveBeenCalledWith("name,email,team\nAda Lovelace,ada@x.edu,1\nMary Jackson,,1", IMPORT_SOURCE);
+    expect(onImport).toHaveBeenCalledWith("name,email,team,section\nAda Lovelace,ada@x.edu,1,\nMary Jackson,,1,", IMPORT_SOURCE);
     expect(host.textContent).toContain("Opened in the importer");
+  });
+
+  it("keeps a pasted list's sections on the way to the importer", async () => {
+    askAssistant.mockResolvedValue({
+      kind: "proposal",
+      text: "Two students in two sections.",
+      proposals: [
+        {
+          kind: "import",
+          summary: "x",
+          rows: [
+            { name: "Ada Lovelace", email: "ada@x.edu", team: null, section: "Tuesday" },
+            { name: "Mary Jackson", email: null, team: null, section: "Thursday" },
+          ],
+        },
+      ],
+    });
+    mount();
+    await ask("Tuesday: Ada Lovelace ada@x.edu\nThursday: Mary Jackson");
+    expect(onImport).toHaveBeenCalledWith(
+      "name,email,team,section\nAda Lovelace,ada@x.edu,,Tuesday\nMary Jackson,,,Thursday",
+      IMPORT_SOURCE,
+    );
+    expect(host.textContent).toContain("Class list · 2 students · 2 sections");
   });
 
   it("holds back a list carrying an address she never wrote, and names it", async () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "One student on Team 1.",
-      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Mary Jackson", email: "mjackson@x.edu", team: 1 }] }],
+      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Mary Jackson", email: "mjackson@x.edu", team: 1, section: null }] }],
     });
     mount();
     await ask("Team 1: Mary Jackson, mjacksen@x.edu");

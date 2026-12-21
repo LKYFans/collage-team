@@ -172,12 +172,14 @@ export const PREPARE_IMPORT: ToolSpec = {
   name: "prepare_import",
   description:
     "Rewrite a class list the instructor pasted — any format: CSV, columns copied from a " +
-    "spreadsheet, 'Team 1: Ada, Alan' lines — as rows of name, email and team NUMBER for the " +
-    "Teams screen's importer. The importer adds anyone not yet on the roster and seats everyone " +
-    "on the team their number says, and shows its own preview before writing. Use this whenever " +
-    "the instructor gives a list of students with team numbers, including 'change the teams to " +
-    "match this list'. Copy names and emails exactly as the list has them; do not match them to " +
-    "the roster yourself — the importer does that.",
+    "spreadsheet, 'Team 1: Ada, Alan' lines — as rows of name, email, team NUMBER and section for " +
+    "the Teams screen's importer. The importer adds anyone not yet on the roster, seats everyone " +
+    "on the team their number says, puts everyone in the section the list gives them (making any " +
+    "section the course does not have yet), and shows its own preview before writing. Use this " +
+    "whenever the instructor gives a list of students to bring in — with team numbers, sections, " +
+    "both or neither — including 'change the teams to match this list'. Copy names, emails and " +
+    "section names exactly as the list has them; do not match them to the roster yourself — the " +
+    "importer does that.",
   schema: {
     type: "object",
     properties: {
@@ -191,6 +193,7 @@ export const PREPARE_IMPORT: ToolSpec = {
             name: { type: "string", description: "First and last name, as the list writes them." },
             email: { type: "string", description: "Their email, when the list has one." },
             team: { type: "integer", description: "Their team number, when the list gives one." },
+            section: { type: "string", description: "Their section, as the list names it, when it gives one." },
           },
           required: ["name"],
         },
@@ -438,7 +441,7 @@ function importRow(v: unknown, i: number): ImportRow {
     }
     team = v.team;
   }
-  return { name, email: text(v.email), team };
+  return { name, email: text(v.email), team, section: optionalName(v.section, `row ${i + 1}'s section`) };
 }
 
 const MAX_TEAM_SIZE = 20;

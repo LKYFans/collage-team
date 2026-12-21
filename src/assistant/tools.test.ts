@@ -192,12 +192,12 @@ describe("parseToolCall — set_sections", () => {
 });
 
 describe("parseToolCall — prepare_import", () => {
-  it("reads rows, lower-cases nothing, and turns a blank team into null", () => {
+  it("reads rows, lower-cases nothing, and turns a blank team or section into null", () => {
     const out = parseToolCall("prepare_import", {
       summary: "24 students on 6 teams.",
       rows: [
-        { name: " Ada Lovelace ", email: "Ada@x.edu", team: 1 },
-        { name: "Alan Turing", email: "", team: null },
+        { name: " Ada Lovelace ", email: "Ada@x.edu", team: 1, section: " Tuesday " },
+        { name: "Alan Turing", email: "", team: null, section: "" },
         { name: "Grace Hopper" },
       ],
     });
@@ -207,9 +207,9 @@ describe("parseToolCall — prepare_import", () => {
         kind: "import",
         summary: "24 students on 6 teams.",
         rows: [
-          { name: "Ada Lovelace", email: "Ada@x.edu", team: 1 },
-          { name: "Alan Turing", email: null, team: null },
-          { name: "Grace Hopper", email: null, team: null },
+          { name: "Ada Lovelace", email: "Ada@x.edu", team: 1, section: "Tuesday" },
+          { name: "Alan Turing", email: null, team: null, section: null },
+          { name: "Grace Hopper", email: null, team: null, section: null },
         ],
       },
     });

@@ -15,6 +15,7 @@
 
 import { useState } from "react";
 import type { ImportProposal } from "@/assistant/types";
+import { sectionNameKey } from "@/checkins/sections";
 import type { Table } from "./table";
 import type { DraftStatus } from "./thread";
 
@@ -33,6 +34,7 @@ export function ImportCard(props: {
   const { unseen, status } = props;
   const [listed, setListed] = useState(unseen.length > 0);
   const teams = new Set(rows.flatMap((r) => (r.team == null ? [] : [r.team]))).size;
+  const sections = new Set(rows.flatMap((r) => (r.section ? [sectionNameKey(r.section)] : []))).size;
   const withEmail = rows.filter((r) => r.email).length;
   const odd = new Set(unseen.map((e) => e.toLowerCase()));
 
@@ -41,6 +43,7 @@ export function ImportCard(props: {
       <span className="fv-eyebrow">
         Class list · {plural(rows.length, "student", "students")}
         {teams ? ` · ${plural(teams, "team", "teams")}` : ""}
+        {sections ? ` · ${plural(sections, "section", "sections")}` : ""}
         {withEmail < rows.length ? ` · ${rows.length - withEmail} without email` : ""}
       </span>
 
@@ -64,6 +67,7 @@ export function ImportCard(props: {
               {r.name}
               {r.email ? <span className="fv-as-arrow"> · {r.email}</span> : null}
               {r.team != null ? ` · Team ${r.team}` : ""}
+              {r.section ? ` · ${r.section}` : ""}
             </li>
           ))}
         </ul>

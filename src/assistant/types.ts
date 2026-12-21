@@ -187,6 +187,8 @@ export interface ImportRow {
   name: string;
   email: string | null;
   team: number | null;
+  /** The section the list puts them in, by name as the list writes it; the importer finds or makes it. */
+  section: string | null;
 }
 
 export interface ImportProposal {
