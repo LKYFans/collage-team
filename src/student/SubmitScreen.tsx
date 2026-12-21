@@ -17,8 +17,9 @@ import type { Assignment, Enrolment } from "@/checkins/studentData";
 import { ensureMyResult, findMyResult, listMyQuestions } from "@/checkins/studentData";
 import { handInClosed, indivDueAt, msUntilClose, pastDeadline } from "@/checkins/handIn";
 import { getSubmissionFile, listSubmissionPages, markSubmitted } from "@/checkins/submissions";
-import { HAND_IN, type ActivityQuestion } from "@/checkins/types";
+import { HAND_IN, HAND_IN_NOUN, type ActivityQuestion } from "@/checkins/types";
 import { fmtWhen } from "./Assignments";
+import { FileSubmit } from "./FileSubmit";
 import { PdfSubmit } from "./PdfSubmit";
 import { SIcon } from "./icons";
 
@@ -107,7 +108,14 @@ export function SubmitScreen({
   // "no pages yet for…" that comes with it reads as an error on a complete
   // hand-in. Everything below that mentions mapping is off unless HAND_IN says
   // the pages are filed under questions.
-  const mapPages = HAND_IN[activity.type] === "pdf-pages";
+  //
+  // Every type that reaches this screen has a hand-in; the ones that have none
+  // (live questions, a team evaluation, a video) open screens of their own.
+  // A PDF with pages is what each of them took before HAND_IN existed.
+  const handIn = HAND_IN[activity.type] ?? "pdf-pages";
+  const mapPages = handIn === "pdf-pages";
+  /** "PDF" or "file", for the sentences below that name what is handed in. */
+  const noun = HAND_IN_NOUN[handIn];
   const handedIn = assignment.myResult?.status === "submitted"
     || assignment.myResult?.status === "needs_review";
 
@@ -212,7 +220,7 @@ export function SubmitScreen({
               onClick={() => void hand(true)}
               title={
                 !hasFile
-                  ? "Upload a PDF first"
+                  ? `Upload a ${noun} first`
                   : mapPages && unmapped.length
                     ? `You can hand in now, but ${unmapped.length} question${
                         unmapped.length === 1 ? " has" : "s have"
@@ -236,7 +244,7 @@ export function SubmitScreen({
             {handedIn
               ? `Hand-ins closed ${dueLine}. It can no longer be changed.`
               : hasFile
-                ? `Hand-ins closed ${dueLine}. Your PDF was never submitted — ask your instructor to reopen it.`
+                ? `Hand-ins closed ${dueLine}. Your ${noun} was never submitted — ask your instructor to reopen it.`
                 : `Hand-ins closed ${dueLine}. To hand in late, ask your instructor to reopen it.`}
           </div>
         ) : !locked && lateWindow && dueLine ? (
@@ -308,6 +316,18 @@ export function SubmitScreen({
           <div className="sv-sub" style={{ marginTop: 14 }}>
             Opening your hand-in…
           </div>
+        ) : handIn === "file" ? (
+          <FileSubmit
+            resultId={resultId}
+            courseId={enrolment.course.id}
+            activityId={activityId}
+            locked={locked || closed}
+            lockedWhy={!locked && closed ? "Hand-ins closed at the deadline." : undefined}
+            onChanged={() => {
+              void readState();
+              onChanged();
+            }}
+          />
         ) : (
           <PdfSubmit
             resultId={resultId}

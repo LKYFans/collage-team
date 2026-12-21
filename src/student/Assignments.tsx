@@ -40,7 +40,7 @@ import type {
   Scope,
   Student,
 } from "@/checkins/types";
-import { INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL, workScope } from "@/checkins/types";
+import { HAND_IN, INDIV_ELSEWHERE, SCOPE_LABEL, SCOPE_OF, TYPE_LABEL, workScope } from "@/checkins/types";
 // The activity's attachments are the instructor's file, read here rather than
 // written: the rules and the signing live with the side that uploads them, and
 // a second copy of "is this a PDF" on the reading side is how the two surfaces
@@ -1487,7 +1487,9 @@ function AssignmentDetail({
                         ? "Your instructor has not opened this for submissions yet"
                         : closedIndiv && !arrivedIndiv
                           ? "The deadline has passed, so this can no longer be handed in"
-                          : "Upload your work as a PDF and mark which pages answer which question"
+                          : HAND_IN[act.type] === "file"
+                            ? "Upload your work"
+                            : "Upload your work as a PDF and mark which pages answer which question"
                     }
                   >
                     {a.myResult?.status === "scored" && !a.myResult.is_ci
