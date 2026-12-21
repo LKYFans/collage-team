@@ -140,6 +140,7 @@ export function planForm(
   const refs: Refs = {
     students: new Map(roster.map((s) => [s.id, s.id])),
     teams: new Map(teams.map((t) => [t.id, t.id])),
+    sections: new Map(),
   };
   const empty: SeatProposal = { kind: "seat", summary: p.summary, moves: [], renames: [], unresolved: [] };
   const { problems, cols } = resolve(p, table);

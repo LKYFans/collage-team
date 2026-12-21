@@ -146,6 +146,11 @@ export function awardFits(worth: number, award: number): boolean {
   return Number.isFinite(award) && award >= 0 && award <= worth;
 }
 
+/** What a question is called on screen: "Question 2", or just the name she typed. */
+export function headingFor(label: string): string {
+  return /^\d/.test(label) ? `Question ${label}` : label;
+}
+
 /** The question a criterion is written under. Null is 0012's shared ladder. */
 export function questionForItem(
   item: Pick<RubricItem, "question_label">,

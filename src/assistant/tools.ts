@@ -13,9 +13,10 @@
 // therefore enforced here rather than in the schema.
 
 import { Refusal, refuse } from "./refusal";
+import { EDIT_CRITERIA, parseEditCriteria } from "./criteriaTool";
 import { FILL_RUBRIC, parseFillRubric } from "./rubricTool";
 import { FILL_TEAM_EVAL, parseFillTeamEval } from "./teamEvalTool";
-import type { ImportRow, Leftovers, Proposal, SeatMove } from "./types";
+import type { FormKind, ImportRow, Leftovers, Proposal, SeatMove, SectionMove } from "./types";
 
 /** A tool as any provider needs it: a name, when to use it, and its input. */
 export interface ToolSpec {
@@ -24,8 +25,8 @@ export interface ToolSpec {
   schema: { type: "object"; properties: Record<string, unknown>; required: string[] };
 }
 
-/** The longest name a team can be given here. The longest real one is ~20. */
-export const MAX_TEAM_NAME = 80;
+/** The longest name a team or section can be given here. The longest real one is ~20. */
+const MAX_NAME = 80;
 const MAX_SUMMARY = 600;
 const MAX_ENTRIES = 2000;
 const MAX_TEAM_NUMBER = 999_999;
@@ -100,16 +101,87 @@ export const SEAT_STUDENTS: ToolSpec = {
   },
 };
 
+const SET_SECTIONS: ToolSpec = {
+  name: "set_sections",
+  description:
+    "Draft changes to the course's sections: make new sections, rename sections, put named students in " +
+    "a section (an existing one by ref, or a new one by name), or take a student out of their section. " +
+    "Use this for 'make a section called Lab B', 'rename section 1 to Tuesday', 'move Ada to the " +
+    "Thursday section', 'these twelve are in section 2'. Students must be on the roster — refer to them " +
+    "only by their ref. Students you do not move stay in the section they are in, and nobody's team " +
+    "changes. A section is never deleted here. Nothing is written until the instructor presses Apply.",
+  schema: {
+    type: "object",
+    properties: {
+      summary: SUMMARY,
+      new_sections: {
+        type: "array",
+        description: "Sections to make by name — including ones no student is moved into yet.",
+        items: { type: "string" },
+      },
+      renames: {
+        type: "array",
+        description: "Existing sections to give a new name.",
+        items: {
+          type: "object",
+          properties: {
+            section: { type: "string", description: "The section's ref, e.g. \"c2\"." },
+            name: { type: "string", description: "Its new name." },
+          },
+          required: ["section", "name"],
+        },
+      },
+      moves: {
+        type: "array",
+        description:
+          "One entry for EVERY student the request places — including students already in that " +
+          "section; the app drops moves that change nothing. Give exactly one of to_section, " +
+          "to_new_section, or none: true.",
+        items: {
+          type: "object",
+          properties: {
+            student: { type: "string", description: "The student's ref, e.g. \"s12\"." },
+            to_section: { type: "string", description: "An existing section's ref, e.g. \"c2\"." },
+            to_new_section: {
+              type: "string",
+              description: "The name of a section to make. Use the same name for everyone joining it.",
+            },
+            none: { type: "boolean", description: "True to take the student out of any section." },
+          },
+          required: ["student"],
+        },
+      },
+      unresolved: {
+        type: "array",
+        description:
+          "Anything the instructor named that you could not pin to exactly one student on the roster. " +
+          "Do not guess; list it here instead.",
+        items: {
+          type: "object",
+          properties: {
+            entry: { type: "string", description: "What the instructor wrote." },
+            reason: { type: "string", description: "Why it was not matched, in one sentence." },
+          },
+          required: ["entry", "reason"],
+        },
+      },
+    },
+    required: ["summary"],
+  },
+};
+
 export const PREPARE_IMPORT: ToolSpec = {
   name: "prepare_import",
   description:
     "Rewrite a class list the instructor pasted — any format: CSV, columns copied from a " +
-    "spreadsheet, 'Team 1: Ada, Alan' lines — as rows of name, email and team NUMBER for the " +
-    "Teams screen's importer. The importer adds anyone not yet on the roster and seats everyone " +
-    "on the team their number says, and shows its own preview before writing. Use this whenever " +
-    "the instructor gives a list of students with team numbers, including 'change the teams to " +
-    "match this list'. Copy names and emails exactly as the list has them; do not match them to " +
-    "the roster yourself — the importer does that.",
+    "spreadsheet, 'Team 1: Ada, Alan' lines — as rows of name, email, team NUMBER and section for " +
+    "the Teams screen's importer. The importer adds anyone not yet on the roster, seats everyone " +
+    "on the team their number says, puts everyone in the section the list gives them (making any " +
+    "section the course does not have yet), and shows its own preview before writing. Use this " +
+    "whenever the instructor gives a list of students to bring in — with team numbers, sections, " +
+    "both or neither — including 'change the teams to match this list'. Copy names, emails and " +
+    "section names exactly as the list has them; do not match them to the roster yourself — the " +
+    "importer does that.",
   schema: {
     type: "object",
     properties: {
@@ -123,6 +195,7 @@ export const PREPARE_IMPORT: ToolSpec = {
             name: { type: "string", description: "First and last name, as the list writes them." },
             email: { type: "string", description: "Their email, when the list has one." },
             team: { type: "integer", description: "Their team number, when the list gives one." },
+            section: { type: "string", description: "Their section, as the list names it, when it gives one." },
           },
           required: ["name"],
         },
@@ -132,7 +205,7 @@ export const PREPARE_IMPORT: ToolSpec = {
   },
 };
 
-export const FORM_TEAMS: ToolSpec = {
+const FORM_TEAMS: ToolSpec = {
   name: "form_teams",
   description:
     "Form a whole new set of teams for the class by rules, using code. Use this whenever the " +
@@ -254,31 +327,15 @@ export const FORM_TEAMS: ToolSpec = {
   },
 };
 
-export const IMPORT_ATTACHMENT: ToolSpec = {
+const IMPORT_ATTACHMENT: ToolSpec = {
   name: "import_attachment",
   description:
     "The attached file is a class list to bring in as it stands — names, emails and, if it has them, " +
-    "team numbers. Opens it in the Teams screen's importer, which shows its own preview. Use this " +
-    "instead of prepare_import whenever the list is an attached file.",
+    "team numbers and sections. Opens it in the Teams screen's importer, which shows its own preview, " +
+    "makes any section the course lacks and puts each student in theirs. Use this instead of " +
+    "prepare_import whenever the list is an attached file.",
   schema: { type: "object", properties: { summary: SUMMARY }, required: ["summary"] },
 };
-
-export const TOOLS: ToolSpec[] = [SEAT_STUDENTS, PREPARE_IMPORT, FORM_TEAMS, IMPORT_ATTACHMENT, FILL_TEAM_EVAL, FILL_RUBRIC];
-
-/**
- * What to offer: import_attachment only when a file is attached, and
- * fill_team_eval only while a team evaluation's builder is the screen she is
- * on — there is no form for it to fill anywhere else. fill_rubric, likewise,
- * only while a project's rubric is.
- */
-export function toolsFor(open: { attachment: boolean; form: boolean; rubric?: boolean }): ToolSpec[] {
-  return TOOLS.filter(
-    (t) =>
-      (t !== IMPORT_ATTACHMENT || open.attachment) &&
-      (t !== FILL_TEAM_EVAL || open.form) &&
-      (t !== FILL_RUBRIC || open.rubric === true),
-  );
-}
 
 export type ParsedCall = { ok: true; proposal: Proposal } | { ok: false; error: string };
 
@@ -306,11 +363,22 @@ function summaryOf(input: Obj): string {
   return s.slice(0, MAX_SUMMARY);
 }
 
-function teamName(v: unknown, what: string): string {
+function nameOf(v: unknown, what: string): string {
   const name = text(v);
   if (!name) refuse(`${what} has no name`);
-  if (name.length > MAX_TEAM_NAME) refuse(`${what} is longer than ${MAX_TEAM_NAME} characters`);
+  if (name.length > MAX_NAME) refuse(`${what} is longer than ${MAX_NAME} characters`);
   return name;
+}
+
+/** Blank or null is "none given": models fill unused optional fields that way. */
+const optionalName = (v: unknown, what: string): string | null => (text(v) === null ? null : nameOf(v, what));
+
+function unresolvedOf(input: Obj): { entry: string; reason: string }[] {
+  return list(input.unresolved, "unresolved", true).flatMap((u) => {
+    if (!isObj(u)) return [];
+    const entry = text(u.entry);
+    return entry ? [{ entry, reason: text(u.reason) ?? "Not matched to a student." }] : [];
+  });
 }
 
 function seatMove(v: unknown, i: number): SeatMove {
@@ -318,8 +386,7 @@ function seatMove(v: unknown, i: number): SeatMove {
   const student = text(v.student);
   if (!student) refuse(`move ${i + 1} names no student`);
   const toTeam = text(v.to_team);
-  // Blank or null is "no new team" — models fill unused optional fields that way.
-  const toNewTeam = text(v.to_new_team) === null ? null : teamName(v.to_new_team, `move ${i + 1}'s new team`);
+  const toNewTeam = optionalName(v.to_new_team, `move ${i + 1}'s new team`);
   if (!toTeam && !toNewTeam) refuse(`move ${i + 1} names no team`);
   if (toTeam && toNewTeam) refuse(`move ${i + 1} names both an existing team and a new one`);
   return { student, toTeam, toNewTeam };
@@ -332,14 +399,38 @@ function parseSeat(input: Obj): Proposal {
     if (!isObj(r)) refuse(`rename ${i + 1} is not an object`);
     const team = text(r.team);
     if (!team) refuse(`rename ${i + 1} names no team`);
-    return { team, name: teamName(r.name, `rename ${i + 1}`) };
+    return { team, name: nameOf(r.name, `rename ${i + 1}`) };
   });
-  const unresolved = list(input.unresolved, "unresolved", true).flatMap((u) => {
-    if (!isObj(u)) return [];
-    const entry = text(u.entry);
-    return entry ? [{ entry, reason: text(u.reason) ?? "Not matched to a student." }] : [];
+  return { kind: "seat", summary, moves, renames, unresolved: unresolvedOf(input) };
+}
+
+/** Exactly one destination, as seatMove asks of a team. */
+function sectionMove(v: unknown, i: number): SectionMove {
+  if (!isObj(v)) refuse(`move ${i + 1} is not an object`);
+  const student = text(v.student);
+  if (!student) refuse(`move ${i + 1} names no student`);
+  const section = text(v.to_section);
+  const name = optionalName(v.to_new_section, `move ${i + 1}'s new section`);
+  const none = v.none === true;
+  const given = [section !== null, name !== null, none].filter(Boolean).length;
+  if (!given) refuse(`move ${i + 1} names no section`);
+  if (given > 1) refuse(`move ${i + 1} names more than one section`);
+  if (section) return { student, to: { kind: "section", section } };
+  if (name) return { student, to: { kind: "new", name } };
+  return { student, to: { kind: "none" } };
+}
+
+function parseSections(input: Obj): Proposal {
+  const summary = summaryOf(input);
+  const newSections = list(input.new_sections, "new_sections", true).map((n, i) => nameOf(n, `new section ${i + 1}`));
+  const renames = list(input.renames, "renames", true).map((r, i) => {
+    if (!isObj(r)) refuse(`rename ${i + 1} is not an object`);
+    const section = text(r.section);
+    if (!section) refuse(`rename ${i + 1} names no section`);
+    return { section, name: nameOf(r.name, `rename ${i + 1}`) };
   });
-  return { kind: "seat", summary, moves, renames, unresolved };
+  const moves = list(input.moves, "moves", true).map(sectionMove);
+  return { kind: "sections", summary, newSections, renames, moves, unresolved: unresolvedOf(input) };
 }
 
 function importRow(v: unknown, i: number): ImportRow {
@@ -353,7 +444,7 @@ function importRow(v: unknown, i: number): ImportRow {
     }
     team = v.team;
   }
-  return { name, email: text(v.email), team };
+  return { name, email: text(v.email), team, section: optionalName(v.section, `row ${i + 1}'s section`) };
 }
 
 const MAX_TEAM_SIZE = 20;
@@ -440,6 +531,53 @@ function parseImport(input: Obj): Proposal {
   return { kind: "import", summary, rows };
 }
 
+/** What a request brings that decides which tools make sense to offer. */
+export interface ToolContext {
+  attachment: boolean;
+  /** The builder on her screen, or null when none is. */
+  form: FormKind | null;
+  /** The course's database keeps sections (0069) — see Snapshot.sections. */
+  sections: boolean;
+}
+
+/** One thing the assistant may draft: how it is offered, when, and how its answer is read. */
+interface Tool {
+  spec: ToolSpec;
+  parse: (input: Obj) => Proposal;
+  offered: (context: ToolContext) => boolean;
+}
+
+const always = () => true;
+
+/**
+ * Every tool, in the order the model is offered them. A new tool is one more
+ * row here; nothing else decides what is offered or how its answer is read.
+ *
+ * import_attachment needs a file to import; fill_team_eval, fill_rubric and
+ * edit_criteria their own builder on screen (a team evaluation, a project's
+ * rubric, an activity's rubric); and set_sections a database with sections
+ * in it. Offered anywhere else, the model would draft something the browser
+ * has nothing to apply to.
+ */
+const TABLE: readonly Tool[] = [
+  { spec: SEAT_STUDENTS, parse: parseSeat, offered: always },
+  { spec: SET_SECTIONS, parse: parseSections, offered: (c) => c.sections },
+  { spec: PREPARE_IMPORT, parse: parseImport, offered: always },
+  { spec: FORM_TEAMS, parse: parseForm, offered: always },
+  {
+    spec: IMPORT_ATTACHMENT,
+    parse: (input) => ({ kind: "import-file", summary: summaryOf(input) }),
+    offered: (c) => c.attachment,
+  },
+  { spec: FILL_TEAM_EVAL, parse: parseFillTeamEval, offered: (c) => c.form === "teameval" },
+  { spec: FILL_RUBRIC, parse: parseFillRubric, offered: (c) => c.form === "rubric" },
+  { spec: EDIT_CRITERIA, parse: parseEditCriteria, offered: (c) => c.form === "criteria" },
+];
+
+export function toolsFor(context: ToolContext): ToolSpec[] {
+  return TABLE.filter((t) => t.offered(context)).map((t) => t.spec);
+}
+
 /**
  * The model's tool call as a proposal the browser can draw — or why not.
  *
@@ -450,13 +588,9 @@ function parseImport(input: Obj): Proposal {
 export function parseToolCall(name: string, input: unknown): ParsedCall {
   try {
     if (!isObj(input)) refuse("the draft came back empty");
-    if (name === SEAT_STUDENTS.name) return { ok: true, proposal: parseSeat(input) };
-    if (name === PREPARE_IMPORT.name) return { ok: true, proposal: parseImport(input) };
-    if (name === FORM_TEAMS.name) return { ok: true, proposal: parseForm(input) };
-    if (name === IMPORT_ATTACHMENT.name) return { ok: true, proposal: { kind: "import-file", summary: summaryOf(input) } };
-    if (name === FILL_TEAM_EVAL.name) return { ok: true, proposal: parseFillTeamEval(input) };
-    if (name === FILL_RUBRIC.name) return { ok: true, proposal: parseFillRubric(input) };
-    return refuse(`it asked for "${name}", which the assistant cannot do`);
+    const tool = TABLE.find((t) => t.spec.name === name);
+    if (!tool) refuse(`it asked for "${name}", which the assistant cannot do`);
+    return { ok: true, proposal: tool.parse(input) };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message };
     throw e;

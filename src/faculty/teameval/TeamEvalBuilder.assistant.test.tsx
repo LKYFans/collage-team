@@ -153,7 +153,7 @@ afterEach(() => {
 
 describe("TeamEvalBuilder with the assistant", () => {
   it("fills the builder from a document, saves it all on Finish, and nothing before", async () => {
-    askAssistant.mockResolvedValue({ kind: "proposal", text: fromDoc.summary, proposal: fromDoc });
+    askAssistant.mockResolvedValue({ kind: "proposal", text: fromDoc.summary, proposals: [fromDoc] });
     mount();
     // The builder's defaults, before.
     expect(field("Category 1 name")?.value).toBe("Contribution");
@@ -197,7 +197,7 @@ describe("TeamEvalBuilder with the assistant", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Sets the late penalty to 3 points.",
-      proposal: { ...fromDoc, instructions: null, categories: null, questions: null, notApplied: [] },
+      proposals: [{ ...fromDoc, instructions: null, categories: null, questions: null, notApplied: [] }],
     });
     mount();
     await ask("change the points you lose if you're late to 3");
@@ -220,16 +220,18 @@ describe("TeamEvalBuilder with the assistant", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Writes a punctuality scale into category 3.",
-      proposal: {
-        ...fromDoc,
-        summary: "Writes a punctuality scale into category 3.",
-        instructions: null,
-        categories: null,
-        categoryEdits: [{ position: 3, name: "Punctuality", levels: scale }],
-        questions: null,
-        latePoints: null,
-        notApplied: [],
-      },
+      proposals: [
+        {
+          ...fromDoc,
+          summary: "Writes a punctuality scale into category 3.",
+          instructions: null,
+          categories: null,
+          categoryEdits: [{ position: 3, name: "Punctuality", levels: scale }],
+          questions: null,
+          latePoints: null,
+          notApplied: [],
+        },
+      ],
     });
     mount();
     // She cleared Reliability's name to make room: the builder will not save like this.

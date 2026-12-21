@@ -15,9 +15,10 @@ const draft = (input: unknown): RubricProposal => {
 describe("fill_rubric", () => {
   it("is offered only while a project's rubric is open", () => {
     const names = (open: Parameters<typeof toolsFor>[0]) => toolsFor(open).map((t) => t.name);
-    expect(names({ attachment: false, form: false })).not.toContain("fill_rubric");
-    expect(names({ attachment: false, form: true })).not.toContain("fill_rubric");
-    expect(names({ attachment: false, form: false, rubric: true })).toEqual([
+    expect(names({ attachment: false, form: null, sections: false })).not.toContain("fill_rubric");
+    expect(names({ attachment: false, form: "teameval", sections: false })).not.toContain("fill_rubric");
+    expect(names({ attachment: false, form: "criteria", sections: false })).not.toContain("fill_rubric");
+    expect(names({ attachment: false, form: "rubric", sections: false })).toEqual([
       "seat_students",
       "prepare_import",
       "form_teams",

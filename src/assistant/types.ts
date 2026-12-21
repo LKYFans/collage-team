@@ -18,6 +18,14 @@ export interface SnapshotStudent {
   ref: string;
   name: string;
   email: string | null;
+  /** The section they are in, by ref ("c2"); null for none. */
+  section: string | null;
+}
+
+/** One section of the course (0069) as the model sees it. Refs are "c1", "c2": s is taken. */
+export interface SnapshotSection {
+  ref: string;
+  name: string;
 }
 
 /** One team as the model sees it, with its members by ref. */
@@ -32,6 +40,12 @@ export interface Snapshot {
   course: { name: string; code: string | null; term: string | null };
   students: SnapshotStudent[];
   teams: SnapshotTeam[];
+  /**
+   * The course's sections, in order. Null when its database has none to keep
+   * (before 0069): nobody is in one then, and set_sections is not offered,
+   * because the browser would have nowhere to write the draft.
+   */
+  sections: SnapshotSection[] | null;
 }
 
 /**
@@ -122,6 +136,48 @@ export interface TeamEvalFormContext {
   anonLocked: boolean;
 }
 
+/** One question of the activity rubric on screen. Refs are "q1", "q2" in the builder's order. */
+export interface CriteriaQuestionContext {
+  ref: string;
+  label: string;
+  /** What it is out of, or null: its criteria are read against the activity total. */
+  points: number | null;
+}
+
+/**
+ * One criterion of the activity rubric on screen, as the instructor writes
+ * it: the points it AWARDS on its question. The database keeps a deduction;
+ * the model never sees one, so it cannot hand one back.
+ */
+export interface CriteriaItemContext {
+  ref: string;
+  /** Its question's ref, or null for the ladder that applies to every question. */
+  question: string | null;
+  description: string;
+  award: number;
+}
+
+/**
+ * An activity's rubric — its questions and criteria — open on her screen.
+ * Unlike the team evaluation it is not a draft: every edit on that screen
+ * writes at once, so edit_criteria's draft waits on the card for her Apply,
+ * and Apply goes through the builder's own edits.
+ */
+export interface CriteriaContext {
+  kind: "criteria";
+  activity: {
+    title: string;
+    type: string;
+    total: number;
+    /** Marked Complete / Not complete: criteria and points are not used. */
+    completion: boolean;
+  };
+  questions: CriteriaQuestionContext[];
+  items: CriteriaItemContext[];
+  /** She owns the course, so may change what the activity is out of. */
+  canAuthor: boolean;
+}
+
 /** One category of a project's rubric, as the model sees it. */
 export interface RubricCategory {
   name: string;
@@ -147,8 +203,9 @@ export interface RubricFormContext {
   graded: boolean;
 }
 
-/** The form on her screen that the assistant can fill. */
-export type FormContext = TeamEvalFormContext | RubricFormContext;
+/** The builder on her screen that the assistant can change. One member per kind. */
+export type FormContext = TeamEvalFormContext | RubricFormContext | CriteriaContext;
+export type FormKind = FormContext["kind"];
 
 export interface AssistantRequest {
   courseId: string;
@@ -157,7 +214,7 @@ export interface AssistantRequest {
   snapshot: Snapshot;
   /** The file attached to this message, summarised. */
   attachment?: AttachmentSummary;
-  /** The team evaluation builder or the project rubric, when it is the screen she is on. */
+  /** The builder she has open, when one is the screen she is on. */
   form?: FormContext;
 }
 
@@ -178,11 +235,40 @@ export interface SeatProposal {
   unresolved: { entry: string; reason: string }[];
 }
 
+/** Where a sections draft puts one student: an existing section by ref, a new one by name, or none. */
+export type SectionTarget =
+  | { kind: "section"; section: string }
+  | { kind: "new"; name: string }
+  | { kind: "none" };
+
+export interface SectionMove {
+  student: string;
+  to: SectionTarget;
+}
+
+/**
+ * Changes to the course's sections: new ones, renames, and who is in which.
+ * Nothing here deletes a section — Roster and teams does that, with its own
+ * confirmation — and nothing here touches a team.
+ */
+export interface SectionsProposal {
+  kind: "sections";
+  summary: string;
+  /** Sections to make, by name, whether or not a move below names them too. */
+  newSections: string[];
+  renames: { section: string; name: string }[];
+  moves: SectionMove[];
+  /** Things the request named that the model could not pin to one student. */
+  unresolved: { entry: string; reason: string }[];
+}
+
 /** A class list rewritten as rows for the Teams screen's own importer. */
 export interface ImportRow {
   name: string;
   email: string | null;
   team: number | null;
+  /** The section the list puts them in, by name as the list writes it; the importer finds or makes it. */
+  section: string | null;
 }
 
 export interface ImportProposal {
@@ -292,17 +378,49 @@ export interface RubricProposal {
   notApplied: string[];
 }
 
+/** Where a new criterion goes: a question on the rubric, one this draft adds, or every question. */
+export type CriteriaAddTarget = { kind: "existing"; ref: string } | { kind: "new"; label: string } | { kind: "none" };
+
+/**
+ * Changes to the activity rubric on screen: its questions and criteria, and
+ * what the activity is out of. Null is "leave it as it is" throughout.
+ * Awards are what the instructor writes, never deductions — the browser
+ * converts. Nothing here removes a criterion or a question: the rubric's own
+ * delete counts the marks that would go with it, and asks.
+ */
+export interface CriteriaProposal {
+  kind: "criteria";
+  summary: string;
+  edits: { item: string; description: string | null; award: number | null }[];
+  adds: { question: CriteriaAddTarget; description: string; award: number }[];
+  questions: { question: string; label: string | null; points: number | null }[];
+  newQuestions: { label: string; points: number | null }[];
+  /** What the activity is out of. Owner only. */
+  total: number | null;
+  /** What she asked for that this draft cannot do — a removal, say. */
+  notApplied: string[];
+}
+
 export type Proposal =
   | SeatProposal
+  | SectionsProposal
   | ImportProposal
   | FormProposal
   | FileImportProposal
   | TeamEvalProposal
-  | RubricProposal;
+  | RubricProposal
+  | CriteriaProposal;
+
+/**
+ * The most drafts one answer may carry. "Here is my list with sections, make
+ * teams of 4 in each" is two steps — the list in, then the teams — and the
+ * instructor sees each as its own card with its own button.
+ */
+export const MAX_DRAFTS = 3;
 
 export type AssistantReply =
   | { kind: "message"; text: string }
-  | { kind: "proposal"; text: string; proposal: Proposal };
+  | { kind: "proposal"; text: string; proposals: [Proposal, ...Proposal[]] };
 
 /** The envelope every response from the route comes in. */
 export type AssistantResponse =

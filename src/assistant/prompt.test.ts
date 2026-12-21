@@ -5,19 +5,20 @@
 
 import { describe, expect, it } from "vitest";
 import { conversation, renderSnapshot, systemPrompt } from "./prompt";
-import type { Snapshot } from "./types";
+import type { CriteriaContext, Snapshot } from "./types";
 
 const snapshot: Snapshot = {
   course: { name: "Applied Physics 50", code: "AP50A", term: "Fall" },
   students: [
-    { ref: "s1", name: "Ada Lovelace", email: "ada@x.edu" },
-    { ref: "s2", name: "Alan Turing", email: null },
-    { ref: "s3", name: "Grace\nHopper", email: "grace@x.edu" },
+    { ref: "s1", name: "Ada Lovelace", email: "ada@x.edu", section: null },
+    { ref: "s2", name: "Alan Turing", email: null, section: null },
+    { ref: "s3", name: "Grace\nHopper", email: "grace@x.edu", section: null },
   ],
   teams: [
     { ref: "t1", name: "Team 1", members: ["s1"] },
     { ref: "t2", name: "Team Helix", members: [] },
   ],
+  sections: null,
 };
 
 describe("renderSnapshot", () => {
@@ -44,6 +45,33 @@ describe("renderSnapshot", () => {
   it("says plainly when there are no teams yet", () => {
     expect(renderSnapshot({ ...snapshot, teams: [] })).toContain("No teams yet.");
   });
+
+  it("lists the sections and puts each student's on their line", () => {
+    const sectioned: Snapshot = {
+      ...snapshot,
+      students: [
+        { ...snapshot.students[0], section: "c2" },
+        { ...snapshot.students[1], section: "c1" },
+        snapshot.students[2],
+      ],
+      sections: [
+        { ref: "c1", name: "Tuesday" },
+        { ref: "c2", name: "Thursday\nLab" },
+      ],
+    };
+    const text = renderSnapshot(sectioned);
+    expect(text).toContain(
+      'Sections (2), each student\'s after their name as "in c1": c1 "Tuesday" 1 student; c2 "Thursday Lab" 1 student. 1 student in no section.',
+    );
+    expect(text).toContain('t1 "Team 1" — 1 student: s1 Ada Lovelace <ada@x.edu> in c2');
+    // No ref at all for a student in no section.
+    expect(text).toMatch(/Not on any team \(2\): s2 Alan Turing \(no email\) in c1; s3 Grace Hopper <grace@x\.edu>$/);
+  });
+
+  it("renders a course without sections as it always has", () => {
+    expect(renderSnapshot({ ...snapshot, sections: [] })).toBe(renderSnapshot(snapshot));
+    expect(renderSnapshot(snapshot)).not.toMatch(/Sections| in c\d/);
+  });
 });
 
 describe("systemPrompt", () => {
@@ -52,6 +80,12 @@ describe("systemPrompt", () => {
     expect(out).toContain("Nothing you propose is written");
     expect(out).toContain('t1 "Team 1"');
     expect(out).not.toContain("Attached file");
+  });
+
+  it("lets one answer import a list and then form teams from it, and never deletes a section", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).toContain("call both tools in the same answer, the list first");
+    expect(out).toContain("You cannot delete a section either");
   });
 
   it("describes an attached file by its columns, with no student in it", () => {
@@ -163,6 +197,7 @@ describe("systemPrompt — a project rubric", () => {
     const out = systemPrompt(snapshot, { form });
     expect(out).toContain("Changing the project's rubric (fill_rubric)");
     expect(out).not.toContain("fill_team_eval");
+    expect(out).not.toContain("edit_criteria");
     expect(out).toContain('rubric of the project "Final project" open');
     expect(out).toContain('1. "Run time" — measured: graders also record a number in seconds');
     expect(out).toContain("   1: Over 60 s\n   2: (empty)");
@@ -181,6 +216,53 @@ describe("systemPrompt — a project rubric", () => {
     const out = systemPrompt(snapshot);
     expect(out).not.toContain("fill_rubric");
     expect(out).toContain("tell her to open the project from Projects and press Edit");
+  });
+});
+
+describe("systemPrompt — an activity's questions and criteria", () => {
+  const rubric: CriteriaContext = {
+    kind: "criteria",
+    activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+    questions: [
+      { ref: "q1", label: "Challenge Problem 1: At Home Effort", points: 3 },
+      { ref: "q2", label: "2", points: null },
+    ],
+    items: [
+      { ref: "r1", question: null, description: "Illegible", award: 0 },
+      { ref: "r2", question: "q1", description: "Work is\ncomplete", award: 3 },
+      { ref: "r3", question: "q1", description: "Mostly", award: -1 },
+    ],
+    canAuthor: false,
+  };
+
+  it("shows each question with what it is out of, and each criterion as what it awards", () => {
+    const out = systemPrompt(snapshot, { form: rubric });
+    expect(out).toContain("Changing an activity's questions and criteria (edit_criteria)");
+    expect(out).toContain('She has the rubric of the activity "Week 3 Combo" (combo) open');
+    expect(out).toContain("The activity is out of 20 points.");
+    expect(out).toContain('q1 "Challenge Problem 1: At Home Effort" — out of 3');
+    expect(out).toContain("q2 \"2\" — no points of its own: its criteria are read against the activity's 20");
+    expect(out).toContain('Applies to every question (read against the activity\'s 20):\n  r1 +0 "Illegible"');
+    expect(out).toContain('Under q1:\n  r2 +3 "Work is complete"\n  r3 -1 "Mostly"');
+    expect(out).toContain("Under q2: (none)");
+    // A TF is told she cannot change the total, so the model does not offer to.
+    expect(out).toContain("not what the activity is out of");
+    expect(out).not.toContain("fill_team_eval");
+    expect(out).not.toContain("fill_rubric");
+  });
+
+  it("says when the activity is marked for completion, so the model says so rather than drafting points", () => {
+    const out = systemPrompt(snapshot, { form: { ...rubric, activity: { ...rubric.activity, completion: true } } });
+    expect(out).toContain("It is marked Complete / Not complete, so its criteria and points are not used");
+  });
+
+  it("points her to the rubric, rather than a dead end, when none is open", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).not.toContain("Changing an activity's questions and criteria (edit_criteria)");
+    expect(out).toContain("If she asks to change an activity's rubric while none is open, do not say it cannot be done");
+    expect(out).toContain("open the activity from Activities and press Rubric");
+    // The old blanket refusal is gone: it would contradict the rubric rules.
+    expect(out).not.toContain("You cannot change activities");
   });
 });
 

@@ -6,7 +6,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantReply, RubricProposal } from "@/assistant/types";
+import type { AssistantReply, RubricProposal, TeamEvalProposal } from "@/assistant/types";
 import type { CategoryDraft } from "@/projects/defaults";
 import type { ProjectSnapshot } from "@/projects/types";
 import type { FacultyData } from "../FacultyApp";
@@ -142,7 +142,7 @@ afterEach(() => {
 
 describe("RubricPage with the assistant", () => {
   it("puts a draft into the page, saves it only on Save rubric, and warns about grades first", async () => {
-    askAssistant.mockResolvedValue({ kind: "proposal", text: teamwork.summary, proposal: teamwork });
+    askAssistant.mockResolvedValue({ kind: "proposal", text: teamwork.summary, proposals: [teamwork] });
     mount(snapshot(true));
     expect(host.textContent).toContain("Add a category for teamwork");
 
@@ -176,8 +176,39 @@ describe("RubricPage with the assistant", () => {
     expect(saved).toHaveBeenCalled();
   });
 
+  it("fills the rubric draft of an answer that carries two, and leaves the other for its own builder", async () => {
+    const penalty: TeamEvalProposal = {
+      kind: "teameval",
+      summary: "Sets the late penalty to 3 points.",
+      title: null,
+      instructions: null,
+      due: null,
+      categories: null,
+      categoryEdits: null,
+      questions: null,
+      peerComments: null,
+      releaseComments: null,
+      anonymize: null,
+      lateOn: null,
+      latePoints: 3,
+      notApplied: [],
+    };
+    askAssistant.mockResolvedValue({ kind: "proposal", text: teamwork.summary, proposals: [teamwork, penalty] });
+    mount(snapshot());
+    await ask("add a teamwork category, drop robustness, and make the late penalty 3");
+
+    expect(names()).toEqual(["Design"]);
+    expect(host.textContent).toContain("Filled in · press Save rubric to keep it");
+    // The team evaluation's draft waits for its own builder: nothing of it went into the rubric.
+    expect(host.textContent).toContain("Open the evaluation and press Edit to fill this in.");
+    const fillIn = [...host.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Fill in");
+    expect(fillIn).toHaveLength(1);
+    expect(fillIn[0].disabled).toBe(true);
+    expect(saveCategories).not.toHaveBeenCalled();
+  });
+
   it("Undo puts the rubric back as it was", async () => {
-    askAssistant.mockResolvedValue({ kind: "proposal", text: teamwork.summary, proposal: teamwork });
+    askAssistant.mockResolvedValue({ kind: "proposal", text: teamwork.summary, proposals: [teamwork] });
     mount(snapshot());
     await ask("add a teamwork category and drop robustness");
     expect(names()).toEqual(["Design"]);

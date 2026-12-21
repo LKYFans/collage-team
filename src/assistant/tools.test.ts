@@ -4,29 +4,71 @@
 // rather than a half-read proposal the preview would then draw.
 
 import { describe, expect, it } from "vitest";
-import { parseToolCall, TOOLS, toolsFor } from "./tools";
+import { parseToolCall, toolsFor, type ToolContext } from "./tools";
 
-describe("TOOLS", () => {
+const everything: ToolContext = { attachment: true, form: "teameval", sections: true };
+const onRubric: ToolContext = { attachment: true, form: "rubric", sections: true };
+const onCriteria: ToolContext = { attachment: true, form: "criteria", sections: true };
+const nothing: ToolContext = { attachment: false, form: null, sections: false };
+
+/** Every tool, from every screen that offers one. */
+const allTools = () => [...new Map([everything, onRubric, onCriteria].flatMap(toolsFor).map((t) => [t.name, t])).values()];
+
+describe("toolsFor", () => {
   it("declares the proposal tools with an object schema", () => {
-    expect(TOOLS.map((t) => t.name).sort()).toEqual([
+    expect(allTools().map((t) => t.name).sort()).toEqual([
+      "edit_criteria",
       "fill_rubric",
       "fill_team_eval",
       "form_teams",
       "import_attachment",
       "prepare_import",
       "seat_students",
+      "set_sections",
     ]);
-    for (const t of TOOLS) {
+    for (const t of allTools()) {
       expect(t.schema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
     }
   });
 
   it("offers each screen-bound tool only where it has something to work on", () => {
-    const names = (open: { attachment: boolean; form: boolean }) => toolsFor(open).map((t) => t.name);
-    expect(names({ attachment: false, form: false })).toEqual(["seat_students", "prepare_import", "form_teams"]);
-    expect(names({ attachment: true, form: false })).toContain("import_attachment");
-    expect(names({ attachment: false, form: true })).toEqual(["seat_students", "prepare_import", "form_teams", "fill_team_eval"]);
+    const names = (open: ToolContext) => toolsFor(open).map((t) => t.name);
+    expect(names(nothing)).toEqual(["seat_students", "prepare_import", "form_teams"]);
+    expect(names({ ...nothing, attachment: true })).toContain("import_attachment");
+    expect(names({ ...nothing, form: "teameval" })).toEqual([
+      "seat_students",
+      "prepare_import",
+      "form_teams",
+      "fill_team_eval",
+    ]);
+    expect(names({ ...nothing, sections: true })).toContain("set_sections");
+    expect(names({ ...nothing, form: "criteria" })).toEqual([
+      "seat_students",
+      "prepare_import",
+      "form_teams",
+      "edit_criteria",
+    ]);
+    expect(names(everything)).not.toContain("edit_criteria");
+    expect(names({ ...nothing, form: "rubric" })).toEqual([
+      "seat_students",
+      "prepare_import",
+      "form_teams",
+      "fill_rubric",
+    ]);
+    expect(names(everything)).not.toContain("fill_rubric");
+    expect(names(onCriteria)).not.toContain("fill_rubric");
+  });
+
+  it("reads back every tool it offers, and none it does not", () => {
+    // An empty draft is refused for what it lacks, never as a tool the assistant does not have.
+    for (const t of allTools()) {
+      expect(parseToolCall(t.name, {})).toEqual({ ok: false, error: "the draft has no summary" });
+    }
+    expect(parseToolCall("delete_team", { summary: "x" })).toEqual({
+      ok: false,
+      error: 'it asked for "delete_team", which the assistant cannot do',
+    });
   });
 });
 
@@ -122,13 +164,62 @@ describe("parseToolCall — seat_students", () => {
   });
 });
 
+describe("parseToolCall — set_sections", () => {
+  it("reads new sections, renames, and moves into a section, a new one, or none", () => {
+    const out = parseToolCall("set_sections", {
+      summary: " Makes Lab B and moves three students. ",
+      new_sections: [" Lab C "],
+      renames: [{ section: "c1", name: "Tuesday" }],
+      moves: [
+        { student: "s1", to_section: "c2" },
+        { student: "s2", to_new_section: " Lab B ", to_section: "", none: false },
+        { student: "s3", none: true, to_new_section: null },
+      ],
+      unresolved: [{ entry: "Jon S.", reason: "Two Jons." }],
+    });
+    expect(out).toEqual({
+      ok: true,
+      proposal: {
+        kind: "sections",
+        summary: "Makes Lab B and moves three students.",
+        newSections: ["Lab C"],
+        renames: [{ section: "c1", name: "Tuesday" }],
+        moves: [
+          { student: "s1", to: { kind: "section", section: "c2" } },
+          { student: "s2", to: { kind: "new", name: "Lab B" } },
+          { student: "s3", to: { kind: "none" } },
+        ],
+        unresolved: [{ entry: "Jon S.", reason: "Two Jons." }],
+      },
+    });
+  });
+
+  it("needs only a summary: an empty section on its own is a draft", () => {
+    const out = parseToolCall("set_sections", { summary: "Makes Lab B.", new_sections: ["Lab B"] });
+    expect(out.ok && out.proposal).toMatchObject({ kind: "sections", newSections: ["Lab B"], moves: [], renames: [] });
+  });
+
+  it("refuses a move with no section, or with more than one", () => {
+    const move = (m: Record<string, unknown>) => parseToolCall("set_sections", { summary: "x", moves: [{ student: "s1", ...m }] });
+    expect(move({})).toEqual({ ok: false, error: "move 1 names no section" });
+    expect(move({ none: false, to_section: " " })).toEqual({ ok: false, error: "move 1 names no section" });
+    expect(move({ to_section: "c1", none: true })).toEqual({ ok: false, error: "move 1 names more than one section" });
+    expect(move({ to_section: "c1", to_new_section: "Lab B" })).toEqual({ ok: false, error: "move 1 names more than one section" });
+  });
+
+  it("refuses a section name that is blank or too long to be a name", () => {
+    expect(parseToolCall("set_sections", { summary: "x", new_sections: [" "] }).ok).toBe(false);
+    expect(parseToolCall("set_sections", { summary: "x", renames: [{ section: "c1", name: "x".repeat(81) }] }).ok).toBe(false);
+  });
+});
+
 describe("parseToolCall — prepare_import", () => {
-  it("reads rows, lower-cases nothing, and turns a blank team into null", () => {
+  it("reads rows, lower-cases nothing, and turns a blank team or section into null", () => {
     const out = parseToolCall("prepare_import", {
       summary: "24 students on 6 teams.",
       rows: [
-        { name: " Ada Lovelace ", email: "Ada@x.edu", team: 1 },
-        { name: "Alan Turing", email: "", team: null },
+        { name: " Ada Lovelace ", email: "Ada@x.edu", team: 1, section: " Tuesday " },
+        { name: "Alan Turing", email: "", team: null, section: "" },
         { name: "Grace Hopper" },
       ],
     });
@@ -138,9 +229,9 @@ describe("parseToolCall — prepare_import", () => {
         kind: "import",
         summary: "24 students on 6 teams.",
         rows: [
-          { name: "Ada Lovelace", email: "Ada@x.edu", team: 1 },
-          { name: "Alan Turing", email: null, team: null },
-          { name: "Grace Hopper", email: null, team: null },
+          { name: "Ada Lovelace", email: "Ada@x.edu", team: 1, section: "Tuesday" },
+          { name: "Alan Turing", email: null, team: null, section: null },
+          { name: "Grace Hopper", email: null, team: null, section: null },
         ],
       },
     });

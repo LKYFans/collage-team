@@ -13,14 +13,18 @@
 // the rubric the same way: a category written, reworded or removed, or the
 // whole rubric laid out from a document.
 //
+// On an activity's rubric it drafts changes to the criteria and questions.
+// Those wait on their card for Apply, which writes through the rubric
+// screen's own edits (see CriteriaCard).
+//
 // Kept mounted while closed, so the conversation survives a trip to another
 // screen and back. A course switch starts a new one (FacultyApp keys this on
 // the course), because every ref in the old one points at the other class.
 
 import { useEffect, useRef, useState } from "react";
-import { decodeRosterFile, isSupportedRosterFile } from "@/checkins/rosterImport";
+import { decodeRosterFile, isSupportedRosterFile, parseRoster } from "@/checkins/rosterImport";
 import { MAX_MESSAGE } from "@/assistant/request";
-import type { AttachmentSummary, RubricProposal, TeamEvalProposal } from "@/assistant/types";
+import type { AttachmentSummary, FormKind, Proposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { askAssistant } from "./client";
@@ -29,9 +33,11 @@ import { FormTeamsCard } from "./FormTeamsCard";
 import { parseTable, summarize, type Table } from "./table";
 import { emailsNotIn, rowsToCsv } from "./importRows";
 import { SeatingCard } from "./SeatingCard";
+import { SectionsCard } from "./SectionsCard";
 import { buildSnapshot } from "./snapshot";
-import { contextOf, fillThrough, undoThrough, useFormBridge, useOpenForm } from "./formBridge";
+import { contextOf, fillThrough, isFill, undoThrough, useFormBridge, useOpenForm, type FillDraft } from "./formBridge";
 import { TeamEvalCard } from "./TeamEvalCard";
+import { CriteriaCard } from "./CriteriaCard";
 import { historyFor, type DraftStatus, type Entry } from "./thread";
 import "./assistant.css";
 
@@ -55,11 +61,28 @@ interface AssistantPanelProps {
   onImport: (text: string, source: string) => void;
 }
 
-/** On a team evaluation's builder: what it can do there. */
-const FORM_TRIES = ["Fill this in from my Google Doc: ", "Set the late penalty to 2 points", "Turn off anonymity"];
-
-/** On a project's rubric. */
-const RUBRIC_TRIES = ["Add a category for teamwork", "Make the top scores stricter", "Fill this in from my Google Doc: "];
+/** On a builder: examples to start from, what the box suggests, and what else is sent. */
+const ON_FORM: Record<FormKind, { tries: string[]; placeholder: string; sent: string }> = {
+  teameval: {
+    tries: ["Fill this in from my Google Doc: ", "Set the late penalty to 2 points", "Turn off anonymity"],
+    placeholder: "e.g. Fill this in from a Google Doc link — or set the late penalty to 2 points",
+    sent: " A Google Doc must be viewable by anyone with the link.",
+  },
+  rubric: {
+    tries: ["Add a category for teamwork", "Make the top scores stricter", "Fill this in from my Google Doc: "],
+    placeholder: "e.g. Add a category for teamwork — or make Design stricter",
+    sent: " A Google Doc must be viewable by anyone with the link.",
+  },
+  criteria: {
+    tries: [
+      "Add a criterion to every question: blank answer, 0 points",
+      "Make question 2 out of 5",
+      "Reword the criteria so each says what earns the points",
+    ],
+    placeholder: "e.g. Make question 2 out of 5 — or add a criterion for a blank answer",
+    sent: " So are this rubric's questions and criteria.",
+  },
+};
 
 function tries(data: FacultyData): string[] {
   const someone = data.roster[0]?.name.split(" ")[0];
@@ -69,6 +92,17 @@ function tries(data: FacultyData): string[] {
     someone && somewhere ? `Move ${someone} to ${somewhere}` : "Move a student to another team",
     "Make new teams of 4 so nobody is with a current teammate",
   ];
+}
+
+/**
+ * What a class-list draft hands the Teams importer: the rows rewritten as the
+ * file it expects, or an attached file itself, untouched, so the importer reads
+ * it exactly as a drop would. Null for any other draft.
+ */
+function listFor(proposal: Proposal, table: Table | undefined): { text: string; source: string } | null {
+  if (proposal.kind === "import") return { text: rowsToCsv(proposal.rows), source: IMPORT_SOURCE };
+  if (proposal.kind === "import-file" && table) return { text: table.text, source: table.name };
+  return null;
 }
 
 /** The same ceiling the Teams importer puts on a class list — see TeamsScreen. */
@@ -93,7 +127,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
   /** Read when an answer lands, which may be after she has moved on. */
   const hiddenNow = useRef(hidden);
   hiddenNow.current = hidden;
-  /** The team evaluation builder, when it is the screen she is on. */
+  /** The builder on screen, when one is: a team evaluation, a project rubric or an activity rubric. */
   const bridge = useFormBridge();
   const openForm = useOpenForm(bridge);
 
@@ -105,14 +139,17 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries, busy]);
 
-  const setStatus = (id: number, status: DraftStatus, outcome?: string, record?: Entry["record"]) =>
-    setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, record: record ?? e.record } : e)));
+  const setStatus = (
+    id: number,
+    status: DraftStatus,
+    outcome?: string,
+    written: Pick<Entry, "record" | "sectionsRecord" | "criteriaRecord"> = {},
+  ) => setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, ...written } : e)));
 
   function handOff(entry: Entry) {
-    if (entry.proposal?.kind === "import") props.onImport(rowsToCsv(entry.proposal.rows), IMPORT_SOURCE);
-    // The file itself, untouched: the importer reads it exactly as a drop would.
-    else if (entry.proposal?.kind === "import-file" && entry.table) props.onImport(entry.table.text, entry.table.name);
-    else return;
+    const list = entry.proposal && listFor(entry.proposal, entry.table);
+    if (!list) return;
+    props.onImport(list.text, list.source);
     setStatus(entry.id, "handed-off");
   }
 
@@ -123,11 +160,17 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       setNote("That is too long to send. For a whole term's roster, use Add students on Roster and teams.");
       return;
     }
-    const { snapshot, refs } = buildSnapshot({ course: data.course, roster: data.roster, teams: data.teams });
+    const { snapshot, refs } = buildSnapshot({
+      course: data.course,
+      roster: data.roster,
+      teams: data.teams,
+      sections: data.sections ?? null,
+    });
     const history = historyFor(entries);
     const file = attached;
     const asked = bridge?.get() ?? null;
-    const form = asked ? contextOf(asked, new Date()) : undefined;
+    const shown = asked ? contextOf(asked, new Date()) : null;
+    const form = shown?.form;
     setEntries((prev) => [...prev, { id: nextId.current++, role: "user", text, fileName: file?.table.name }]);
     setDraft("");
     setNote(null);
@@ -152,29 +195,43 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       const known = [text, ...entries.filter((e) => e.role === "user").map((e) => e.text)].concat(
         data.roster.flatMap((s) => (s.email ? [s.email] : [])),
       );
-      const unseen = reply.kind === "proposal" && reply.proposal.kind === "import"
-        ? emailsNotIn(reply.proposal.rows, known)
-        : [];
-      const asDrafted: Entry =
+      // One entry per draft, each with its own card and button, all drawn
+      // against the refs and the file of this one request. What the model said
+      // goes on the first, where it reads as the introduction to them all.
+      //
+      // New teams that came with a class list are for the class the list
+      // makes, so the form draft knows who the list names and waits for them.
+      const list = reply.kind === "proposal" ? reply.proposals.map((p) => listFor(p, file?.table)).find(Boolean) : null;
+      const waitsFor = list ? parseRoster(list.text).students : undefined;
+      const drafted: Entry[] =
         reply.kind === "proposal"
-          ? { id, role: "assistant", text: reply.text, proposal: reply.proposal, refs, status: "open", unseen, table: file?.table }
-          : { id, role: "assistant", text: reply.text };
+          ? reply.proposals.map((proposal, i) => ({
+              id: i ? nextId.current++ : id,
+              role: "assistant",
+              text: i ? "" : reply.text,
+              proposal,
+              refs,
+              status: "open",
+              unseen: proposal.kind === "import" ? emailsNotIn(proposal.rows, known) : [],
+              table: file?.table,
+              ...(proposal.kind === "form" && waitsFor ? { waitsFor } : {}),
+              ...(proposal.kind === "criteria" && shown?.criteria ? { criteria: shown.criteria } : {}),
+            }))
+          : [{ id, role: "assistant", text: reply.text }];
       // Into the form at once — but only the form she asked about, and only
       // while she is looking: closed, she may have changed her mind.
       const sameForm = asked !== null && bridge?.get()?.id === asked.id;
-      const entry =
-        (asDrafted.proposal?.kind === "teameval" || asDrafted.proposal?.kind === "rubric") && sameForm && !hiddenNow.current
-          ? filled(asDrafted, asDrafted.proposal)
-          : asDrafted;
-      setEntries((prev) => [...prev, entry]);
+      const added = drafted.map((e) => (isFill(e.proposal) && sameForm && !hiddenNow.current ? filled(e, e.proposal) : e));
+      setEntries((prev) => [...prev, ...added]);
       // A list goes straight to the importer: its preview is the next thing
       // she needs to see, and it writes nothing until she presses its button.
       // Not when it carries an address she never wrote — that waits here, named,
       // because the importer's preview counts rows and would not show it.
       // Nor while the panel is hidden: she has gone to grading or the rubric
-      // while it thought, and the list can wait for her on its button.
-      const list = entry.proposal?.kind === "import" || entry.proposal?.kind === "import-file";
-      if (list && !unseen.length && !hiddenNow.current) handOff(entry);
+      // while it thought, and the list can wait for her on its button. The
+      // importer holds one list at a time, so only the first goes.
+      const first = added.find((e) => e.proposal && listFor(e.proposal, e.table));
+      if (first && !first.unseen?.length && !hiddenNow.current) handOff(first);
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return;
       setEntries((prev) => [...prev, { id, role: "assistant", text: "", error: String((e as Error)?.message ?? e) }]);
@@ -183,8 +240,8 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     }
   }
 
-  /** The entry with its draft put into the open form, or as it was if no form is open. */
-  function filled(entry: Entry, draft: TeamEvalProposal | RubricProposal): Entry {
+  /** The entry with its draft put into the open form, or as it was if none of its kind is open. */
+  function filled(entry: Entry, draft: FillDraft): Entry {
     const fill = fillThrough(bridge, draft);
     return fill ? { ...entry, status: "applied", fill } : entry;
   }
@@ -194,10 +251,9 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
   }
 
   /** Only the latest fill can be undone: putting back an older one would lose the newer. */
-  const latestFill = entries.findLast(
-    (e) => (e.proposal?.kind === "teameval" || e.proposal?.kind === "rubric") && e.status === "applied",
-  )?.id;
-  const onRubric = openForm?.kind === "rubric";
+  const latestFill = entries.findLast((e) => isFill(e.proposal) && e.status === "applied")?.id;
+  /** What the panel offers on the builder she has open, or null on any other screen. */
+  const onForm = openForm ? ON_FORM[openForm.kind] : null;
 
   async function attach(f: File | null | undefined) {
     if (!f) return;
@@ -253,7 +309,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
           {!entries.length ? (
             <div>
               <div className="fv-as-tries">
-                {(onRubric ? RUBRIC_TRIES : openForm ? FORM_TRIES : tries(data)).map((t) => (
+                {(onForm?.tries ?? tries(data)).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -269,7 +325,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
               </div>
               <p style={{ marginTop: 14 }}>
                 Student names and emails are sent to the AI provider.
-                {openForm ? " A Google Doc must be viewable by anyone with the link." : ""}
+                {onForm?.sent ?? ""}
               </p>
             </div>
           ) : null}
@@ -298,7 +354,31 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     outcome={e.outcome}
                     record={e.record}
                     onApplied={(outcome, record) => {
-                      setStatus(e.id, "applied", outcome, record);
+                      setStatus(e.id, "applied", outcome, { record });
+                      props.onChanged();
+                    }}
+                    onUndone={(outcome) => {
+                      setStatus(e.id, "undone", outcome);
+                      props.onChanged();
+                    }}
+                    onRefresh={props.onChanged}
+                    onDismiss={() => setStatus(e.id, "dismissed")}
+                  />
+                ) : null}
+                {e.proposal?.kind === "sections" && e.refs ? (
+                  <SectionsCard
+                    courseId={data.course.id}
+                    proposal={e.proposal}
+                    refs={e.refs}
+                    roster={data.roster}
+                    sections={data.sections ?? null}
+                    teams={data.teams}
+                    tfs={data.tfs}
+                    status={e.status ?? "open"}
+                    outcome={e.outcome}
+                    record={e.sectionsRecord}
+                    onApplied={(outcome, sectionsRecord) => {
+                      setStatus(e.id, "applied", outcome, { sectionsRecord });
                       props.onChanged();
                     }}
                     onUndone={(outcome) => {
@@ -320,17 +400,17 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                 {e.proposal?.kind === "import-file" && e.table ? (
                   <FileImportCard table={e.table} status={e.status ?? "open"} onOpen={() => handOff(e)} />
                 ) : null}
-                {e.proposal?.kind === "teameval" || e.proposal?.kind === "rubric" ? (
+                {isFill(e.proposal) ? (
                   <TeamEvalCard
                     proposal={e.proposal}
                     status={e.status ?? "open"}
                     changes={e.fill?.changes}
                     skipped={e.fill?.skipped}
-                    saveLabel={e.fill?.saveLabel ?? openForm?.saveLabel}
+                    saveLabel={e.fill?.saveLabel ?? (openForm?.kind === "criteria" ? undefined : openForm?.saveLabel)}
                     canApply={openForm?.kind === e.proposal.kind}
                     canUndo={latestFill === e.id && openForm !== null && openForm.id === e.fill?.handleId}
                     onApply={() => {
-                      if (e.proposal?.kind !== "teameval" && e.proposal?.kind !== "rubric") return;
+                      if (!isFill(e.proposal)) return;
                       // Filled here, not inside the state update: React may run an
                       // updater twice, and a second fill would record the first as "before".
                       const next = filled(e, e.proposal);
@@ -340,11 +420,32 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     onDismiss={() => setStatus(e.id, "dismissed")}
                   />
                 ) : null}
+                {e.proposal?.kind === "criteria" && e.criteria ? (
+                  <CriteriaCard
+                    proposal={e.proposal}
+                    asked={e.criteria}
+                    open={openForm?.kind === "criteria" ? openForm : null}
+                    status={e.status ?? "open"}
+                    outcome={e.outcome}
+                    record={e.criteriaRecord}
+                    onApplied={(outcome, criteriaRecord) => {
+                      setStatus(e.id, "applied", outcome, { criteriaRecord });
+                      props.onChanged();
+                    }}
+                    onUndone={(outcome) => {
+                      setStatus(e.id, "undone", outcome);
+                      props.onChanged();
+                    }}
+                    onRefresh={props.onChanged}
+                    onDismiss={() => setStatus(e.id, "dismissed")}
+                  />
+                ) : null}
                 {e.proposal?.kind === "form" ? (
                   <FormTeamsCard
                     courseId={data.course.id}
                     proposal={e.proposal}
                     table={e.table ?? null}
+                    waitsFor={e.waitsFor}
                     roster={data.roster}
                     teams={data.teams}
                     sections={data.sections ?? []}
@@ -356,7 +457,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     outcome={e.outcome}
                     record={e.record}
                     onApplied={(outcome, record) => {
-                      setStatus(e.id, "applied", outcome, record);
+                      setStatus(e.id, "applied", outcome, { record });
                       props.onChanged();
                     }}
                     onUndone={(outcome) => {
@@ -397,11 +498,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
             className="fv-ta"
             rows={3}
             placeholder={
-              onRubric
-                ? "e.g. Add a category for teamwork — or make Design stricter"
-                : openForm
-                ? "e.g. Fill this in from a Google Doc link — or set the late penalty to 2 points"
-                : "e.g. Move Ada to Team 3 — or paste a list with team numbers"
+              onForm?.placeholder ?? "e.g. Move Ada to Team 3 — or paste a list with team numbers"
             }
             aria-label="Ask the assistant"
             value={draft}

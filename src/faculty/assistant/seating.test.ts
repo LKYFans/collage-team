@@ -55,6 +55,7 @@ const refs = {
     ["t1", team1.id],
     ["t2", team2.id],
   ]),
+  sections: new Map<string, string>(),
 };
 
 function proposal(over: Partial<SeatProposal>): SeatProposal {

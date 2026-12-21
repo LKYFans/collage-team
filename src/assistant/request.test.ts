@@ -65,6 +65,35 @@ describe("parseRequest", () => {
     expect(parseRequest({ ...good, snapshot: bad }).ok).toBe(false);
   });
 
+  it("reads each student's section, and a snapshot without sections as a database without them", () => {
+    const sectioned = {
+      ...snapshot,
+      students: [{ ...snapshot.students[0], section: "c2" }, snapshot.students[1]],
+      sections: [
+        { ref: "c1", name: "Tuesday" },
+        { ref: "c2", name: "Thursday" },
+      ],
+    };
+    const out = parseRequest({ ...good, snapshot: sectioned });
+    expect(out.ok && out.request.snapshot.sections).toEqual(sectioned.sections);
+    expect(out.ok && out.request.snapshot.students.map((s) => s.section)).toEqual(["c2", null]);
+    const old = parseRequest(good);
+    expect(old.ok && old.request.snapshot.sections).toBeNull();
+  });
+
+  it("refuses a section ref that is not one, a repeated one, and a student in a section it does not list", () => {
+    const withSections = (sections: unknown, section: unknown = null) => ({
+      ...good,
+      snapshot: { ...snapshot, students: [{ ...snapshot.students[0], section }], sections },
+    });
+    expect(parseRequest(withSections([{ ref: "c1", name: "Tuesday" }], "c1")).ok).toBe(true);
+    expect(parseRequest(withSections([{ ref: "t1", name: "Tuesday" }])).ok).toBe(false);
+    expect(parseRequest(withSections([{ ref: "c1", name: "A" }, { ref: "c1", name: "B" }])).ok).toBe(false);
+    expect(parseRequest(withSections([{ ref: "c1", name: "Tuesday" }], "c2")).ok).toBe(false);
+    expect(parseRequest(withSections(null, "c1")).ok).toBe(false);
+    expect(parseRequest(withSections("c1")).ok).toBe(false);
+  });
+
   it("accepts a file summary, and refuses one that carries more than a summary", () => {
     const attachment = {
       name: "class.csv",
@@ -103,5 +132,55 @@ describe("parseRequest", () => {
   it("refuses a body that is not an object at all", () => {
     expect(parseRequest(null).ok).toBe(false);
     expect(parseRequest("move everyone").ok).toBe(false);
+  });
+});
+
+describe("parseRequest — the rubric on screen", () => {
+  const rubric = {
+    kind: "criteria",
+    activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+    questions: [
+      { ref: "q1", label: "Challenge Problem 1: At Home Effort", points: 3 },
+      { ref: "q2", label: "2", points: null },
+    ],
+    items: [
+      { ref: "r1", question: null, description: "Illegible", award: 0 },
+      { ref: "r2", question: "q1", description: "Work is complete", award: 3 },
+      // Re-pointed down after it was written: a real state, shown as it is.
+      { ref: "r3", question: "q1", description: "Mostly", award: -1 },
+    ],
+    canAuthor: true,
+  };
+  const withCriteria = (form: unknown) => parseRequest({ ...good, form });
+
+  it("reads the rubric she has open", () => {
+    const out = withCriteria(rubric);
+    expect(out.ok && out.request.form).toEqual(rubric);
+  });
+
+  it("refuses refs that are not refs, repeated refs, and a criterion under a question it does not list", () => {
+    expect(withCriteria({ ...rubric, questions: [{ ref: "t1", label: "1", points: null }], items: [] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, questions: [rubric.questions[0], { ...rubric.questions[1], ref: "q1" }], items: [] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, items: [rubric.items[0], { ...rubric.items[1], ref: "r1" }] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, items: [{ ...rubric.items[1], question: "q9" }] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, items: [{ ...rubric.items[1], ref: "s1" }] }).ok).toBe(false);
+  });
+
+  it("refuses points that are not points", () => {
+    expect(withCriteria({ ...rubric, activity: { ...rubric.activity, total: -5 } }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, questions: [{ ...rubric.questions[0], points: "3" }], items: [] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, items: [{ ...rubric.items[0], award: Number.NaN }] }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, canAuthor: "yes" }).ok).toBe(false);
+  });
+
+  it("bounds the rubric's size", () => {
+    const item = (i: number) => ({ ref: `r${i + 1}`, question: null, description: "x", award: 1 });
+    expect(withCriteria({ ...rubric, items: Array.from({ length: 500 }, (_, i) => item(i)) }).ok).toBe(true);
+    expect(withCriteria({ ...rubric, items: Array.from({ length: 501 }, (_, i) => item(i)) }).ok).toBe(false);
+    expect(withCriteria({ ...rubric, items: [{ ...rubric.items[0], description: "x".repeat(2001) }] }).ok).toBe(false);
+  });
+
+  it("refuses a screen the assistant does not know", () => {
+    expect(withCriteria({ ...rubric, kind: "gradebook" }).ok).toBe(false);
   });
 });

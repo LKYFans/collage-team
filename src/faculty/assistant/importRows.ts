@@ -11,10 +11,13 @@ function cell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+/** The header names are the ones the importer's own column finder reads (rosterImport.ts). */
 export function rowsToCsv(rows: ImportRow[]): string {
   return [
-    "name,email,team",
-    ...rows.map((r) => [cell(r.name), cell(r.email ?? ""), r.team == null ? "" : String(r.team)].join(",")),
+    "name,email,team,section",
+    ...rows.map((r) =>
+      [cell(r.name), cell(r.email ?? ""), r.team == null ? "" : String(r.team), cell(r.section ?? "")].join(","),
+    ),
   ].join("\n");
 }
 

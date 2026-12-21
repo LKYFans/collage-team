@@ -13,9 +13,13 @@ import {
   type FormCategory,
   type FormContext,
   type FormQuestion,
+  type CriteriaContext,
+  type CriteriaItemContext,
+  type CriteriaQuestionContext,
   type RubricCategory,
   type RubricFormContext,
   type Snapshot,
+  type SnapshotSection,
   type SnapshotStudent,
   type SnapshotTeam,
   type TeamEvalFormContext,
@@ -28,6 +32,7 @@ const MAX_TURNS = 24;
 const MAX_HISTORY_CHARS = 80_000;
 const MAX_STUDENTS = 2_000;
 const MAX_TEAMS = 500;
+const MAX_SECTIONS = 200;
 const MAX_NAME = 200;
 const MAX_EMAIL = 320;
 
@@ -35,6 +40,7 @@ const MAX_EMAIL = 320;
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STUDENT_REF = /^s\d{1,5}$/;
 const TEAM_REF = /^t\d{1,5}$/;
+const SECTION_REF = /^c\d{1,5}$/;
 
 export type ParsedRequest = { ok: true; request: AssistantRequest } | { ok: false; error: string };
 
@@ -69,15 +75,38 @@ function turn(v: unknown): Turn {
   return { role: v.role, text: str(v.text, "a history turn", MAX_MESSAGE) };
 }
 
-function student(v: unknown): SnapshotStudent {
+function student(v: unknown, sections: Set<string>): SnapshotStudent {
   if (!isObj(v)) bad("a student is not an object");
   const ref = str(v.ref, "a student's ref", 8);
   if (!STUDENT_REF.test(ref)) bad(`"${ref}" is not a student ref`);
+  const section = v.section === undefined || v.section === null ? null : str(v.section, "a student's section", 8);
+  if (section !== null && !sections.has(section)) bad(`student ${ref} is in ${section}, which is not in the snapshot`);
   return {
     ref,
     name: str(v.name, "a student's name", MAX_NAME),
     email: optStr(v.email, "a student's email", MAX_EMAIL),
+    section,
   };
+}
+
+function section(v: unknown): SnapshotSection {
+  if (!isObj(v)) bad("a section is not an object");
+  const ref = str(v.ref, "a section's ref", 8);
+  if (!SECTION_REF.test(ref)) bad(`"${ref}" is not a section ref`);
+  return { ref, name: str(v.name, "a section's name", MAX_NAME) };
+}
+
+/**
+ * Absent reads as null — a database with no sections — rather than as a bad
+ * request: a page loaded before sections reached the assistant sends none,
+ * and that page could not draw a sections draft, so it is right not to be
+ * offered one.
+ */
+function sectionsOf(v: unknown): SnapshotSection[] | null {
+  if (v === undefined || v === null) return null;
+  const sections = arr(v, "the snapshot's sections", MAX_SECTIONS).map(section);
+  if (new Set(sections.map((s) => s.ref)).size !== sections.length) bad("the snapshot repeats a section ref");
+  return sections;
 }
 
 function team(v: unknown, known: Set<string>): SnapshotTeam {
@@ -95,7 +124,9 @@ function team(v: unknown, known: Set<string>): SnapshotTeam {
 function snapshot(v: unknown): Snapshot {
   if (!isObj(v)) bad("the snapshot is missing");
   if (!isObj(v.course)) bad("the snapshot has no course");
-  const students = arr(v.students, "the snapshot's students", MAX_STUDENTS).map(student);
+  const sections = sectionsOf(v.sections);
+  const sectionRefs = new Set((sections ?? []).map((s) => s.ref));
+  const students = arr(v.students, "the snapshot's students", MAX_STUDENTS).map((s) => student(s, sectionRefs));
   const known = new Set(students.map((s) => s.ref));
   if (known.size !== students.length) bad("the snapshot repeats a student ref");
   const teams = arr(v.teams, "the snapshot's teams", MAX_TEAMS).map((t) => team(t, known));
@@ -108,6 +139,7 @@ function snapshot(v: unknown): Snapshot {
     },
     students,
     teams,
+    sections,
   };
 }
 
@@ -209,11 +241,8 @@ function rubric(v: Obj): RubricFormContext {
   return out;
 }
 
-/** The form she has open — described to the model, never acted on here. */
-function form(v: unknown): FormContext | undefined {
-  if (v === undefined || v === null) return undefined;
-  if (isObj(v) && v.kind === "rubric") return rubric(v);
-  if (!isObj(v) || v.kind !== "teameval") bad("the open form is not one the assistant knows");
+/** The team evaluation builder she has open — described to the model, never acted on here. */
+function teamEvalForm(v: Obj): TeamEvalFormContext {
   const due = str(v.due, "the form's due date", 16);
   if (due && !LOCAL_TIME.test(due)) bad("the form's due date is not a date and time");
   const now = str(v.now, "the time", 16);
@@ -236,6 +265,79 @@ function form(v: unknown): FormContext | undefined {
   };
   if (JSON.stringify(out).length > MAX_FORM_CHARS) bad("the open form is too long to send");
   return out;
+}
+
+/** Over any rubric written by hand: the combo, the longest, has six questions and twenty-eight rungs. */
+const CRITERIA_QUESTIONS = 200;
+const CRITERIA_ITEMS = 500;
+/** Her longest rung runs to about 180 characters. */
+const CRITERIA_TEXT = 2_000;
+const CRITERIA_POINTS = 100_000;
+const QUESTION_REF = /^q\d{1,4}$/;
+const ITEM_REF = /^r\d{1,4}$/;
+
+function points(v: unknown, what: string, min: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > CRITERIA_POINTS) bad(`${what} is not a number of points`);
+  return v;
+}
+
+function criteriaQuestion(v: unknown): CriteriaQuestionContext {
+  if (!isObj(v)) bad("a rubric question is not an object");
+  const ref = str(v.ref, "a question's ref", 8);
+  if (!QUESTION_REF.test(ref)) bad(`"${ref}" is not a question ref`);
+  return {
+    ref,
+    label: str(v.label, "a question's name", MAX_NAME),
+    points: v.points === null ? null : points(v.points, "a question's points", 0),
+  };
+}
+
+function criteriaItem(v: unknown, questions: Set<string>): CriteriaItemContext {
+  if (!isObj(v)) bad("a criterion is not an object");
+  const ref = str(v.ref, "a criterion's ref", 8);
+  if (!ITEM_REF.test(ref)) bad(`"${ref}" is not a criterion ref`);
+  const question = v.question === null ? null : str(v.question, "a criterion's question", 8);
+  if (question !== null && !questions.has(question)) bad(`criterion ${ref} is under ${question}, which is not on the rubric`);
+  return {
+    ref,
+    question,
+    description: str(v.description, "a criterion", CRITERIA_TEXT),
+    // Negative is real: a rung written before its question was re-pointed down.
+    award: points(v.award, "a criterion's points", -CRITERIA_POINTS),
+  };
+}
+
+/** The activity rubric she has open — described to the model, never acted on here. */
+function criteriaForm(v: Obj): CriteriaContext {
+  if (!isObj(v.activity)) bad("the rubric has no activity");
+  const questions = arr(v.questions, "the rubric's questions", CRITERIA_QUESTIONS).map(criteriaQuestion);
+  const refs = new Set(questions.map((q) => q.ref));
+  if (refs.size !== questions.length) bad("the rubric repeats a question ref");
+  const items = arr(v.items, "the rubric's criteria", CRITERIA_ITEMS).map((i) => criteriaItem(i, refs));
+  if (new Set(items.map((i) => i.ref)).size !== items.length) bad("the rubric repeats a criterion ref");
+  const out: CriteriaContext = {
+    kind: "criteria",
+    activity: {
+      title: str(v.activity.title, "the activity's title", MAX_NAME),
+      type: str(v.activity.type, "the activity's type", 20),
+      total: points(v.activity.total, "the activity's total", 0),
+      completion: bool(v.activity.completion, "the activity's marking"),
+    },
+    questions,
+    items,
+    canAuthor: bool(v.canAuthor, "whether she owns the activity"),
+  };
+  if (JSON.stringify(out).length > MAX_FORM_CHARS) bad("the open rubric is too long to send");
+  return out;
+}
+
+/** The builder she has open, by its kind. */
+function form(v: unknown): FormContext | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (isObj(v) && v.kind === "teameval") return teamEvalForm(v);
+  if (isObj(v) && v.kind === "rubric") return rubric(v);
+  if (isObj(v) && v.kind === "criteria") return criteriaForm(v);
+  bad("the open form is not one the assistant knows");
 }
 
 export function parseRequest(body: unknown): ParsedRequest {

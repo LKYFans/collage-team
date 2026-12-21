@@ -1,6 +1,6 @@
 // Shared rows for the assistant's tests.
 
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import type { CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 
 export function student(id: string, name: string, email: string | null, position: number): Student {
   return {
@@ -13,6 +13,10 @@ export function student(id: string, name: string, email: string | null, position
     position,
     created_at: "",
   };
+}
+
+export function section(id: string, name: string, position: number): CourseSection {
+  return { id, course_id: "c1", name, position, created_at: "" };
 }
 
 export function team(id: string, name: string, position: number, members: Student[]): TeamWithMembers {
