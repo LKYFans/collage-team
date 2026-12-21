@@ -953,7 +953,7 @@ export function GradingScreen({
             questionLabel={question?.label ?? String(qIdx + 1)}
             // Only a "pdf-pages" hand-in files pages under questions
             // (SubmitScreen); for the rest the whole file is the normal case.
-            mapped={HAND_IN[activity.type] === "pdf-pages"}
+            handIn={HAND_IN[activity.type] ?? "pdf-pages"}
           />
           )}
         </div>

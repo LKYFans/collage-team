@@ -17,6 +17,8 @@ import { pastDeadline } from "@/checkins/handIn";
 import { purgeActivityStorage } from "@/checkins/purge";
 import { isCompletionMet, isOpenToStudents } from "@/checkins/studentData";
 import {
+  HAND_IN,
+  HAND_IN_NOUN,
   HIDDEN_INSTANT,
   INDIV_ELSEWHERE,
   isCompletion,
@@ -996,10 +998,12 @@ export function ActivityDetail(props: {
     return r && at ? { resultId: r.id, at } : null;
   };
 
+  // "PDF" for the scanned types, "file" for an Assignment, which takes any.
+  const handInNoun = HAND_IN_NOUN[HAND_IN[activity.type] ?? "pdf-pages"];
   const noteFor = (studentId: string): string => {
     const r = reopenedRows.get(studentId);
     if (r && isIn(r)) return "Handed in";
-    return uploadOf(studentId) ? "PDF uploaded" : "Nothing yet";
+    return uploadOf(studentId) ? `${handInNoun[0].toUpperCase()}${handInNoun.slice(1)} uploaded` : "Nothing yet";
   };
 
   // Hand the upload in for them and open it to grade. Stamped with the upload
@@ -1859,7 +1863,7 @@ export function ActivityDetail(props: {
                                     style={{ height: 26, padding: "0 9px" }}
                                     disabled={reopenBusy !== null || grading !== null}
                                     onClick={() => void gradeUpload(s.id)}
-                                    title={`Hand in the PDF ${s.name} uploaded and open it to grade`}
+                                    title={`Hand in the ${handInNoun} ${s.name} uploaded and open it to grade`}
                                   >
                                     {grading === s.id ? "Opening…" : "Grade"}
                                   </button>

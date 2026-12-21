@@ -29,6 +29,7 @@ vi.mock("@/checkins/submissions", async (importOriginal) => ({
   getSubmissionFile: (...a: unknown[]) => getSubmissionFile(...(a as [])),
   listSubmissionPages: vi.fn(async () => [{ question_id: "q1", page: 2 }]),
   submissionUrl: vi.fn(async () => "blob:whatever"),
+  submissionDownloadUrl: vi.fn(async () => "https://storage.test/essay.docx?download"),
 }));
 vi.mock("./pdfPages", () => ({
   renderPdfPages: vi.fn(async () => ({
@@ -135,5 +136,26 @@ describe("GradedView", () => {
     getSubmissionFile.mockResolvedValueOnce(null as never);
     await show();
     expect(host.textContent).toContain("No PDF was handed in");
+  });
+
+  // An Assignment handed in as any file (0070): no pages to draw, so the
+  // column holds the file itself rather than a page renderer failing on it.
+  it("shows a file with no pages by name, with a download, where the pages would be", async () => {
+    getSubmissionFile.mockResolvedValueOnce({
+      id: "f2",
+      path: "c1/combo/r1/9d.docx",
+      page_count: null,
+      name: "essay.docx",
+      mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      size_bytes: 40960,
+    } as never);
+    await show();
+    await act(async () => Promise.resolve());
+    expect(host.querySelectorAll(".sv-gpage").length).toBe(0);
+    expect(host.textContent).toContain("essay.docx");
+    expect(host.textContent).toContain("40 KB");
+    const link = host.querySelector<HTMLAnchorElement>("a[download]");
+    expect(link?.getAttribute("download")).toBe("essay.docx");
+    expect(host.textContent).not.toContain("could not be opened");
   });
 });

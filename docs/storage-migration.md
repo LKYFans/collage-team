@@ -39,7 +39,7 @@ Today **Postgres enforces access**, and that is the whole security model.
 | bucket | path | predicate |
 |---|---|---|
 | `recordings` | `{course}/{activity}/{result}/{uuid}.webm` | `can_read_result(recording_result_id(name))` |
-| `submissions` | `{course}/{activity}/{result}/{uuid}.pdf` | `can_read_result(...)` |
+| `submissions` | `{course}/{activity}/{result}/{uuid}.pdf` — any extension for an Assignment (0070) | `can_read_result(...)`; writes also `submission_object_allowed(name, mimetype)` |
 | `resources` | `{course}/{activity}/{team}/{uuid}.jpg` | `can_read_team_resources(resource_team_id(name))` |
 | `activity-files` | `{activity}/{name}` | `owns_course` via `activity_of_object(name)` |
 

@@ -293,7 +293,7 @@ function wipeCostLine(cost: RosterRemoval | null, failed: boolean): string {
   return (
     `Their work goes with them: ${plural(cost.work, "mark or submission", "marks and submissions")}` +
     (cost.files
-      ? `, and ${plural(cost.files, "recording or PDF", "recordings and PDFs")} of theirs`
+      ? `, and ${plural(cost.files, "recording or handed-in file", "recordings and handed-in files")} of theirs`
       : "") +
     ". None of it can be brought back."
   );
