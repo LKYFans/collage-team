@@ -31,6 +31,7 @@ import {
   addActivityFile,
   addQuestion,
   addRubricItem,
+  countMarksForQuestion,
   countMarksForRubricItem,
   deleteQuestion,
   deleteRubricItem,
@@ -59,7 +60,7 @@ import {
 } from "./model";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useFormBridge, type RubricHandle } from "./assistant/formBridge";
-import type { RubricOps } from "./assistant/rubricEdit";
+import type { MarkCounts, RubricOps } from "./assistant/rubricEdit";
 import { FIcon } from "./icons";
 import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
@@ -153,6 +154,12 @@ interface Group {
    */
   orphan?: boolean;
 }
+
+/** Read only: who a change would re-score, and whether Undo may remove what it added. */
+const MARKS: MarkCounts = {
+  criterion: (id) => countMarksForRubricItem(id),
+  question: (id) => countMarksForQuestion(id),
+};
 
 /**
  * What is wrong with calling question `id` this, or null.
@@ -1491,6 +1498,7 @@ export function RubricBuilder({
         items: itemsNow.current ?? [],
       }),
       ops,
+      marks: MARKS,
       canAuthor,
     };
     bridge.open(handle);

@@ -2,6 +2,7 @@
 
 import type { Proposal, Turn } from "@/assistant/types";
 import type { ParsedStudent } from "@/checkins/rosterImport";
+import type { RubricRecord, RubricRefs, RubricState } from "./rubricEdit";
 import type { SeatRecord } from "./seating";
 import type { SectionsRecord } from "./sectioning";
 import type { Table } from "./table";
@@ -18,6 +19,16 @@ export interface FormFill {
   changes: string[];
   skipped: string[];
   saveLabel: string;
+}
+
+/** A rubric draft: the rubric it was written against, and the way back from its refs. */
+export interface RubricAsked {
+  /** The activity — see RubricHandle.id. Apply and Undo wait for this rubric to be open. */
+  id: string;
+  refs: RubricRefs;
+  /** The rubric as it was when she asked: what the draft is shown against while it is not open. */
+  state: RubricState;
+  canAuthor: boolean;
 }
 
 /** What became of a draft. Only the instructor moves it on from "open". */
@@ -37,6 +48,10 @@ export interface Entry {
   record?: SeatRecord;
   /** The same, for a sections draft. */
   sectionsRecord?: SectionsRecord;
+  /** The same, for a rubric draft. */
+  rubricRecord?: RubricRecord;
+  /** On a rubric draft: the rubric it was written against. */
+  rubric?: RubricAsked;
   /** For a class list: addresses in it that she never wrote. See emailsNotIn. */
   unseen?: string[];
   /** The file attached when this was asked — what a form or file-import draft works from. */

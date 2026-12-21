@@ -4,10 +4,13 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantReply, TeamEvalProposal } from "@/assistant/types";
+import type { AssistantReply, RubricProposal, TeamEvalProposal } from "@/assistant/types";
+import type { RubricItem } from "@/checkins/types";
 import type { FacultyData } from "../FacultyApp";
+import type { PointedQuestion } from "../model";
 import { ada, alan, grace, kj, roster, section, student, team1, team2, teams } from "./fixtures";
-import { createFormBridge, FormBridgeContext } from "./formBridge";
+import { createFormBridge, FormBridgeContext, type RubricHandle } from "./formBridge";
+import type { RubricOps, RubricState } from "./rubricEdit";
 import type { TeamEvalForm } from "./teamEvalFill";
 
 const askAssistant = vi.fn<(...a: unknown[]) => Promise<AssistantReply>>();
@@ -691,5 +694,213 @@ describe("AssistantPanel — the team evaluation builder", () => {
     await ask("set the late penalty to 3");
     const [req] = askAssistant.mock.calls[0] as [Record<string, unknown>];
     expect(req).not.toHaveProperty("form");
+  });
+});
+
+describe("AssistantPanel — an activity's rubric", () => {
+  const EFFORT = "Challenge Problem 1: At Home Effort";
+  const question = (id: string, label: string, position: number, points: number | null): PointedQuestion => ({
+    id,
+    activity_id: "a1",
+    label,
+    position,
+    created_at: "",
+    points,
+  });
+  const criterion = (id: string, label: string | null, description: string, deduction: number, row: number): RubricItem => ({
+    id,
+    activity_id: "a1",
+    row_index: row,
+    description,
+    deduction,
+    is_custom: true,
+    question_label: label,
+    created_at: "",
+  });
+
+  /**
+   * A stand-in rubric screen: the rubric in a variable, edits that change it,
+   * and the handle registered again after each one, the way RubricBuilder
+   * registers on every saved change.
+   */
+  function rubricScreen() {
+    const state: RubricState = {
+      activity: { title: "Week 3 Combo", type: "combo", points_total: 20, question_count: 0, points_per_question: 0 },
+      completion: false,
+      questions: [question("qa", EFFORT, 0, 3), question("qb", "2", 1, null)],
+      items: [
+        criterion("i-full", EFFORT, "Work is complete", 0, 0),
+        criterion("i-most", EFFORT, "Mostly complete", 2, 1),
+        criterion("i-q2", "2", "Correct", 0, 2),
+      ],
+    };
+    const bridge = createFormBridge();
+    let n = 0;
+    const ops: RubricOps = {
+      addQuestion: vi.fn(async (label: string) => {
+        const q = question(`new-q${++n}`, label, state.questions.length, null);
+        state.questions = [...state.questions, q];
+        open();
+        return q;
+      }),
+      renameQuestion: vi.fn(async () => undefined),
+      setQuestionPoints: vi.fn(async () => undefined),
+      addCriterion: vi.fn(async (label: string | null, fields: { description: string; deduction: number }) => {
+        const row = criterion(`new-i${++n}`, label, fields.description, fields.deduction, 10 + n);
+        state.items = [...state.items, row];
+        open();
+        return row;
+      }),
+      updateCriterion: vi.fn(async (id: string, patch: { description?: string; deduction?: number }) => {
+        state.items = state.items.map((it) => (it.id === id ? { ...it, ...patch } : it));
+        open();
+      }),
+      setTotal: vi.fn(async () => undefined),
+      deleteCriterion: vi.fn(async (id: string) => {
+        state.items = state.items.filter((it) => it.id !== id);
+        open();
+      }),
+      deleteQuestion: vi.fn(async () => undefined),
+    };
+    let handle: RubricHandle | null = null;
+    function open(id = "a1") {
+      handle = {
+        kind: "rubric",
+        id,
+        read: () => ({ ...state }),
+        ops,
+        marks: { criterion: async (cid) => (cid === "i-most" ? 3 : 0), question: async () => 0 },
+        canAuthor: true,
+      };
+      bridge.open(handle);
+    }
+    const close = () => {
+      if (handle) bridge.close(handle);
+    };
+    return { state, bridge, ops, open, close };
+  }
+
+  function mountWith(bridge: ReturnType<typeof createFormBridge>) {
+    act(() => {
+      root.render(
+        <FormBridgeContext.Provider value={bridge}>
+          <AssistantPanel data={data} hidden={false} onClose={() => undefined} onChanged={onChanged} onImport={onImport} />
+        </FormBridgeContext.Provider>,
+      );
+    });
+  }
+
+  const draft: RubricProposal = {
+    kind: "rubric",
+    summary: "Mostly complete earns 2, and question 2 gets a criterion for a blank answer.",
+    edits: [{ item: "r2", description: null, award: 2 }],
+    adds: [{ question: { kind: "existing", ref: "q2" }, description: "Blank answer", award: 0 }],
+    questions: [],
+    newQuestions: [],
+    total: null,
+    notApplied: ["Removing “Work is complete” — the assistant does not delete criteria."],
+  };
+  const reply = { kind: "proposal" as const, text: "Here is the change.", proposals: [draft] as [RubricProposal] };
+  const flush = () => act(async () => undefined);
+
+  it("sends the rubric on screen by refs, and shows the draft as before → after without writing", async () => {
+    const screen = rubricScreen();
+    screen.open();
+    askAssistant.mockResolvedValue(reply);
+    mountWith(screen.bridge);
+    expect(host.textContent).toContain("Make question 2 out of 5");
+    expect(host.textContent).toContain("So are this rubric's questions and criteria.");
+
+    await ask("mostly complete should be worth 2, and add a blank answer line to question 2");
+    await flush();
+    const [req] = askAssistant.mock.calls[0] as [{ form: unknown }];
+    expect(req.form).toEqual({
+      kind: "rubric",
+      activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+      questions: [
+        { ref: "q1", label: EFFORT, points: 3 },
+        { ref: "q2", label: "2", points: null },
+      ],
+      items: [
+        { ref: "r1", question: "q1", description: "Work is complete", award: 3 },
+        { ref: "r2", question: "q1", description: "Mostly complete", award: 1 },
+        { ref: "r3", question: "q2", description: "Correct", award: 20 },
+      ],
+      canAuthor: true,
+    });
+
+    expect(host.textContent).toContain(`“Mostly complete” · ${EFFORT} · +1 → +2 · 3 submissions are marked with it`);
+    expect(host.textContent).toContain("+0 “Blank answer” · Question 2");
+    expect(host.textContent).toContain("Removing “Work is complete” — the assistant does not delete criteria.");
+    expect(host.textContent).toContain("re-scores every submission marked with it, released grades included");
+    expect(screen.ops.updateCriterion).not.toHaveBeenCalled();
+    expect(screen.ops.addCriterion).not.toHaveBeenCalled();
+  });
+
+  it("applies through the rubric's own edits, and Undo puts them back", async () => {
+    const screen = rubricScreen();
+    screen.open();
+    askAssistant.mockResolvedValue(reply);
+    mountWith(screen.bridge);
+    await ask("mostly complete should be worth 2, and add a blank answer line to question 2");
+    await act(async () => button("Apply").click());
+
+    expect(screen.state.items.find((it) => it.id === "i-most")?.deduction).toBe(1);
+    expect(screen.state.items.filter((it) => it.description === "Blank answer")).toMatchObject([
+      { question_label: "2", deduction: 20 },
+    ]);
+    expect(host.textContent).toContain("Applied — changed 1 criterion, added 1 criterion. Nothing was deleted.");
+    expect(onChanged).toHaveBeenCalledTimes(1);
+
+    await act(async () => button("Undo").click());
+    expect(screen.state.items.find((it) => it.id === "i-most")?.deduction).toBe(2);
+    expect(screen.state.items.map((it) => it.description)).toEqual(["Work is complete", "Mostly complete", "Correct"]);
+    expect(host.textContent).toContain("Undone — put back 1 criterion, removed 1 criterion it added.");
+    expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for that activity's rubric to be open before Apply or Undo", async () => {
+    const screen = rubricScreen();
+    screen.open();
+    let answer: (r: AssistantReply) => void = () => undefined;
+    askAssistant.mockReturnValue(new Promise((r) => (answer = r)));
+    mountWith(screen.bridge);
+    await ask("mostly complete should be worth 2");
+    act(() => screen.close());
+    await act(async () => answer(reply));
+
+    // Still drawn, against the rubric as it was when she asked.
+    expect(host.textContent).toContain(`“Mostly complete” · ${EFFORT} · +1 → +2`);
+    expect(host.textContent).toContain("Open the rubric for “Week 3 Combo” to apply this — from Activities, then Rubric.");
+    expect(button("Apply").disabled).toBe(true);
+
+    act(() => screen.open("another-activity"));
+    expect(button("Apply").disabled).toBe(true);
+
+    act(() => screen.open("a1"));
+    await act(async () => button("Apply").click());
+    expect(screen.state.items.find((it) => it.id === "i-most")?.deduction).toBe(1);
+
+    act(() => screen.close());
+    expect(host.textContent).toContain("Open the rubric for “Week 3 Combo” to undo this.");
+    expect(button("Undo").disabled).toBe(true);
+  });
+
+  it("names what keeps a draft out, and offers no Apply", async () => {
+    const screen = rubricScreen();
+    screen.open();
+    askAssistant.mockResolvedValue({
+      ...reply,
+      proposals: [{ ...draft, edits: [{ item: "r2", description: null, award: 5 }], adds: [], notApplied: [] }],
+    });
+    mountWith(screen.bridge);
+    await ask("mostly complete is worth 5");
+
+    expect(host.textContent).toContain("Can't apply this draft");
+    expect(host.textContent).toContain(`“Mostly complete” can't award 5: “${EFFORT}” is out of 3.`);
+    expect(button("Apply")).toBeUndefined();
+    await act(async () => button("Dismiss").click());
+    expect(host.textContent).toContain("Draft discarded — nothing was changed.");
+    expect(screen.ops.updateCriterion).not.toHaveBeenCalled();
   });
 });

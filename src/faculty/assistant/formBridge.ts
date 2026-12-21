@@ -17,7 +17,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { TeamEvalProposal } from "@/assistant/types";
-import type { RubricOps, RubricState } from "./rubricEdit";
+import type { MarkCounts, RubricOps, RubricState } from "./rubricEdit";
 import { fillForm, revertFill, type FormLimits, type TeamEvalForm } from "./teamEvalFill";
 import type { FormFill } from "./thread";
 
@@ -47,6 +47,8 @@ export interface RubricHandle {
   /** The rubric as it stands. */
   read: () => RubricState;
   ops: RubricOps;
+  /** Who is marked with what — for the preview, and for what Undo may remove. */
+  marks: MarkCounts;
   /** She owns the course, so what the activity is out of is hers to change. */
   canAuthor: boolean;
 }
