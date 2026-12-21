@@ -168,7 +168,7 @@ describe("the Courses page", () => {
 
     await click(button("New course"));
     await act(async () => {
-      field("Course name").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      field("Course name")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(host.querySelector("[role=dialog]")).toBeNull();
   });
