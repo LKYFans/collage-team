@@ -3144,6 +3144,9 @@ button.fv-steplabel:hover { color: var(--fv-navy); }
 .fv-attachdrop {
   flex: none;
 }
+.fv-attachopen {
+  text-decoration: none;
+}
 .fv-attachdrop {
   color: var(--fv-destructive);
 }

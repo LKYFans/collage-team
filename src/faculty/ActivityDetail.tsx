@@ -1192,9 +1192,9 @@ export function ActivityDetail(props: {
   };
 
   const pct = stat.total > 0 ? (stat.submitted / stat.total) * 100 : 0;
-  // In review counts as graded here: on one section's list the question is
-  // what its grader has left, not what the class can see yet.
-  const sectionGraded = handedIn.filter((x) => x.stage !== "to_grade").length;
+  // Counted the way stat.graded is, released only, so the number does not
+  // change meaning between one section and all of them.
+  const sectionGraded = handedIn.filter((x) => x.stage === "released").length;
   const gradeHint =
     section !== "all"
       ? handedIn.length

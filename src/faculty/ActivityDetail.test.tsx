@@ -237,7 +237,7 @@ describe("the section chips over the list", () => {
 
     await click(chip("Section 1 · Hannah Liu"));
     expect(opened()).toEqual(["Open Ben Bo's work", "Open Ada Lovelace's work"]);
-    expect(hint()).toBe("2 of 2 graded in this section");
+    expect(hint()).toBe("1 of 2 graded in this section");
     await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Not submitted"))!);
     expect(host.textContent).toContain("Everyone is in.");
     expect(rowFor("Di")).toBeUndefined();
