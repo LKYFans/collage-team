@@ -285,12 +285,16 @@
 /* Room at the end of every list that scrolls, so its last row can always be
    brought up clear of the launcher rather than sitting underneath it. */
 .fv-assisted .fv-scroll,
-.fv-assisted .fv-gradeside,
 .fv-assisted .fv-teampanel,
 .fv-assisted .fv-cksheet,
 .fv-assisted .fv-ckdrive,
 .fv-assisted .fv-panebody {
   padding-bottom: 72px;
+}
+/* The grading footer is pinned to the bottom of the screen, where the
+   launcher is: lift its buttons above it. */
+.fv-assisted .fv-gfoot {
+  padding-bottom: 44px;
 }
 /* The Rows / Columns switch sits in the same corner: keep it clear too. */
 .fv-assisted .fv-toggle {

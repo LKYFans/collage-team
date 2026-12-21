@@ -1,8 +1,8 @@
 "use client";
 
-// Grading, Gradescope-style: the whole submission on one scrolling list — every
-// question with what it scored, and the one being marked showing the activity's
-// deduction ladder open underneath it.
+// Grading: the student's pages on the left, and on the right every question at
+// once, each with its rungs as one row of buttons — the whole submission
+// marked from one screen, with the total and the finish buttons pinned under it.
 //
 // The rule that shapes everything here: a mark IS the picked ladder row, not the
 // points that row happens to carry. Two rows may deduct the same amount, and
@@ -11,7 +11,7 @@
 // recomputes it from the marks (migration 0007), so there is one writer and the
 // number can't drift from what produced it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { openResultsFor, type ResultRow } from "@/checkins/data";
 import {
   INDIV_ELSEWHERE,
@@ -78,25 +78,22 @@ const pts = (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const num = (n: number) => String(round2(n));
 
-/** What the finish button reads. Split out so the two paths are side by side. */
+/**
+ * What the finish button reads. No number: the total sits beside the button,
+ * so the two cannot say different things.
+ */
 function releaseLabel(a: {
   releasing: boolean;
   forCompletion: boolean;
   canRelease: boolean;
   status: ResultRow["status"];
-  earned: number;
-  outOf: number;
 }): string {
   if (a.releasing) return a.canRelease ? "Finalising…" : "Sending…";
-  if (a.canRelease) {
-    if (a.forCompletion) return "Finalize grade";
-    if (a.status === "scored") return "Released";
-    return `Release ${num(a.earned)} / ${pts(a.outOf)}`;
-  }
-  if (a.status === "scored") return "Released";
-  if (a.forCompletion) return a.status === "needs_review" ? "Send again" : "Send for review";
-  if (a.status === "needs_review") return "Sent for review";
-  return `Send ${num(a.earned)} / ${pts(a.outOf)} for review`;
+  // A completion stays finalisable after release; see the button's disabled rule.
+  if (a.status === "scored" && !(a.canRelease && a.forCompletion)) return "Released";
+  if (a.canRelease) return a.forCompletion ? "Finalize grade" : "Release";
+  if (a.status === "needs_review") return a.forCompletion ? "Send again" : "Sent for review";
+  return "Send for review";
 }
 
 /** The finish button's tooltip: why it is lit, or why it is not. */
@@ -158,29 +155,30 @@ function pickOf(picks: Map<string, string>, q: ActivityQuestion | undefined): st
   return picks.get(keyOf(q)) ?? (isSynthetic(q) ? null : picks.get(`#${q.position}`)) ?? null;
 }
 
-/** One line of the header breakdown: what a piece of the week contributed. */
+/** One line of the total's breakdown: what a piece of the week contributed. */
 function TotalPart({ label, value, outOf }: { label: string; value: string; outOf: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-      <span
-        style={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: "var(--fv-2xs)",
-          color: "var(--fv-muted)",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {label}
-      </span>
-      <span className="fv-num" style={{ flex: "none", fontSize: "var(--fv-2xs)" }}>
+    <div className="fv-gpart">
+      <span>{label}</span>
+      <span className="fv-num">
         {value} / {outOf}
       </span>
     </div>
   );
 }
+
+/**
+ * A line as it is offered under one question.
+ *
+ * Every question is on screen at once, and a line on the shared ladder is
+ * offered under each of them, so its id alone does not say which list is
+ * meant — an edit box keyed by id alone would open under every question.
+ */
+interface LineAt {
+  q: string;
+  id: string;
+}
+const isLine = (at: LineAt | null, q: string, id: string) => at?.q === q && at.id === id;
 
 /** One person or team to be graded, with the result row that holds their work. */
 interface Subject {
@@ -242,18 +240,20 @@ export function GradingScreen({
   // resultId -> markKey -> rubric_item_id
   const [marks, setMarks] = useState<Map<string, Map<string, string>>>(new Map());
   const [stIdx, setStIdx] = useState(0);
-  const [editIdx, setEditIdx] = useState<number | null>(null);
+  /** The line whose words are open for editing, in the "All levels" list it sits in. */
+  const [editing, setEditing] = useState<LineAt | null>(null);
   /**
-   * Whether the current question's ladder is folded away.
-   *
-   * The rows are an accordion: a click on a closed question opens it and makes
-   * it current; a click on the open one folds its ladder without changing what
-   * is current, so the pages on the left stay where they are. Stepping with the
-   * arrows always unfolds — nobody presses → to see less.
+   * The rung under the pointer or the focus. Its question's caption reads its
+   * words in place of the pick's: the buttons carry only a number, and two
+   * rungs may carry the same one.
    */
-  const [folded, setFolded] = useState(false);
+  const [preview, setPreview] = useState<LineAt | null>(null);
+  /** Questions whose full list of levels is open. Each opens and closes alone. */
+  const [levelsOpen, setLevelsOpen] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState("");
-  const [releasing, setReleasing] = useState(false);
+  /** A finish in flight, and whether it moves on to the next subject when it lands. */
+  const [sending, setSending] = useState<{ andNext: boolean } | null>(null);
+  const releasing = sending !== null;
   /**
    * Whether the instructor may send a grade to the student, or only send it
    * to the instructor (0038). Everything below that says "release" reads
@@ -261,7 +261,10 @@ export function GradingScreen({
    */
   const canRelease = data.can.release;
   /** The combo warning is up: a completion in the week is not marked yet. */
-  const [confirmEarly, setConfirmEarly] = useState(false);
+  const [confirmEarly, setConfirmEarly] = useState<{ andNext: boolean } | null>(null);
+  /** The right pane's scrolling part, put back at the top for each new subject. */
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const commentId = useId();
 
   // A `both`-scope activity has TWO halves to mark, and picking "individual"
   // unconditionally meant the team half of every Challenge could never be
@@ -435,17 +438,12 @@ export function GradingScreen({
         el instanceof HTMLElement &&
         (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
       if (typing) return;
-      // editIdx points into the OPEN question's criteria, so leaving it set
-      // while the list opens a different question puts the edit box on an
-      // unrelated line.
       if (e.key === "ArrowLeft") {
-        setEditIdx(null);
-        setFolded(false);
+        setEditing(null);
         setQIdx((i) => Math.max(0, i - 1));
       }
       if (e.key === "ArrowRight") {
-        setEditIdx(null);
-        setFolded(false);
+        setEditing(null);
         setQIdx((i) => Math.min(qCount - 1, i + 1));
       }
     };
@@ -456,21 +454,24 @@ export function GradingScreen({
   const picks: Map<string, string> = subject
     ? (marks.get(subject.result.id) ?? new Map<string, string>())
     : new Map<string, string>();
-  const pickedId = pickOf(picks, question);
 
   /**
-   * The lines that may be picked for the question on screen.
+   * The lines that may be picked for one question, as its rungs: highest award
+   * first, ties in the ladder's own order. Null while the ladder loads.
    *
    * Its own criteria, plus any that carry no question at all — the shared
    * ladder, which is what every activity written before per-question criteria
    * has and what many still want. Offering the whole rubric here would let a
    * grader deduct question 4's points from question 1.
    */
-  const forQuestion = useMemo(() => {
+  function rungsFor(q: PointedQuestion): { item: RubricItem; award: number }[] | null {
     if (!ladder) return null;
-    const label = question?.label ?? null;
-    return ladder.filter((r) => !r.question_label || r.question_label === label);
-  }, [ladder, question?.label]);
+    const worth = worthOf(activity, q);
+    return ladder
+      .filter((r) => !r.question_label || r.question_label === q.label)
+      .map((item) => ({ item, award: awardForDeduction(worth, item.deduction) }))
+      .sort((a, b) => b.award - a.award);
+  }
   const deductionOf = (id: string | null) =>
     ladder?.find((r) => r.id === id)?.deduction ?? 0;
 
@@ -499,7 +500,7 @@ export function GradingScreen({
   async function fullMarks() {
     if (!subject || !fullLines.length) return;
     const rid = subject.result.id;
-    setEditIdx(null);
+    setEditing(null);
     setMarks((prev) => {
       const next = new Map(prev);
       const inner = new Map(next.get(rid) ?? []);
@@ -657,12 +658,18 @@ export function GradingScreen({
   const answered = questions.reduce((n, q) => (pickOf(picks, q) ? n + 1 : n), 0);
   const answeredAll = subject != null && (forCompletion || answered >= qCount);
 
-  async function pick(item: RubricItem) {
-    if (!subject || !question) return;
-    setEditIdx(null);
-    const already = pickedId === item.id;
-    const key = keyOf(question);
-    const qid = isSynthetic(question) ? null : question.id;
+  /**
+   * Pick a rung for a question, or clear it if it is the one picked. Every
+   * question's rungs are on screen, so the question is named, never assumed;
+   * picking also makes it current, so the pages on the left follow.
+   */
+  async function pick(q: PointedQuestion, item: RubricItem) {
+    if (!subject) return;
+    setEditing(null);
+    setQIdx(questions.indexOf(q));
+    const already = pickOf(picks, q) === item.id;
+    const key = keyOf(q);
+    const qid = isSynthetic(q) ? null : q.id;
     // Optimistic: the ladder is the fastest thing on this screen and waiting on
     // a round-trip to show a checkmark makes grading feel broken.
     setMarks((prev) => {
@@ -671,14 +678,14 @@ export function GradingScreen({
       // Both keys, because a mark written before 0026 is filed by position:
       // leaving that entry behind would keep the tick on a line just cleared.
       inner.delete(key);
-      inner.delete(`#${question.position}`);
+      inner.delete(`#${q.position}`);
       if (!already) inner.set(key, item.id);
       next.set(subject.result.id, inner);
       return next;
     });
     try {
-      if (already) await clearMark(subject.result.id, question.position, qid);
-      else await setMark(subject.result.id, question.position, item.id, qid);
+      if (already) await clearMark(subject.result.id, q.position, qid);
+      else await setMark(subject.result.id, q.position, item.id, qid);
       onChanged();
     } catch (e) {
       onError(e);
@@ -686,21 +693,30 @@ export function GradingScreen({
     }
   }
 
-  async function addLine() {
-    if (!ladder || !forQuestion) return;
+  async function addLine(q: PointedQuestion) {
+    if (!ladder) return;
     try {
-      // Attached to the question being marked, not to the whole activity: this
-      // button sits inside "Question 3 rubric", and a line added from there
-      // that then appeared under every question would be a surprise nobody
-      // asked for. The shared ladder is written on the Rubric page.
-      const row = await addRubricItem(activity.id, ladder, question?.label ?? null);
+      // Attached to the question it was added under, not to the whole
+      // activity: a line added from one question's levels that then appeared
+      // under every question would be a surprise nobody asked for. The shared
+      // ladder is written on the Rubric page.
+      const row = await addRubricItem(activity.id, ladder, q.label);
       setLadder([...ladder, row]);
-      // The index is into the FILTERED list, which is what the rows below are
-      // rendered from — the new line lands at its end.
-      setEditIdx(forQuestion.length);
+      setEditing({ q: keyOf(q), id: row.id });
     } catch (e) {
       onError(e);
     }
+  }
+
+  function toggleLevels(k: string) {
+    // Closing a list takes its edit box with it, or the box reopens on the
+    // same line the next time the list does.
+    if (levelsOpen.has(k)) setEditing((e) => (e?.q === k ? null : e));
+    setLevelsOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(k)) next.add(k);
+      return next;
+    });
   }
 
   async function commitLine(item: RubricItem, patch: { description?: string; deduction?: number }) {
@@ -730,21 +746,39 @@ export function GradingScreen({
     setMet(answered ? (subject.result.ci_met ?? true) : null);
   }, [subject?.result.id, subject?.result.status, subject?.result.ci_met]);
 
-  async function release(metNow?: boolean) {
+  /**
+   * Put a subject on the screen, from the top: first question, no edit box,
+   * no previewed rung, the right pane scrolled back up.
+   */
+  function goTo(i: number) {
+    setEditing(null);
+    setPreview(null);
+    setStIdx(Math.max(0, Math.min(subjects.length - 1, i)));
+    setQIdx(0);
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }
+
+  async function release(andNext: boolean) {
     if (!subject) return;
-    setReleasing(true);
-    setConfirmEarly(false);
+    // The index the "and next" button named, taken before the write: releasing
+    // moves nobody on or off the list, so it still names that subject after.
+    const from = stIdx;
+    setSending({ andNext });
+    setConfirmEarly(null);
     try {
       if (canRelease) {
-        await releaseMark(subject.result.id, forCompletion, metNow ?? met ?? true);
+        await releaseMark(subject.result.id, forCompletion, met ?? true);
       } else {
-        await sendForReview(subject.result.id, forCompletion, metNow ?? met ?? true);
+        await sendForReview(subject.result.id, forCompletion, met ?? true);
       }
       onChanged();
+      // Only once it has gone: moving on from a failed send would leave the
+      // grader believing it went.
+      if (andNext) goTo(from + 1);
     } catch (e) {
       onError(e);
     } finally {
-      setReleasing(false);
+      setSending(null);
     }
   }
 
@@ -757,12 +791,12 @@ export function GradingScreen({
    * to a student yet.
    */
   const unmarked = week?.auto.filter((p) => p.earned == null) ?? [];
-  function finish() {
+  function finish(andNext: boolean) {
     if (canRelease && !forCompletion && unmarked.length) {
-      setConfirmEarly(true);
+      setConfirmEarly({ andNext });
       return;
     }
-    void release();
+    void release(andNext);
   }
 
   async function saveNote() {
@@ -784,53 +818,54 @@ export function GradingScreen({
             : ""
         }`;
 
-  const header = (
-    <div className="fv-topbar">
-      <button type="button" className="fv-back" onClick={onBack} aria-label="Back to the activity">
-        <FIcon name="chevronLeft" size={18} />
-      </button>
-      <span
-        style={{
-          fontFamily: "var(--fv-serif)",
-          fontSize: "var(--fv-lg)",
-          fontWeight: 700,
-          letterSpacing: "var(--fv-tight)",
-        }}
-      >
-        {activity.title}
+  const backLink = (
+    <button type="button" className="fv-gback" onClick={onBack}>
+      <span aria-hidden="true">←</span>
+      <span className="fv-gclip">
+        {activity.title} · {weekLine}
       </span>
-      <span className="fv-sub">{weekLine}</span>
+    </button>
+  );
+
+  /** The top of every view here: the way back, then whatever this view names. */
+  const head = (main: ReactNode, side: ReactNode) => (
+    <div className="fv-ghead">
+      <div className="fv-gheadmain">
+        {backLink}
+        {main}
+      </div>
+      {side ? <div className="fv-gnav">{side}</div> : null}
     </div>
   );
+
+  // One definition, used by the main body and by the early returns — two
+  // copies would drift the moment either changed.
+  const halfToggle =
+    scope === "both" ? (
+      <div className="fv-seg" style={{ padding: 2 }}>
+        {(["individual", "team"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            className={half === k ? "on" : ""}
+            onClick={() => {
+              setHalf(k);
+              goTo(0);
+            }}
+          >
+            {k === "individual" ? "Individual" : "Team"}
+          </button>
+        ))}
+      </div>
+    ) : null;
 
   // Grading is a course-wide permission. RLS and the guard trigger reject the
   // write anyway, but letting someone mark a whole submission and only then
   // discover they may not is the wrong way to find out.
-  // One definition, used by the main body and by the team-half early return —
-  // two copies would drift the moment either changed.
-  const halfToggle = (
-    <div className="fv-seg" style={{ padding: 2, alignSelf: "flex-start", marginBottom: 12 }}>
-      {(["individual", "team"] as const).map((k) => (
-        <button
-          key={k}
-          type="button"
-          className={half === k ? "on" : ""}
-          onClick={() => {
-            setHalf(k);
-            setStIdx(0);
-            setQIdx(0);
-          }}
-        >
-          {k === "individual" ? "Individual" : "Team"}
-        </button>
-      ))}
-    </div>
-  );
-
   if (!data.can.grade) {
     return (
       <div className="fv-panel">
-        {header}
+        {head(null, null)}
         <div className="fv-card" style={{ padding: 26, maxWidth: 520 }}>
           <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
             Grading is turned off for teaching fellows
@@ -850,8 +885,7 @@ export function GradingScreen({
   if (half === "team" && scope !== "indiv") {
     return (
       <div className="fv-panel">
-        {header}
-        {scope === "both" ? halfToggle : null}
+        {head(null, halfToggle)}
         <ActivityTeamPanel
           activityId={activity.id}
           teams={teamsOf(data, activity.id)}
@@ -864,8 +898,7 @@ export function GradingScreen({
   if (!subject) {
     return (
       <div className="fv-panel">
-        {header}
-        {scope === "both" ? halfToggle : null}
+        {head(null, halfToggle)}
         <div className="fv-card" style={{ padding: 26, maxWidth: 520 }}>
           <div style={{ fontFamily: "var(--fv-serif)", fontSize: "var(--fv-lg)", fontWeight: 700 }}>
             Nothing to grade yet
@@ -880,48 +913,95 @@ export function GradingScreen({
     );
   }
 
+  const position = `${half === "team" ? "Team" : "Student"} ${stIdx + 1} of ${subjects.length}`;
+  const next = subjects[stIdx + 1] ?? null;
+  // A completion mark stays finalisable AFTER release: changing the answer and
+  // finalising again is how it is corrected, and a button that greys out on
+  // "Released" would make the two buttons above it decorative. A TF, though,
+  // stops at released: 0038 refuses them that write, and a button that always
+  // fails is worse than none.
+  const finishOff =
+    releasing ||
+    (forCompletion
+      ? met === null || (!canRelease && subject.result.status === "scored")
+      : !answeredAll ||
+        subject.result.status === (canRelease ? "scored" : "needs_review") ||
+        (!canRelease && subject.result.status === "scored"));
+  const finishTitle = releaseTitle({
+    forCompletion,
+    canRelease,
+    met,
+    status: subject.result.status,
+    answeredAll,
+    qCount,
+  });
+  const verb = canRelease ? (forCompletion ? "Finalize" : "Release") : "Send for review";
+  const busyLabel = releaseLabel({ releasing: true, forCompletion, canRelease, status: subject.result.status });
+  // The week's 30 where there is one, so the total is what Release sends.
+  const totalEarned = week ? week.earned : (score?.earned ?? null);
+  const totalOut = week ? week.outOf : pointsTotal(activity);
+
   return (
     <div className="fv-panel">
-      {header}
+      {head(
+        <>
+          <h1 className="fv-h1 fv-gname">
+            <FAvatar name={subject.name} tint={subject.tint} size={30} />
+            <span className="fv-gclip">{subject.name}</span>
+          </h1>
+          <div className="fv-gmeta">
+            <span className="fv-num">{position}</span>
+            {/* Not the row's updated_at when nothing was handed in: that is
+                the moment this screen created the row, and printing it beside
+                a student's name reads as the time they submitted. */}
+            <span className="fv-num">
+              {elsewhere && !subject.result.submitted_at
+                ? `answered in ${elsewhere}`
+                : stamp(subject.result.submitted_at ?? subject.result.updated_at)}
+            </span>
+            {subject.result.status === "scored" ? (
+              <span className="fv-gstatus done">Released</span>
+            ) : subject.result.status === "needs_review" ? (
+              <span className="fv-gstatus wait">{canRelease ? "For your review" : "Sent for review"}</span>
+            ) : null}
+          </div>
+        </>,
+        <>
+          {halfToggle}
+          {/* The question stepper was the thing being complained about — the
+              list on the right IS the way through the questions. Only the
+              person steps here. The arrow keys still step the questions. */}
+          <button
+            type="button"
+            className="fv-arrow"
+            onClick={() => goTo(stIdx - 1)}
+            disabled={stIdx === 0}
+            aria-label={`Previous — ${position}`}
+          >
+            <FIcon name="chevronLeft" size={15} />
+          </button>
+          <button
+            type="button"
+            className="fv-arrow"
+            onClick={() => goTo(stIdx + 1)}
+            disabled={!next}
+            aria-label={`Next — ${position}`}
+          >
+            <FIcon name="chevronRight" size={15} />
+          </button>
+        </>,
+      )}
 
       <div className="fv-gradebody">
         {/* ------------------------------------------------ the submission */}
         <div className="fv-subpane">
           <div className="fv-subtool">
             {/* This pane is a reader, so its toolbar says which question it is
-                open at. Whose work it is heads the list on the right, where the
-                marking happens; printing a name twice across one screen is
-                noise, not reassurance. */}
+                open at. Whose work it is heads the screen; printing a name
+                twice across one screen is noise, not reassurance. */}
             <span style={{ fontSize: "var(--fv-sm)", fontWeight: 600 }}>
               Question {question?.label ?? qIdx + 1}
             </span>
-            <span className="fv-num" style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)" }}>
-              {/* Not the row's updated_at when nothing was handed in: that is
-                  the moment this screen created the row, and printing it beside
-                  a student's name reads as the time they submitted. */}
-              {elsewhere && !subject.result.submitted_at
-                ? `answered in ${elsewhere}`
-                : stamp(subject.result.submitted_at ?? subject.result.updated_at)}
-            </span>
-            <span style={{ flex: 1 }} />
-            {scope === "both" ? (
-              <div className="fv-seg" style={{ padding: 2 }}>
-                {(["individual", "team"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={half === k ? "on" : ""}
-                    onClick={() => {
-                      setHalf(k);
-                      setStIdx(0);
-                      setQIdx(0);
-                    }}
-                  >
-                    {k === "individual" ? "Individual" : "Team"}
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </div>
 
           {/* The student's OWN pages, at the question being marked. This was a
@@ -959,448 +1039,436 @@ export function GradingScreen({
 
         {/* ----------------------------------------------------- the panel */}
         <div className="fv-gradeside">
-          {/* Whose work this is and what it stands at, which is what the pane
-              is read top-down for. The total is the one the Release button
-              sends — same object, so they cannot say different things. */}
-          <div className="fv-card" style={{ padding: "12px 14px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-              <FAvatar name={subject.name} tint={subject.tint} size={26} />
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontFamily: "var(--fv-serif)",
-                  fontSize: "var(--fv-base)",
-                  fontWeight: 700,
-                  letterSpacing: "var(--fv-tight)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {subject.name}
-              </span>
-              {subject.result.status === "scored" ? (
-                <span className="fv-eyebrow" style={{ flex: "none", color: "var(--fv-emerald)" }}>
-                  Released
-                </span>
-              ) : subject.result.status === "needs_review" ? (
-                <span className="fv-eyebrow" style={{ flex: "none", color: "var(--fv-amber)" }}>
-                  {canRelease ? "For your review" : "Sent for review"}
-                </span>
-              ) : null}
-            </div>
-            {forCompletion ? null : (
-              <div
-                style={{
-                  marginTop: 10,
-                  paddingTop: 10,
-                  borderTop: "1px solid var(--fv-neutral-200)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                  <span className="fv-eyebrow" style={{ flex: 1 }}>
-                    Total points
-                  </span>
-                  <span className="fv-num" style={{ fontSize: "var(--fv-lg)", fontWeight: 700 }}>
-                    {week
-                      ? week.earned == null
-                        ? "—"
-                        : num(week.earned)
-                      : score
-                        ? num(score.earned)
-                        : "—"}{" "}
-                    / {pts(week ? week.outOf : pointsTotal(activity))}
-                  </span>
+          <div className="fv-gscroll" ref={scroller}>
+            {forCompletion ? (
+              /* Marked complete / not complete: there is no ladder, no deduction
+                 and no running total, so none of that is drawn. A criteria panel
+                 reading "no deduction" over an activity that is not out of points
+                 is a whole column of numbers that mean nothing. */
+              <div className="fv-card" style={{ padding: "14px 16px" }}>
+                <div className="fv-eyebrow" style={{ marginBottom: 8 }}>
+                  Complete?
                 </div>
-
-                {/* What the 30 is made of. Without this the header is a number
-                    a grader cannot check against anything on their screen —
-                    they are marking out of 20 and being shown 24. */}
-                {week ? (
-                  <div style={{ display: "grid", gap: 3, marginTop: 8 }}>
-                    <TotalPart
-                      label="This combo"
-                      value={score ? num(score.earned) : "—"}
-                      outOf={week.own.outOf}
-                    />
-                    {week.auto.map((p) => (
-                      <TotalPart
-                        key={p.activity.id}
-                        label={p.label}
-                        value={p.earned == null ? "—" : num(p.earned)}
-                        outOf={p.worth}
-                      />
-                    ))}
-                    {week.pending ? (
-                      <p
-                        style={{
-                          fontSize: "var(--fv-2xs)",
-                          color: "var(--fv-muted)",
-                          lineHeight: 1.5,
-                          margin: "6px 0 0",
-                        }}
-                      >
-                        A dash is not released yet — this total isn&rsquo;t final.
-                      </p>
-                    ) : null}
-                    {pricedAtWeek ? (
-                      <p
-                        role="alert"
-                        style={{
-                          fontSize: "var(--fv-2xs)",
-                          color: "var(--fv-amber)",
-                          lineHeight: 1.5,
-                          margin: "6px 0 0",
-                        }}
-                      >
-                        This combo is set to {pts(pricedAtWeek.total)} but its questions add up
-                        to {pts(pricedAtWeek.declared)} — the completions add their{" "}
-                        {pts(pricedAtWeek.added)} on top, so every score reads{" "}
-                        {pricedAtWeek.added} too high.
-                        {data.can.author
-                          ? null
-                          : ` Ask the instructor to set it to ${pts(pricedAtWeek.declared)}.`}
-                      </p>
-                    ) : null}
-                    {pricedAtWeek && data.can.author ? (
-                      <button
-                        type="button"
-                        className="fv-btn outline sm"
-                        style={{ marginTop: 8, alignSelf: "flex-start" }}
-                        disabled={repricing}
-                        onClick={() => void reprice()}
-                        // 0014's trigger re-scores everyone marked on it, which is
-                        // the point: the scores are what is wrong.
-                        title="Re-scores every submission already marked on this combo"
-                      >
-                        {repricing ? "Setting…" : `Set this combo to ${pts(pricedAtWeek.declared)}`}
-                      </button>
-                    ) : null}
-                  </div>
+                <div className="fv-cipick">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={met === true}
+                    className={`fv-cichoice${met === true ? " on" : ""}`}
+                    onClick={() => setMet(true)}
+                    disabled={releasing}
+                  >
+                    <span className="fv-cititle">Complete</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={met === false}
+                    className={`fv-cichoice${met === false ? " on" : ""}`}
+                    onClick={() => setMet(false)}
+                    disabled={releasing}
+                  >
+                    <span className="fv-cititle">Not complete</span>
+                  </button>
+                </div>
+                {subject.result.status === "scored" || subject.result.status === "needs_review" ? (
+                  <p className="fv-gnote" style={{ marginTop: 10 }}>
+                    {subject.result.status === "needs_review"
+                      ? "Sent for review."
+                      : canRelease
+                        ? "Released."
+                        : "Released by the instructor. Only they can change it."}
+                  </p>
                 ) : null}
               </div>
-            )}
-          </div>
+            ) : null}
 
-          {forCompletion ? (
-            /* Marked complete / not complete: there is no ladder, no deduction
-               and no running total, so none of that is drawn. A criteria panel
-               reading "no deduction" over an activity that is not out of points
-               is a whole column of numbers that mean nothing. */
-            <div className="fv-card" style={{ padding: "14px 16px" }}>
-              <div className="fv-eyebrow" style={{ marginBottom: 8 }}>
-                Complete?
-              </div>
-              <div className="fv-cipick">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={met === true}
-                  className={`fv-cichoice${met === true ? " on" : ""}`}
-                  onClick={() => setMet(true)}
-                  disabled={releasing}
-                >
-                  <span className="fv-cititle">Complete</span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={met === false}
-                  className={`fv-cichoice${met === false ? " on" : ""}`}
-                  onClick={() => setMet(false)}
-                  disabled={releasing}
-                >
-                  <span className="fv-cititle">Not complete</span>
-                </button>
-              </div>
-              {subject.result.status === "scored" || subject.result.status === "needs_review" ? (
-                <p
-                  style={{
-                    fontSize: "var(--fv-2xs)",
-                    color: "var(--fv-muted)",
-                    lineHeight: 1.5,
-                    margin: "10px 0 0",
-                  }}
-                >
-                  {subject.result.status === "needs_review"
-                    ? "Sent for review."
-                    : canRelease
-                      ? "Released."
-                      : "Released by the instructor. Only they can change it."}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+            {!forCompletion && fullLines.length ? (
+              <button
+                type="button"
+                className="fv-btn outline sm"
+                style={{ alignSelf: "flex-start" }}
+                disabled={filling || isFull}
+                onClick={() => void fullMarks()}
+                title={
+                  fullLines.length < qCount
+                    ? `${qCount - fullLines.length} of ${qCount} questions have no line worth full marks and are left as they are`
+                    : undefined
+                }
+              >
+                {filling ? "Marking…" : isFull ? "Full marks given" : "Give full marks"}
+              </button>
+            ) : null}
 
-          {/* ------------------------------------------------ every question */}
-          {/* The list is the screen. A stepper showed one question at a time
-              and so never showed the submission — a grader could not tell what
-              a person had scored without paging the whole way through and
-              adding it up. Every question is here at once with what it scored
-              and which line was picked; only the criteria of the one being
-              marked open underneath, because twelve open ladders is a different
-              way of seeing nothing.
+            {/* ---------------------------------------------- every question */}
+            {/* The list is the screen. A stepper showed one question at a time
+                and so never showed the submission; an accordion showed one
+                ladder at a time and so made every pick two clicks. Every
+                question is here with its rungs as one row of buttons, which
+                is what a rubric looks like on paper.
 
-              Opening a question is what "current" means here — the pages on the
-              left follow it, and pick() and the criteria filter both read it —
-              so the open row does not close on its own click. Something has to
-              be current or the reader has nothing to point at.
+                Current means the pages on the left follow it. Picking a rung
+                makes its question current, and so does its title.
 
-              A completion activity has no ladder and no per-question score, so
-              it gets labels only, and only when there is more than one: the
-              list is then purely how you move the pages on the left, and one
-              row would be a control that does nothing. */}
-          {!forCompletion && data.can.grade && fullLines.length ? (
-            <button
-              type="button"
-              className="fv-btn outline sm full"
-              disabled={filling || isFull}
-              onClick={() => void fullMarks()}
-              title={
-                fullLines.length < qCount
-                  ? `${qCount - fullLines.length} of ${qCount} questions have no line worth full marks and are left as they are`
-                  : undefined
-              }
-            >
-              {filling ? "Marking…" : isFull ? "Full marks given" : "Give full marks"}
-            </button>
-          ) : null}
-
-          {forCompletion && qCount < 2 ? null : (
-            <div className="fv-card" style={{ padding: 0, overflow: "hidden" }}>
-              {questions.map((q, i) => {
-                // Clamped the same way `question` is, so the open row and the
-                // pages on the left are never a question apart in the frame
-                // after a question is deleted.
-                const open = i === Math.min(qIdx, qCount - 1);
-                const expanded = open && !folded && !forCompletion;
-                const here = score?.per.get(keyOf(q)) ?? null;
-                const line = ladder?.find((r) => r.id === pickOf(picks, q)) ?? null;
-                return (
-                  <div
-                    key={keyOf(q)}
-                    style={{ borderTop: i ? "1px solid var(--fv-neutral-200)" : undefined }}
-                  >
+                A completion activity has no ladder and no per-question score,
+                so it gets titles only, and only when there is more than one:
+                the list is then purely how you move the pages on the left, and
+                one title would be a control that does nothing. */}
+            {forCompletion && qCount < 2 ? null : (
+              <div className="fv-gqs">
+                {questions.map((q, i) => {
+                  const k = keyOf(q);
+                  // Clamped the same way `question` is, so the marked question
+                  // and the pages on the left are never a question apart in the
+                  // frame after a question is deleted.
+                  const current = i === Math.min(qIdx, qCount - 1);
+                  const title = (
                     <button
                       type="button"
-                      aria-expanded={expanded}
+                      className="fv-gqtitle"
+                      aria-current={current ? "true" : undefined}
                       onClick={() => {
-                        setEditIdx(null);
-                        if (open) setFolded((f) => !f);
-                        else {
-                          setFolded(false);
-                          setQIdx(i);
-                        }
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: 10,
-                        width: "100%",
-                        padding: "9px 14px",
-                        border: 0,
-                        background: open ? "var(--fv-cream-400)" : "transparent",
-                        font: "inherit",
-                        color: "inherit",
-                        textAlign: "left",
-                        cursor: "pointer",
+                        setEditing(null);
+                        setQIdx(i);
                       }}
                     >
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ fontSize: "var(--fv-xs)", fontWeight: 600 }}>
-                          Question {q.label}
-                        </span>
-                        {/* The line that was picked, which is the only sentence
-                            this app holds about why the question scored what it
-                            did — and the fastest way to spot the wrong pick
-                            without opening anything. */}
-                        {forCompletion ? null : (
-                          <span
-                            style={{
-                              display: "block",
-                              marginTop: 2,
-                              fontSize: "var(--fv-2xs)",
-                              lineHeight: 1.45,
-                              color: line ? "var(--fv-muted)" : "var(--fv-amber)",
-                            }}
-                          >
-                            {line ? line.description : "Not marked yet"}
-                          </span>
-                        )}
-                      </span>
-                      {forCompletion || !here ? null : (
-                        <span
-                          className="fv-num"
-                          style={{ flex: "none", fontSize: "var(--fv-xs)", fontWeight: 600 }}
-                        >
-                          {line ? num(here.out - here.taken) : "—"} / {pts(here.out)}
-                        </span>
-                      )}
-                      {forCompletion ? null : (
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            flex: "none",
-                            display: "inline-flex",
-                            color: "var(--fv-muted)",
-                            transform: expanded ? "rotate(90deg)" : "none",
-                            transition: "transform 120ms ease",
-                          }}
-                        >
-                          <FIcon name="chevronRight" size={15} />
-                        </span>
-                      )}
+                      Question {q.label}
                     </button>
-
-                    {expanded ? (
-                      <div style={{ padding: "4px 10px 12px" }}>
-                        {forQuestion == null ? (
-                          <div className="fv-sub" style={{ margin: "0 4px" }}>
-                            Loading the ladder…
-                          </div>
-                        ) : forQuestion.length === 0 ? (
-                          // Only the instructor can write criteria, so say that
-                          // rather than showing an empty list that looks broken.
-                          <div className="fv-sub" style={{ margin: "0 4px", lineHeight: 1.6 }}>
-                            No criteria yet. Ask the instructor to add some.
-                          </div>
-                        ) : (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                            {forQuestion.map((item, ri) => (
-                              <RubricRow
-                                key={item.id}
-                                item={item}
-                                worth={worthOf(activity, q)}
-                                selected={pickedId === item.id}
-                                editing={data.can.rubric && editIdx === ri}
-                                canEdit={data.can.rubric}
-                                onPick={() => void pick(item)}
-                                onToggleEdit={() => setEditIdx(editIdx === ri ? null : ri)}
-                                onCommit={(patch) => void commitLine(item, patch)}
-                              />
-                            ))}
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          className="fv-btn outline sm full"
-                          style={{ marginTop: 10 }}
-                          onClick={() => void addLine()}
-                          disabled={!ladder || !data.can.rubric}
-                          title={
-                            data.can.rubric
-                              ? "Adds a line to this question's criteria"
-                              : "Rubric editing comes with the grading permission, which is off for TFs on this course."
-                          }
-                        >
-                          <FIcon name="add" size={14} />
-                          Add rubric item
-                        </button>
+                  );
+                  if (forCompletion) {
+                    return (
+                      <div key={k} className={`fv-gq${current ? " on" : ""}`}>
+                        <div className="fv-gqhead">{title}</div>
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                    );
+                  }
+                  const here = score?.per.get(k) ?? null;
+                  const pickedId = pickOf(picks, q);
+                  // From the whole ladder, so a mark on a line that has since
+                  // moved to another question still says why it scored.
+                  const picked = ladder?.find((r) => r.id === pickedId) ?? null;
+                  const rungs = rungsFor(q);
+                  const hovered =
+                    preview?.q === k ? rungs?.find((r) => r.item.id === preview.id)?.item : undefined;
+                  const shown = hovered ?? picked;
+                  const open = levelsOpen.has(k);
+                  return (
+                    <section
+                      key={k}
+                      className={`fv-gq${current ? " on" : ""}`}
+                      aria-label={`Question ${q.label}`}
+                    >
+                      <div className="fv-gqhead">
+                        {title}
+                        {here ? (
+                          <span className="fv-gqscore">
+                            {picked ? num(here.out - here.taken) : "—"} / {pts(here.out)}
+                          </span>
+                        ) : null}
+                      </div>
 
-          <div
-            className={`fv-card fv-ccard${dropping ? " dropping" : ""}`}
-            style={{ padding: "12px 14px" }}
-            onDragOver={(e) => {
-              if (!canAttach || !Array.from(e.dataTransfer.types).includes("Files")) return;
-              e.preventDefault();
-              setDropping(true);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
-            }}
-            onDrop={(e) => {
-              setDropping(false);
-              if (!canAttach) return;
-              const files = imageFilesOf(e.dataTransfer);
-              if (!files.length) return;
-              e.preventDefault();
-              void commentImages.attach(files);
-            }}
-          >
-            <div className="fv-eyebrow" style={{ marginBottom: 6 }}>
-              Comments
-            </div>
-            <textarea
-              className="fv-ta"
-              rows={3}
-              // Says the audience, because the audience is the whole question
-              // about a box like this — and because these were written for a
-              // year into a box no student screen read.
-              placeholder={`What you want this ${half === "team" ? "team" : "student"} to know…`}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              onBlur={() => void saveNote()}
-              onPaste={(e) => {
-                // A pasted screenshot attaches; pasted text types as usual.
-                const files = canAttach ? imageFilesOf(e.clipboardData) : [];
+                      {rungs == null ? (
+                        <p className="fv-gnote">Loading the ladder…</p>
+                      ) : (
+                        <>
+                          {rungs.length ? (
+                            <div className="fv-grungs" role="group" aria-label={`Question ${q.label} levels`}>
+                              {rungs.map(({ item, award }) => (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  className="fv-grung"
+                                  aria-pressed={pickedId === item.id}
+                                  aria-label={`${num(award)} ${award === 1 ? "point" : "points"}: ${item.description}`}
+                                  title={item.description}
+                                  onClick={() => void pick(q, item)}
+                                  onMouseEnter={() => setPreview({ q: k, id: item.id })}
+                                  onMouseLeave={() => setPreview(null)}
+                                  onFocus={() => setPreview({ q: k, id: item.id })}
+                                  onBlur={() => setPreview(null)}
+                                >
+                                  {num(award)}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          <div className="fv-gcap">
+                            {/* The words of the rung in view, which is the
+                                only sentence this app holds about why the
+                                question scored what it did — and how two
+                                rungs worth the same are told apart. */}
+                            <p className={`fv-gcaptext${rungs.length && !shown ? " none" : ""}`}>
+                              {!rungs.length
+                                ? // Only the instructor can write criteria, so say
+                                  // that rather than an empty row that looks broken.
+                                  "No criteria yet. Ask the instructor to add some."
+                                : shown
+                                  ? shown.description
+                                  : "Not marked yet"}
+                            </p>
+                            <button
+                              type="button"
+                              className="fv-glevels"
+                              aria-expanded={open}
+                              onClick={() => toggleLevels(k)}
+                            >
+                              All levels
+                              <FIcon name="chevronRight" size={12} />
+                            </button>
+                          </div>
+                          {open ? (
+                            <div className="fv-glevellist">
+                              {rungs.map(({ item }) => (
+                                <RubricRow
+                                  key={item.id}
+                                  item={item}
+                                  worth={worthOf(activity, q)}
+                                  selected={pickedId === item.id}
+                                  editing={data.can.rubric && isLine(editing, k, item.id)}
+                                  canEdit={data.can.rubric}
+                                  onPick={() => void pick(q, item)}
+                                  onToggleEdit={() =>
+                                    setEditing((e) => (isLine(e, k, item.id) ? null : { q: k, id: item.id }))
+                                  }
+                                  onCommit={(patch) => void commitLine(item, patch)}
+                                />
+                              ))}
+                              <button
+                                type="button"
+                                className="fv-btn outline sm"
+                                style={{ alignSelf: "flex-start", marginTop: 4 }}
+                                onClick={() => void addLine(q)}
+                                disabled={!data.can.rubric}
+                                title={
+                                  data.can.rubric
+                                    ? "Adds a line to this question's criteria"
+                                    : "Rubric editing comes with the grading permission, which is off for TFs on this course."
+                                }
+                              >
+                                <FIcon name="add" size={14} />
+                                Add rubric item
+                              </button>
+                            </div>
+                          ) : null}
+                        </>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+            <div
+              className={`fv-ccard fv-gcomment${dropping ? " dropping" : ""}`}
+              onDragOver={(e) => {
+                if (!canAttach || !Array.from(e.dataTransfer.types).includes("Files")) return;
+                e.preventDefault();
+                setDropping(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+              }}
+              onDrop={(e) => {
+                setDropping(false);
+                if (!canAttach) return;
+                const files = imageFilesOf(e.dataTransfer);
                 if (!files.length) return;
                 e.preventDefault();
                 void commentImages.attach(files);
               }}
-            />
-            <CommentImages state={commentImages} canEdit={canAttach} />
-            <div
-              className="fv-sub"
-              style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
             >
+              {/* Says the audience, because the audience is the whole question
+                  about a box like this — and because these were written for a
+                  year into a box no student screen read. */}
+              <label className="fv-glabel" htmlFor={commentId}>
+                Comment to {half === "team" ? "team" : "student"}
+              </label>
+              <textarea
+                id={commentId}
+                className="fv-ta"
+                rows={3}
+                placeholder={`What you want this ${half === "team" ? "team" : "student"} to know…`}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onBlur={() => void saveNote()}
+                onPaste={(e) => {
+                  // A pasted screenshot attaches; pasted text types as usual.
+                  const files = canAttach ? imageFilesOf(e.clipboardData) : [];
+                  if (!files.length) return;
+                  e.preventDefault();
+                  void commentImages.attach(files);
+                }}
+              />
+              <CommentImages state={commentImages} canEdit={canAttach} />
               {/* The same gate the grade itself passes through: a note is often
                   typed days before release and edited in between, and a
                   half-finished judgement must not reach the person it is about
                   ahead of the mark it explains. */}
-              Shown to {half === "team" ? "the team" : "them"} once the grade is released.
+              <p className="fv-gnote">
+                Shown to {half === "team" ? "the team" : "them"} once the grade is released.
+              </p>
+            </div>
+
+            {/* Where the class stands. Everything from here down is about the
+                other eleven, not the person on screen. */}
+            <div className="fv-card" style={{ padding: "12px 14px" }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span className="fv-eyebrow" style={{ flex: 1 }}>
+                  Progress
+                </span>
+                <span className="fv-num" style={{ fontSize: "var(--fv-xs)", color: "var(--fv-muted)" }}>
+                  {stat ? `${stat.graded} of ${stat.total} ${stat.verb}` : "—"}
+                </span>
+              </div>
+              <div className="fv-track" style={{ height: 8, marginTop: 8 }}>
+                <i
+                  style={{
+                    width: stat && stat.total ? `${(stat.graded / stat.total) * 100}%` : "0%",
+                    background: "var(--fv-emerald)",
+                  }}
+                />
+              </div>
+              {/* The missing fact. "1 of 12 marked" counts the whole class, while
+                  everything below counts only the people who handed something in
+                  — so the two disagree unless somebody says why. They do not
+                  contradict: nine of twelve simply have nothing to mark yet. */}
+              {elsewhere ? (
+                <p className="fv-gnote" style={{ marginTop: 6 }}>
+                  Answers are in {elsewhere}.
+                </p>
+              ) : stat && stat.total > stat.submitted ? (
+                <p className="fv-gnote" style={{ marginTop: 6 }}>
+                  {stat.total - stat.submitted} of {stat.total} haven&rsquo;t handed in yet.
+                </p>
+              ) : null}
+            </div>
+
+            {/* ------------------------------------------------ release in bulk */}
+            <ReleaseMany
+              subjects={subjects}
+              mode={canRelease ? "release" : "review"}
+              forCompletion={forCompletion}
+              noun={half === "team" ? "team" : "student"}
+              // The same marks the question list reads, so "ready" here and a lit
+              // Release button there can never disagree about one submission.
+              marks={marks}
+              questions={questions}
+              onDone={onChanged}
+              onError={onError}
+            />
+          </div>
+
+          {/* ------------------------------------------------------ the footer */}
+          {/* Pinned under the questions: what this submission stands at, and
+              the way to finish it. The total is the one Release sends — same
+              object, so the two cannot say different things. */}
+          <div className="fv-gfoot">
+            {forCompletion ? null : (
+              <div className="fv-gtotal">
+                <div className="fv-eyebrow">Total</div>
+                <div className="fv-gtotalnum fv-num">
+                  {totalEarned == null ? "—" : num(totalEarned)} <small>/ {totalOut}</small>
+                </div>
+              </div>
+            )}
+
+            {/* What the 30 is made of. Without this the total is a number a
+                grader cannot check against anything on their screen — they
+                are marking out of 20 and being shown 24. */}
+            {week ? (
+              <div className="fv-gparts">
+                <TotalPart
+                  label="This combo"
+                  value={score ? num(score.earned) : "—"}
+                  outOf={week.own.outOf}
+                />
+                {week.auto.map((p) => (
+                  <TotalPart
+                    key={p.activity.id}
+                    label={p.label}
+                    value={p.earned == null ? "—" : num(p.earned)}
+                    outOf={p.worth}
+                  />
+                ))}
+                {week.pending ? (
+                  <p className="fv-gnote">A dash is not released yet — this total isn&rsquo;t final.</p>
+                ) : null}
+                {pricedAtWeek ? (
+                  <p role="alert" className="fv-gnote warn">
+                    This combo is set to {pts(pricedAtWeek.total)} but its questions add up
+                    to {pts(pricedAtWeek.declared)} — the completions add their{" "}
+                    {pts(pricedAtWeek.added)} on top, so every score reads{" "}
+                    {pricedAtWeek.added} too high.
+                    {data.can.author
+                      ? null
+                      : ` Ask the instructor to set it to ${pts(pricedAtWeek.declared)}.`}
+                  </p>
+                ) : null}
+                {pricedAtWeek && data.can.author ? (
+                  <button
+                    type="button"
+                    className="fv-btn outline sm"
+                    style={{ alignSelf: "flex-start" }}
+                    disabled={repricing}
+                    onClick={() => void reprice()}
+                    // 0014's trigger re-scores everyone marked on it, which is
+                    // the point: the scores are what is wrong.
+                    title="Re-scores every submission already marked on this combo"
+                  >
+                    {repricing ? "Setting…" : `Set this combo to ${pts(pricedAtWeek.declared)}`}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* The common case is finishing this person and moving to the
+                next, so that is one press. Moving on waits for the send to
+                land; a send that fails stays on this person. */}
+            <div className="fv-gfootbtns">
+              <button
+                type="button"
+                className={`fv-btn ${next ? "outline" : "primary"}`}
+                onClick={() => finish(false)}
+                disabled={finishOff}
+                title={finishTitle}
+              >
+                {releaseLabel({
+                  releasing: sending?.andNext === false,
+                  forCompletion,
+                  canRelease,
+                  status: subject.result.status,
+                })}
+              </button>
+              {/* Keyed apart: one button turning into the other mid-fade read
+                  as a half-disabled primary. */}
+              {!next ? null : finishOff && !releasing ? (
+                <button
+                  key="next"
+                  type="button"
+                  className="fv-btn outline fv-gnext"
+                  onClick={() => goTo(stIdx + 1)}
+                  title={`Next: ${next.name}`}
+                >
+                  <span className="fv-gclip">Next: {next.name}</span>
+                </button>
+              ) : (
+                <button
+                  key="andnext"
+                  type="button"
+                  className="fv-btn primary fv-gnext"
+                  onClick={() => finish(true)}
+                  disabled={finishOff}
+                  title={`${verb} and next: ${next.name}`}
+                >
+                  <span className="fv-gclip">
+                    {sending?.andNext ? busyLabel : `${verb} and next: ${next.name}`}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* The design never draws a "done" control — it only implies one via
-              the waiting count. Grading has to be able to finish somewhere, so
-              it sits here, quiet, and only once every question has a pick. */}
-          <button
-            type="button"
-            className="fv-btn primary full"
-            onClick={finish}
-            // A completion mark stays finalisable AFTER release: changing the
-            // answer and finalising again is how it is corrected, and a button
-            // that greys out on "Released" would make the two buttons above it
-            // decorative. A TF, though, stops at released: 0038 refuses them
-            // that write, and a button that always fails is worse than none.
-            disabled={
-              releasing ||
-              (forCompletion
-                ? met === null || (!canRelease && subject.result.status === "scored")
-                : !answeredAll || subject.result.status === (canRelease ? "scored" : "needs_review") ||
-                  (!canRelease && subject.result.status === "scored"))
-            }
-            title={releaseTitle({
-              forCompletion,
-              canRelease,
-              met,
-              status: subject.result.status,
-              answeredAll,
-              qCount,
-            })}
-          >
-            {releaseLabel({
-              releasing,
-              forCompletion,
-              canRelease,
-              status: subject.result.status,
-              // The week's 30 where there is one: the same figure the header
-              // shows, so the two cannot say different things.
-              earned: week ? (week.earned ?? 0) : (score?.earned ?? 0),
-              outOf: week ? week.outOf : pointsTotal(activity),
-            })}
-          </button>
-
-          {confirmEarly && subject ? (
+          {confirmEarly ? (
             <ConfirmDialog
               title="Release before the week is fully marked?"
               tone="primary"
@@ -1421,132 +1489,12 @@ export function GradingScreen({
               confirmLabel="Release anyway"
               busyLabel="Releasing…"
               busy={releasing}
-              onCancel={() => setConfirmEarly(false)}
-              onConfirm={() => void release()}
+              onCancel={() => setConfirmEarly(null)}
+              onConfirm={() => void release(confirmEarly.andNext)}
             />
           ) : null}
-
-          {/* Where the class stands, next to the control that moves it. The
-              button above finishes one person; everything below this is about
-              the other eleven, and the count belongs with them. */}
-          <div className="fv-card" style={{ padding: "12px 14px" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <span className="fv-eyebrow" style={{ flex: 1 }}>
-                Progress
-              </span>
-              <span className="fv-num" style={{ fontSize: "var(--fv-xs)", color: "var(--fv-muted)" }}>
-                {stat ? `${stat.graded} of ${stat.total} ${stat.verb}` : "—"}
-              </span>
-            </div>
-            <div className="fv-track" style={{ height: 8, marginTop: 8 }}>
-              <i
-                style={{
-                  width: stat && stat.total ? `${(stat.graded / stat.total) * 100}%` : "0%",
-                  background: "var(--fv-emerald)",
-                }}
-              />
-            </div>
-            {/* The missing fact. "1 of 12 marked" counts the whole class, while
-                everything below counts only the people who handed something in
-                — so the two disagree unless somebody says why. They do not
-                contradict: nine of twelve simply have nothing to mark yet. */}
-            {elsewhere ? (
-              <div
-                className="fv-sub"
-                style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-              >
-                Answers are in {elsewhere}.
-              </div>
-            ) : stat && stat.total > stat.submitted ? (
-              <div
-                className="fv-sub"
-                style={{ marginTop: 6, fontSize: "var(--fv-2xs)", lineHeight: 1.5 }}
-              >
-                {stat.total - stat.submitted} of {stat.total} haven&rsquo;t handed in yet.
-              </div>
-            ) : null}
-          </div>
-
-          {/* ------------------------------------------------ release in bulk */}
-          <ReleaseMany
-            subjects={subjects}
-            mode={canRelease ? "release" : "review"}
-            forCompletion={forCompletion}
-            noun={half === "team" ? "team" : "student"}
-            // The same marks the question list reads, so "ready" here and a lit
-            // Release button there can never disagree about one submission.
-            marks={marks}
-            questions={questions}
-            onDone={onChanged}
-            onError={onError}
-          />
-
-          {/* Only the person steps now. The question stepper was the thing
-              being complained about — the list above IS the way through the
-              questions, and a second control moving the same cursor would just
-              be somewhere else to look. The arrow keys still step it. */}
-          <div className="fv-card" style={{ padding: "12px 14px" }}>
-            <Stepper
-              label={`${half === "team" ? "Team" : "Student"} ${stIdx + 1} of ${subjects.length}`}
-              onPrev={() => {
-                setEditIdx(null);
-                setStIdx((i) => Math.max(0, i - 1));
-                setQIdx(0);
-              }}
-              onNext={() => {
-                setEditIdx(null);
-                setStIdx((i) => Math.min(subjects.length - 1, i + 1));
-                setQIdx(0);
-              }}
-              prevOk={stIdx > 0}
-              nextOk={stIdx < subjects.length - 1}
-            />
-          </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stepper({
-  label,
-  onPrev,
-  onNext,
-  prevOk,
-  nextOk,
-}: {
-  label: string;
-  onPrev: () => void;
-  onNext: () => void;
-  prevOk: boolean;
-  nextOk: boolean;
-}) {
-  return (
-    <div className="fv-navgrid">
-      <button
-        type="button"
-        className="fv-arrow"
-        onClick={onPrev}
-        disabled={!prevOk}
-        aria-label={`Previous — ${label}`}
-      >
-        <FIcon name="chevronLeft" size={15} />
-      </button>
-      <span
-        className="fv-num"
-        style={{ flex: 1, textAlign: "center", fontSize: "var(--fv-xs)", color: "var(--fv-muted)" }}
-      >
-        {label}
-      </span>
-      <button
-        type="button"
-        className="fv-arrow"
-        onClick={onNext}
-        disabled={!nextOk}
-        aria-label={`Next — ${label}`}
-      >
-        <FIcon name="chevronRight" size={15} />
-      </button>
     </div>
   );
 }

@@ -1198,7 +1198,7 @@
   min-height: 0;
 }
 .fv-subpane {
-  flex: 2;
+  flex: 5;
   min-width: 0;
   border: 1px solid var(--fv-neutral-200);
   background: var(--fv-cream-100);
@@ -1249,27 +1249,327 @@
   height: 9px;
   border-radius: 3px;
 }
+/* The marking pane: a part that scrolls, and a footer that does not. */
 .fv-gradeside {
-  flex: 1;
-  min-width: 314px;
+  flex: 4;
+  min-width: 400px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
+  min-height: 0;
 }
-/* The column scrolls; its cards do not shrink to avoid it. Flex children
-   shrink by default, and the question list — a card with overflow hidden so
-   its rows can tint edge to edge — was the one that gave, crushed to a sliver
-   showing one of six questions and the first line of a ladder nobody could
-   reach. Marking IS this pane, so nothing here may be squeezed out of it. */
-.fv-gradeside > * {
+.fv-gscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+/* The part scrolls; its blocks do not shrink to avoid it. Flex children
+   shrink by default, and the question list was the one that gave, crushed to
+   a sliver showing one of six questions. Marking IS this pane, so nothing
+   here may be squeezed out of it. */
+.fv-gscroll > * {
   flex: none;
 }
-.fv-navgrid {
+
+.fv-ghead {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.fv-gheadmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fv-gback {
+  align-self: flex-start;
+  max-width: 100%;
+  display: inline-flex;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .fv-gback:hover {
+    color: var(--fv-navy);
+  }
+}
+.fv-gback:focus-visible,
+.fv-gqtitle:focus-visible,
+.fv-glevels:focus-visible,
+.fv-grung:focus-visible {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.fv-gclip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-gname {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
+.fv-gmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  font-size: var(--fv-xs);
+  color: var(--fv-muted);
+}
+.fv-gmeta > * + *::before {
+  content: "·";
+  margin: 0 7px;
+  color: var(--fv-neutral-400);
+}
+.fv-gmeta > :empty {
+  display: none;
+}
+.fv-gstatus {
+  font-weight: 600;
+}
+.fv-gstatus.done {
+  color: var(--fv-emerald);
+}
+.fv-gstatus.wait {
+  color: var(--fv-amber);
+}
+.fv-gnav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* One block per question, hairlines between. The current one, which the
+   pages on the left are open at, carries a rule down its left edge. */
+.fv-gq {
+  padding: 14px 14px 12px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-gq:first-child {
+  border-top: 0;
+}
+.fv-gq.on {
+  background: color-mix(in srgb, var(--fv-navy-700) 4%, transparent);
+  box-shadow: inset 3px 0 0 var(--fv-navy-700);
+}
+.fv-gqhead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.fv-gqtitle {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--fv-navy);
+  text-align: left;
+  cursor: pointer;
+}
+.fv-gqscore {
+  flex: none;
+  font-size: var(--fv-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-muted);
+}
+/* The rungs: equal widths, high to low, one row until there are too many to
+   fit and then a second. */
+.fv-grungs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.fv-grung {
+  height: 38px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+  font: inherit;
+  font-size: var(--fv-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fv-navy);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+@media (hover: hover) {
+  .fv-grung:hover {
+    border-color: var(--fv-navy-700);
+  }
+}
+.fv-grung[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fv-emerald) 14%, var(--fv-cream-100));
+  border-color: var(--fv-emerald);
+  box-shadow: inset 0 0 0 1px var(--fv-emerald);
+}
+.fv-gcap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+}
+/* Two lines held open, so the caption changing under the pointer moves
+   little below it. */
+.fv-gcaptext {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(2 * 1.45em);
+  margin: 0;
+  font-size: var(--fv-xs);
+  line-height: 1.45;
+  color: var(--fv-muted);
+}
+.fv-gcaptext.none {
+  color: var(--fv-amber);
+}
+.fv-glevels {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fv-2xs);
+  font-weight: 600;
+  /* One caption line tall, so it sits level with the caption's first line. */
+  height: calc(var(--fv-xs) * 1.45);
+  color: var(--fv-muted);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .fv-glevels:hover {
+    color: var(--fv-navy);
+  }
+}
+.fv-glevels svg {
+  transition: transform 120ms ease;
+}
+.fv-glevels[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.fv-glevellist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.fv-glabel {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+}
+.fv-gcomment {
+  padding: 14px 14px 0;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-gnote {
+  margin: 6px 0 0;
+  font-size: var(--fv-2xs);
+  line-height: 1.5;
+  color: var(--fv-muted);
+}
+.fv-gnote.warn {
+  color: var(--fv-amber);
+}
+
+/* The footer: the total on the left, the way to finish on the right. It
+   wraps rather than squeezes, so a narrow pane puts the buttons on a line of
+   their own. */
+.fv-gfoot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.fv-gtotal {
+  flex: none;
+}
+.fv-gtotalnum {
+  font-family: var(--fv-serif);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: var(--fv-tight);
+  white-space: nowrap;
+}
+.fv-gtotalnum small {
+  font-size: var(--fv-base);
+  font-weight: 600;
+  color: var(--fv-muted);
+}
+.fv-gparts {
+  flex: 1 1 170px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fv-gpart {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fv-2xs);
+}
+.fv-gpart > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fv-muted);
+}
+.fv-gfootbtns {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fv-gnext {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .fv-ghead {
+    flex-wrap: wrap;
+  }
+  .fv-gname {
+    font-size: 22px;
+  }
+}
+
 .fv-arrow {
   width: 30px;
   height: 30px;
@@ -1954,8 +2254,18 @@
   .fv-split > .fv-right13 {
     flex: none;
   }
+  /* Grading stacks the same way: the pages in a box of their own, then the
+     marking pane at its full height, footer last, the whole thing one scroll. */
+  .fv-gradebody > .fv-subpane {
+    flex: none;
+    height: min(62vh, 560px);
+  }
   .fv-gradeside {
+    flex: none;
     min-width: 0;
+  }
+  .fv-gscroll {
+    overflow: visible;
   }
   /* The rubric builder stacks: the document first, its criteria under it. */
   .fv-rubric {

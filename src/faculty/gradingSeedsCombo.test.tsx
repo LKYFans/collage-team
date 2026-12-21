@@ -136,6 +136,17 @@ afterEach(async () => {
   host.remove();
 });
 
+/** The button whose whole label is `name`: its aria-label, else its text. */
+const named = (name: string) => (b: HTMLButtonElement) =>
+  (b.getAttribute("aria-label") ?? b.textContent?.trim()) === name;
+const button = (name: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(named(name))!;
+const within = (el: Element, name: string) =>
+  [...el.querySelectorAll<HTMLButtonElement>("button")].find(named(name))!;
+/** One question's block, by its label. */
+const section = (name: string) => host.querySelector(`section[aria-label="${name}"]`)!;
+/** What the footer total reads, e.g. "2 / 20". */
+const total = () => host.textContent?.match(/Total([\d.—]+ \/ [\d.]+)/)?.[1];
+
 describe("grading a combo nobody has set up", () => {
   it("writes the standard rubric in, then reads it back and refreshes", async () => {
     ensureRubric.mockResolvedValueOnce([]).mockResolvedValueOnce(seeded);
@@ -166,44 +177,41 @@ describe("grading a combo nobody has set up", () => {
     // Nothing picked yet, so nothing earned yet: the total is a running sum
     // of what has been awarded, not the full marks a deduction model starts
     // from. ("0 / 20" is checked as a whole, since "20 / 20" contains it.)
-    expect(host.textContent).toMatch(/Total points0 \/ 20 pts/);
-    expect(host.textContent).not.toContain("20 / 20 pts");
-    await act(async () => {
-      host.querySelectorAll("button").forEach((b) => {
-        if (b.textContent?.includes("Question Challenge Problem 1: Mark-up")) b.click();
-      });
-    });
-    expect(host.textContent).toContain("Missing markup");
+    expect(total()).toBe("0 / 20");
 
-    // The rows are an accordion: the open question folds on a second click
-    // and unfolds on the next, and stays current throughout.
-    const row = [...host.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Question Challenge Problem 1: Mark-up"),
-    )!;
-    expect(row.getAttribute("aria-expanded")).toBe("true");
-    await act(async () => row.click());
-    expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(host.textContent).not.toContain("Missing markup");
-    await act(async () => row.click());
-    expect(row.getAttribute("aria-expanded")).toBe("true");
-    expect(host.textContent).toContain("Missing markup");
-    // Read as what it awards, the way the rubric was written: "Missing
-    // markup" is stored as a deduction of 2 on a 2-point question, and a
-    // marker should see the +0 Kelly wrote, not the −2 the database holds.
-    expect(host.textContent).toContain("+ 0 pts");
+    // Every question's rungs are on screen without opening anything, read as
+    // what they award, the way the rubric was written: "Missing markup" is
+    // stored as a deduction of 2 on a 2-point question, and a marker should
+    // see the 0 Kelly wrote, not the −2 the database holds.
+    expect(button("0 points: Missing markup").textContent).toBe("0");
+    const markup = section("Question Challenge Problem 1: Mark-up");
+    const effort = section("Question Challenge Problem 1: At Home Effort");
+    expect(host.textContent).not.toContain("+ 0 pts");
+
+    // "All levels" opens one question's whole list, and only that one's.
+    const levels = within(markup, "All levels");
+    expect(levels.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => levels.click());
+    expect(levels.getAttribute("aria-expanded")).toBe("true");
+    expect(within(effort, "All levels").getAttribute("aria-expanded")).toBe("false");
+    expect(markup.textContent).toContain("+ 0 pts");
+    expect(markup.textContent).toContain("Missing markup");
     expect(host.textContent).not.toContain("− 2");
+    await act(async () => levels.click());
+    expect(levels.getAttribute("aria-expanded")).toBe("false");
+    expect(host.textContent).not.toContain("+ 0 pts");
 
-    // Picking the +2 rung on the 2-point question moves the total to 2, and
-    // the question's own line to 2 / 2.
-    const rung = [...host.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("All relevant reflection prompts"),
-    )!;
-    await act(async () => rung.click());
-    expect(host.textContent).toMatch(/Total points2 \/ 20 pts/);
-    expect(host.textContent).toContain("2 / 2 pts");
-    expect(host.textContent).toContain("Release 2 / 20 pts");
+    // Picking the 2 rung on the 2-point question moves the total to 2, and
+    // the question's own score to 2 / 2.
+    await act(async () =>
+      button(
+        "2 points: All relevant reflection prompts are thoughtfully answered",
+      ).click(),
+    );
+    expect(total()).toBe("2 / 20");
+    expect(markup.textContent).toContain("2 / 2 pts");
     // The question still unmarked has no score yet — not full marks.
-    expect(host.textContent).toContain("— / 3 pts");
+    expect(effort.textContent).toContain("— / 3 pts");
   });
 
   it("leaves a rubric that is already written alone", async () => {
@@ -240,10 +248,9 @@ describe("grading a combo nobody has set up", () => {
 
       // A rubric that exists is never re-seeded, whoever is looking.
       expect(seedComboIfBlank).not.toHaveBeenCalled();
-      const add = [...host.querySelectorAll("button")].find((b) =>
-        b.textContent?.includes("Add rubric item"),
-      )!;
-      expect(add.disabled).toBe(false);
+      // Editing lives in the full list of levels.
+      await act(async () => button("All levels").click());
+      expect(button("Add rubric item").disabled).toBe(false);
       expect(host.querySelector('[aria-label="Edit this line"]')).not.toBeNull();
     });
 
@@ -258,10 +265,8 @@ describe("grading a combo nobody has set up", () => {
         ],
       } as unknown as FacultyData);
 
-      const add = [...host.querySelectorAll("button")].find((b) =>
-        b.textContent?.includes("Add rubric item"),
-      )!;
-      expect(add.disabled).toBe(true);
+      await act(async () => button("All levels").click());
+      expect(button("Add rubric item").disabled).toBe(true);
       expect(host.querySelector('[aria-label="Edit this line"]')).toBeNull();
     });
   });

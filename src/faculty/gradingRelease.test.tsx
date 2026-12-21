@@ -1,9 +1,11 @@
-// The finish button on the grading page.
+// The finish buttons on the grading page.
 //
-// For the instructor on a combo it reads out of the week's total (Kelly's 30:
-// 20 of its own plus the completions), not the combo's own points, and asks before releasing while a completion in the week is still
-// unmarked. For a TF it does not release at all: it sends the mark to the
-// instructor (0038), and says so.
+// For the instructor on a combo the total beside them reads out of the week's
+// total (Kelly's 30: 20 of its own plus the completions), not the combo's own
+// points, and releasing asks first while a completion in the week is still
+// unmarked. For a TF nothing releases: the mark goes to the instructor (0038),
+// and the buttons say so. "…and next" finishes and moves to the next person,
+// but only once the send has landed.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -119,25 +121,29 @@ afterEach(async () => {
   host.remove();
 });
 
-const button = (text: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(text))!;
+/** The button whose whole label is `name`: its aria-label, else its text. */
+const button = (name: string) =>
+  [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === name,
+  )!;
 
-// The only question is already open, so its ladder is on screen. Its line is
-// called "Full marks" too, so this finds the ladder row, not "Give full marks".
+/** What the footer total reads, e.g. "2 / 7". */
+const total = () => host.textContent?.match(/Total([\d.—]+ \/ [\d.]+)/)?.[1];
+
+/** Whose work is on screen. */
+const heading = () => host.querySelector("h1")?.textContent ?? "";
+
+// The rung that awards the question's 2: "Full marks", on the Mark-up ladder.
 async function markFull() {
-  await act(async () =>
-    [...host.querySelectorAll<HTMLButtonElement>("button")]
-      .find((b) => b.textContent?.includes("Full marks") && !b.textContent.includes("Give"))!
-      .click(),
-  );
+  await act(async () => button("2 points: Full marks").click());
 }
 
 describe("the finish button on a combo", () => {
   it("reads out of the week's total, and asks before releasing while the tutorial is unmarked", async () => {
     await mount(facultyData(true));
     await markFull();
-    const btn = button("Release 2 / 7 pts");
-    expect(btn).toBeDefined();
+    expect(total()).toBe("2 / 7");
+    const btn = button("Release");
     expect(btn.disabled).toBe(false);
 
     await act(async () => btn.click());
@@ -155,7 +161,7 @@ describe("the finish button on a combo", () => {
   it("Cancel keeps the grade unreleased", async () => {
     await mount(facultyData(true));
     await markFull();
-    await act(async () => button("Release 2 / 7 pts").click());
+    await act(async () => button("Release").click());
     await act(async () => button("Cancel").click());
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(releaseMark).not.toHaveBeenCalled();
@@ -165,9 +171,137 @@ describe("the finish button on a combo", () => {
     await mount(facultyData(true, "scored"));
     await markFull();
     // The released tutorial adds its 5.
-    await act(async () => button("Release 7 / 7 pts").click());
+    expect(total()).toBe("7 / 7");
+    await act(async () => button("Release").click());
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(releaseMark).toHaveBeenCalledWith("r1", false, true);
+  });
+});
+
+// Two people to mark: Caleb first (the list is by name), then Wei.
+function twoStudents(owner: boolean, tutorialStatus = "submitted"): FacultyData {
+  const d = facultyData(owner, tutorialStatus);
+  return {
+    ...d,
+    roster: [...d.roster, { id: "s2", name: "Wei Ng", avatar_tint: null, course_id: "c1", position: 1 }],
+    results: [...d.results, { id: "r3", check_in_id: "ci-i", student_id: "s2", team_id: null, status: "submitted" }],
+  } as unknown as FacultyData;
+}
+
+describe("finishing and moving to the next person", () => {
+  it("sends, then moves to the next person", async () => {
+    await mount(twoStudents(false));
+    expect(heading()).toContain("Caleb Han");
+    await markFull();
+
+    await act(async () => button("Send for review and next: Wei Ng").click());
+    expect(sendForReview).toHaveBeenCalledWith("r1", false, true);
+    expect(heading()).toContain("Wei Ng");
+    // A fresh person starts unmarked.
+    expect(total()).toBe("0 / 7");
+  });
+
+  it("stays on this person when the send fails", async () => {
+    sendForReview.mockRejectedValueOnce(new Error("offline"));
+    await mount(twoStudents(false));
+    await markFull();
+
+    await act(async () => button("Send for review and next: Wei Ng").click());
+    expect(onError).toHaveBeenCalled();
+    expect(heading()).toContain("Caleb Han");
+    expect(total()).toBe("2 / 7");
+  });
+
+  it("asks the early-release question first, and moves on only once released", async () => {
+    await mount(twoStudents(true));
+    await markFull();
+
+    await act(async () => button("Release and next: Wei Ng").click());
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(heading()).toContain("Caleb Han");
+
+    await act(async () => button("Release anyway").click());
+    expect(releaseMark).toHaveBeenCalledWith("r1", false, true);
+    expect(heading()).toContain("Wei Ng");
+  });
+
+  it("offers a plain Next while this person cannot be sent yet", async () => {
+    await mount(twoStudents(false));
+    expect(button("Send for review").disabled).toBe(true);
+    expect(button("Send for review and next: Wei Ng")).toBeUndefined();
+
+    await act(async () => button("Next: Wei Ng").click());
+    expect(heading()).toContain("Wei Ng");
+    expect(sendForReview).not.toHaveBeenCalled();
+    expect(releaseMark).not.toHaveBeenCalled();
+  });
+
+  it("has no next button on the last person", async () => {
+    await mount(twoStudents(false));
+    await act(async () => button("Next: Wei Ng").click());
+    expect(
+      [...host.querySelectorAll("button")].some((b) => /^Next: |and next: /.test(b.textContent ?? "")),
+    ).toBe(false);
+  });
+});
+
+// The Mark-up ladder pays two different rungs the same 2 (comboRubric.ts). A
+// mark is the rung, not its value, so each must be pickable on its own and
+// the words under the row must say which one it is.
+describe("two rungs worth the same", () => {
+  const sameTwo = [
+    { id: "rA", activity_id: "act1", row_index: 0, description: "Some effort to reflect", deduction: 0, is_custom: true, question_label: "Mark-up" },
+    { id: "rB", activity_id: "act1", row_index: 1, description: "All prompts answered", deduction: 0, is_custom: true, question_label: "Mark-up" },
+    { id: "rC", activity_id: "act1", row_index: 2, description: "Missing markup", deduction: 2, is_custom: true, question_label: "Mark-up" },
+  ];
+
+  it("are picked apart, and the caption tells them apart", async () => {
+    const { ensureRubric, setMark, clearMark } = await import("./facultyData");
+    vi.mocked(ensureRubric).mockResolvedValueOnce(sameTwo as never);
+    await mount(facultyData(false));
+    const a = button("2 points: Some effort to reflect");
+    const b = button("2 points: All prompts answered");
+    expect(a.textContent).toBe("2");
+    expect(b.textContent).toBe("2");
+    expect(host.textContent).toContain("Not marked yet");
+
+    await act(async () => a.click());
+    expect(setMark).toHaveBeenLastCalledWith("r1", 0, "rA", "q1");
+    expect(a.getAttribute("aria-pressed")).toBe("true");
+    expect(b.getAttribute("aria-pressed")).toBe("false");
+    expect(host.textContent).toContain("Some effort to reflect");
+    expect(host.textContent).not.toContain("All prompts answered");
+
+    await act(async () => b.click());
+    expect(setMark).toHaveBeenLastCalledWith("r1", 0, "rB", "q1");
+    expect(a.getAttribute("aria-pressed")).toBe("false");
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    expect(host.textContent).toContain("All prompts answered");
+    expect(host.textContent).not.toContain("Some effort to reflect");
+
+    // Looking at a rung shows its words without picking it.
+    await act(async () => a.focus());
+    expect(host.textContent).toContain("Some effort to reflect");
+    expect(host.textContent).not.toContain("All prompts answered");
+    await act(async () => a.blur());
+    expect(host.textContent).toContain("All prompts answered");
+
+    // A second press on the picked rung clears it.
+    await act(async () => b.click());
+    expect(clearMark).toHaveBeenCalledWith("r1", 0, "q1");
+    expect(host.textContent).toContain("Not marked yet");
+  });
+
+  it("are listed high to low, ties in the ladder's order", async () => {
+    const { ensureRubric } = await import("./facultyData");
+    vi.mocked(ensureRubric).mockResolvedValueOnce([sameTwo[2], sameTwo[0], sameTwo[1]] as never);
+    await mount(facultyData(false));
+    const row = host.querySelector('[role="group"][aria-label="Question Mark-up levels"]')!;
+    expect([...row.querySelectorAll("button")].map((x) => x.getAttribute("aria-label"))).toEqual([
+      "2 points: Some effort to reflect",
+      "2 points: All prompts answered",
+      "0 points: Missing markup",
+    ]);
   });
 });
 
@@ -250,8 +384,9 @@ describe("a TF's finish button", () => {
   it("sends for review instead of releasing, and never asks the combo question", async () => {
     await mount(facultyData(false));
     await markFull();
-    const btn = button("Send 2 / 7 pts for review");
-    expect(btn).toBeDefined();
+    expect(total()).toBe("2 / 7");
+    const btn = button("Send for review");
+    expect(btn.disabled).toBe(false);
     await act(async () => btn.click());
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(releaseMark).not.toHaveBeenCalled();
@@ -326,6 +461,25 @@ describe("Give full marks", () => {
     expect(button("Full marks given").disabled).toBe(true);
     // Every question has a pick, so the TF can send it on.
     expect(button("Send for review").disabled).toBe(false);
+  });
+
+  // A shared line is offered under every question, so with two lists open the
+  // same line is on screen twice. Its pencil opens the one it was pressed in.
+  it("opens an edit on a shared line under one question only", async () => {
+    const { ensureRubric } = await import("./facultyData");
+    vi.mocked(ensureRubric).mockResolvedValueOnce([...ladder, shared] as never);
+    await mount(twoQuestions());
+    const graph = host.querySelector('section[aria-label="Question Graph"]')!;
+    for (const s of host.querySelectorAll("section")) {
+      const levels = [...s.querySelectorAll("button")].find((b) => b.textContent === "All levels")!;
+      await act(async () => levels.click());
+    }
+    const pencils = [...graph.querySelectorAll<HTMLButtonElement>('[aria-label="Edit this line"]')];
+    expect(pencils).toHaveLength(1);
+    await act(async () => pencils[0].click());
+    const editing = host.querySelectorAll('[aria-label="Stop editing this line"]');
+    expect(editing).toHaveLength(1);
+    expect(graph.contains(editing[0])).toBe(true);
   });
 
   it("leaves a question with no zero line alone, and says so", async () => {
