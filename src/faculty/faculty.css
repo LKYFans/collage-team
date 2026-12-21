@@ -1140,6 +1140,20 @@
   margin: 0 -8px;
   padding: 0 8px;
 }
+/* The section chips are the ones on Roster and teams; here they sit under the
+   bar, and a long "Section 3 · two TFs" is cut rather than spilling out. */
+.fv-secbar.fv-hand-secs {
+  margin: 18px 0 0;
+}
+.fv-hand-secs .fv-secchip {
+  max-width: 100%;
+}
+.fv-hand-seclabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .fv-hand-list {
   list-style: none;
   margin: 16px -8px 0;

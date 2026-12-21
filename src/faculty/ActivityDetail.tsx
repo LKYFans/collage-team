@@ -56,6 +56,7 @@ import { pointsLabel, nextPositionIn, pointsTotal, questionCount, questionsFor, 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FIcon } from "./icons";
 import { teamsOf } from "@/checkins/rosters";
+import { groupBySection, inFilter, teamsIn, tfsOf, type SectionFilter } from "@/checkins/sections";
 import { linkToActivity } from "./FacultyApp";
 import type { FacultyData, GradeFocus } from "./FacultyApp";
 import { ActivityTeamPanel } from "./ActivityTeamPanel";
@@ -776,7 +777,7 @@ export function ActivityDetail(props: {
   // it, but rows written elsewhere can still carry "".
   const brief = activity.source_text?.trim() ?? "";
 
-  const { handedIn, missing, listKind } = useMemo(() => {
+  const { allIn, allOut, listKind } = useMemo(() => {
     // A `both` activity owns two check-ins; its individual half is the one the
     // stat counts, so the lists have to read the same half.
     const kind: GradeFocus["kind"] = scope === "team" ? "team" : "individual";
@@ -837,8 +838,40 @@ export function ActivityDetail(props: {
     // The bar above still reads handed-in-at-all, which is a different
     // question and the right one for it.
     inList.sort((a, b) => STAGE[a.stage].rank - STAGE[b.stage].rank);
-    return { handedIn: inList, missing: outList, listKind: kind };
+    return { allIn: inList, allOut: outList, listKind: kind };
   }, [data.checkIns, data.results, data.roster, data.teams, data.ownTeams, data.frozenTeams, activity, scope]);
+
+  // SECTIONS (0069). One chip per section with anyone in it, then the students
+  // in none, then everyone; no chips on a course without sections. A TF who
+  // leads exactly one section lands on it. The count and the bar stay
+  // course-wide; the lists and the line under Grade now follow the chip.
+  const sectionChips = useMemo(() => {
+    const sections = data.sections ?? [];
+    if (!sections.length) return null;
+    return [
+      ...groupBySection(data.roster, sections).map((g) => {
+        const tfs = g.section ? tfsOf(g.section.id, data.tfs) : [];
+        return { key: g.key, label: tfs.length ? `${g.name} · ${tfs.join(", ")}` : g.name };
+      }),
+      { key: "all", label: "All sections" },
+    ];
+  }, [data.sections, data.roster, data.tfs]);
+  const known = useMemo(() => new Set((data.sections ?? []).map((s) => s.id)), [data.sections]);
+  const [sectionAsked, setSectionAsked] = useState<SectionFilter | null>(null);
+  const wanted = sectionAsked ?? (data.mySectionIds?.length === 1 ? data.mySectionIds[0] : "all");
+  const section: SectionFilter = sectionChips?.some((c) => c.key === wanted) ? wanted : "all";
+
+  // Who the chip leaves on the lists, by id. Null is everyone.
+  const shown = useMemo(() => {
+    if (section === "all") return null;
+    return new Set(
+      listKind === "team"
+        ? teamsIn(section, teamsOf(data, activity.id), known).map((t) => t.id)
+        : data.roster.filter((st) => inFilter(section, st, known)).map((st) => st.id),
+    );
+  }, [section, listKind, data.roster, data.teams, data.ownTeams, data.frozenTeams, activity.id, known]);
+  const handedIn = shown ? allIn.filter((x) => shown.has(x.id)) : allIn;
+  const missing = shown ? allOut.filter((x) => shown.has(x.id)) : allOut;
 
   const [notOpen, setNotOpen] = useState(false);
 
@@ -980,7 +1013,7 @@ export function ActivityDetail(props: {
   // Off the roster, not off the lists: a reopened student who has since handed
   // in has left Not submitted, and the reopen still stands until it is closed.
   const reopenedList = data.roster
-    .filter((st) => reopened.has(st.id))
+    .filter((st) => reopened.has(st.id) && (!shown || shown.has(st.id)))
     .map((st) => ({ id: st.id, name: st.name, note: noteFor(st.id) }));
 
   // Which half of the activity is on screen. Scope decides which halves exist:
@@ -1159,10 +1192,17 @@ export function ActivityDetail(props: {
   };
 
   const pct = stat.total > 0 ? (stat.submitted / stat.total) * 100 : 0;
+  // In review counts as graded here: on one section's list the question is
+  // what its grader has left, not what the class can see yet.
+  const sectionGraded = handedIn.filter((x) => x.stage !== "to_grade").length;
   const gradeHint =
-    stat.graded > 0
-      ? `${stat.graded} of ${stat.submitted} already ${stat.verb}`
-      : `${stat.submitted} waiting`;
+    section !== "all"
+      ? handedIn.length
+        ? `${sectionGraded} of ${handedIn.length} ${stat.verb} in this section`
+        : "Nothing handed in from this section yet"
+      : stat.graded > 0
+        ? `${stat.graded} of ${stat.submitted} already ${stat.verb}`
+        : `${stat.submitted} waiting`;
   const noun = scope === "team" ? "teams" : "students";
 
   return (
@@ -1680,6 +1720,24 @@ export function ActivityDetail(props: {
               <i style={{ width: `${pct}%`, background: "var(--fv-emerald)" }} />
             </div>
 
+            {sectionChips ? (
+              <div className="fv-secbar fv-hand-secs" role="radiogroup" aria-label="Section">
+                {sectionChips.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={section === c.key}
+                    className={`fv-secchip${section === c.key ? " on" : ""}`}
+                    title={c.label}
+                    onClick={() => setSectionAsked(c.key)}
+                  >
+                    <span className="fv-hand-seclabel">{c.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             {/* Everyone who has handed in, as one list: what waits on a
                 grader first, then what waits on release, then what the class
                 can already see. Not submitted and Reopened fold away under it,
@@ -1687,7 +1745,9 @@ export function ActivityDetail(props: {
                 rows. */}
             <HandList
               items={handedIn}
-              empty="Nothing handed in yet."
+              empty={
+                section === "all" ? "Nothing handed in yet." : "Nothing handed in from this section yet."
+              }
               row={(s) => (
                 <HandRow name={s.name} onOpen={openWork ? () => openWork(s) : undefined}>
                   <HandEnd s={s} />

@@ -118,6 +118,11 @@ const rowFor = (name: string) =>
 const click = async (el: HTMLElement) => {
   await act(async () => el.click());
 };
+/** The handed-in rows, top to bottom, by the name each one is announced with. */
+const opened = () =>
+  [...host.querySelectorAll("button")]
+    .map((b) => b.getAttribute("aria-label"))
+    .filter((l) => l?.startsWith("Open "));
 
 describe("opening one student's work from the activity page", () => {
   it("a released, in-review or to-grade row opens that student on the grading page", async () => {
@@ -155,11 +160,6 @@ describe("opening one student's work from the activity page", () => {
 // what it got: To grade, In review beside a mark the class cannot see yet, or
 // the released mark alone.
 describe("where each handed-in row stands", () => {
-  const opened = () =>
-    [...host.querySelectorAll("button")]
-      .map((b) => b.getAttribute("aria-label"))
-      .filter((l) => l?.startsWith("Open "));
-
   it("lists what waits on a grader first, then in review, then released", async () => {
     await mount();
     expect(opened()).toEqual(["Open Cy Ng's work", "Open Ben Bo's work", "Open Ada Lovelace's work"]);
@@ -181,6 +181,87 @@ describe("where each handed-in row stands", () => {
     await mount();
     expect(rowFor("Ada").textContent).toContain("18 / 20");
     expect(rowFor("Ada").textContent).not.toMatch(/To grade|In review/);
+  });
+});
+
+// Sections (0069). A chip per section narrows the lists to its students; the
+// count and the bar stay course-wide, and the line under Grade now speaks for
+// the section on screen. A TF who leads one section opens on it.
+describe("the section chips over the list", () => {
+  const sectioned = (over: Partial<FacultyData> = {}) => {
+    const d = data(over);
+    const inSection: Record<string, string> = { s1: "sec1", s2: "sec1", s3: "sec2", s4: "sec2" };
+    return {
+      ...d,
+      roster: d.roster.map((st) => ({ ...st, section_id: inSection[st.id] })),
+      sections: [
+        { id: "sec1", course_id: "c1", name: "Section 1", position: 0 },
+        { id: "sec2", course_id: "c1", name: "Section 2", position: 1 },
+      ],
+      tfs: [{ id: "tf1", name: "Hannah Liu", section_ids: ["sec1"] }],
+      mySectionIds: [],
+      ...over,
+    } as unknown as FacultyData;
+  };
+  const chips = () => [
+    ...host.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Section"] [role="radio"]'),
+  ];
+  const chip = (label: string) => chips().find((c) => c.textContent === label)!;
+  const hint = () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Grade now")!.nextElementSibling
+      ?.textContent;
+
+  it("shows no chips on a course without sections", async () => {
+    await mount();
+    expect(chips()).toEqual([]);
+  });
+
+  it("names each section with its TFs, and starts on all of them for the owner", async () => {
+    await mount(sectioned());
+    expect(chips().map((c) => c.textContent)).toEqual([
+      "Section 1 · Hannah Liu",
+      "Section 2",
+      "All sections",
+    ]);
+    expect(chip("All sections").getAttribute("aria-checked")).toBe("true");
+    expect(hint()).toBe("1 of 3 already graded");
+  });
+
+  it("picking a section narrows the rows and speaks for it under Grade now", async () => {
+    await mount(sectioned());
+
+    await click(chip("Section 2"));
+    expect(chip("Section 2").getAttribute("aria-checked")).toBe("true");
+    expect(opened()).toEqual(["Open Cy Ng's work"]);
+    expect(hint()).toBe("0 of 1 graded in this section");
+
+    await click(chip("Section 1 · Hannah Liu"));
+    expect(opened()).toEqual(["Open Ben Bo's work", "Open Ada Lovelace's work"]);
+    expect(hint()).toBe("2 of 2 graded in this section");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Not submitted"))!);
+    expect(host.textContent).toContain("Everyone is in.");
+    expect(rowFor("Di")).toBeUndefined();
+
+    await click(chip("All sections"));
+    expect(opened()).toHaveLength(3);
+    expect(rowFor("Di")).toBeDefined();
+    expect(hint()).toBe("1 of 3 already graded");
+  });
+
+  it("says so when nothing from the section is in yet", async () => {
+    const d = sectioned();
+    d.results = d.results.filter((r) => r.student_id !== "s3");
+    await mount(d);
+    await click(chip("Section 2"));
+    expect(opened()).toEqual([]);
+    expect(host.textContent).toContain("Nothing handed in from this section yet.");
+    expect(hint()).toBe("Nothing handed in from this section yet");
+  });
+
+  it("a TF who leads one section opens on it", async () => {
+    await mount(sectioned({ mySectionIds: ["sec2"] } as Partial<FacultyData>));
+    expect(chip("Section 2").getAttribute("aria-checked")).toBe("true");
+    expect(opened()).toEqual(["Open Cy Ng's work"]);
   });
 });
 
