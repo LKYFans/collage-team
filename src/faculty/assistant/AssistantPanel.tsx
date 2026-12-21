@@ -344,6 +344,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     table={e.table ?? null}
                     roster={data.roster}
                     teams={data.teams}
+                    sections={data.sections ?? []}
                     log={data.teamLog ?? null}
                     currentSetId={data.teamSetId ?? data.teams[0]?.team_set_id ?? null}
                     // The column is there — even when null — once 0045 is in.

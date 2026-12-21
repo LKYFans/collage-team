@@ -232,3 +232,48 @@ describe("planForm — no repeat teammates, from the team log", () => {
     expect(p.result?.checks.map((c) => c.text)).not.toContain("Everyone has new teammates.");
   });
 });
+
+describe("planForm on a course with sections", () => {
+  const sec = (id: string, name: string, position: number) => ({ id, course_id: "c1", name, position, created_at: "" });
+  const sections = [sec("a", "Section A", 0), sec("b", "Section B", 1)];
+  // Five in A, three in B: no split of eight into fours fits both.
+  const sectioned = roster.map((s, i) => ({ ...s, section_id: i < 5 ? "a" : "b" }));
+  const sectionOf = new Map(sectioned.map((s) => [s.id, s.section_id]));
+  const plan = (over: Partial<FormProposal> = {}) =>
+    planForm(proposal({ teamSize: 2, avoidCurrent: false, ...over }), table, sectioned, teams, 1, true, null, sections);
+
+  it("forms teams inside each section, never across two, and seats everyone", () => {
+    const p = plan();
+    expect(p.problems).toEqual([]);
+    for (const t of p.result?.teams ?? []) {
+      expect(new Set(t.members.map((id) => sectionOf.get(id))).size).toBe(1);
+    }
+    expect(p.result?.teams.flatMap((t) => t.members).sort()).toEqual(sectioned.map((s) => s.id).sort());
+    expect(p.proposal.moves).toHaveLength(8);
+  });
+
+  it("says so in the checks, with how many teams each section got", () => {
+    const check = plan().result?.checks[1];
+    expect(check?.ok).toBe(true);
+    expect(check?.text).toContain("Sections: every team is inside one section (Section A 2, Section B 1).");
+  });
+
+  it("turns a number of teams into a size for each section, and says it did", () => {
+    const p = plan({ teamCount: 4 });
+    expect(p.notes.join(" ")).toContain("4 teams for the whole class became teams of about 2 in each");
+    expect(p.result?.teams.every((t) => new Set(t.members.map((id) => sectionOf.get(id))).size === 1)).toBe(true);
+  });
+
+  it("refuses team sizes written out for the whole class", () => {
+    const p = plan({ layout: [{ size: 4, count: 2 }] });
+    expect(p.result).toBeNull();
+    expect(p.problems[0]).toContain("teams are formed inside each one");
+  });
+
+  it("forms the class as one room when only one section has anyone in it", () => {
+    const one = roster.map((s) => ({ ...s, section_id: "a" }));
+    const p = planForm(proposal({ teamSize: 4, avoidCurrent: false }), table, one, teams, 1, true, null, sections);
+    expect(p.result?.teams).toHaveLength(2);
+    expect(p.result?.checks.some((c) => c.text.startsWith("Sections:"))).toBe(false);
+  });
+});
