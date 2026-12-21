@@ -146,29 +146,38 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       const known = [text, ...entries.filter((e) => e.role === "user").map((e) => e.text)].concat(
         data.roster.flatMap((s) => (s.email ? [s.email] : [])),
       );
-      const unseen = reply.kind === "proposal" && reply.proposal.kind === "import"
-        ? emailsNotIn(reply.proposal.rows, known)
-        : [];
-      const asDrafted: Entry =
+      // One entry per draft, each with its own card and button, all drawn
+      // against the refs and the file of this one request. What the model said
+      // goes on the first, where it reads as the introduction to them all.
+      const drafted: Entry[] =
         reply.kind === "proposal"
-          ? { id, role: "assistant", text: reply.text, proposal: reply.proposal, refs, status: "open", unseen, table: file?.table }
-          : { id, role: "assistant", text: reply.text };
+          ? reply.proposals.map((proposal, i) => ({
+              id: i ? nextId.current++ : id,
+              role: "assistant",
+              text: i ? "" : reply.text,
+              proposal,
+              refs,
+              status: "open",
+              unseen: proposal.kind === "import" ? emailsNotIn(proposal.rows, known) : [],
+              table: file?.table,
+            }))
+          : [{ id, role: "assistant", text: reply.text }];
       // Into the form at once — but only the form she asked about, and only
       // while she is looking: closed, she may have changed her mind.
       const sameForm = asked !== null && bridge?.get()?.id === asked.id;
-      const entry =
-        asDrafted.proposal?.kind === "teameval" && sameForm && !hiddenNow.current
-          ? filled(asDrafted, asDrafted.proposal)
-          : asDrafted;
-      setEntries((prev) => [...prev, entry]);
+      const added = drafted.map((e) =>
+        e.proposal?.kind === "teameval" && sameForm && !hiddenNow.current ? filled(e, e.proposal) : e,
+      );
+      setEntries((prev) => [...prev, ...added]);
       // A list goes straight to the importer: its preview is the next thing
       // she needs to see, and it writes nothing until she presses its button.
       // Not when it carries an address she never wrote — that waits here, named,
       // because the importer's preview counts rows and would not show it.
       // Nor while the panel is hidden: she has gone to grading or the rubric
-      // while it thought, and the list can wait for her on its button.
-      const list = entry.proposal?.kind === "import" || entry.proposal?.kind === "import-file";
-      if (list && !unseen.length && !hiddenNow.current) handOff(entry);
+      // while it thought, and the list can wait for her on its button. The
+      // importer holds one list at a time, so only the first goes.
+      const list = added.find((e) => e.proposal?.kind === "import" || e.proposal?.kind === "import-file");
+      if (list && !list.unseen?.length && !hiddenNow.current) handOff(list);
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return;
       setEntries((prev) => [...prev, { id, role: "assistant", text: "", error: String((e as Error)?.message ?? e) }]);

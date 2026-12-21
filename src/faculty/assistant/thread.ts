@@ -77,14 +77,15 @@ const noteFor = (e: Entry): string =>
  *
  * Each draft carries what became of it, because "now do the same for team 4"
  * means something different after an Apply than after a Discard, and the model
- * cannot see the buttons.
+ * cannot see the buttons. A later draft of one answer has no words of its own
+ * on screen, so its summary says which draft the note is about.
  */
 export function historyFor(entries: Entry[]): Turn[] {
   return entries
     .filter((e) => !e.error)
     .map((e) => ({
       role: e.role,
-      text: e.proposal && e.status ? `${e.text}\n[${noteFor(e)}]` : e.text,
+      text: e.proposal && e.status ? `${e.text || e.proposal.summary}\n[${noteFor(e)}]` : e.text,
     }))
     .slice(-MAX_HISTORY);
 }

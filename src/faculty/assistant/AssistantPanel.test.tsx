@@ -4,7 +4,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantReply } from "@/assistant/types";
+import type { AssistantReply, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
 import { ada, alan, roster, team1, team2, teams } from "./fixtures";
 import { createFormBridge, FormBridgeContext } from "./formBridge";
@@ -84,7 +84,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves Alan Turing to Team 2.",
-      proposal: { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Alan to team 2");
@@ -106,7 +106,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves Alan.",
-      proposal: { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Alan to team 2");
@@ -127,7 +127,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves Alan.",
-      proposal: { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Alan to team 2");
@@ -151,7 +151,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Rows.",
-      proposal: { kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] },
+      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] }],
     });
     mount();
     const box = host.querySelector("textarea") as HTMLTextAreaElement;
@@ -172,7 +172,7 @@ describe("AssistantPanel", () => {
       release({
         kind: "proposal",
         text: "Rows.",
-        proposal: { kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] },
+        proposals: [{ kind: "import", summary: "x", rows: [{ name: "Ada Lovelace", email: "ada@x.edu", team: 1 }] }],
       }),
     );
     expect(onImport).not.toHaveBeenCalled();
@@ -183,7 +183,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves Alan.",
-      proposal: { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Alan to team 2");
@@ -224,7 +224,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Teams of 2, nobody with a current teammate, gender balanced.",
-      proposal: {
+      proposals: [{
         kind: "form",
         summary: "x",
         teamSize: 2,
@@ -240,7 +240,7 @@ describe("AssistantPanel", () => {
         noIsolation: [],
         atMost: [],
         notApplied: [],
-      },
+      }],
     });
     await ask("Teams of 2, no repeat teammates, balance gender");
 
@@ -261,11 +261,43 @@ describe("AssistantPanel", () => {
     expect(host.textContent).toContain("Applied —");
   });
 
+  it("shows each draft of one answer as its own card, and tells the next request about each", async () => {
+    askAssistant.mockResolvedValueOnce({
+      kind: "proposal",
+      text: "Adds Mary, and moves Alan to Team 2.",
+      proposals: [
+        { kind: "import", summary: "Adds Mary.", rows: [{ name: "Mary Jackson", email: "mary@x.edu", team: null }] },
+        { kind: "seat", summary: "Moves Alan.", moves: [{ student: "s2", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      ],
+    });
+    askAssistant.mockResolvedValueOnce({ kind: "message", text: "Done." });
+    mount();
+    await ask("Add Mary Jackson mary@x.edu and move Alan to team 2");
+
+    expect(host.textContent).toContain("Adds Mary, and moves Alan to Team 2.");
+    expect(host.textContent).toContain("Class list · 1 student");
+    expect(onImport).toHaveBeenCalledWith("name,email,team\nMary Jackson,mary@x.edu,", IMPORT_SOURCE);
+    expect(host.textContent).toContain("Alan Turing — Team 1 →");
+    // The words once, not over each card.
+    expect(host.textContent?.split("Adds Mary, and moves Alan to Team 2.")).toHaveLength(2);
+
+    await act(async () => button("Apply").click());
+    expect(moveStudents).toHaveBeenCalledWith([alan.id], team2.id, [team1.id, team2.id]);
+
+    await ask("thanks");
+    const [, second] = askAssistant.mock.calls as [unknown, [{ history: { role: string; text: string }[] }]];
+    const said = second[0].history.filter((t) => t.role === "assistant").map((t) => t.text);
+    expect(said).toEqual([
+      expect.stringMatching(/^Adds Mary, and moves Alan to Team 2\.\n\[Opened in the Teams importer/),
+      "Moves Alan.\n[The instructor applied this draft. It has an Undo button.]",
+    ]);
+  });
+
   it("writes nothing on Discard", async () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves Ada.",
-      proposal: { kind: "seat", summary: "Moves Ada.", moves: [{ student: "s1", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "Moves Ada.", moves: [{ student: "s1", toTeam: "t2", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Ada to team 2");
@@ -278,7 +310,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Moves someone.",
-      proposal: { kind: "seat", summary: "x", moves: [{ student: "s99", toTeam: "t1", toNewTeam: null }], renames: [], unresolved: [] },
+      proposals: [{ kind: "seat", summary: "x", moves: [{ student: "s99", toTeam: "t1", toNewTeam: null }], renames: [], unresolved: [] }],
     });
     mount();
     await ask("Move Zed to team 1");
@@ -290,14 +322,14 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "Two students on Team 1.",
-      proposal: {
+      proposals: [{
         kind: "import",
         summary: "x",
         rows: [
           { name: "Ada Lovelace", email: "ada@x.edu", team: 1 },
           { name: "Mary Jackson", email: null, team: 1 },
         ],
-      },
+      }],
     });
     mount();
     await ask("Team 1: Ada, Mary Jackson");
@@ -309,7 +341,7 @@ describe("AssistantPanel", () => {
     askAssistant.mockResolvedValue({
       kind: "proposal",
       text: "One student on Team 1.",
-      proposal: { kind: "import", summary: "x", rows: [{ name: "Mary Jackson", email: "mjackson@x.edu", team: 1 }] },
+      proposals: [{ kind: "import", summary: "x", rows: [{ name: "Mary Jackson", email: "mjackson@x.edu", team: 1 }] }],
     });
     mount();
     await ask("Team 1: Mary Jackson, mjacksen@x.edu");
@@ -377,25 +409,22 @@ describe("AssistantPanel — the team evaluation builder", () => {
     });
   }
 
-  const penalty3 = {
-    kind: "proposal" as const,
-    text: "Sets the late penalty to 3 points.",
-    proposal: {
-      kind: "teameval" as const,
-      summary: "Sets the late penalty to 3 points.",
-      title: null,
-      instructions: null,
-      due: null,
-      categories: null,
-      questions: null,
-      peerComments: null,
-      releaseComments: null,
-      anonymize: null,
-      lateOn: null,
-      latePoints: 3,
-      notApplied: [],
-    },
+  const fill3: TeamEvalProposal = {
+    kind: "teameval",
+    summary: "Sets the late penalty to 3 points.",
+    title: null,
+    instructions: null,
+    due: null,
+    categories: null,
+    questions: null,
+    peerComments: null,
+    releaseComments: null,
+    anonymize: null,
+    lateOn: null,
+    latePoints: 3,
+    notApplied: [],
   };
+  const penalty3 = { kind: "proposal" as const, text: "Sets the late penalty to 3 points.", proposals: [fill3] as [TeamEvalProposal] };
 
   it("sends the form on screen and fills the change straight in — with Undo, and no write", async () => {
     const { state, bridge, handle } = builder();
@@ -440,7 +469,7 @@ describe("AssistantPanel — the team evaluation builder", () => {
     askAssistant.mockResolvedValueOnce(penalty3);
     askAssistant.mockResolvedValueOnce({
       ...penalty3,
-      proposal: { ...penalty3.proposal, latePoints: null, anonymize: false, summary: "Turns off anonymity." },
+      proposals: [{ ...fill3, latePoints: null, anonymize: false, summary: "Turns off anonymity." }],
     });
     mountWith(bridge);
     await ask("late penalty 3");
@@ -453,7 +482,7 @@ describe("AssistantPanel — the team evaluation builder", () => {
     bridge.open(handle);
     askAssistant.mockResolvedValue({
       ...penalty3,
-      proposal: { ...penalty3.proposal, anonymize: false, notApplied: ["A “Not enough information” choice"] },
+      proposals: [{ ...fill3, anonymize: false, notApplied: ["A “Not enough information” choice"] }],
     });
     mountWith(bridge);
     await ask("fill it in from the doc");

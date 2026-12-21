@@ -8,7 +8,7 @@ import { conversation, systemPrompt } from "../prompt";
 import { parseRequest } from "../request";
 import type { LinkedDoc } from "../teamEvalPrompt";
 import { parseToolCall, toolsFor } from "../tools";
-import type { AssistantReply, AssistantRequest, AssistantResponse } from "../types";
+import { MAX_DRAFTS, type AssistantReply, type AssistantRequest, type AssistantResponse, type Proposal } from "../types";
 import { BRIEF_MS, linkedDoc, PATIENT_MS, type DocFetch, type FetchDoc } from "./googleDoc";
 import { ModelError, type Model, type ModelResult } from "./model";
 import type { RateLimiter } from "./rateLimit";
@@ -49,38 +49,57 @@ export function wait(seconds: number): string {
   return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
-/** What the model returned, as something the browser can draw. */
+/**
+ * What the model returned, as something the browser can draw.
+ *
+ * An answer with several drafts is offered whole or not at all. Its steps
+ * lean on each other — the teams are formed among the students the list
+ * brings in — so offering the ones that read and dropping the one that did not
+ * would hand her the second half of a plan without the first.
+ */
 function toReply(result: ModelResult, log: HandlerDeps["log"]): AssistantReply {
   const said = result.text.trim();
-  const call = result.toolCalls[0];
-  if (!call && result.truncated) {
+  const calls = result.toolCalls;
+  if (!calls.length && result.truncated) {
     log("assistant: answer cut off at the output limit before any draft", { said: said.length });
     return {
       kind: "message",
       text: "That was too much to work out in one go, so nothing was prepared. Try asking for part of it at a time.",
     };
   }
-  if (!call) {
+  if (!calls.length) {
     return { kind: "message", text: said || "I don't have an answer for that. Could you put it another way?" };
   }
   if (result.truncated) {
-    log("assistant: draft cut off at the output limit", { name: call.name });
+    log("assistant: draft cut off at the output limit", { names: calls.map((c) => c.name) });
     return {
       kind: "message",
       text: "That list was too long for me to rewrite in one go, so nothing was prepared. Try sending half of it at a time.",
     };
   }
-  const parsed = parseToolCall(call.name, call.input);
-  if (!parsed.ok) {
-    log("assistant: unreadable tool call", { name: call.name, error: parsed.error });
+  if (calls.length > MAX_DRAFTS) {
+    log("assistant: more drafts than one answer may carry", { names: calls.map((c) => c.name) });
     return {
       kind: "message",
-      text:
-        `I drafted a change but could not read it back (${parsed.error}), so nothing was prepared. ` +
-        "Try asking again, a step at a time.",
+      text: "That was more changes than I can draft at once, so nothing was prepared. Try asking for one or two at a time.",
     };
   }
-  return { kind: "proposal", text: said || parsed.proposal.summary, proposal: parsed.proposal };
+  const proposals: Proposal[] = [];
+  for (const call of calls) {
+    const parsed = parseToolCall(call.name, call.input);
+    if (!parsed.ok) {
+      log("assistant: unreadable tool call", { name: call.name, error: parsed.error });
+      return {
+        kind: "message",
+        text:
+          `I drafted a change but could not read it back (${parsed.error}), so nothing was prepared. ` +
+          "Try asking again, a step at a time.",
+      };
+    }
+    proposals.push(parsed.proposal);
+  }
+  const [first, ...rest] = proposals;
+  return { kind: "proposal", text: said || proposals.map((p) => p.summary).join(" "), proposals: [first, ...rest] };
 }
 
 const DOC_PRIVATE =

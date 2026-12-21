@@ -54,13 +54,15 @@ describe("handleAssistant", () => {
       reply: {
         kind: "proposal",
         text: "Moves Alan to Team 1.",
-        proposal: {
-          kind: "seat",
-          summary: "Moves Alan to Team 1.",
-          moves: [{ student: "s2", toTeam: "t1", toNewTeam: null }],
-          renames: [],
-          unresolved: [],
-        },
+        proposals: [
+          {
+            kind: "seat",
+            summary: "Moves Alan to Team 1.",
+            moves: [{ student: "s2", toTeam: "t1", toNewTeam: null }],
+            renames: [],
+            unresolved: [],
+          },
+        ],
       },
     });
     // The model is told about the class, and offered both tools.
@@ -79,6 +81,56 @@ describe("handleAssistant", () => {
     const second = vi.mocked(d.model as Model).mock.calls[1][0];
     expect(second.tools.map((t) => t.name)).toContain("import_attachment");
     expect(second.system).toContain("Attached file: class.csv");
+  });
+
+  // "Here is my list, make teams of 4" is two steps: the list in, then the teams.
+  it("answers two drafts in one reply, in the order the model gave them", async () => {
+    const d = deps({
+      model: vi.fn<Model>(async () => ({
+        text: "",
+        toolCalls: [
+          { name: "prepare_import", input: { summary: "Brings in Mary.", rows: [{ name: "Mary Jackson" }] } },
+          { name: "form_teams", input: { summary: "Teams of 2.", team_size: 2 } },
+        ],
+      })),
+    });
+    const out = await call(d);
+    expect(out.body).toMatchObject({
+      ok: true,
+      reply: {
+        kind: "proposal",
+        text: "Brings in Mary. Teams of 2.",
+        proposals: [
+          { kind: "import", rows: [{ name: "Mary Jackson", email: null, team: null }] },
+          { kind: "form", teamSize: 2 },
+        ],
+      },
+    });
+  });
+
+  it("refuses the whole answer when any one of its drafts cannot be read", async () => {
+    const d = deps({
+      model: vi.fn<Model>(async () => ({
+        text: "Here you go.",
+        toolCalls: [
+          { name: "prepare_import", input: { summary: "Brings in Mary.", rows: [{ name: "Mary Jackson" }] } },
+          { name: "form_teams", input: { summary: "Teams of 1.", team_size: 1 } },
+        ],
+      })),
+    });
+    const out = await call(d);
+    expect(out.body).toEqual({ ok: true, reply: { kind: "message", text: expect.stringMatching(/nothing was prepared/) } });
+    expect(d.log).toHaveBeenCalledWith("assistant: unreadable tool call", expect.objectContaining({ name: "form_teams" }));
+  });
+
+  it("refuses an answer with more drafts than one may carry", async () => {
+    const seat = { name: "seat_students", input: { summary: "x", moves: [{ student: "s2", to_team: "t1" }] } };
+    const d = deps({ model: vi.fn<Model>(async () => ({ text: "", toolCalls: [seat, seat, seat, seat] })) });
+    const out = await call(d);
+    expect(out.body.ok && out.body.reply).toEqual({ kind: "message", text: expect.stringMatching(/nothing was prepared/) });
+    const three = deps({ model: vi.fn<Model>(async () => ({ text: "", toolCalls: [seat, seat, seat] })) });
+    const ok = await call(three);
+    expect(ok.body.ok && ok.body.reply.kind === "proposal" && ok.body.reply.proposals).toHaveLength(3);
   });
 
   it("answers plain text as a message", async () => {
@@ -166,6 +218,21 @@ describe("handleAssistant", () => {
     });
   });
 
+  it("offers neither draft when the second of two was cut off", async () => {
+    const d = deps({
+      model: vi.fn<Model>(async () => ({
+        text: "",
+        truncated: true,
+        toolCalls: [
+          { name: "prepare_import", input: { summary: "x", rows: [{ name: "Ada" }] } },
+          { name: "form_teams", input: { summary: "x", team_size: 4 } },
+        ],
+      })),
+    });
+    const out = await call(d);
+    expect(out.body.ok && out.body.reply).toEqual({ kind: "message", text: expect.stringMatching(/too long/) });
+  });
+
   it("says the request was too much when the answer ran out of room before any draft", async () => {
     const d = deps({ model: vi.fn<Model>(async () => ({ text: "", truncated: true, toolCalls: [] })) });
     const out = await call(d);
@@ -247,7 +314,7 @@ describe("handleAssistant — the team evaluation builder", () => {
     expect(open.tools.map((t) => t.name)).toContain("fill_team_eval");
     expect(open.system).toContain("Late penalty on, 2 points off.");
     expect(open.system).toContain('1. "Contribution"');
-    expect(out.body).toMatchObject({ ok: true, reply: { kind: "proposal", proposal: { kind: "teameval", latePoints: 3 } } });
+    expect(out.body).toMatchObject({ ok: true, reply: { kind: "proposal", proposals: [{ kind: "teameval", latePoints: 3 }] } });
   });
 
   it("refuses a form that is not well-formed before the model is called", async () => {

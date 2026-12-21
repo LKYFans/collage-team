@@ -225,9 +225,16 @@ export interface TeamEvalProposal {
 
 export type Proposal = SeatProposal | ImportProposal | FormProposal | FileImportProposal | TeamEvalProposal;
 
+/**
+ * The most drafts one answer may carry. "Here is my list with sections, make
+ * teams of 4 in each" is two steps — the list in, then the teams — and the
+ * instructor sees each as its own card with its own button.
+ */
+export const MAX_DRAFTS = 3;
+
 export type AssistantReply =
   | { kind: "message"; text: string }
-  | { kind: "proposal"; text: string; proposal: Proposal };
+  | { kind: "proposal"; text: string; proposals: [Proposal, ...Proposal[]] };
 
 /** The envelope every response from the route comes in. */
 export type AssistantResponse =
