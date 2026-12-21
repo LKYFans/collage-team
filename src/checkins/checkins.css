@@ -269,3 +269,28 @@ label.t-fld .t-in,label.t-fld select{text-transform:none;letter-spacing:0}
 /* the four steps must fit without clipping: drop the hints before they do */
 @media (max-width:1240px){.t-step .hint{display:none}}
 @media (max-width:900px){.t-step .lab{font-size:11.5px}.t-steprule{flex-basis:18px}}
+
+/* A pick of several: a closed box that says what is ticked, and the list under
+   it. Body-size text and rows a finger can hit. */
+.t-multi{position:relative;min-width:280px;font-size:15px;color:var(--ink)}
+.t-multi>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.t-multi>summary::-webkit-details-marker{display:none}
+.t-multi>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.t-multi>summary:focus-visible{outline:2px solid var(--purple)}
+.t-multi-list{position:absolute;z-index:20;right:0;left:0;margin-top:6px;padding:6px;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 8px 24px rgba(0,35,65,.16);display:grid;min-width:max-content}
+.t-multi-list label{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:8px;cursor:pointer;text-align:left;white-space:nowrap}
+.t-multi-list label:hover{background:var(--activeBg)}
+.t-multi-list input{width:18px;height:18px;flex:none}
+.t-btn.t-big{min-height:42px;padding:0 18px;font-size:15px}
+
+/* The team builder at a readable size: body text and controls a finger can
+   hit, labels in the page's own colour rather than small grey capitals. */
+.t-teams{font-size:15px;color:var(--ink)}
+.t-teams .t-btn{font-size:14px;padding:8px 14px}
+.t-teams .t-pill{font-size:14px;padding:7px 14px;color:var(--ink)}
+.t-teams .t-pill.on{color:var(--paper3)}
+.t-teams .t-in{font-size:15px;padding:8px 10px}
+.t-teams .t-kicker,.t-teams .t-fld{font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:600}
+.t-teams .t-teambar-size{font-size:14px;color:var(--ink)}
+.t-teams .t-chip{font-size:13px}
+.t-teams .t-textlink{font-size:14px}
