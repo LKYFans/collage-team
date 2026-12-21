@@ -11,7 +11,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeamStint } from "@/checkins/teammateHistory";
-import type { Activity, Course, Student } from "@/checkins/types";
+import type { Activity, Course, CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 
 const applyNewSet = vi.fn(async () => ({
   moved: 0,
@@ -20,7 +20,13 @@ const applyNewSet = vi.fn(async () => ({
   setName: "New Set",
   record: { moved: [], created: [], renamed: [] },
 }));
-vi.mock("./assistant/seating", () => ({ applyNewSet }));
+const applyIntoSet = vi.fn(async () => ({
+  moved: 0,
+  created: 0,
+  renamed: 0,
+  record: { moved: [], created: [], renamed: [] },
+}));
+vi.mock("./assistant/seating", () => ({ applyNewSet, applyIntoSet }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,6 +80,7 @@ let root: Root;
 
 beforeEach(() => {
   applyNewSet.mockClear();
+  applyIntoSet.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -96,7 +103,7 @@ async function mount(roster: Student[], over: Partial<Parameters<typeof FormTeam
         currentSetId="old"
         inUseSize={null}
         log={{ stints: [], frozen: [] }}
-        sections={[course]}
+        sections={[]}
         onApplied={onApplied}
         onDiscard={() => undefined}
         onError={() => undefined}
@@ -399,5 +406,125 @@ describe("Just for one activity", () => {
 
     expect(oneSwitch().disabled).toBe(true);
     expect(oneSwitch().title).toContain("0068");
+  });
+});
+
+describe("sections", () => {
+  const sec = (id: string, name: string, position: number): CourseSection => ({
+    id,
+    course_id: "c1",
+    name,
+    position,
+    created_at: "",
+  });
+  const A = sec("secA", "Section A", 0);
+  const B = sec("secB", "Section B", 1);
+  /** Nine students: 1–4 in A, 5–9 in B. */
+  const roster = Array.from({ length: 9 }, (_, i) => ({ ...student(i + 1), section_id: i < 4 ? A.id : B.id }));
+  const inA = new Set(roster.slice(0, 4).map((s) => s.name));
+  const team = (id: string, name: string, members: Student[], position: number): TeamWithMembers => ({
+    id,
+    team_set_id: "old",
+    name,
+    position,
+    created_at: "",
+    members,
+  });
+  /** The class as it is seated now: two teams in A, two in B. */
+  const seated = [
+    team("t1", "Team 1", roster.slice(0, 2), 0),
+    team("t2", "Team 2", roster.slice(2, 4), 1),
+    team("t3", "Team 3", roster.slice(4, 6), 2),
+    team("t4", "Team 4", roster.slice(6, 9), 3),
+  ];
+  const scope = () => host.querySelector<HTMLSelectElement>("#fv-ft-section") as HTMLSelectElement;
+  const pickScope = async (value: string) =>
+    act(async () => {
+      scope().value = value;
+      scope().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("draws every section on its own, so no team holds two", async () => {
+    await mount(roster, { sections: [A, B] });
+    await act(async () => button("2").click());
+
+    expect(Array.from(scope().options).map((o) => o.value)).toEqual(["all", "secA", "secB"]);
+    expect(cards()).toHaveLength(4);
+    for (const card of cards()) {
+      const from = new Set(namesOn(card).map((n) => inA.has(n)));
+      expect(from.size).toBe(1);
+    }
+    await act(async () => button("Apply").click());
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [string, { groups: { name: string }[] }];
+    expect(input.groups.map((g) => g.name)).toEqual(["Team 1", "Team 2", "Team 3", "Team 4"]);
+  });
+
+  it("offers Move here only on teams of the picked student's own section", async () => {
+    await mount(roster, { sections: [A, B] });
+    await act(async () => button("2").click());
+    const first = cards()[0];
+    const who = namesOn(first)[0];
+    await act(async () => button(who, first).click());
+
+    const offering = cards().filter((c) => Array.from(c.querySelectorAll("button")).some((b) => b.textContent === "Move here"));
+    expect(offering).toHaveLength(1);
+    expect(namesOn(offering[0]).every((n) => inA.has(n))).toBe(inA.has(who));
+  });
+
+  it("draws one section alone and makes its teams beside the others, in the set in use", async () => {
+    const { onApplied } = await mount(roster, { sections: [A, B], teams: seated, initialScope: "secB" });
+    await act(async () => button("2").click());
+
+    expect(scope().value).toBe("secB");
+    expect(draftTitle()).toBe("Draft for Section B");
+    expect(cards().flatMap(namesOn).sort()).toEqual(roster.slice(4).map((s) => s.name).sort());
+    // Teams 1 to 4 are rows of the set already, so the new ones take 5 and 6.
+    expect(cards().map((c) => c.getAttribute("aria-label"))).toEqual(["Team 5", "Team 6"]);
+
+    await act(async () => button("Apply").click());
+    expect(applyNewSet).not.toHaveBeenCalled();
+    const [setId, now, groups] = applyIntoSet.mock.calls[0] as unknown as [
+      string,
+      TeamWithMembers[],
+      { name: string; studentIds: string[] }[],
+    ];
+    expect(setId).toBe("old");
+    expect(now).toBe(seated);
+    expect(groups.map((g) => g.name)).toEqual(["Team 5", "Team 6"]);
+    expect(groups.flatMap((g) => g.studentIds).sort()).toEqual(roster.slice(4).map((s) => s.id).sort());
+    expect(onApplied.mock.calls[0][0]).toContain("Everyone in the other sections is on the team they were on");
+  });
+
+  it("makes a whole new set for one section when nobody else is on a team", async () => {
+    await mount(roster, { sections: [A, B], teams: [seated[0], seated[1]] });
+    await pickScope("secA");
+    await act(async () => button("2").click());
+    await act(async () => button("Apply").click());
+
+    expect(applyIntoSet).not.toHaveBeenCalled();
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [string, { groups: { name: string; studentIds: string[] }[] }];
+    expect(input.groups.map((g) => g.name)).toEqual(["Team 1", "Team 2"]);
+  });
+
+  it("carries the other sections' teams into one activity's own set", async () => {
+    await mount(roster, {
+      sections: [A, B],
+      teams: seated,
+      activityTeams: () => seated,
+      activities: [challenge],
+    });
+    await pickScope("secA");
+    await act(async () => button("2").click());
+    await act(async () => oneSwitch().click());
+    await act(async () => pick("Week 2 · Challenge 2").click());
+    expect(draftTitle()).toBe("Draft for Week 2 · Challenge 2 · Section A");
+    await act(async () => button("Apply").click());
+
+    const [, input] = applyNewSet.mock.calls[0] as unknown as [string, { groups: { name: string; studentIds: string[] }[] }];
+    // Section B's two teams as they are, and two new ones for A beside them.
+    expect(input.groups.map((g) => g.name)).toEqual(["Team 1", "Team 2", "Team 3", "Team 4"]);
+    expect(input.groups[2].studentIds).toEqual(["s5", "s6"]);
+    expect(input.groups[3].studentIds).toEqual(["s7", "s8", "s9"]);
+    expect(input.groups.slice(0, 2).flatMap((g) => g.studentIds).sort()).toEqual(["s1", "s2", "s3", "s4"]);
   });
 });

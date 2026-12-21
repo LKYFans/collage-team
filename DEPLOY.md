@@ -154,6 +154,13 @@ either again is safe, and `supabase/check_migrations.sql` reports both. The live
 already has both: they ran on Dec 20, numbered 0065 and 0066 before the video migrations
 took those numbers.
 
+**Sections inside a course** (migration `0069_sections.sql`). A course can be split into
+sections: each student is in one, **Form teams** draws teams inside a section and never
+across two, **Roster and teams** shows one section at a time, and each TF can be put on
+the sections they lead. Run `0069` after `0068`. Running it again is safe, and
+`supabase/check_migrations.sql` reports it. Until it has run the app works as before and
+the **Sections** button on the roster is disabled.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

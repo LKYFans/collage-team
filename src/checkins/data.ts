@@ -8,6 +8,7 @@ import type {
   CheckInResult,
   CheckInScale,
   Course,
+  CourseSection,
   ResultStatus,
   Student,
   Team,
@@ -368,6 +369,65 @@ export async function setStudentEmail(id: string, email: string | null): Promise
 export async function removeStudent(id: string): Promise<void> {
   const { error } = await db().from("students").delete().eq("id", id);
   if (error) throw dbError(error);
+}
+
+// ---------------- sections (0069) ----------------
+/**
+ * A course's sections, in order. Null when they cannot be read, which is a
+ * database without 0069: the screens then offer no sections at all, and say
+ * which file adds them.
+ */
+export async function listSections(courseId: string): Promise<CourseSection[] | null> {
+  const { data, error } = await db()
+    .from("course_sections")
+    .select("*")
+    .eq("course_id", courseId)
+    .order("position")
+    .order("created_at")
+    .order("id");
+  return error ? null : ((data as CourseSection[] | null) ?? []);
+}
+
+function sectionError(error: { message: string }): Error {
+  return /duplicate key|23505/i.test(error.message)
+    ? new Error("This course already has a section with that name.")
+    : dbError(error);
+}
+
+export async function addSection(courseId: string, name: string, position: number): Promise<CourseSection> {
+  const next = name.trim();
+  if (!next) throw new Error("A section needs a name.");
+  const { data, error } = await db()
+    .from("course_sections")
+    .insert({ course_id: courseId, name: next, position })
+    .select()
+    .single();
+  if (error) throw sectionError(error);
+  return data as CourseSection;
+}
+
+export async function renameSection(id: string, name: string): Promise<void> {
+  const next = name.trim();
+  if (!next) throw new Error("A section needs a name.");
+  const { error } = await db().from("course_sections").update({ name: next }).eq("id", id);
+  if (error) throw sectionError(error);
+}
+
+/** Its students stay on the roster and on their teams, in no section. */
+export async function removeSection(id: string): Promise<void> {
+  const { error } = await db().from("course_sections").delete().eq("id", id);
+  if (error) throw dbError(error);
+}
+
+/** Put students in a section, or in none. Their teams are not touched. */
+export async function setStudentsSection(studentIds: string[], sectionId: string | null): Promise<void> {
+  for (let i = 0; i < studentIds.length; i += 200) {
+    const { error } = await db()
+      .from("students")
+      .update({ section_id: sectionId })
+      .in("id", studentIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+  }
 }
 
 // ---------------- activities (one per week) ----------------

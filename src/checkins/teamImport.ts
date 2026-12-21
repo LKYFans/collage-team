@@ -203,7 +203,7 @@ interface Matched {
  * in the file has already identified. `claimed` is what stops one roster row
  * being handed two different teams.
  */
-function matchRows(roster: Student[], rows: ParsedStudent[]): Matched {
+export function matchRows(roster: Student[], rows: ParsedStudent[]): Matched {
   const hits: Matched["hits"] = new Map();
   const misses: Matched["misses"] = new Map();
   const claimed = new Set<string>();

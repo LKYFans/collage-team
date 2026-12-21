@@ -3,8 +3,10 @@
 // TFs and sections: the section's teaching staff as a table on the left,
 // course-wide permissions on the right — the faculty mockup's layout.
 //
-// A section is its own course here, so the table is this section's: one row
-// per TF, with the section's headcount and what is waiting to be graded.
+// One row per TF, with the sections they lead (0069), how many students
+// those hold, and what is waiting to be graded. A TF put on no section is on
+// the whole course. Which sections a TF leads decides what they are shown
+// first, never what they may see: every TF reads the whole course.
 //
 // The permissions are course-wide, never per person — they live on the course
 // row, so every TF on AP50 gets the same two answers.
@@ -22,7 +24,8 @@ import { isSupportedRosterFile, parseRoster } from "@/checkins/rosterImport";
 import { removeStudentWithStorage } from "@/checkins/purge";
 import type { CourseTF } from "@/checkins/types";
 import { listDeclinedTFInvitations } from "@/checkins/invites";
-import { addTF, addTFs, countWorkForStudent, removeTF, setTFPermissions } from "./facultyData";
+import { addTF, addTFs, countWorkForStudent, removeTF, setTFPermissions, setTFSections } from "./facultyData";
+import { SectionsPanel } from "./SectionsPanel";
 import { InviteCodeCard } from "./InviteCodeCard";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
@@ -316,6 +319,28 @@ export function TFsScreen(props: {
   );
 
   const section = course.code ?? course.name;
+  const sections = data.sections ?? null;
+  const known = new Set((sections ?? []).map((s) => s.id));
+  /** The sections this TF leads that the course still has. */
+  const ledBy = (tf: CourseTF) => (tf.section_ids ?? []).filter((id) => known.has(id));
+  const studentsOf = (tf: CourseTF) => {
+    const led = ledBy(tf);
+    return led.length ? roster.filter((s) => s.section_id && led.includes(s.section_id)).length : roster.length;
+  };
+
+  async function toggleSection(tf: CourseTF, sectionId: string) {
+    const led = ledBy(tf);
+    setBusy(true);
+    setError(null);
+    try {
+      await setTFSections(tf.id, led.includes(sectionId) ? led.filter((id) => id !== sectionId) : [...led, sectionId]);
+      onChanged();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   // The same number the sidebar puts beside Activities: hand-ins waiting for a
   // mark, across every activity in this section.
   let toGrade = 0;
@@ -351,7 +376,7 @@ export function TFsScreen(props: {
         <div>
           <h1 className="fv-h1">TFs and sections</h1>
           <div className="fv-sub">
-            Add the teaching staff for each section, then set what they can do.
+            Add the teaching staff, put each on the sections they lead, then set what they can do.
           </div>
         </div>
         <div style={{ flex: 1 }} />
@@ -429,7 +454,30 @@ export function TFsScreen(props: {
                   const st = statusOf(tf);
                   return (
                     <tr key={tf.id}>
-                      <td className="strong">{section}</td>
+                      <td className="strong">
+                        {sections?.length ? (
+                          <span className="fv-tfsecs" role="group" aria-label={`Sections ${tf.name} leads`}>
+                            {sections.map((sec) => {
+                              const on = ledBy(tf).includes(sec.id);
+                              return (
+                                <button
+                                  key={sec.id}
+                                  type="button"
+                                  aria-pressed={on}
+                                  className={`fv-tfsec${on ? " on" : ""}`}
+                                  disabled={busy}
+                                  title={on ? `Take ${tf.name} off ${sec.name}` : `Put ${tf.name} on ${sec.name}`}
+                                  onClick={() => void toggleSection(tf, sec.id)}
+                                >
+                                  {sec.name}
+                                </button>
+                              );
+                            })}
+                          </span>
+                        ) : (
+                          section
+                        )}
+                      </td>
                       <td>
                         <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                           <FAvatar name={tf.name} tint={tf.avatar_tint} size={26} />
@@ -460,7 +508,9 @@ export function TFsScreen(props: {
                           {st.label.toLowerCase()}
                         </span>
                       </td>
-                      <td className="num">{roster.length}</td>
+                      <td className="num" title={ledBy(tf).length ? "Students in the sections they lead" : "On no section, so the whole course"}>
+                        {studentsOf(tf)}
+                      </td>
                       <td className="num">{toGrade}</td>
                       <td className="end">
                         {armed === tf.id ? (
@@ -551,6 +601,9 @@ export function TFsScreen(props: {
               <div className="fv-sub" style={{ marginTop: addOpen ? 8 : 0, lineHeight: 1.5 }}>
                 Drop a <strong>.csv</strong> of names and emails on this card to invite several at
                 once. Each joins when they accept.
+                {sections?.length
+                  ? " Press a section to put a TF on it; a TF on none is on the whole course. Every TF can still open every section."
+                  : ""}
               </div>
               {note ? (
                 <div className="fv-sub fv-note" role="status">
@@ -566,7 +619,7 @@ export function TFsScreen(props: {
                 Permissions
               </div>
               <div className="fv-sub" style={{ marginTop: 6, marginBottom: 6, lineHeight: 1.5 }}>
-                Applies to every TF on this section. You can always do all of these.
+                Applies to every TF on this course. You can always do all of these.
               </div>
 
               {permRow(
@@ -590,6 +643,17 @@ export function TFsScreen(props: {
                 () => void setPerm("tf_can_checkin", !checkin),
               )}
             </section>
+
+            {sections ? (
+              <SectionsPanel
+                courseId={course.id}
+                sections={sections}
+                roster={roster}
+                tfs={tfs}
+                onChanged={onChanged}
+                onError={onError}
+              />
+            ) : null}
 
             {/* The code admits somebody already on the list beside it, to
                 exactly what the switches above allow. This whole screen is

@@ -1634,6 +1634,27 @@ export async function removeTF(id: string): Promise<void> {
   if (error) throw dbError(error);
 }
 
+/** The sections a TF leads (0069). None means the whole course. */
+export async function setTFSections(tfId: string, sectionIds: string[]): Promise<void> {
+  const { error } = await db().from("course_tfs").update({ section_ids: sectionIds }).eq("id", tfId);
+  if (error) throw dbError(error);
+}
+
+/**
+ * The sections the signed-in TF leads on this course, read off their own row,
+ * which every TF may read (0007). Empty for the owner, for a TF put on none,
+ * and on a database without 0069.
+ */
+export async function mySectionIds(courseId: string, uid: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from("course_tfs")
+    .select("section_ids")
+    .eq("course_id", courseId)
+    .eq("user_id", uid);
+  if (error) return [];
+  return ((data as { section_ids: string[] | null }[] | null) ?? []).flatMap((r) => r.section_ids ?? []);
+}
+
 /** Course-wide, exactly as the design specifies — never per person. */
 export async function setTFPermissions(
   courseId: string,

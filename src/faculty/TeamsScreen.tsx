@@ -15,7 +15,25 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TeamsPillar } from "@/checkins/TeamsPillar";
-import { addStudents, setActivityTeamSet, setStudentEmail, setStudentName } from "@/checkins/data";
+import {
+  addSection,
+  addStudents,
+  setActivityTeamSet,
+  setStudentEmail,
+  setStudentName,
+  setStudentsSection,
+} from "@/checkins/data";
+import { teamsOf } from "@/checkins/rosters";
+import { applySectionPlan, planSectionImport, type SectionPlan } from "@/checkins/sectionImport";
+import {
+  NO_SECTION,
+  groupBySection,
+  inFilter,
+  sectionKey,
+  teamSectionKeys,
+  teamsIn,
+  type SectionFilter,
+} from "@/checkins/sections";
 import {
   clearRoster,
   previewRosterRemoval,
@@ -47,8 +65,8 @@ import {
 } from "@/checkins/teamImport";
 import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
-import { undoNewSet } from "@/checkins/teamUndo";
-import { activityLabel, type Activity, type Course, type Student, type TeamWithMembers } from "@/checkins/types";
+import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
+import { activityLabel, type Activity, type Student, type TeamWithMembers } from "@/checkins/types";
 import type { SeatRecord } from "./assistant/seating";
 import { FormTeams, TeamCard, byWeek, layoutText } from "./FormTeams";
 import {
@@ -65,6 +83,7 @@ import { ImportUndoBar } from "./ImportUndoBar";
 import { importRecord } from "./importUndo";
 import { useLastImport } from "./lastImport";
 import { InviteCodeCard } from "./InviteCodeCard";
+import { SectionsPanel } from "./SectionsPanel";
 import { stintKey, stintText } from "./teammateLog";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
@@ -100,6 +119,8 @@ interface Preview {
   unchanged: number;
   /** Null when the file carries no team numbers, which is every roster import. */
   plan: TeamPlan | null;
+  /** What the file's Section column changes (0069). Null when it has none, or the course cannot hold sections. */
+  sections: SectionPlan | null;
   warnings: string[];
   /**
    * The roster half, when it has already been written and only the teams are
@@ -300,10 +321,6 @@ export function TeamsScreen(props: {
   incoming?: Incoming | null;
   /** Called once the incoming list is in the importer, so it is not taken twice. */
   onIncomingTaken?: () => void;
-  /** Every section this account can switch between — Form teams' Section field. */
-  sections?: Course[];
-  /** Switch the app to another section, staying on this page. */
-  onSection?: (courseId: string) => void;
 }): JSX.Element {
   const { data, onChanged, onError, incoming, onIncomingTaken } = props;
   const { course, roster, activities, checkIns, results, teams, tfs } = data;
@@ -347,7 +364,7 @@ export function TeamsScreen(props: {
   // one closes the others so the page never grows a second wall. The dropzone
   // still opens itself when the roster is empty, because then it IS the point
   // of the screen.
-  const [panel, setPanel] = useState<"code" | "grades" | "import" | null>(null);
+  const [panel, setPanel] = useState<"code" | "grades" | "import" | "sections" | null>(null);
   const importOpen = panel === "import";
   const closePanel = () => setPanel(null);
   const [armedClear, setArmedClear] = useState<string | null>(null);
@@ -387,12 +404,49 @@ export function TeamsScreen(props: {
   /** What the last Undo did, shown where its button was. */
   const [undoNote, setUndoNote] = useState<string | null>(null);
   useEffect(() => setUndoNote(null), [course.id]);
-  // A draft and its Undo belong to the section they were made on.
+  // A draft and its Undo belong to the course they were made on.
   useEffect(() => {
     setForming(false);
     setFormed(null);
     setHandedBack(null);
   }, [course.id]);
+
+  // SECTIONS (0069). Null is a database without them; empty, a course that has
+  // named none. One section at a time is what the page shows when one is
+  // picked: its students, and the teams they are on. A TF opens on the
+  // section they lead.
+  const sections = data.sections ?? null;
+  const [sectionAsked, setSectionAsked] = useState<SectionFilter | null>(null);
+  useEffect(() => setSectionAsked(null), [course.id]);
+  const known = useMemo(() => new Set((sections ?? []).map((s) => s.id)), [sections]);
+  const groups = useMemo(() => groupBySection(roster, sections ?? []), [roster, sections]);
+  const sectionName = useMemo(() => new Map(groups.map((g) => [g.key, g.name])), [groups]);
+  const mine = data.mySectionIds?.find((id) => groups.some((g) => g.key === id));
+  const wanted = sectionAsked ?? mine ?? "all";
+  const section: SectionFilter = sections?.length && groups.some((g) => g.key === wanted) ? wanted : "all";
+  const shownRoster = useMemo(
+    () => (section === "all" ? roster : roster.filter((s) => inFilter(section, s, known))),
+    [roster, section, known],
+  );
+  const shownTeams = useMemo(() => teamsIn(section, teams, known), [section, teams, known]);
+  // Teams with people from two sections: the thing sections exist to prevent.
+  const mixed = useMemo(
+    () => (sections?.length ? teams.filter((t) => teamSectionKeys(t, known).length > 1) : []),
+    [sections, teams, known],
+  );
+  const [sectionBusy, setSectionBusy] = useState(false);
+  async function moveToSection(s: Student, sectionId: string | null) {
+    setSectionBusy(true);
+    setError(null);
+    try {
+      await setStudentsSection([s.id], sectionId);
+      onChanged();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setSectionBusy(false);
+    }
+  }
   /** The import preview, scrolled to when a list arrives from the assistant. */
   const preview = useRef<HTMLDivElement | null>(null);
   /** Which arrival is on screen, and which one has been scrolled to. */
@@ -736,7 +790,14 @@ export function TeamsScreen(props: {
           teams,
         })
       : null;
-    if (!rec.fresh.length && !rec.emailFills.length && !rec.nameFixes.length && !plan) {
+    // The Section column, planned the same way: against the roster the import
+    // leaves behind, so a new student's section is counted before they exist.
+    const sectionRows = sections !== null && parsed.students.some((s) => s.section);
+    const sectionPlan = sectionRows
+      ? planSectionImport(rosterAfterImport(roster, rec.fresh, course.id, nextPosition), parsed.students, sections)
+      : null;
+    const placing = sectionPlan?.place.length ? sectionPlan : null;
+    if (!rec.fresh.length && !rec.emailFills.length && !rec.nameFixes.length && !plan && !placing) {
       setPending(null);
       setNote(
         [
@@ -789,6 +850,7 @@ export function TeamsScreen(props: {
       nameFixes: rec.nameFixes,
       unchanged: rec.unchanged,
       plan,
+      sections: placing,
       warnings: [
         ...reading,
         ...checkTheseNames,
@@ -874,12 +936,28 @@ export function TeamsScreen(props: {
         emails: p.emailFills,
         names: renames.map((f) => ({ student: f.student, to: f.to })),
       };
+      // The sections next, against the rows the insert handed back. A failure
+      // here is said and stepped over: the students are in, and pressing the
+      // button again would add every one of them a second time.
+      let sectioned = "";
+      if (p.sections && sections) {
+        try {
+          const n = await applySectionPlan(planSectionImport(after, p.rows, sections), sections, {
+            make: (name, position) => addSection(course.id, name, position),
+            put: setStudentsSection,
+          });
+          sectioned = n ? `Put ${plural(n, "student", "students")} in the section the file gives them.` : "";
+        } catch (e) {
+          sectioned = `The sections were not set (${(e as Error)?.message ?? e}) — drop the file again to set them.`;
+        }
+      }
       const done = [
         p.fresh.length ? `Added ${plural(p.fresh.length, "student", "students")}.` : "",
         p.emailFills.length
           ? `Filled in ${plural(p.emailFills.length, "address", "addresses")}.`
           : "",
         renames.length ? `Corrected ${plural(renames.length, "name", "names")}.` : "",
+        sectioned,
       ]
         .filter(Boolean)
         .join(" ");
@@ -911,6 +989,7 @@ export function TeamsScreen(props: {
             nameFixes: [],
             unchanged: p.rows.length,
             plan,
+            sections: null,
             done: wrote,
           });
           // The students are in, so they can be undone even if the teams
@@ -1128,8 +1207,16 @@ export function TeamsScreen(props: {
   const canEdit = data.can.manageRoster;
 
   /** Teams students are on now, and anyone on none of them. */
-  const inUseSizes = teams.map((t) => t.members.length).filter((n) => n > 0);
-  const unseated = roster.filter((s) => !teamOf.has(s.id));
+  const inUseSizes = shownTeams.map((t) => t.members.length).filter((n) => n > 0);
+  const unseated = shownRoster.filter((s) => !teamOf.has(s.id));
+  const inSection = section === "all" ? "" : ` in ${sectionName.get(section) ?? "this section"}`;
+  /** A team's section beside its name, where more than one is on screen. */
+  const tagOf = (t: TeamWithMembers) => {
+    if (!sections?.length || !t.members.length) return undefined;
+    const keys = teamSectionKeys(t, known);
+    if (keys.length > 1) return { text: "Mixed sections", warn: true };
+    return section === "all" ? { text: sectionName.get(keys[0]) ?? "" } : undefined;
+  };
   /** The import opens as its own card at the top; on an empty roster it is the roster. */
   const importOnTop = canEdit && importOpen && roster.length > 0;
 
@@ -1164,6 +1251,14 @@ export function TeamsScreen(props: {
     setUndoingForm(true);
     setError(null);
     try {
+      // One section's teams were made beside the others' (applyIntoSet):
+      // its students go back, and the teams Apply made go if they are bare.
+      if (!record.newSet) {
+        const out = await applyTeamUndo(planTeamUndo(record, roster, teams));
+        setFormed({ record: null, text: [teamUndoText(out), ...out.notes].join(" ") });
+        onChanged();
+        return;
+      }
       const out = await undoNewSet(record);
       const replaced = record.newSet?.replaced;
       const back =
@@ -1445,6 +1540,16 @@ export function TeamsScreen(props: {
                   : ""}
                 {pending.unchanged} already correct
               </div>
+              {pending.sections ? (
+                <div style={{ fontSize: "var(--fv-xs)", marginTop: 4, lineHeight: 1.6 }}>
+                  {plural(pending.sections.place.length, "student goes", "students go")} into the section
+                  the file gives them
+                  {pending.sections.create.length
+                    ? ` · ${plural(pending.sections.create.length, "new section", "new sections")}: ${pending.sections.create.join(", ")}`
+                    : ""}
+                  . Nobody changes team.
+                </div>
+              ) : null}
 
               {/* Named one by one, old → new. This is the only thing an import
                   overwrites, so it is never a count on its own: the reason it
@@ -1512,7 +1617,7 @@ export function TeamsScreen(props: {
                     them together — offering "Add to roster" first and "Set
                     teams" after left the second one dead on an empty roster,
                     which read as a file the app could only half understand. */}
-                {pending.fresh.length || pending.emailFills.length ||
+                {pending.fresh.length || pending.emailFills.length || pending.sections ||
                 (pending.nameFixes.length && fixNames) ? (
                   <button
                     type="button"
@@ -1572,9 +1677,9 @@ export function TeamsScreen(props: {
               Teams
             </h2>
             <div className="fv-sub">
-              {teams.length
-                ? `${layoutText(inUseSizes)}. These are the teams students see now.`
-                : "No teams yet."}
+              {shownTeams.length
+                ? `${layoutText(inUseSizes)}${inSection}. These are the teams students see now.`
+                : `No teams yet${inSection}.`}
             </div>
           </div>
           <div style={{ flex: 1 }} />
@@ -1587,20 +1692,31 @@ export function TeamsScreen(props: {
             </button>
           ) : null}
         </div>
-        {teams.length ? (
+        {shownTeams.length ? (
           <div className="fv-tcards wide">
-            {teams.map((t) => (
-              <TeamCard key={t.id} name={t.name} members={t.members} />
+            {shownTeams.map((t) => (
+              <TeamCard key={t.id} name={t.name} members={t.members} tag={tagOf(t)} />
             ))}
           </div>
         ) : (
           <div className="fv-emptybox">
             {canEdit
-              ? `Press Form teams to draw teams from the ${plural(roster.length, "student", "students")} on the roster. Nothing changes for students until you press Apply.`
-              : "No teams have been formed yet."}
+              ? `Press Form teams to draw teams from the ${plural(shownRoster.length, "student", "students")}${inSection || " on the roster"}. Nothing changes for students until you press Apply.`
+              : `No teams have been formed yet${inSection}.`}
           </div>
         )}
-        {teams.length && unseated.length ? (
+        {mixed.length ? (
+          <div className="fv-sub" role="status" style={{ marginTop: 10, lineHeight: 1.5, color: "var(--fv-amber)" }}>
+            {mixed.length === 1
+              ? `${mixed[0].name} has people from more than one section.`
+              : `${plural(mixed.length, "team", "teams")} have people from more than one section: ${mixed
+                  .slice(0, 8)
+                  .map((t) => t.name)
+                  .join(", ")}${mixed.length > 8 ? ", …" : ""}.`}{" "}
+            {canEdit ? "Move them with Edit teams, or draw that section again with Form teams." : ""}
+          </div>
+        ) : null}
+        {shownTeams.length && unseated.length ? (
           <div className="fv-sub" style={{ marginTop: 10, lineHeight: 1.5 }}>
             {plural(unseated.length, "student is", "students are")} on no team:{" "}
             {unseated
@@ -1655,7 +1771,8 @@ export function TeamsScreen(props: {
         <div>
           <h1 className="fv-h1">Roster and teams</h1>
           <div className="fv-sub">
-            {course.code ?? course.name} · {plural(roster.length, "student", "students")}. Teams are
+            {course.code ?? course.name} · {plural(roster.length, "student", "students")}
+            {sections?.length ? ` in ${plural(sections.length, "section", "sections")}` : ""}. Teams are
             assigned by faculty; self-selection is not offered.
           </div>
         </div>
@@ -1793,9 +1910,31 @@ export function TeamsScreen(props: {
           </section>
         ) : null}
 
+        {/* One section at a time, or everyone. Over the teams and the roster
+            both, because a section is the people and the teams they are on. */}
+        {sections?.length && roster.length > 0 ? (
+          <div className="fv-secbar" role="radiogroup" aria-label="Section shown">
+            {[{ key: "all", name: "All sections", n: roster.length }, ...groups.map((g) => ({ key: g.key, name: g.name, n: g.students.length }))].map(
+              (c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={section === c.key}
+                  className={`fv-secchip${section === c.key ? " on" : ""}`}
+                  onClick={() => setSectionAsked(c.key)}
+                >
+                  {c.name}
+                  <span className="fv-secchip-n">{c.n}</span>
+                </button>
+              ),
+            )}
+          </div>
+        ) : null}
+
         {forming && canEdit && roster.length > 0 ? (
           <FormTeams
-            key={course.id}
+            key={`${course.id}:${section}`}
             course={course}
             roster={roster}
             activities={activities}
@@ -1804,8 +1943,10 @@ export function TeamsScreen(props: {
             locked={locked}
             inUseSize={data.teamSetSize ?? null}
             log={data.teamLog ?? null}
-            sections={props.sections ?? []}
-            onSection={props.onSection}
+            sections={sections ?? []}
+            initialScope={section}
+            teams={teams}
+            activityTeams={(id) => teamsOf(data, id)}
             onApplied={(text, record) => {
               setForming(false);
               setFormed({ text, record });
@@ -1825,7 +1966,9 @@ export function TeamsScreen(props: {
                 Roster
               </h2>
               <div className="fv-sub">
-                {plural(roster.length, "student", "students")}
+                {section === "all"
+                  ? plural(roster.length, "student", "students")
+                  : `${shownRoster.length} of ${plural(roster.length, "student", "students")} · ${sectionName.get(section) ?? ""}`}
                 {notJoined > 0 ? ` · ${notJoined} not joined yet` : ""}
               </div>
             </div>
@@ -1846,6 +1989,25 @@ export function TeamsScreen(props: {
                   {/* The one number worth carrying on the button: rows that were
                       typed in and that nobody has claimed by joining. */}
                   {notJoined > 0 ? <span className="fv-toolcount">{notJoined}</span> : null}
+                </button>
+              ) : null}
+
+              {canEdit ? (
+                <button
+                  type="button"
+                  className={`fv-btn ${panel === "sections" ? "line" : "outline"} sm`}
+                  aria-expanded={panel === "sections"}
+                  disabled={sections === null}
+                  title={sections === null ? "Needs supabase/migrations/0069_sections.sql on the database." : undefined}
+                  onClick={() => setPanel(panel === "sections" ? null : "sections")}
+                >
+                  <FIcon name="groups" size={15} />
+                  Sections
+                  {sections?.length && groups.some((g) => g.key === NO_SECTION) ? (
+                    <span className="fv-toolcount" title="Students in no section yet">
+                      {groups.find((g) => g.key === NO_SECTION)?.students.length}
+                    </span>
+                  ) : null}
                 </button>
               ) : null}
 
@@ -1892,8 +2054,19 @@ export function TeamsScreen(props: {
 
           {panel === "grades" ? gradesPanel : null}
 
+          {canEdit && sections && panel === "sections" ? (
+            <SectionsPanel
+              courseId={course.id}
+              sections={sections}
+              roster={roster}
+              tfs={tfs}
+              onChanged={onChanged}
+              onError={onError}
+            />
+          ) : null}
+
           <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 14 }}>
-            {roster.map((s) => {
+            {shownRoster.map((s) => {
               const changed = rowDirty(s);
               // Emptying an address that IS there — not merely an empty box.
               // The button appears for a rename too now, and a student who has
@@ -2067,6 +2240,29 @@ export function TeamsScreen(props: {
                       also a TF
                     </span>
                   ) : null}
+
+                  {/* Their section. Changing it moves nobody between teams:
+                      a team left with two sections on it is said above. */}
+                  {!sections?.length ? null : canEdit ? (
+                    <select
+                      className={`fv-select fv-rowselect${sectionKey(s, known) === NO_SECTION ? " unset" : ""}`}
+                      aria-label={`Section for ${s.name}`}
+                      value={sectionKey(s, known)}
+                      disabled={busy || sectionBusy}
+                      onChange={(e) => void moveToSection(s, e.target.value === NO_SECTION ? null : e.target.value)}
+                    >
+                      <option value={NO_SECTION}>No section</option>
+                      {sections.map((sec) => (
+                        <option key={sec.id} value={sec.id}>
+                          {sec.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span style={{ fontSize: "var(--fv-2xs)", color: "var(--fv-muted)", whiteSpace: "nowrap" }}>
+                      {sectionName.get(sectionKey(s, known)) ?? "No section"}
+                    </span>
+                  )}
 
                   <span
                     style={{

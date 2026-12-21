@@ -18,6 +18,7 @@ import {
   listActivities,
   listCheckIns,
   listResults,
+  listSections,
   listStudents,
   listTeamSets,
   listTeams,
@@ -28,6 +29,7 @@ import type {
   Activity,
   CheckIn,
   Course,
+  CourseSection,
   CourseTF,
   CourseWeek,
   Student,
@@ -41,6 +43,7 @@ import {
   getInstructorName,
   listQuestionsFor,
   listTFs,
+  mySectionIds,
   listWeeks,
   myTFCourses,
 } from "./facultyData";
@@ -221,6 +224,13 @@ export interface FacultyData {
    */
   frozenTeams?: Map<string, TeamWithMembers[]>;
   tfs: CourseTF[];
+  /**
+   * The course's sections (0069), in order. Null on a database without them;
+   * optional so hand-built data without it means the same.
+   */
+  sections?: CourseSection[] | null;
+  /** The sections the signed-in TF leads here. Empty for the owner. */
+  mySectionIds?: string[];
   /**
    * The course instructor's name, when it can be read (0042), for the check-in
    * sheet's Grading TF pick — she grades check-ins too but is not on the TF
@@ -629,7 +639,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints, sections, mySections] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -658,6 +668,9 @@ export function FacultyApp({
         // instead of the name, never a load that fails.
         getInstructorName(known.owner_id).catch(() => null),
         loadTeamStints(courseId).catch(() => null),
+        listSections(courseId).catch(() => null),
+        // A TF opens Roster and teams on the section they lead.
+        !isOwner && uid ? mySectionIds(courseId, uid).catch(() => [] as string[]) : Promise.resolve([] as string[]),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -727,6 +740,8 @@ export function FacultyApp({
         ownTeams,
         frozenTeams: frozen,
         tfs,
+        sections,
+        mySectionIds: mySections,
         instructor,
         stats,
         can: capabilitiesFor(course, isOwner, rubric),
@@ -1050,13 +1065,6 @@ export function FacultyApp({
             onError={fail}
             incoming={handoff}
             onIncomingTaken={() => setHandoff(null)}
-            sections={courses}
-            // The sidebar's switch, minus the trip to Activities: choosing a
-            // section on Form teams means forming that section's teams.
-            onSection={(id) => {
-              setCourseId(id);
-              setSelId(null);
-            }}
           />
         );
       case "tfs":
