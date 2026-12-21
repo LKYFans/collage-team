@@ -12,6 +12,10 @@ import {
   type AttachmentSummary,
   type FormCategory,
   type FormQuestion,
+  type OpenForm,
+  type RubricContext,
+  type RubricItemContext,
+  type RubricQuestionContext,
   type Snapshot,
   type SnapshotSection,
   type SnapshotStudent,
@@ -213,9 +217,7 @@ function formQuestion(v: unknown): FormQuestion {
 }
 
 /** The team evaluation builder she has open — described to the model, never acted on here. */
-function form(v: unknown): TeamEvalFormContext | undefined {
-  if (v === undefined || v === null) return undefined;
-  if (!isObj(v) || v.kind !== "teameval") bad("the open form is not one the assistant knows");
+function teamEvalForm(v: Obj): TeamEvalFormContext {
   const due = str(v.due, "the form's due date", 16);
   if (due && !LOCAL_TIME.test(due)) bad("the form's due date is not a date and time");
   const now = str(v.now, "the time", 16);
@@ -238,6 +240,78 @@ function form(v: unknown): TeamEvalFormContext | undefined {
   };
   if (JSON.stringify(out).length > MAX_FORM_CHARS) bad("the open form is too long to send");
   return out;
+}
+
+/** Over any rubric written by hand: the combo, the longest, has six questions and twenty-eight rungs. */
+const RUBRIC_QUESTIONS = 200;
+const RUBRIC_ITEMS = 500;
+/** Her longest rung runs to about 180 characters. */
+const RUBRIC_TEXT = 2_000;
+const RUBRIC_POINTS = 100_000;
+const QUESTION_REF = /^q\d{1,4}$/;
+const ITEM_REF = /^r\d{1,4}$/;
+
+function points(v: unknown, what: string, min: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > RUBRIC_POINTS) bad(`${what} is not a number of points`);
+  return v;
+}
+
+function rubricQuestion(v: unknown): RubricQuestionContext {
+  if (!isObj(v)) bad("a rubric question is not an object");
+  const ref = str(v.ref, "a question's ref", 8);
+  if (!QUESTION_REF.test(ref)) bad(`"${ref}" is not a question ref`);
+  return {
+    ref,
+    label: str(v.label, "a question's name", MAX_NAME),
+    points: v.points === null ? null : points(v.points, "a question's points", 0),
+  };
+}
+
+function rubricItem(v: unknown, questions: Set<string>): RubricItemContext {
+  if (!isObj(v)) bad("a criterion is not an object");
+  const ref = str(v.ref, "a criterion's ref", 8);
+  if (!ITEM_REF.test(ref)) bad(`"${ref}" is not a criterion ref`);
+  const question = v.question === null ? null : str(v.question, "a criterion's question", 8);
+  if (question !== null && !questions.has(question)) bad(`criterion ${ref} is under ${question}, which is not on the rubric`);
+  return {
+    ref,
+    question,
+    description: str(v.description, "a criterion", RUBRIC_TEXT),
+    // Negative is real: a rung written before its question was re-pointed down.
+    award: points(v.award, "a criterion's points", -RUBRIC_POINTS),
+  };
+}
+
+/** The rubric she has open — described to the model, never acted on here. */
+function rubricForm(v: Obj): RubricContext {
+  if (!isObj(v.activity)) bad("the rubric has no activity");
+  const questions = arr(v.questions, "the rubric's questions", RUBRIC_QUESTIONS).map(rubricQuestion);
+  const refs = new Set(questions.map((q) => q.ref));
+  if (refs.size !== questions.length) bad("the rubric repeats a question ref");
+  const items = arr(v.items, "the rubric's criteria", RUBRIC_ITEMS).map((i) => rubricItem(i, refs));
+  if (new Set(items.map((i) => i.ref)).size !== items.length) bad("the rubric repeats a criterion ref");
+  const out: RubricContext = {
+    kind: "rubric",
+    activity: {
+      title: str(v.activity.title, "the activity's title", MAX_NAME),
+      type: str(v.activity.type, "the activity's type", 20),
+      total: points(v.activity.total, "the activity's total", 0),
+      completion: bool(v.activity.completion, "the activity's marking"),
+    },
+    questions,
+    items,
+    canAuthor: bool(v.canAuthor, "whether she owns the activity"),
+  };
+  if (JSON.stringify(out).length > MAX_FORM_CHARS) bad("the open rubric is too long to send");
+  return out;
+}
+
+/** The builder she has open, by its kind. */
+function form(v: unknown): OpenForm | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (isObj(v) && v.kind === "teameval") return teamEvalForm(v);
+  if (isObj(v) && v.kind === "rubric") return rubricForm(v);
+  bad("the open form is not one the assistant knows");
 }
 
 export function parseRequest(body: unknown): ParsedRequest {

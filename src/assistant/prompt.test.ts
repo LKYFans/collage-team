@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { conversation, renderSnapshot, systemPrompt } from "./prompt";
-import type { Snapshot } from "./types";
+import type { RubricContext, Snapshot } from "./types";
 
 const snapshot: Snapshot = {
   course: { name: "Applied Physics 50", code: "AP50A", term: "Fall" },
@@ -176,6 +176,52 @@ describe("systemPrompt — team evaluation builder", () => {
     // "late penalty" is named, so the model connects it to a team evaluation.
     expect(out).toContain("late penalty, anonymity, comment release or due date");
     expect(out).toContain("do not say it cannot be done: tell her to open the evaluation from Activities and press Edit");
+  });
+});
+
+describe("systemPrompt — the rubric builder", () => {
+  const rubric: RubricContext = {
+    kind: "rubric",
+    activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+    questions: [
+      { ref: "q1", label: "Challenge Problem 1: At Home Effort", points: 3 },
+      { ref: "q2", label: "2", points: null },
+    ],
+    items: [
+      { ref: "r1", question: null, description: "Illegible", award: 0 },
+      { ref: "r2", question: "q1", description: "Work is\ncomplete", award: 3 },
+      { ref: "r3", question: "q1", description: "Mostly", award: -1 },
+    ],
+    canAuthor: false,
+  };
+
+  it("shows each question with what it is out of, and each criterion as what it awards", () => {
+    const out = systemPrompt(snapshot, { form: rubric });
+    expect(out).toContain("Changing the rubric (edit_rubric)");
+    expect(out).toContain('She has the rubric of "Week 3 Combo" (combo) open.');
+    expect(out).toContain("The activity is out of 20 points.");
+    expect(out).toContain('q1 "Challenge Problem 1: At Home Effort" — out of 3');
+    expect(out).toContain("q2 \"2\" — no points of its own: its criteria are read against the activity's 20");
+    expect(out).toContain('Applies to every question (read against the activity\'s 20):\n  r1 +0 "Illegible"');
+    expect(out).toContain('Under q1:\n  r2 +3 "Work is complete"\n  r3 -1 "Mostly"');
+    expect(out).toContain("Under q2: (none)");
+    // A TF is told she cannot change the total, so the model does not offer to.
+    expect(out).toContain("not what the activity is out of");
+    expect(out).not.toContain("fill_team_eval");
+  });
+
+  it("says when the activity is marked for completion, so the model says so rather than drafting points", () => {
+    const out = systemPrompt(snapshot, { form: { ...rubric, activity: { ...rubric.activity, completion: true } } });
+    expect(out).toContain("It is marked Complete / Not complete, so its criteria and points are not used");
+  });
+
+  it("points her to the rubric, rather than a dead end, when none is open", () => {
+    const out = systemPrompt(snapshot);
+    expect(out).not.toContain("Changing the rubric (edit_rubric)");
+    expect(out).toContain("If she asks to change a rubric while none is open, do not say it cannot be done");
+    expect(out).toContain("open the activity from Activities and press Rubric");
+    // The old blanket refusal is gone: it would contradict the rubric rules.
+    expect(out).not.toContain("You cannot change activities");
   });
 });
 

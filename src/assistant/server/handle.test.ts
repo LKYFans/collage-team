@@ -409,3 +409,39 @@ describe("handleAssistant — the team evaluation builder", () => {
     expect(fetchDoc).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("handleAssistant — the rubric builder", () => {
+  const rubric = {
+    kind: "rubric",
+    activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+    questions: [{ ref: "q1", label: "1", points: 3 }],
+    items: [{ ref: "r1", question: "q1", description: "Work is complete", award: 3 }],
+    canAuthor: true,
+  };
+  const edit = { name: "edit_rubric", input: { summary: "Makes question 1 out of 5.", questions: [{ question: "q1", points: 5 }] } };
+
+  it("offers edit_rubric, and shows the rubric, only while it is open", async () => {
+    const d = deps({ model: vi.fn<Model>(async () => ({ text: "", toolCalls: [edit] })) });
+    await call(d);
+    const closed = vi.mocked(d.model as Model).mock.calls[0][0];
+    expect(closed.tools.map((t) => t.name)).not.toContain("edit_rubric");
+    expect(closed.system).not.toContain("The rubric on screen");
+
+    const out = await call(d, "Bearer tok", { ...body, message: "make question 1 out of 5", form: rubric });
+    const open = vi.mocked(d.model as Model).mock.calls[1][0];
+    expect(open.tools.map((t) => t.name)).toContain("edit_rubric");
+    expect(open.tools.map((t) => t.name)).not.toContain("fill_team_eval");
+    expect(open.system).toContain('=== The rubric on screen ===\nShe has the rubric of "Week 3 Combo"');
+    expect(out.body).toMatchObject({
+      ok: true,
+      reply: { kind: "proposal", proposals: [{ kind: "rubric", questions: [{ question: "q1", label: null, points: 5 }] }] },
+    });
+  });
+
+  it("refuses a rubric that is not well-formed before the model is called", async () => {
+    const d = deps();
+    const out = await call(d, "Bearer tok", { ...body, form: { ...rubric, items: [{ ...rubric.items[0], question: "q7" }] } });
+    expect(out.status).toBe(400);
+    expect(d.model).not.toHaveBeenCalled();
+  });
+});

@@ -13,6 +13,7 @@
 // therefore enforced here rather than in the schema.
 
 import { Refusal, refuse } from "./refusal";
+import { EDIT_RUBRIC, parseEditRubric } from "./rubricTool";
 import { FILL_TEAM_EVAL, parseFillTeamEval } from "./teamEvalTool";
 import type { FormKind, ImportRow, Leftovers, Proposal, SeatMove, SectionMove } from "./types";
 
@@ -551,10 +552,10 @@ const always = () => true;
  * Every tool, in the order the model is offered them. A new tool is one more
  * row here; nothing else decides what is offered or how its answer is read.
  *
- * import_attachment needs a file to import, fill_team_eval a builder on
- * screen to fill, and set_sections a database with sections in it: offered
- * anywhere else, the model would draft something the browser has nothing to
- * apply to.
+ * import_attachment needs a file to import, fill_team_eval and edit_rubric
+ * their builder on screen, and set_sections a database with sections in it:
+ * offered anywhere else, the model would draft something the browser has
+ * nothing to apply to.
  */
 const TABLE: readonly Tool[] = [
   { spec: SEAT_STUDENTS, parse: parseSeat, offered: always },
@@ -567,6 +568,7 @@ const TABLE: readonly Tool[] = [
     offered: (c) => c.attachment,
   },
   { spec: FILL_TEAM_EVAL, parse: parseFillTeamEval, offered: (c) => c.form === "teameval" },
+  { spec: EDIT_RUBRIC, parse: parseEditRubric, offered: (c) => c.form === "rubric" },
 ];
 
 export function toolsFor(context: ToolContext): ToolSpec[] {

@@ -120,3 +120,53 @@ describe("parseRequest", () => {
     expect(parseRequest("move everyone").ok).toBe(false);
   });
 });
+
+describe("parseRequest — the rubric on screen", () => {
+  const rubric = {
+    kind: "rubric",
+    activity: { title: "Week 3 Combo", type: "combo", total: 20, completion: false },
+    questions: [
+      { ref: "q1", label: "Challenge Problem 1: At Home Effort", points: 3 },
+      { ref: "q2", label: "2", points: null },
+    ],
+    items: [
+      { ref: "r1", question: null, description: "Illegible", award: 0 },
+      { ref: "r2", question: "q1", description: "Work is complete", award: 3 },
+      // Re-pointed down after it was written: a real state, shown as it is.
+      { ref: "r3", question: "q1", description: "Mostly", award: -1 },
+    ],
+    canAuthor: true,
+  };
+  const withRubric = (form: unknown) => parseRequest({ ...good, form });
+
+  it("reads the rubric she has open", () => {
+    const out = withRubric(rubric);
+    expect(out.ok && out.request.form).toEqual(rubric);
+  });
+
+  it("refuses refs that are not refs, repeated refs, and a criterion under a question it does not list", () => {
+    expect(withRubric({ ...rubric, questions: [{ ref: "t1", label: "1", points: null }], items: [] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, questions: [rubric.questions[0], { ...rubric.questions[1], ref: "q1" }], items: [] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, items: [rubric.items[0], { ...rubric.items[1], ref: "r1" }] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, items: [{ ...rubric.items[1], question: "q9" }] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, items: [{ ...rubric.items[1], ref: "s1" }] }).ok).toBe(false);
+  });
+
+  it("refuses points that are not points", () => {
+    expect(withRubric({ ...rubric, activity: { ...rubric.activity, total: -5 } }).ok).toBe(false);
+    expect(withRubric({ ...rubric, questions: [{ ...rubric.questions[0], points: "3" }], items: [] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, items: [{ ...rubric.items[0], award: Number.NaN }] }).ok).toBe(false);
+    expect(withRubric({ ...rubric, canAuthor: "yes" }).ok).toBe(false);
+  });
+
+  it("bounds the rubric's size", () => {
+    const item = (i: number) => ({ ref: `r${i + 1}`, question: null, description: "x", award: 1 });
+    expect(withRubric({ ...rubric, items: Array.from({ length: 500 }, (_, i) => item(i)) }).ok).toBe(true);
+    expect(withRubric({ ...rubric, items: Array.from({ length: 501 }, (_, i) => item(i)) }).ok).toBe(false);
+    expect(withRubric({ ...rubric, items: [{ ...rubric.items[0], description: "x".repeat(2001) }] }).ok).toBe(false);
+  });
+
+  it("refuses a screen the assistant does not know", () => {
+    expect(withRubric({ ...rubric, kind: "gradebook" }).ok).toBe(false);
+  });
+});

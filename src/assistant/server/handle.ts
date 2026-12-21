@@ -112,9 +112,10 @@ const DOC_UNREACHABLE = "I couldn't reach Google to read that doc just now. Try 
  * in THIS message and cannot be read, the reply to give instead of asking the
  * model to work from a document it cannot see.
  *
- * A link from earlier in the chat is read again only while a team evaluation
- * builder is open, where "use the revised scales instead" needs it. Anywhere
- * else it would cost every later turn a trip to Google for nothing.
+ * A link from earlier in the chat is read again only while a builder is open
+ * (a team evaluation or a rubric), where "use the revised scales instead"
+ * needs it. Anywhere else it would cost every later turn a trip to Google for
+ * nothing.
  */
 async function readLinkedDoc(
   request: AssistantRequest,

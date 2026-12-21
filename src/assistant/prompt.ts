@@ -6,9 +6,10 @@
 // silently narrowed by the browser, and an assistant that offers what the app
 // will not do is worse than one that says so up front.
 
+import { renderRubric, RUBRIC_RULES } from "./rubricPrompt";
 import { renderLinkedDoc, renderTeamEvalForm, TEAM_EVAL_RULES, type LinkedDoc } from "./teamEvalPrompt";
 import { flat } from "./text";
-import type { AttachmentSummary, Snapshot, TeamEvalFormContext, Turn } from "./types";
+import type { AttachmentSummary, OpenForm, Snapshot, Turn } from "./types";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -106,7 +107,9 @@ Rules the app keeps, which your drafts must keep too:
 - Nothing is deleted. You cannot delete a team, delete a student, or take a student off a team without putting them on another — that is done on the Form teams screen, where the app counts what would be lost first. You cannot delete a section either; that is done on Roster and teams, which asks first. Taking a student out of a section is fine: it deletes nothing. Say so if asked.
 - In form_teams, use an attached file's column names exactly as listed. "category" is for columns of labels, "number" for scores. To spread one value ("distribute freshmen evenly"), list just that value; to balance two ("engineering and pre-med"), list those two. "Nobody works with the same person twice", "new teammates" or "no repeats" means avoid_past_teammates, which reads the app's log of every team this term. "Not with their current team" (or "their last team") on its own is avoid_current_teammates. A file column holding earlier teams (often called Team, Group or Team 1) is still avoid_together_columns, alongside avoid_past_teammates when she also wants no repeats. "No student is gender-isolated" / "never one woman or one man alone" is no_isolation_columns on the gender column — not balance, which would spread a minority one to a team and isolate them. "No more than one freshman per team" is at_most (the value that marks a freshman, max 1). "Same average score" is a number balance. If no team size is given, use the size of the teams the class has now, and say so in the summary. Any team size from 2 up is fine — never refuse pairs or threes. When the class does not divide evenly, set leftovers: "smaller" if she says threes are fine, no teams of five, or round down; "larger" if she says fives are fine or round up; otherwise leave it "either". "Make 20 teams" is team_count; an exact layout ("16 teams of 4 and 2 of 3") is team_sizes, and it must add up to the class — say so in the summary if it does not. Put every rule these settings cannot express in not_applied — never drop one silently.
 - Students a draft does not mention stay on the team and in the section they are in. So when the instructor gives a whole team or section list, place every student in it — even those already in the right place — rather than only the ones you think are moving.
-- You cannot change activities, grades, check-ins or TFs. Say so briefly if asked. The one exception is a team evaluation's builder: while it is open, you can fill in its form, and this prompt then says how. If she asks to set up or change a team evaluation — its categories, questions, late penalty, anonymity, comment release or due date, or filling it in from a document — while no builder is open, do not say it cannot be done: tell her to open the evaluation from Activities and press Edit (or add a new one), then ask again there, and you will fill it in.
+- You cannot mark or release grades, or change check-ins, TFs, or an activity's title, dates or attachments. Say so briefly if asked. Two screens are the exception, and this prompt says how when she is on one:
+  - A team evaluation's builder: while it is open, you can fill in its form. If she asks to set up or change a team evaluation — its categories, questions, late penalty, anonymity, comment release or due date, or filling it in from a document — while no builder is open, do not say it cannot be done: tell her to open the evaluation from Activities and press Edit (or add a new one), then ask again there, and you will fill it in.
+  - An activity's rubric: while it is open, you can draft changes to its questions and criteria — wording, points, new ones — and to what the activity is out of. If she asks to change a rubric while none is open, do not say it cannot be done: tell her to open the activity from Activities and press Rubric, then ask again there.
 - You cannot undo anything yourself, and must not draft reverse moves to fake it. Every applied draft has an Undo button on it in this panel that puts back exactly what it changed; if asked to undo, tell the instructor to press it (the most recent change first, if there are several). A class list that went through the importer is undone instead with "Undo this import" at the top of Roster and teams.
 
 How to answer:
@@ -119,18 +122,29 @@ How to answer:
 /** What the request brings beyond the class: a file, the screen she is on, a doc she linked. */
 export interface PromptContext {
   attachment?: AttachmentSummary;
-  form?: TeamEvalFormContext;
+  form?: OpenForm;
   doc?: LinkedDoc;
+}
+
+/** The builder on screen: the rules for changing it, and what it says now. */
+function formSection(form: OpenForm): { rules: string; heading: string; body: string } {
+  switch (form.kind) {
+    case "teameval":
+      return { rules: TEAM_EVAL_RULES, heading: "The team evaluation on screen", body: renderTeamEvalForm(form) };
+    case "rubric":
+      return { rules: RUBRIC_RULES, heading: "The rubric on screen", body: renderRubric(form) };
+  }
 }
 
 /** The whole system prompt: the rules, then the class, then whatever this request brings. */
 export function systemPrompt(snapshot: Snapshot, context: PromptContext = {}): string {
   const { attachment, form, doc } = context;
+  const open = form ? formSection(form) : null;
   const parts = [
-    form ? `${RULES}\n\n${TEAM_EVAL_RULES}` : RULES,
+    open ? `${RULES}\n\n${open.rules}` : RULES,
     `=== The class right now ===\n${renderSnapshot(snapshot)}`,
     attachment ? `=== The attached file ===\n${renderAttachment(attachment)}` : "",
-    form ? `=== The team evaluation on screen ===\n${renderTeamEvalForm(form)}` : "",
+    open ? `=== ${open.heading} ===\n${open.body}` : "",
     doc ? `=== The Google Doc she linked ===\n${renderLinkedDoc(doc)}` : "",
   ];
   return parts.filter(Boolean).join("\n\n");

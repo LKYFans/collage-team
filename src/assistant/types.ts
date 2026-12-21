@@ -123,8 +123,50 @@ export interface TeamEvalFormContext {
   anonLocked: boolean;
 }
 
+/** One question of the rubric on screen. Refs are "q1", "q2" in the builder's order. */
+export interface RubricQuestionContext {
+  ref: string;
+  label: string;
+  /** What it is out of, or null: its criteria are read against the activity total. */
+  points: number | null;
+}
+
+/**
+ * One criterion of the rubric on screen, as the instructor writes it: the
+ * points it AWARDS on its question. The database keeps a deduction; the model
+ * never sees one, so it cannot hand one back.
+ */
+export interface RubricItemContext {
+  ref: string;
+  /** Its question's ref, or null for the ladder that applies to every question. */
+  question: string | null;
+  description: string;
+  award: number;
+}
+
+/**
+ * An activity's rubric, open on her screen. Unlike the team evaluation it is
+ * not a draft: every edit on that screen writes at once, so edit_rubric's
+ * draft waits on the card for her Apply, and Apply goes through the
+ * builder's own edits.
+ */
+export interface RubricContext {
+  kind: "rubric";
+  activity: {
+    title: string;
+    type: string;
+    total: number;
+    /** Marked Complete / Not complete: criteria and points are not used. */
+    completion: boolean;
+  };
+  questions: RubricQuestionContext[];
+  items: RubricItemContext[];
+  /** She owns the course, so may change what the activity is out of. */
+  canAuthor: boolean;
+}
+
 /** A builder the assistant can fill while it is on screen. One member per kind of form. */
-export type OpenForm = TeamEvalFormContext;
+export type OpenForm = TeamEvalFormContext | RubricContext;
 export type FormKind = OpenForm["kind"];
 
 export interface AssistantRequest {
@@ -266,13 +308,36 @@ export interface TeamEvalProposal {
   notApplied: string[];
 }
 
+/** Where a new criterion goes: a question on the rubric, one this draft adds, or every question. */
+export type RubricAddTarget = { kind: "existing"; ref: string } | { kind: "new"; label: string } | { kind: "none" };
+
+/**
+ * Changes to the rubric on screen. Null is "leave it as it is" throughout.
+ * Awards are what the instructor writes, never deductions — the browser
+ * converts. Nothing here removes a criterion or a question: the rubric's own
+ * delete counts the marks that would go with it, and asks.
+ */
+export interface RubricProposal {
+  kind: "rubric";
+  summary: string;
+  edits: { item: string; description: string | null; award: number | null }[];
+  adds: { question: RubricAddTarget; description: string; award: number }[];
+  questions: { question: string; label: string | null; points: number | null }[];
+  newQuestions: { label: string; points: number | null }[];
+  /** What the activity is out of. Owner only. */
+  total: number | null;
+  /** What she asked for that this draft cannot do — a removal, say. */
+  notApplied: string[];
+}
+
 export type Proposal =
   | SeatProposal
   | SectionsProposal
   | ImportProposal
   | FormProposal
   | FileImportProposal
-  | TeamEvalProposal;
+  | TeamEvalProposal
+  | RubricProposal;
 
 /**
  * The most drafts one answer may carry. "Here is my list with sections, make

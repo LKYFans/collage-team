@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseToolCall, toolsFor, type ToolContext } from "./tools";
 
 const everything: ToolContext = { attachment: true, form: "teameval", sections: true };
+const onARubric: ToolContext = { attachment: true, form: "rubric", sections: true };
 const nothing: ToolContext = { attachment: false, form: null, sections: false };
 
 describe("toolsFor", () => {
@@ -36,11 +37,18 @@ describe("toolsFor", () => {
       "fill_team_eval",
     ]);
     expect(names({ ...nothing, sections: true })).toContain("set_sections");
+    expect(names({ ...nothing, form: "rubric" })).toEqual([
+      "seat_students",
+      "prepare_import",
+      "form_teams",
+      "edit_rubric",
+    ]);
+    expect(names(everything)).not.toContain("edit_rubric");
   });
 
   it("reads back every tool it offers, and none it does not", () => {
     // An empty draft is refused for what it lacks, never as a tool the assistant does not have.
-    for (const t of toolsFor(everything)) {
+    for (const t of [...toolsFor(everything), ...toolsFor(onARubric)]) {
       expect(parseToolCall(t.name, {})).toEqual({ ok: false, error: "the draft has no summary" });
     }
     expect(parseToolCall("delete_team", { summary: "x" })).toEqual({
