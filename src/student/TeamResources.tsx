@@ -152,55 +152,11 @@ const CSS = `
   border:1px solid transparent; border-radius:var(--radius-md); padding:4px 6px; }
 .sv-tr-name:hover { border-color:var(--neutral-200); }
 .sv-tr-name:focus { outline:none; border-color:var(--navy-700); background:var(--cream-200); }
-.sv-tr-lightbox { position:fixed; inset:0; z-index:60; display:flex;
-  align-items:center; justify-content:center; padding:28px; border:0;
-  background:rgba(0,35,65,.72); cursor:zoom-out; }
 .sv-tr-filetile { display:flex; flex-direction:column; align-items:center; justify-content:center;
   gap:6px; background:var(--cream-200); color:var(--muted-foreground);
   font-size:var(--text-xs); font-weight:var(--weight-semibold); letter-spacing:var(--tracking-wide);
   text-decoration:none; }
 .sv-tr-filetile:hover { background:var(--cream-300); color:var(--foreground); }
-.sv-tr-lightbox img { max-width:100%; max-height:100%; border-radius:var(--radius-lg); }
-/* The viewer: a bar that names the file and lets you out, and a body that
-   scrolls — a PDF is several pages and a CSV is longer than the screen. */
-.sv-fv-frame { display:flex; flex-direction:column; width:min(1000px, 94vw);
-  max-height:92vh; background:var(--cream-100); border-radius:var(--radius-lg);
-  box-shadow:0 24px 60px rgba(0,0,0,.35); overflow:hidden; }
-.sv-fv-bar { display:flex; align-items:center; gap:8px; padding:10px 12px;
-  border-bottom:1px solid var(--neutral-200); background:var(--cream-200);
-  font-size:var(--text-sm); color:var(--navy); flex:none; }
-.sv-fv-body { overflow:auto; padding:14px; display:flex; flex-direction:column;
-  align-items:center; gap:12px; }
-.sv-fv-body img { max-width:100%; height:auto; border-radius:var(--radius-md);
-  box-shadow:var(--shadow); }
-.sv-fv-text { width:100%; margin:0; white-space:pre-wrap; word-break:break-word;
-  font-family:var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size:var(--text-xs); line-height:1.55; color:var(--navy);
-  background:var(--cream-200); border:1px solid var(--neutral-200);
-  border-radius:var(--radius-md); padding:12px; }
-.sv-fv-note { margin:0; font-size:var(--text-xs); color:var(--muted-foreground); }
-/* A deck, slide by slide. Each one is a card so the eye can tell where a
-   slide ends, which a run of paragraphs cannot say on its own. */
-.sv-fv-slide { width:100%; border:1px solid var(--neutral-200); border-radius:var(--radius-md);
-  background:var(--cream-200); padding:14px 16px; }
-.sv-fv-slideno { font-size:var(--text-2xs); letter-spacing:var(--tracking-wide);
-  text-transform:uppercase; font-weight:var(--weight-semibold);
-  color:var(--muted-foreground); margin-bottom:6px; }
-.sv-fv-slidetitle { margin:0 0 4px; font-family:var(--font-serif); font-size:var(--text-base);
-  font-weight:var(--weight-bold); color:var(--navy); }
-.sv-fv-slideline { margin:0 0 3px; font-size:var(--text-sm); line-height:1.5; color:var(--navy); }
-.sv-fv-slideimg { margin-top:10px; max-height:320px; }
-.sv-fv-doc { width:100%; display:flex; flex-direction:column; gap:8px; }
-.sv-fv-h { margin:10px 0 2px; font-family:var(--font-serif); font-size:var(--text-lg);
-  font-weight:var(--weight-bold); color:var(--navy); }
-.sv-fv-p { margin:0; font-size:var(--text-sm); line-height:1.6; color:var(--navy); }
-.sv-fv-bullet { margin:0 0 0 18px; font-size:var(--text-sm); line-height:1.6;
-  color:var(--navy); list-style:disc; position:relative; }
-.sv-fv-bullet::before { content:"•"; position:absolute; left:-14px;
-  color:var(--muted-foreground); }
-.sv-fv-table { border-collapse:collapse; font-size:var(--text-xs); background:var(--cream-100); }
-.sv-fv-table td { border:1px solid var(--neutral-200); padding:5px 8px; vertical-align:top;
-  color:var(--navy); white-space:pre-wrap; max-width:340px; }
 .sv-tr-audio { height:32px; max-width:260px; }
 
 @media (max-width: 760px) {
@@ -1311,7 +1267,7 @@ function Folder({
       {/* One viewer for every kind of file, rather than a lightbox for photos
           and a download for the rest. */}
       {zoom ? (
-        <FileViewer file={zoom} url={urls.get(zoom.path)} onClose={() => setZoom(null)} />
+        <FileViewer file={zoom} name={zoom.title} url={urls.get(zoom.path)} onClose={() => setZoom(null)} />
       ) : null}
     </section>
   );
