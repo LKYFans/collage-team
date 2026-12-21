@@ -3789,8 +3789,9 @@ button.fv-steplabel:hover { text-decoration: underline; }
   padding: 0;
 }
 
-/* Under the class's teams: the activities running with teams of their own,
-   one line each, and the way back to the class's. */
+/* Under the class's teams: the activities and projects running with teams of
+   their own, one line each, and the way back to the class's. On a phone the
+   name keeps a line of its own rather than being cut short. */
 .fv-ownteams {
   margin-top: 18px;
 }
@@ -3804,21 +3805,20 @@ button.fv-steplabel:hover { text-decoration: underline; }
 }
 .fv-ownrow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-height: 42px;
-  padding: 0 8px 0 14px;
+  padding: 4px 8px 4px 14px;
   font-size: var(--fv-sm);
 }
 .fv-ownrow + .fv-ownrow {
   border-top: 1px solid var(--fv-neutral-200);
 }
 .fv-ownrow-name {
-  flex: 1;
+  flex: 1 1 12em;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .fv-ownrow .fv-actopt-lock {
   color: var(--fv-muted);
