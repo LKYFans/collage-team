@@ -62,7 +62,13 @@ export function Steps({
   );
 }
 
-/** The one sequence there is. Named here so both screens agree on the wording. */
+/** Making a video activity: name it, then say what it's graded against. */
+export const NEW_VIDEO_STEPS: Step[] = [
+  { key: "basics", label: "Activity" },
+  { key: "rubric", label: "Rubric" },
+];
+
+/** Every other activity's sequence. Named here so both screens agree on the wording. */
 export const NEW_ACTIVITY_STEPS: Step[] = [
   { key: "basics", label: "Activity" },
   { key: "rubric", label: "Questions & grading" },

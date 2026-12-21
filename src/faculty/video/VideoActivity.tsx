@@ -14,6 +14,7 @@ import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { ProjectView } from "../projects/ProjectView";
 import { ON_TEAMS, readProjectPlace, writeProjectPlace, type ProjectPlace } from "../projects/where";
+import { NEW_VIDEO_STEPS, Steps } from "../Steps";
 import { VideoSettings } from "./VideoSettings";
 
 export function VideoActivity({
@@ -93,6 +94,7 @@ export function VideoActivity({
       go={go}
       back={{ label: "Back to Activities", go: onBack }}
       landOnEditor={fresh}
+      rubricSteps={fresh ? <Steps steps={NEW_VIDEO_STEPS} current={1} /> : undefined}
       notice={notice}
       editor={(_snap, exits) => (
         <VideoSettings

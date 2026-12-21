@@ -65,6 +65,7 @@ export function ProjectView({
   editor,
   notice,
   landOnEditor = false,
+  rubricSteps,
   onChanged,
   onError,
 }: {
@@ -82,6 +83,8 @@ export function ProjectView({
   notice?: ReactNode;
   /** Open the editor once the project is read: a video activity just made. */
   landOnEditor?: boolean;
+  /** Across the top of the Rubric page until the rubric is first saved. */
+  rubricSteps?: ReactNode;
   /** The rubric or the results changed what the host shows about this project. */
   onChanged?: () => void;
   onError: (e: unknown) => void;
@@ -387,6 +390,7 @@ export function ProjectView({
       <RubricPage
         data={data}
         snap={snap}
+        steps={rubricSteps}
         onBack={leaveEditor}
         onSaved={() => {
           void reread();

@@ -305,14 +305,16 @@ describe("making a video activity", () => {
     const title = named("Activity title") as HTMLInputElement;
     expect(title.value).toBe("");
     expect(host.textContent).not.toContain("Upload your rubric");
+    expect(host.querySelector('.fv-steps [aria-current="step"]')?.textContent).toBe("Activity");
     await typeInto(title, "Bridge video");
-    await click(button("Save"));
+    await click(button("Save and continue"));
 
     // Named, it goes on to its Rubric page.
     expect(updateActivity).toHaveBeenCalledWith(id, expect.objectContaining({ title: "Bridge video" }));
     expect(host.querySelector(".rb-h1")?.textContent).toBe("Rubric");
     expect(host.textContent).toContain("Upload your rubric");
     expect(query().get("edit")).toBe("rubric");
+    expect(host.querySelector('.fv-steps [aria-current="step"]')?.textContent).toBe("Rubric");
 
     // Back from the rubric is the activity's team list.
     await click(named("Back to Bridge video"));
