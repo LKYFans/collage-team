@@ -198,10 +198,27 @@ describe("the deadline", () => {
     const { t0, result, endedAt } = await runOut(fetchImpl, 60_000);
     expect(result).toBeInstanceOf(ModelError);
     expect((result as ModelError).kind).toBe("busy");
-    // The answer's own limit is longer than what was left: the deadline won.
+    // The answer gets all that is left, less the delete's reserve.
     expect(seen[3].init.method).toBe("DELETE");
     expect(seen[3].at - t0).toBe(60_000 - DELETE_MS);
     expect(endedAt).toBeLessThanOrEqual(60_000);
+  });
+
+  it("lets a slow answer use the rest of the deadline: a long talk takes minutes", async () => {
+    // Gemini answers after 3 minutes, which fits in a 4-minute deadline.
+    const slow: Step = (_url, init) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(json(answer)), 180_000);
+        init.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new DOMException("This operation was aborted", "AbortError"));
+        });
+      });
+    const { fetchImpl, seen } = google([start, uploaded("ACTIVE"), slow, deleted]);
+    const { t0, result } = await runOut(fetchImpl, 240_000);
+    expect(result).not.toBeInstanceOf(ModelError);
+    expect(seen[3].init.method).toBe("DELETE");
+    expect(seen[3].at - t0).toBe(180_000);
   });
 
   it("ends by the deadline even when the delete stalls too", async () => {

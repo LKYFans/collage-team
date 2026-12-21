@@ -25,6 +25,7 @@
 
 import type { ProjectCategory } from "@/projects/types";
 import {
+  MAX_REVIEW_SECONDS,
   MAX_VIDEO_BYTES,
   VIDEO_MIMES,
   fmtSize,
@@ -211,6 +212,14 @@ export async function handleProjectReview(
   if (!(VIDEO_MIMES as readonly string[]).includes(video.mime)) return refuse(415, "That file is not a video.");
   if (video.size_bytes > MAX_VIDEO_BYTES) {
     return refuse(413, `That video is over ${fmtSize(MAX_VIDEO_BYTES)}. Ask the team for a smaller one.`);
+  }
+  // A length the browser couldn't read is tried; one known to be too long isn't.
+  if (video.duration_s !== null && video.duration_s > MAX_REVIEW_SECONDS) {
+    const minutes = Math.round(video.duration_s / 60);
+    return refuse(
+      422,
+      `AI drafts cover videos up to ${MAX_REVIEW_SECONDS / 60} minutes, and this one is ${minutes}. Grade it by hand, or ask the team for a shorter cut.`,
+    );
   }
 
   // Another grader's draft of this very video landed first: theirs is the

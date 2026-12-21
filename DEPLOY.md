@@ -124,6 +124,10 @@ their sheet and gives every score themselves; the draft is never shown to studen
   free tier's terms allow Google to use what is sent to improve its products; the paid
   tier's do not. The route deletes each video from Google's Files API as soon as the
   model has answered (Google also expires them after two days).
+- **Drafts cover videos up to 45 minutes.** The model's answer takes about 3 s a minute
+  of talking (75 s for 24 minutes on `gemini-3.8-flash`), and a review has to finish
+  inside the 300 s a Vercel function may run. A longer video is refused up front with a
+  sentence saying so, and graded by hand.
 - **`ASSISTANT_ALLOWED_EMAILS` has to include the TFs who grade,** not only the
   instructor: whoever may grade the course can ask for a draft, and each one spends the key.
 - **Raise the storage limit.** The bucket allows 200 MB a video, but Supabase's
