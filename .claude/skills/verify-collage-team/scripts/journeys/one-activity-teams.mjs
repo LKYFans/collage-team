@@ -1,5 +1,5 @@
 // Feature: teams-one-activity (features/roster-and-teams.md).
-// A class with teams → Form teams "Just for one activity" for Week 1 · Lab →
+// A class with teams → Form teams "Just for one activity or project" for Week 1 · Lab →
 // Apply → the class's teams are unchanged → Lab's check-in sheet runs with its
 // own teams while Week 2 · Quiz runs with the class's → a mark on Lab → Lab is
 // locked on Teams and in Form teams → the teammate log counts Lab's pairs →
@@ -69,8 +69,8 @@ try {
   // ---- Form teams, just for Week 1 · Lab
   await f.getByRole("button", { name: "Form teams" }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Draft for VC-A" }), "draft for the class");
-  const one = f.getByRole("switch", { name: "Just for one activity" });
-  expect((await one.getAttribute("aria-checked")) === "false", "Just for one activity is off by default");
+  const one = f.getByRole("switch", { name: "Just for one activity or project" });
+  expect((await one.getAttribute("aria-checked")) === "false", "Just for one activity or project is off by default");
   await one.click();
   await expectVisible(f, f.getByRole("radio", { name: /^Week 1 · Lab/ }), "Week 1 · Lab on offer");
   await expectVisible(f, f.getByRole("radio", { name: /^Week 2 · Quiz/ }), "Week 2 · Quiz on offer");
@@ -81,7 +81,7 @@ try {
   await proof(f, "02-form-teams-for-lab");
   await f.getByRole("button", { name: "Apply" }).click();
   await expectVisible(f, f.getByText(/^Made 3 teams for Week 1 · Lab, in "Lab teams"\./), "applied for Lab");
-  await expectVisible(f, f.getByRole("list", { name: "Activities with their own teams" }), "own-teams list");
+  await expectVisible(f, f.getByRole("list", { name: "Activities and projects with their own teams" }), "own-teams list");
   await expectVisible(f, f.getByText("2 teams of 3.", { exact: true }), "class teams unchanged on screen");
   await proof(f, "03-applied-class-unchanged");
   const after = db("03-db-class-set-after.txt", `select c.current_team_set_id, s.name from courses c join team_sets s on s.id = c.current_team_set_id where c.id = ${COURSE}`);
@@ -119,12 +119,12 @@ try {
   // ---- Teams: Lab is locked, both in the list and in Form teams
   await f.getByRole("button", { name: "Teams", exact: true }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Roster and teams", level: 1 }), "Roster and teams again");
-  const labRow = f.getByRole("list", { name: "Activities with their own teams" }).getByRole("listitem").filter({ hasText: "Week 1 · Lab" });
+  const labRow = f.getByRole("list", { name: "Activities and projects with their own teams" }).getByRole("listitem").filter({ hasText: "Week 1 · Lab" });
   await expectVisible(f, labRow.getByRole("img", { name: "Locked" }), "Lab locked in the own-teams list");
   expect(await labRow.getByRole("button", { name: "Use class teams" }).isDisabled(), "Use class teams is disabled for locked Lab");
   await proof(f, "07-teams-lab-locked");
   await f.getByRole("button", { name: "Form teams" }).click();
-  await f.getByRole("switch", { name: "Just for one activity" }).click();
+  await f.getByRole("switch", { name: "Just for one activity or project" }).click();
   const labPick = f.getByRole("radio", { name: /^Week 1 · Lab/ });
   await expectVisible(f, labPick, "Lab in the pick");
   expect(await labPick.isDisabled(), "Lab cannot be picked once locked");
@@ -148,7 +148,7 @@ try {
 
   // ---- Undo: teams for Week 2 · Quiz, then undone, put Quiz back on the class's
   await f.getByRole("button", { name: "Form teams" }).click();
-  await f.getByRole("switch", { name: "Just for one activity" }).click();
+  await f.getByRole("switch", { name: "Just for one activity or project" }).click();
   await f.getByRole("radio", { name: /^Week 2 · Quiz/ }).click();
   await f.getByRole("button", { name: "Apply" }).click();
   await expectVisible(f, f.getByText(/^Made \d teams for Week 2 · Quiz, in "Quiz teams"/), "applied for Quiz");
