@@ -20,7 +20,7 @@
 // award is read against — the same "+1" is a deduction of 2 on a 3-point
 // question and of 1 on a 2-point one. All of that conversion is in model.ts.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import type { Activity, ActivityQuestion, FileRef, RubricItem } from "@/checkins/types";
 import { isCompletion } from "@/checkins/types";
 import { updateActivity } from "@/checkins/data";
@@ -39,6 +39,7 @@ import {
   removeActivityFileAt,
   seedComboIfBlank,
   seedRubricTemplate,
+  setActivityPoints,
   setQuestionPoints,
   setRubricQuestion,
   updateQuestion,
@@ -57,6 +58,8 @@ import {
   type PointedQuestion,
 } from "./model";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useFormBridge, type RubricHandle } from "./assistant/formBridge";
+import type { RubricOps } from "./assistant/rubricEdit";
 import { FIcon } from "./icons";
 import { NEW_ACTIVITY_STEPS, Steps } from "./Steps";
 
@@ -149,6 +152,19 @@ interface Group {
    * would leave marks nobody can account for.
    */
   orphan?: boolean;
+}
+
+/**
+ * What is wrong with calling question `id` this, or null.
+ *
+ * `unique (activity_id, label)` would refuse it as a database error with
+ * nowhere useful to put it, and criteria are filed BY name, so two questions
+ * sharing one is genuinely ambiguous rather than merely untidy.
+ */
+function nameClash(rows: PointedQuestion[] | null, id: string, label: string): string | null {
+  return (rows ?? []).some((x) => x.id !== id && x.label === label)
+    ? `Another question is already called “${label}”.`
+    : null;
 }
 
 /**
@@ -1016,8 +1032,21 @@ export function RubricBuilder({
   onChanged: () => void | Promise<void>;
   onError: (e: unknown) => void;
 }): JSX.Element {
-  const [items, setItems] = useState<RubricItem[] | null>(null);
-  const [questions, setQuestions] = useState<PointedQuestion[] | null>(null);
+  // What the screen holds, readable between renders as well as in them. A
+  // draft from the assistant is several edits in a row, and each has to start
+  // from the rows the one before it left — not from the render the run began in.
+  const itemsNow = useRef<RubricItem[] | null>(null);
+  const questionsNow = useRef<PointedQuestion[] | null>(null);
+  const [items, showItems] = useState<RubricItem[] | null>(null);
+  const [questions, showQuestions] = useState<PointedQuestion[] | null>(null);
+  const setItems = useCallback((next: SetStateAction<RubricItem[] | null>) => {
+    itemsNow.current = typeof next === "function" ? next(itemsNow.current) : next;
+    showItems(itemsNow.current);
+  }, []);
+  const setQuestions = useCallback((next: SetStateAction<PointedQuestion[] | null>) => {
+    questionsNow.current = typeof next === "function" ? next(questionsNow.current) : next;
+    showQuestions(questionsNow.current);
+  }, []);
   const [pending, setPending] = useState<RubricItem | null>(null);
   const [pendingQ, setPendingQ] = useState<PointedQuestion | null>(null);
   const [cost, setCost] = useState<string | null>(null);
@@ -1092,7 +1121,7 @@ export function RubricBuilder({
     return () => {
       live = false;
     };
-  }, [activity, canEdit, canAuthor, onError]);
+  }, [activity, canEdit, canAuthor, onError, setItems, setQuestions]);
 
   /** Write the standard combo rubric in by hand, for a combo that is priced. */
   const fillCombo = useCallback(() => {
@@ -1110,58 +1139,94 @@ export function RubricBuilder({
       })
       .catch(onError)
       .finally(() => setBusy(false));
-  }, [activity, canEdit, onError]);
+  }, [activity, canEdit, onError, setItems, setQuestions]);
 
   const groups = useMemo(
     () => groupsFor(questions ?? [], items ?? []),
     [questions, items],
   );
 
-  const commit = useCallback(
-    (id: string, patch: { description?: string; deduction?: number }) => {
-      const before = items;
+  // ------------------------------------------------------------- the edits
+  //
+  // Each edit is written once, as a call that rejects when the database
+  // refuses it, with the screen put back. The boxes and buttons below report
+  // the refusal; the assistant runs the very same calls (see the handle at the
+  // bottom), so a draft is written exactly as typing it would be.
+
+  const writeItem = useCallback(
+    async (id: string, patch: { description?: string; deduction?: number }) => {
+      const before = itemsNow.current;
       // Optimistic, then put the stored value back if the write is refused —
       // an edit that only LOOKS saved is how someone grades against a criterion
       // the database never accepted.
       setItems((prev) => prev?.map((x) => (x.id === id ? { ...x, ...patch } : x)) ?? prev);
-      updateRubricItem(id, patch).catch((e) => {
+      try {
+        await updateRubricItem(id, patch);
+      } catch (e) {
         setItems(before);
-        onError(e);
-      });
+        throw e;
+      }
     },
-    [items, onError],
+    [setItems],
+  );
+
+  const commit = useCallback(
+    (id: string, patch: { description?: string; deduction?: number }) => {
+      writeItem(id, patch).catch(onError);
+    },
+    [writeItem, onError],
+  );
+
+  /** A criterion under the question called `label`, or under every question for null. */
+  const insertItem = useCallback(
+    async (label: string | null, fields?: { description: string; deduction: number }) => {
+      const rows = itemsNow.current;
+      if (!rows) throw new Error("The rubric is still loading.");
+      const row = await addRubricItem(activity.id, rows, label, fields);
+      setItems((prev) => [...(prev ?? []), row]);
+      return row;
+    },
+    [activity.id, setItems],
   );
 
   const add = useCallback(
     (label: string | null) => {
-      const rows = items;
-      if (!rows) return;
-      addRubricItem(activity.id, rows, label)
-        .then((row) => setItems((prev) => [...(prev ?? []), row]))
-        .catch(onError);
+      if (!itemsNow.current) return;
+      insertItem(label).catch(onError);
     },
-    [activity.id, items, onError],
+    [insertItem, onError],
   );
 
   // ------------------------------------------------------------- questions
 
+  /** A question called `label`: after `parent`, as its sub-question, or at the end. */
+  const insertQuestion = useCallback(
+    async (label: string, parent?: PointedQuestion): Promise<PointedQuestion> => {
+      const rows = questionsNow.current;
+      if (!rows) throw new Error("The rubric is still loading.");
+      const next = await addQuestion(activity.id, rows, label, parent);
+      setQuestions(next);
+      const made = next.find((q) => q.label === label);
+      if (!made) throw new Error(`“${label}” was added, but did not come back from the database.`);
+      return made;
+    },
+    [activity.id, setQuestions],
+  );
+
   /** Add a question, or a sub-question of one. */
   const addQ = useCallback(
     (parent?: PointedQuestion) => {
-      const rows = questions;
+      const rows = questionsNow.current;
       if (!rows) return;
       const taken = rows.map((q) => q.label);
       const label = parent ? nextSub(parent, taken) : nextTop(taken);
       setBusy(true);
-      addQuestion(activity.id, rows, label, parent)
-        .then((next) => {
-          setQuestions(next);
-          return onChanged();
-        })
+      insertQuestion(label, parent)
+        .then(() => onChanged())
         .catch(onError)
         .finally(() => setBusy(false));
     },
-    [activity.id, questions, onChanged, onError],
+    [insertQuestion, onChanged, onError],
   );
 
   /**
@@ -1178,19 +1243,16 @@ export function RubricBuilder({
    * Two writes, two tables, and no transaction available from the client. So
    * the question goes first and, if the criteria fail to follow, its name is
    * put back: a half-move is the one outcome that must not survive, and the
-   * rename is the reversible half. Returns what is wrong with the name, or
-   * null — the field keeps her typing and shows the reason.
+   * rename is the reversible half.
    */
-  const renameQ = useCallback(
-    (q: PointedQuestion, label: string): string | null => {
-      const before = questions;
-      const beforeItems = items;
-      // `unique (activity_id, label)` would refuse this as a database error
-      // with nowhere useful to put it, and criteria are filed BY name, so two
-      // questions sharing one is genuinely ambiguous rather than merely untidy.
-      if ((before ?? []).some((x) => x.id !== q.id && x.label === label)) {
-        return `Another question is already called “${label}”.`;
-      }
+  const renameQuestion = useCallback(
+    async (id: string, label: string): Promise<void> => {
+      const before = questionsNow.current;
+      const beforeItems = itemsNow.current;
+      const q = before?.find((x) => x.id === id);
+      if (!q) throw new Error("That question is no longer on the rubric.");
+      const clash = nameClash(before, id, label);
+      if (clash) throw new Error(clash);
 
       setQuestions((prev) => prev?.map((x) => (x.id === q.id ? { ...x, label } : x)) ?? prev);
       setItems((prev) =>
@@ -1198,28 +1260,36 @@ export function RubricBuilder({
         prev,
       );
 
-      void (async () => {
-        const moving = (beforeItems ?? []).filter((it) => it.question_label === q.label);
+      const moving = (beforeItems ?? []).filter((it) => it.question_label === q.label);
+      try {
+        await updateQuestion(q.id, { label });
         try {
-          await updateQuestion(q.id, { label });
-          try {
-            await Promise.all(moving.map((it) => setRubricQuestion(it.id, label)));
-          } catch (e) {
-            await updateQuestion(q.id, { label: q.label }).catch(() => {});
-            await Promise.all(
-              moving.map((it) => setRubricQuestion(it.id, q.label).catch(() => {})),
-            );
-            throw e;
-          }
+          await Promise.all(moving.map((it) => setRubricQuestion(it.id, label)));
         } catch (e) {
-          setQuestions(before);
-          setItems(beforeItems);
-          onError(e);
+          await updateQuestion(q.id, { label: q.label }).catch(() => {});
+          await Promise.all(
+            moving.map((it) => setRubricQuestion(it.id, q.label).catch(() => {})),
+          );
+          throw e;
         }
-      })();
+      } catch (e) {
+        setQuestions(before);
+        setItems(beforeItems);
+        throw e;
+      }
+    },
+    [setItems, setQuestions],
+  );
+
+  /** Returns what is wrong with the name, or null — the field keeps her typing and shows the reason. */
+  const renameQ = useCallback(
+    (q: PointedQuestion, label: string): string | null => {
+      const clash = nameClash(questionsNow.current, q.id, label);
+      if (clash) return clash;
+      renameQuestion(q.id, label).catch(onError);
       return null;
     },
-    [questions, items, onError],
+    [renameQuestion, onError],
   );
 
   /**
@@ -1230,16 +1300,36 @@ export function RubricBuilder({
    * awarded +1, and the rungs on screen renumber to say so — rewriting them to
    * hold the awards still would regrade everyone already marked.
    */
+  const writeQuestionPoints = useCallback(
+    async (id: string, points: number | null) => {
+      const before = questionsNow.current;
+      setQuestions((prev) => prev?.map((x) => (x.id === id ? { ...x, points } : x)) ?? prev);
+      try {
+        await setQuestionPoints(id, points);
+      } catch (e) {
+        setQuestions(before);
+        throw e;
+      }
+    },
+    [setQuestions],
+  );
+
   const pointsQ = useCallback(
     (q: PointedQuestion, points: number | null) => {
-      const before = questions;
-      setQuestions((prev) => prev?.map((x) => (x.id === q.id ? { ...x, points } : x)) ?? prev);
-      setQuestionPoints(q.id, points).catch((e) => {
-        setQuestions(before);
-        onError(e);
-      });
+      writeQuestionPoints(q.id, points).catch(onError);
     },
-    [questions, onError],
+    [writeQuestionPoints, onError],
+  );
+
+  /**
+   * What the activity is out of. Typed on the activity's own page, not here
+   * (ActivityDetail), and written the same way; every result on the activity
+   * is re-scored against it (0014). Only the assistant reaches it from this
+   * screen, and the refetch its Apply ends with brings the new total back.
+   */
+  const setTotal = useCallback(
+    (total: number) => setActivityPoints(activity.id, total),
+    [activity.id],
   );
 
   // Deleting a criterion cascades its marks and re-scores everyone marked with
@@ -1258,14 +1348,27 @@ export function RubricBuilder({
       .catch(() => setCost("Could not check how many submissions use this line."));
   }, []);
 
+  const removeItem = useCallback(
+    async (id: string) => {
+      const before = itemsNow.current;
+      setItems((prev) => prev?.filter((x) => x.id !== id) ?? prev);
+      try {
+        await deleteRubricItem(id);
+      } catch (e) {
+        setItems(before);
+        throw e;
+      }
+    },
+    [setItems],
+  );
+
   const confirmDelete = useCallback(() => {
     const item = pending;
     if (!item) return;
     setPending(null);
     setCost(null);
-    setItems((prev) => prev?.filter((x) => x.id !== item.id) ?? prev);
-    deleteRubricItem(item.id).catch(onError);
-  }, [pending, onError]);
+    removeItem(item.id).catch(onError);
+  }, [pending, removeItem, onError]);
 
   /** Deleting a question takes its criteria — and their marks — with it. */
   const armQ = useCallback((q: PointedQuestion, own: RubricItem[]) => {
@@ -1287,22 +1390,30 @@ export function RubricBuilder({
       .catch(() => setCost("Could not check what would be deleted with it."));
   }, []);
 
+  // Not put back on a refusal: the criteria are deleted before the question,
+  // so a failure part-way has already taken them, and the screen says so.
+  const removeQuestion = useCallback(
+    async (id: string) => {
+      const rows = questionsNow.current;
+      const q = rows?.find((x) => x.id === id);
+      if (!rows || !q) throw new Error("That question is no longer on the rubric.");
+      setItems((prev) => prev?.filter((it) => it.question_label !== q.label) ?? prev);
+      setQuestions(await deleteQuestion(activity.id, q, rows));
+    },
+    [activity.id, setItems, setQuestions],
+  );
+
   const confirmDeleteQ = useCallback(() => {
     const q = pendingQ;
-    const rows = questions;
-    if (!q || !rows) return;
+    if (!q || !questionsNow.current) return;
     setPendingQ(null);
     setCost(null);
     setBusy(true);
-    setItems((prev) => prev?.filter((it) => it.question_label !== q.label) ?? prev);
-    deleteQuestion(activity.id, q, rows)
-      .then((next) => {
-        setQuestions(next);
-        return onChanged();
-      })
+    removeQuestion(q.id)
+      .then(() => onChanged())
       .catch(onError)
       .finally(() => setBusy(false));
-  }, [activity.id, pendingQ, questions, onChanged, onError]);
+  }, [pendingQ, removeQuestion, onChanged, onError]);
 
   const week = activity.week == null ? "Unscheduled" : `Week ${activity.week}`;
   const total = pointsTotal(activity);
@@ -1342,6 +1453,49 @@ export function RubricBuilder({
     },
     [activity.id, onChanged, onError],
   );
+
+  // The assistant drafts changes to this rubric and, when she presses Apply,
+  // writes them through the edits above (assistant/formBridge.ts). Offered
+  // only to someone who may edit it, once it has loaded. Registered again
+  // whenever a change is saved, so a draft on the panel is checked and shown
+  // against the rubric as it is.
+  //
+  // The refetch some of these edits end with by hand (a question added or
+  // deleted) is left to the panel, once a whole draft is in: a refetch
+  // reloads this rubric, and a reload landing between two writes would hand
+  // the next one rows from before the last.
+  const ops = useMemo<RubricOps>(
+    () => ({
+      addQuestion: (label) => insertQuestion(label),
+      renameQuestion,
+      setQuestionPoints: writeQuestionPoints,
+      addCriterion: insertItem,
+      updateCriterion: writeItem,
+      setTotal,
+      deleteCriterion: removeItem,
+      deleteQuestion: removeQuestion,
+    }),
+    [insertQuestion, renameQuestion, writeQuestionPoints, insertItem, writeItem, setTotal, removeItem, removeQuestion],
+  );
+  const bridge = useFormBridge();
+  const loaded = items != null && questions != null;
+  useEffect(() => {
+    if (!bridge || !canEdit || !loaded) return;
+    const handle: RubricHandle = {
+      kind: "rubric",
+      id: activity.id,
+      read: () => ({
+        activity,
+        completion,
+        questions: questionsNow.current ?? [],
+        items: itemsNow.current ?? [],
+      }),
+      ops,
+      canAuthor,
+    };
+    bridge.open(handle);
+    return () => bridge.close(handle);
+  }, [bridge, canEdit, canAuthor, loaded, activity, completion, items, questions, ops]);
 
   return (
     <div className="fv-panel">

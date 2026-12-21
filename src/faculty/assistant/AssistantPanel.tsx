@@ -141,7 +141,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
     const history = historyFor(entries);
     const file = attached;
     const asked = bridge?.get() ?? null;
-    const form = asked ? formContext(asked.read(), asked.limits, new Date()) : undefined;
+    const form = asked?.kind === "teameval" ? formContext(asked.read(), asked.limits, new Date()) : undefined;
     setEntries((prev) => [...prev, { id: nextId.current++, role: "user", text, fileName: file?.table.name }]);
     setDraft("");
     setNote(null);
@@ -190,7 +190,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
           : [{ id, role: "assistant", text: reply.text }];
       // Into the form at once — but only the form she asked about, and only
       // while she is looking: closed, she may have changed her mind.
-      const sameForm = asked !== null && bridge?.get()?.id === asked.id;
+      const sameForm = asked?.kind === "teameval" && bridge?.get()?.id === asked.id;
       const added = drafted.map((e) =>
         e.proposal?.kind === "teameval" && sameForm && !hiddenNow.current ? filled(e, e.proposal) : e,
       );
@@ -381,9 +381,9 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     status={e.status ?? "open"}
                     changes={e.fill?.changes}
                     skipped={e.fill?.skipped}
-                    saveLabel={e.fill?.saveLabel ?? openForm?.saveLabel}
-                    canApply={openForm !== null}
-                    canUndo={latestFill === e.id && openForm !== null && openForm.id === e.fill?.handleId}
+                    saveLabel={e.fill?.saveLabel ?? (openForm?.kind === "teameval" ? openForm.saveLabel : undefined)}
+                    canApply={openForm?.kind === "teameval"}
+                    canUndo={latestFill === e.id && openForm?.kind === "teameval" && openForm.id === e.fill?.handleId}
                     onApply={() => {
                       if (e.proposal?.kind !== "teameval") return;
                       // Filled here, not inside the state update: React may run an

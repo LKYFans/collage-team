@@ -1,20 +1,23 @@
 "use client";
 
-// How the assistant panel reaches the form on screen.
+// How the assistant panel reaches the builder on screen.
 //
-// The panel sits beside every screen (FacultyApp), and the team evaluation
-// builder is three components deep in one of them. Rather than lift the
-// builder's state up to where both can see it, the builder registers a handle
-// here while it is mounted: a way to read its form as it stands and a way to
-// fill it. The panel reads the handle when she sends a message, and fills
-// through it when a draft comes back.
+// The panel sits beside every screen (FacultyApp), and the builders it works
+// on — a team evaluation's form, an activity's rubric — are components deep
+// in one of them. Rather than lift a builder's state up to where both can see
+// it, the builder registers a handle here while it is mounted: a way to read
+// it as it stands and a way to change it. The panel reads the handle when she
+// sends a message, and changes the builder through it when a draft comes back.
 //
-// Registering is by a ref-backed handle, not by state: the form changes on
-// every keystroke, and only whether a builder is open — not what is typed in
-// it — should make the panel draw again.
+// Registering is by a ref-backed handle, not by state: the team evaluation's
+// form changes on every keystroke, and only whether a builder is open — not
+// what is typed in it — should make the panel draw again. The rubric
+// re-registers when a change is SAVED, which is on blur, so a rubric draft's
+// preview is drawn against what the rubric holds.
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { TeamEvalProposal } from "@/assistant/types";
+import type { RubricOps, RubricState } from "./rubricEdit";
 import { fillForm, revertFill, type FormLimits, type TeamEvalForm } from "./teamEvalFill";
 import type { FormFill } from "./thread";
 
@@ -31,17 +34,36 @@ export interface TeamEvalFormHandle {
   saveLabel: string;
 }
 
+/**
+ * An activity's rubric. Not a form to fill: every edit on that screen is
+ * written as it is made, so a draft waits on its card for Apply, and Apply
+ * runs the screen's own edits — one way to write a rubric, and the screen
+ * shows each change as it lands.
+ */
+export interface RubricHandle {
+  kind: "rubric";
+  /** The activity. A draft's Apply and Undo belong to its rubric, on this visit or a later one. */
+  id: string;
+  /** The rubric as it stands. */
+  read: () => RubricState;
+  ops: RubricOps;
+  /** She owns the course, so what the activity is out of is hers to change. */
+  canAuthor: boolean;
+}
+
+export type FormHandle = TeamEvalFormHandle | RubricHandle;
+
 export interface FormBridge {
-  get: () => TeamEvalFormHandle | null;
+  get: () => FormHandle | null;
   /** Register the open builder. */
-  open: (handle: TeamEvalFormHandle) => void;
+  open: (handle: FormHandle) => void;
   /** Unregister it — only if it is still the one registered. */
-  close: (handle: TeamEvalFormHandle) => void;
+  close: (handle: FormHandle) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 export function createFormBridge(): FormBridge {
-  let current: TeamEvalFormHandle | null = null;
+  let current: FormHandle | null = null;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
   return {
@@ -52,7 +74,9 @@ export function createFormBridge(): FormBridge {
     },
     close: (handle) => {
       // A builder unmounting after the next one mounted must not close that one.
-      if (current?.id !== handle.id) return;
+      // By the handle itself, not its id: a rubric's id is its activity, which
+      // a second visit to the same rubric shares.
+      if (current !== handle) return;
       current = null;
       emit();
     },
@@ -73,17 +97,17 @@ const nothing = () => () => undefined;
 const none = () => null;
 
 /** The builder open right now, or null — re-rendering only when that changes. */
-export function useOpenForm(bridge: FormBridge | null): TeamEvalFormHandle | null {
+export function useOpenForm(bridge: FormBridge | null): FormHandle | null {
   return useSyncExternalStore(bridge?.subscribe ?? nothing, bridge?.get ?? none, none);
 }
 
 /**
- * Put a draft into the builder open now. Null when none is: the card then
- * waits, with its Fill in button, for her to open one.
+ * Put a draft into the team evaluation open now. Null when none is: the card
+ * then waits, with its Fill in button, for her to open one.
  */
 export function fillThrough(bridge: FormBridge | null, draft: TeamEvalProposal): FormFill | null {
   const handle = bridge?.get();
-  if (!handle) return null;
+  if (handle?.kind !== "teameval") return null;
   const before = handle.read();
   const out = fillForm(before, draft, handle.limits);
   if (out.changes.length) handle.fill(out.next, { showForm: out.showForm });
@@ -100,7 +124,7 @@ export function fillThrough(bridge: FormBridge | null, draft: TeamEvalProposal):
 /** Put back what `fill` changed — only into the builder it filled, and nothing typed since. */
 export function undoThrough(bridge: FormBridge | null, fill: FormFill): boolean {
   const handle = bridge?.get();
-  if (!handle || handle.id !== fill.handleId) return false;
+  if (handle?.kind !== "teameval" || handle.id !== fill.handleId) return false;
   handle.fill(revertFill(handle.read(), fill.before, fill.fields), { showForm: false });
   return true;
 }

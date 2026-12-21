@@ -577,6 +577,12 @@ export async function addRubricItem(
    * pre-0012 behaviour: a line on the shared ladder, applying to every question.
    */
   questionLabel: string | null = null,
+  /**
+   * Its wording and what it takes off, when they are known already — a
+   * criterion the assistant drafted. Otherwise a placeholder line, for her to
+   * write over where she can see it.
+   */
+  fields: { description: string; deduction: number } = { description: "New criterion", deduction: 1 },
 ): Promise<RubricItem> {
   const next = afterRows.reduce((n, r) => Math.max(n, r.row_index), -1) + 1;
   const rows = unwrap(
@@ -585,8 +591,8 @@ export async function addRubricItem(
       .insert({
         activity_id: activityId,
         row_index: next,
-        description: "New criterion",
-        deduction: 1,
+        description: fields.description,
+        deduction: fields.deduction,
         is_custom: true,
         question_label: questionLabel,
       })
@@ -607,6 +613,18 @@ export async function countMarksForRubricItem(id: string): Promise<number> {
   return countAll(
     db().from("submission_marks").select("id", { count: "exact", head: true })
       .eq("rubric_item_id", id),
+  );
+}
+
+/**
+ * How many marks are recorded on this question, from its own criteria or from
+ * the shared ladder. Deleting the question takes them with it (0026's
+ * cascade), which re-scores the submissions they came off.
+ */
+export async function countMarksForQuestion(id: string): Promise<number> {
+  return countAll(
+    db().from("submission_marks").select("id", { count: "exact", head: true })
+      .eq("question_id", id),
   );
 }
 
