@@ -501,16 +501,25 @@ export async function listTeamSets(courseId: string): Promise<TeamSet[]> {
   );
 }
 export async function createTeamSet(input: {
-  courseId: string; activityId?: string | null; name?: string; teamSize?: number | null;
+  courseId: string; activityId?: string | null; projectId?: string | null; name?: string; teamSize?: number | null;
 }): Promise<TeamSet> {
-  return unwrap(
-    await db().from("team_sets").insert({
-      course_id: input.courseId,
-      activity_id: input.activityId ?? null,
-      name: input.name || null,
-      team_size: input.teamSize ?? null,
-    }).select().single(),
-  );
+  const { data, error } = await db().from("team_sets").insert({
+    course_id: input.courseId,
+    activity_id: input.activityId ?? null,
+    // Only when there is one: a database without 0072 has no such column.
+    ...(input.projectId ? { project_id: input.projectId } : {}),
+    name: input.name || null,
+    team_size: input.teamSize ?? null,
+  }).select().single();
+  if (error) {
+    if (input.projectId && /project_id/.test(error.message)) {
+      throw new Error(
+        "Teams for one project need supabase/migrations/0072_project_teams.sql. Run it in the Supabase SQL editor.",
+      );
+    }
+    throw dbError(error);
+  }
+  return data as TeamSet;
 }
 /**
  * Removes the set, its teams and their memberships (FK cascade). Any team-level
@@ -526,9 +535,9 @@ export async function deleteTeamSet(id: string): Promise<void> {
  *
  * The course says, once 0045 is in. Before it — or when the set it named has
  * been deleted — the first whole-session set, the database's own pick
- * (default_team_set). Never a set made for one activity (0068): those are
- * that activity's teams, not the class's. Faculty and student both go through
- * here, so the two can never be looking at different sets.
+ * (default_team_set). Never a set made for one activity (0068) or one project
+ * (0072): those are its teams, not the class's. Faculty and student both go
+ * through here, so the two can never be looking at different sets.
  */
 export function currentSetOf(
   course: Pick<Course, "current_team_set_id">,
@@ -537,7 +546,12 @@ export function currentSetOf(
   const chosen = course.current_team_set_id
     ? sets.find((s) => s.id === course.current_team_set_id)
     : undefined;
-  return chosen ?? sets.find((s) => s.activity_id == null) ?? null;
+  return chosen ?? sets.find(isClassSet) ?? null;
+}
+
+/** A set made for the whole class, not for one activity (0068) or one project (0072). */
+export function isClassSet(s: Pick<TeamSet, "activity_id" | "project_id">): boolean {
+  return s.activity_id == null && s.project_id == null;
 }
 
 /**

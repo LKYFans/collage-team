@@ -29,6 +29,7 @@ import {
   setCurrentTeamSet,
 } from "./data";
 import { countResourcesForTeams } from "./resources";
+import { setProjectTeamSet } from "@/projects/data";
 import type { Student, TeamWithMembers } from "./types";
 
 /** What a team change wrote, kept so it can be put back. */
@@ -42,16 +43,17 @@ export interface TeamChangeRecord {
   /**
    * The change was a whole new team SET — the assistant's "make new teams", or
    * Form teams — rather than moves within the current one, for the class or
-   * for one activity (0068). Undo is then: put back the set it replaced, and
+   * for one activity (0068) or project (0072). Undo is then: put back the set it replaced, and
    * remove the new one while nothing has been recorded on it.
    */
   newSet?: { setId: string; name: string; replaced: ReplacedSet };
 }
 
-/** What a new set replaced: the class's set in use, or one activity's own (null: the class's teams). */
+/** What a new set replaced: the class's set in use, or one activity's or project's own (null: the class's teams). */
 export type ReplacedSet =
   | { kind: "class"; courseId: string; previousSetId: string | null }
-  | { kind: "activity"; activityId: string; previousSetId: string | null };
+  | { kind: "activity"; activityId: string; previousSetId: string | null }
+  | { kind: "project"; projectId: string; previousSetId: string | null };
 
 export interface TeamUndoPlan {
   /** Students to put back, and the teams they were on (empty: no team). */
@@ -163,9 +165,12 @@ export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutc
   const ns = record.newSet;
   if (!ns) throw new Error("This change did not make a new team set.");
   const { replaced } = ns;
+  // The database refuses to switch a project that has been graded since
+  // Apply. The undo then stops here and deletes nothing.
   if (replaced.kind === "activity") await setActivityTeamSet(replaced.activityId, replaced.previousSetId);
+  else if (replaced.kind === "project") await setProjectTeamSet(replaced.projectId, replaced.previousSetId);
   else if (replaced.previousSetId) await setCurrentTeamSet(replaced.courseId, replaced.previousSetId);
-  const switchedBack = replaced.kind === "activity" || Boolean(replaced.previousSetId);
+  const switchedBack = replaced.kind !== "class" || Boolean(replaced.previousSetId);
   const recorded: string[] = [];
   for (const t of record.created) if (!(await bare(t.teamId))) recorded.push(t.name);
   if (recorded.length) {

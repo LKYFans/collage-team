@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Student, TeamSet, TeamWithMembers } from "@/checkins/types";
 
 const setCurrentTeamSet = vi.fn(async () => undefined);
-const sets: TeamSet[] = [
+const robot: TeamSet = { id: "robot", course_id: "c", activity_id: null, project_id: "p1", name: "Robot fair teams", team_size: 2, locked: false, created_at: "2026-02-20T00:00:00Z" };
+let sets: TeamSet[] = [];
+const classSets: TeamSet[] = [
   { id: "old", course_id: "c", activity_id: null, name: "Weeks 1 to 4", team_size: 2, locked: false, created_at: "2026-01-10T00:00:00Z" },
   { id: "now", course_id: "c", activity_id: null, name: null, team_size: 2, locked: false, created_at: "2026-02-10T00:00:00Z" },
   { id: "empty", course_id: "c", activity_id: null, name: "Never used", team_size: 2, locked: false, created_at: "2026-03-01T00:00:00Z" },
@@ -22,6 +24,7 @@ const teamsOf: Record<string, TeamWithMembers[]> = {
   old: [team("o1", "old", "Team 1", [roster[0], roster[2]]), team("o2", "old", "Team 2", [roster[1], roster[3]])],
   now: [team("n1", "now", "Team 1", [roster[0], roster[1]]), team("n2", "now", "Team 2", [roster[2], roster[3]])],
   empty: [],
+  robot: [team("r1", "robot", "Pair 1", [roster[0], roster[3]]), team("r2", "robot", "Pair 2", [roster[1], roster[2]])],
 };
 
 vi.mock("@/checkins/data", () => ({
@@ -30,6 +33,7 @@ vi.mock("@/checkins/data", () => ({
   setCurrentTeamSet: (...a: unknown[]) => setCurrentTeamSet(...(a as [])),
   currentSetOf: (c: { current_team_set_id: string | null }, ss: TeamSet[]) =>
     ss.find((s) => s.id === c.current_team_set_id) ?? null,
+  isClassSet: (s: TeamSet) => s.activity_id == null && s.project_id == null,
 }));
 
 import { TeamHistory } from "./TeamHistory";
@@ -41,6 +45,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
+  sets = classSets;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -110,6 +115,17 @@ describe("TeamHistory", () => {
     expect(props.onBack).not.toHaveBeenCalled();
     expect(boxes()).toHaveLength(2);
     expect(boxes()[0].textContent).toContain("Weeks 1 to 4");
+  });
+
+  it("marks teams made for one project, and never offers them to the class", async () => {
+    sets = [...classSets, robot];
+    await show();
+    const box = boxes().find((b) => b.textContent?.includes("Robot fair teams"));
+    expect(box?.textContent).toContain("One project");
+    expect(box?.textContent).not.toContain("In use now");
+    await act(async () => button("Open Robot fair teams").click());
+    expect(host.querySelector("h2")?.textContent).toContain("Robot fair teams");
+    expect(hasButton("Use these teams now")).toBe(false);
   });
 
   it("gives someone who cannot edit nothing to change", async () => {

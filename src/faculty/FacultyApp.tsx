@@ -25,6 +25,8 @@ import {
   loadTeamStints,
 } from "@/checkins/data";
 import { frozenLog, frozenTeams, listRosters, listTeamsByIds, teamsOf } from "@/checkins/rosters";
+import { listProjectTeams } from "@/projects/data";
+import type { ProjectTeams } from "@/projects/types";
 import type {
   Activity,
   CheckIn,
@@ -33,6 +35,7 @@ import type {
   CourseTF,
   CourseWeek,
   Student,
+  TeamSet,
   TeamWithMembers,
 } from "@/checkins/types";
 import type { ResultRow } from "@/checkins/data";
@@ -213,6 +216,16 @@ export interface FacultyData {
    * hand-built FacultyData without it means "none has".
    */
   ownTeams?: Map<string, TeamWithMembers[]>;
+  /**
+   * The course's projects, a video activity's included, each with the set it
+   * grades (0072). Optional: hand-built data without it, or a database
+   * without projects, has none.
+   */
+  projects?: ProjectTeams[];
+  /** Each project's own teams, for the projects with a set made for them (0072). */
+  projectTeams?: Map<string, TeamWithMembers[]>;
+  /** Every team set on the course, for their names. Optional: hand-built data may leave it out. */
+  teamSets?: TeamSet[];
   /**
    * Each activity's teams as they were when its work was recorded (0045), for
    * the activities that have any. Read through teamsOf(), never directly: an
@@ -636,7 +649,7 @@ export function FacultyApp({
       // nobody owns anything.
       const isOwner = uid ? known.owner_id === uid : mode === "owner";
 
-      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints, sections, mySections] = await Promise.all([
+      const [allCourses, roster, activities, weeks, sets, tfs, rubric, instructor, stints, sections, mySections, projects] = await Promise.all([
         // Re-read the course row on every refresh. It used to come only from the
         // `courses` array, which loadCourses fills once at mount — so every write
         // to the courses table (the live week, both TF permission switches) landed
@@ -668,6 +681,8 @@ export function FacultyApp({
         listSections(courseId).catch(() => null),
         // A TF opens Roster and teams on the section they lead.
         !isOwner && uid ? mySectionIds(courseId, uid).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+        // Only Roster and teams reads these, to offer a project its own teams.
+        listProjectTeams(courseId).catch(() => [] as ProjectTeams[]),
       ]);
       const course = allCourses.find((c) => c.id === courseId) ?? known;
 
@@ -675,8 +690,14 @@ export function FacultyApp({
       // that, the first whole-session set — see currentSetOf.
       const set = currentSetOf(course, sets);
       // The sets activities have of their own (0068), each read once.
+      // And the sets made for one project (0072) that the project grades.
+      const madeFor = new Map(sets.flatMap((s) => (s.project_id ? [[s.id, s.project_id] as const] : [])));
+      const ownProjects = projects.filter((p) => p.team_set_id && madeFor.get(p.team_set_id) === p.id);
       const ownSetIds = [
-        ...new Set(activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : []))),
+        ...new Set([
+          ...activities.flatMap((a) => (a.team_set_id && a.team_set_id !== set?.id ? [a.team_set_id] : [])),
+          ...ownProjects.map((p) => p.team_set_id as string),
+        ]),
       ];
 
       // Only results genuinely waits on check-ins, so that pair stays chained
@@ -704,6 +725,7 @@ export function FacultyApp({
       const ownTeams = new Map(
         activities.flatMap((a) => (a.team_set_id ? [[a.id, bySet.get(a.team_set_id) ?? []] as const] : [])),
       );
+      const projectTeams = new Map(ownProjects.map((p) => [p.id, bySet.get(p.team_set_id as string) ?? []] as const));
       // A frozen team from an earlier set is not among the rows read so far;
       // its name and position are one more read, only when there is such a team.
       const loaded = [...teams, ...ownSets.flatMap(([, ts]) => ts)];
@@ -735,6 +757,9 @@ export function FacultyApp({
         teamSetSize: set?.team_size ?? null,
         teamLog,
         ownTeams,
+        projects,
+        projectTeams,
+        teamSets: sets,
         frozenTeams: frozen,
         tfs,
         sections,

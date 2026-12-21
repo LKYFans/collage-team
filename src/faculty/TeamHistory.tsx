@@ -10,7 +10,7 @@
 // it points the class at a set and moves no student and no mark.
 
 import { useEffect, useMemo, useState } from "react";
-import { currentSetOf, listTeamSets, listTeams, setCurrentTeamSet } from "@/checkins/data";
+import { currentSetOf, isClassSet, listTeamSets, listTeams, setCurrentTeamSet } from "@/checkins/data";
 import { teamSectionKeys, teamsIn, type SectionFilter } from "@/checkins/sections";
 import {
   activityLabel,
@@ -125,6 +125,7 @@ export function TeamHistory(props: {
     <>
       {v.set.id === inUseId ? <span className="fv-badge secondary">In use now</span> : null}
       {v.set.activity_id ? <span className="fv-badge">One activity</span> : null}
+      {v.set.project_id ? <span className="fv-badge">One project</span> : null}
     </>
   );
 
@@ -198,7 +199,7 @@ export function TeamHistory(props: {
                     <FIcon name="edit" size={15} />
                     Edit these teams
                   </button>
-                  {open.set.id !== inUseId && !open.set.activity_id && !confirming ? (
+                  {open.set.id !== inUseId && isClassSet(open.set) && !confirming ? (
                     <button type="button" className="fv-btn primary sm" disabled={busy} onClick={() => setConfirming(true)}>
                       Use these teams now
                     </button>

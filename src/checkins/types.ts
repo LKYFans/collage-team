@@ -351,6 +351,8 @@ export interface TeamSet {
   course_id: string;
   /** The activity this set was made for, when it was made for one. Never the class's teams (0068). */
   activity_id: string | null;
+  /** The project this set was made for (0072). Never the class's teams either. Absent before 0072. */
+  project_id?: string | null;
   name: string | null;
   team_size: number | null;
   locked: boolean;

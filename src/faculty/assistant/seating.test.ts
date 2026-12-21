@@ -21,6 +21,8 @@ const listTeamSets = vi.fn(async () => [] as { id: string; activity_id: string |
 
 const setCurrentTeamSet = vi.fn(async () => undefined);
 const setActivityTeamSet = vi.fn(async () => undefined);
+const setProjectTeamSet = vi.fn(async () => undefined);
+vi.mock("@/projects/data", () => ({ setProjectTeamSet }));
 
 vi.mock("@/checkins/data", async (importOriginal) => {
   const { currentSetOf, freshSetName } = await importOriginal<typeof import("@/checkins/data")>();
@@ -241,7 +243,7 @@ describe("applyNewSet", () => {
         { name: "Team 2", studentIds: [alan.id, grace.id] },
       ],
     });
-    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: null, name: "New Set", teamSize: 2 });
+    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: null, projectId: null, name: "New Set", teamSize: 2 });
     // Into the new teams only: nobody is taken off their team in the old set.
     expect(moveStudents).toHaveBeenCalledWith([ada.id, kj.id], "new-Team 1", []);
     expect(moveStudents).toHaveBeenCalledWith([alan.id, grace.id], "new-Team 2", []);
@@ -271,11 +273,40 @@ describe("applyNewSet", () => {
       groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
       baseName: "Lab teams",
     });
-    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: "a3", name: "Lab teams", teamSize: 2 });
+    expect(createTeamSet).toHaveBeenCalledWith({ courseId: "c1", activityId: "a3", projectId: null, name: "Lab teams", teamSize: 2 });
     expect(order).toEqual(["team Team 1", "activity"]);
     expect(setActivityTeamSet).toHaveBeenCalledWith("a3", "set-made");
     expect(setCurrentTeamSet).not.toHaveBeenCalled();
     expect(out.record.newSet?.replaced).toEqual({ kind: "activity", activityId: "a3", previousSetId: "set-before" });
+  });
+
+  it("for one project, makes the set for it and points the project there, leaving the class's teams", async () => {
+    const order: string[] = [];
+    createTeam.mockImplementation(async (_set: string, name: string, position: number) => {
+      order.push(`team ${name}`);
+      return { id: `new-${name}`, team_set_id: "set-made", name, position, created_at: "" };
+    });
+    setProjectTeamSet.mockImplementation(async () => {
+      order.push("project");
+    });
+    const out = await applyNewSet("c1", {
+      size: 2,
+      target: { kind: "project", project: { id: "p1", team_set_id: null } },
+      groups: [{ name: "Team 1", studentIds: [ada.id, kj.id] }],
+      baseName: "Robot fair teams",
+    });
+    expect(createTeamSet).toHaveBeenCalledWith({
+      courseId: "c1",
+      activityId: null,
+      projectId: "p1",
+      name: "Robot fair teams",
+      teamSize: 2,
+    });
+    expect(order).toEqual(["team Team 1", "project"]);
+    expect(setProjectTeamSet).toHaveBeenCalledWith("p1", "set-made");
+    expect(setCurrentTeamSet).not.toHaveBeenCalled();
+    expect(setActivityTeamSet).not.toHaveBeenCalled();
+    expect(out.record.newSet?.replaced).toEqual({ kind: "project", projectId: "p1", previousSetId: null });
   });
 
   it("does not make a second set called New Set", async () => {

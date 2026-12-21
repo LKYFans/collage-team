@@ -38,8 +38,9 @@ export interface Project {
   /** How many grader slots each team shows to begin with. */
   graders_per_team: number;
   /**
-   * The teams being graded. Null until the first grade: the project follows
-   * the course's current teams until then.
+   * The teams being graded. Null: the project follows the course's current
+   * teams until the first grade fixes them. Set before that, they are the
+   * project's own (0072).
    */
   team_set_id: string | null;
   position: number;
@@ -119,6 +120,21 @@ export interface ProjectsOverview {
   /** Categories per project id. */
   categoryCount: Map<string, number>;
   gradings: Pick<ProjectGrading, "project_id" | "team_id" | "slot" | "done_at">[];
+}
+
+/**
+ * A project as Roster and teams sees it (0072): the set it grades and whether
+ * a grade has fixed it there. A video activity's project is one too.
+ */
+export interface ProjectTeams {
+  id: string;
+  title: string;
+  /** The video activity it is the grading of (0066), or null for a project fair. */
+  activity_id: string | null;
+  /** The set it grades; null while it follows the class's teams (0059). */
+  team_set_id: string | null;
+  /** A team has been graded on it, so it keeps the teams it has (0059). */
+  graded: boolean;
 }
 
 /** Which grading: a team's slot on a project. */

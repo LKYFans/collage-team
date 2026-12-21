@@ -8,7 +8,7 @@
 // the schedule is legible in the code a student's screen is actually built from.
 
 import { requireSupabase } from "@/lib/supabaseClient";
-import { currentSetOf, dbError } from "./data";
+import { currentSetOf, dbError, isClassSet } from "./data";
 import { listMyRosters, myTeamIdFor } from "./rosters";
 import { INDIV_ELSEWHERE, SCOPE_OF } from "./types";
 import type {
@@ -181,8 +181,8 @@ export async function getEnrolment(courseId?: string | null): Promise<Enrolment 
     team = current
       ? rows.find((t) => t.team_set_id === current.id) ?? null
       // No whole-class set this student can see: whatever team they are on
-      // that was not made for one activity.
-      : rows.find((t) => !sets.some((s) => s.id === t.team_set_id && s.activity_id)) ?? null;
+      // that was not made for one activity or one project.
+      : rows.find((t) => !sets.some((s) => s.id === t.team_set_id && !isClassSet(s))) ?? null;
     teams = rows.map((t) => {
       const on = new Set(links.filter((l) => l.team_id === t.id).map((l) => l.student_id));
       return { ...t, members: people.filter((s) => on.has(s.id)) };

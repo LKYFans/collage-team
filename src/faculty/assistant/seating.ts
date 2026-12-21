@@ -31,6 +31,8 @@ import {
 import { targetSet } from "@/checkins/teamImport";
 import type { ReplacedSet, TeamChangeRecord } from "@/checkins/teamUndo";
 import type { Activity, Student, TeamWithMembers } from "@/checkins/types";
+import { setProjectTeamSet } from "@/projects/data";
+import type { ProjectTeams } from "@/projects/types";
 import type { Refs } from "./snapshot";
 
 export interface SeatChange {
@@ -262,12 +264,14 @@ function describe(
 }
 
 /**
- * Who new teams are for: the class, from now on, or one activity alone
- * (0068), whose own teams they become while the class's stay as they are.
+ * Who new teams are for: the class, from now on, or one activity (0068) or
+ * one project (0072) alone, whose own teams they become while the class's
+ * stay as they are.
  */
 export type TeamsFor =
   | { kind: "class"; currentSetId: string | null }
-  | { kind: "activity"; activity: Pick<Activity, "id" | "team_set_id"> };
+  | { kind: "activity"; activity: Pick<Activity, "id" | "team_set_id"> }
+  | { kind: "project"; project: Pick<ProjectTeams, "id" | "team_set_id"> };
 
 /**
  * A whole new arrangement, written as a NEW team set the class (or the one
@@ -294,6 +298,7 @@ export async function applyNewSet(
   const set = await createTeamSet({
     courseId,
     activityId: target.kind === "activity" ? target.activity.id : null,
+    projectId: target.kind === "project" ? target.project.id : null,
     name,
     teamSize: input.size,
   });
@@ -310,6 +315,9 @@ export async function applyNewSet(
   if (target.kind === "activity") {
     await setActivityTeamSet(target.activity.id, set.id);
     replaced = { kind: "activity", activityId: target.activity.id, previousSetId: target.activity.team_set_id ?? null };
+  } else if (target.kind === "project") {
+    await setProjectTeamSet(target.project.id, set.id);
+    replaced = { kind: "project", projectId: target.project.id, previousSetId: target.project.team_set_id };
   } else {
     await setCurrentTeamSet(courseId, set.id);
     replaced = { kind: "class", courseId, previousSetId: target.currentSetId };
