@@ -1,6 +1,7 @@
 // One conversation with the assistant, as the panel keeps it.
 
 import type { Proposal, Turn } from "@/assistant/types";
+import type { ParsedStudent } from "@/checkins/rosterImport";
 import type { SeatRecord } from "./seating";
 import type { SectionsRecord } from "./sectioning";
 import type { Table } from "./table";
@@ -40,6 +41,12 @@ export interface Entry {
   unseen?: string[];
   /** The file attached when this was asked — what a form or file-import draft works from. */
   table?: Table;
+  /**
+   * On a form draft that came in the same answer as a class list: everyone
+   * the list names, read as the importer reads them. The draft waits until
+   * they are all on the roster.
+   */
+  waitsFor?: ParsedStudent[];
   /** On her message: the file she attached to it. */
   fileName?: string;
   /** The request failed; shown in place of an answer, never sent back. */

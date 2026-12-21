@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantReply, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
-import { ada, alan, grace, kj, roster, section, team1, team2, teams } from "./fixtures";
+import { ada, alan, grace, kj, roster, section, student, team1, team2, teams } from "./fixtures";
 import { createFormBridge, FormBridgeContext } from "./formBridge";
 import type { TeamEvalForm } from "./teamEvalFill";
 
@@ -348,6 +348,99 @@ describe("AssistantPanel", () => {
     expect(removeSection).toHaveBeenCalledWith(labB.id);
     expect(host.textContent).toContain("Undone — moved 1 student back, removed 1 section it made.");
     expect(deleteTeam).not.toHaveBeenCalled();
+  });
+
+  // The named example: "here is my roster with sections, put them in teams
+  // within each section". Two drafts; the teams wait for the list to land.
+  describe("a class list and new teams in one answer", () => {
+    const formOf2 = {
+      kind: "form" as const,
+      summary: "Teams of 2 inside each section.",
+      teamSize: 2,
+      leftovers: "either" as const,
+      teamCount: null,
+      layout: [],
+      avoidCurrent: false,
+      avoidPast: false,
+      avoidColumns: [],
+      nameColumns: [],
+      emailColumn: null,
+      balance: [],
+      noIsolation: [],
+      atMost: [],
+      notApplied: [],
+    };
+    const listAndTeams: AssistantReply = {
+      kind: "proposal",
+      text: "Brings in your list with its sections, then makes teams of 2 inside each.",
+      proposals: [
+        {
+          kind: "import",
+          summary: "x",
+          rows: [
+            { name: "Ada Lovelace", email: "ada@x.edu", team: null, section: "Tuesday" },
+            { name: "Alan Turing", email: "alan@x.edu", team: null, section: "Tuesday" },
+            { name: "Mary Jackson", email: "mary@x.edu", team: null, section: "Thursday" },
+            { name: "Dorothy Vaughan", email: "dv@x.edu", team: null, section: "Thursday" },
+          ],
+        },
+        formOf2,
+      ],
+    };
+    const sent = "Tuesday: Ada Lovelace ada@x.edu, Alan Turing alan@x.edu\nThursday: Mary Jackson mary@x.edu, Dorothy Vaughan dv@x.edu\nteams of 2 within section";
+
+    it("hands the list to the importer and holds the teams until everyone it names is on the roster", async () => {
+      askAssistant.mockResolvedValue(listAndTeams);
+      const start = { ...data, roster: [ada, alan], teams: [], sections: [] } as unknown as FacultyData;
+      mount(start);
+      await ask(sent);
+
+      expect(onImport).toHaveBeenCalledWith(expect.stringMatching(/^name,email,team,section\n/), IMPORT_SOURCE);
+      expect(host.querySelector("[role=status]")?.textContent).toBe(
+        "Waiting for the import: 2 students in the list are not on the roster yet. This draft updates itself once they are.",
+      );
+      expect(button("Apply").disabled).toBe(true);
+      expect(host.textContent).not.toContain("✓");
+
+      // The importer adds them and makes the sections; the class is re-read.
+      const tue = section("sec-tue", "Tuesday", 0);
+      const thu = section("sec-thu", "Thursday", 1);
+      const mary = { ...student("st-mary", "Mary Jackson", "mary@x.edu", 4), section_id: thu.id };
+      const dv = { ...student("st-dv", "Dorothy Vaughan", "dv@x.edu", 5), section_id: thu.id };
+      mount({
+        ...start,
+        roster: [{ ...ada, section_id: tue.id }, { ...alan, section_id: tue.id }, mary, dv],
+        sections: [tue, thu],
+      } as unknown as FacultyData);
+
+      expect(host.querySelector("[role=status]")).toBeNull();
+      expect(host.textContent).toContain("✓ Sections: every team is inside one section (Tuesday 1, Thursday 1).");
+      expect(button("Apply").disabled).toBe(false);
+    });
+
+    it("forms teams without the missing students when she asks to", async () => {
+      askAssistant.mockResolvedValue(listAndTeams);
+      mount({ ...data, roster: [ada, alan], teams: [], sections: [] } as unknown as FacultyData);
+      await ask(sent);
+      await act(async () => button("Form teams without them").click());
+      expect(host.querySelector("[role=status]")).toBeNull();
+      expect(host.textContent).toContain("New teams · 1 teams");
+      expect(button("Apply").disabled).toBe(false);
+    });
+
+    it("does not wait when every student in the list is already on the roster", async () => {
+      askAssistant.mockResolvedValue({
+        ...listAndTeams,
+        proposals: [
+          { kind: "import", summary: "x", rows: [{ name: "ADA LOVELACE", email: null, team: null, section: "Tuesday" }] },
+          formOf2,
+        ],
+      });
+      mount();
+      await ask("Ada is in Tuesday; teams of 2");
+      expect(host.querySelector("[role=status]")).toBeNull();
+      expect(host.textContent).toContain("✓");
+    });
   });
 
   it("writes nothing on Discard", async () => {

@@ -14,6 +14,8 @@
 
 import { useMemo, useState } from "react";
 import type { FormProposal, Leftovers } from "@/assistant/types";
+import type { ParsedStudent } from "@/checkins/rosterImport";
+import { reconcileRoster } from "@/checkins/rosterReconcile";
 import { teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
 import type { CourseSection, Student, TeamWithMembers } from "@/checkins/types";
 import { AppliedCard, undoTeams } from "./AppliedCard";
@@ -28,6 +30,8 @@ interface FormTeamsCardProps {
   proposal: FormProposal;
   /** The file attached when this was asked, or null. */
   table: Table | null;
+  /** Everyone a class list in the same answer names: the draft waits for them to be on the roster. */
+  waitsFor?: ParsedStudent[];
   roster: Student[];
   teams: TeamWithMembers[];
   /** The course's sections (0069): teams are formed inside each. */
@@ -58,8 +62,20 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
   const [failedOn, setFailedOn] = useState<TeamWithMembers[] | null>(null);
   const reloading = failedOn !== null && failedOn === teams;
 
+  /**
+   * Who the list in the same answer would still add — the importer's own
+   * reckoning (reconcileRoster), so the two never disagree about who is new.
+   * Teams formed before they land would leave them out, so the draft waits;
+   * the plan below is a memo over the roster, and redraws once they are in.
+   */
+  const missing = useMemo(
+    () => (props.waitsFor ? reconcileRoster(roster, props.waitsFor).fresh.length : 0),
+    [props.waitsFor, roster],
+  );
+  const [without, setWithout] = useState(false);
+  const waiting = status === "open" && missing > 0 && !without;
   // Not while applied: the plan would re-form against the class it just wrote.
-  const live = status === "open";
+  const live = status === "open" && !waiting;
   const log = useMemo(() => {
     if (!props.log) return null;
     const now = new Date();
@@ -91,6 +107,28 @@ export function FormTeamsCard(props: FormTeamsCardProps): JSX.Element {
         onUndone={props.onUndone}
         onRefresh={props.onRefresh}
       />
+    );
+  }
+  if (waiting) {
+    return (
+      <div className="fv-as-draft">
+        <span className="fv-eyebrow">New teams{table ? ` · from ${table.name}` : ""}</span>
+        <div role="status" style={{ marginTop: 6 }}>
+          Waiting for the import: {missing} {missing === 1 ? "student in the list is" : "students in the list are"} not
+          on the roster yet. This draft updates itself once they are.
+        </div>
+        <div className="fv-as-btns">
+          <button type="button" className="fv-btn primary sm" disabled>
+            Apply
+          </button>
+          <button type="button" className="fv-btn outline sm" onClick={() => setWithout(true)}>
+            Form teams without them
+          </button>
+          <button type="button" className="fv-btn ghost sm" onClick={props.onDismiss}>
+            Discard
+          </button>
+        </div>
+      </div>
     );
   }
   if (!plan) return <div className="fv-as-quiet">Working out the teams…</div>;

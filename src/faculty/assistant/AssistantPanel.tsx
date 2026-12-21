@@ -14,9 +14,9 @@
 // the course), because every ref in the old one points at the other class.
 
 import { useEffect, useRef, useState } from "react";
-import { decodeRosterFile, isSupportedRosterFile } from "@/checkins/rosterImport";
+import { decodeRosterFile, isSupportedRosterFile, parseRoster } from "@/checkins/rosterImport";
 import { MAX_MESSAGE } from "@/assistant/request";
-import type { AttachmentSummary, TeamEvalProposal } from "@/assistant/types";
+import type { AttachmentSummary, Proposal, TeamEvalProposal } from "@/assistant/types";
 import type { FacultyData } from "../FacultyApp";
 import { FIcon } from "../icons";
 import { askAssistant } from "./client";
@@ -66,6 +66,17 @@ function tries(data: FacultyData): string[] {
   ];
 }
 
+/**
+ * What a class-list draft hands the Teams importer: the rows rewritten as the
+ * file it expects, or an attached file itself, untouched, so the importer reads
+ * it exactly as a drop would. Null for any other draft.
+ */
+function listFor(proposal: Proposal, table: Table | undefined): { text: string; source: string } | null {
+  if (proposal.kind === "import") return { text: rowsToCsv(proposal.rows), source: IMPORT_SOURCE };
+  if (proposal.kind === "import-file" && table) return { text: table.text, source: table.name };
+  return null;
+}
+
 /** The same ceiling the Teams importer puts on a class list — see TeamsScreen. */
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -108,10 +119,9 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
   ) => setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, status, outcome, ...written } : e)));
 
   function handOff(entry: Entry) {
-    if (entry.proposal?.kind === "import") props.onImport(rowsToCsv(entry.proposal.rows), IMPORT_SOURCE);
-    // The file itself, untouched: the importer reads it exactly as a drop would.
-    else if (entry.proposal?.kind === "import-file" && entry.table) props.onImport(entry.table.text, entry.table.name);
-    else return;
+    const list = entry.proposal && listFor(entry.proposal, entry.table);
+    if (!list) return;
+    props.onImport(list.text, list.source);
     setStatus(entry.id, "handed-off");
   }
 
@@ -159,6 +169,11 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       // One entry per draft, each with its own card and button, all drawn
       // against the refs and the file of this one request. What the model said
       // goes on the first, where it reads as the introduction to them all.
+      //
+      // New teams that came with a class list are for the class the list
+      // makes, so the form draft knows who the list names and waits for them.
+      const list = reply.kind === "proposal" ? reply.proposals.map((p) => listFor(p, file?.table)).find(Boolean) : null;
+      const waitsFor = list ? parseRoster(list.text).students : undefined;
       const drafted: Entry[] =
         reply.kind === "proposal"
           ? reply.proposals.map((proposal, i) => ({
@@ -170,6 +185,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
               status: "open",
               unseen: proposal.kind === "import" ? emailsNotIn(proposal.rows, known) : [],
               table: file?.table,
+              ...(proposal.kind === "form" && waitsFor ? { waitsFor } : {}),
             }))
           : [{ id, role: "assistant", text: reply.text }];
       // Into the form at once — but only the form she asked about, and only
@@ -186,8 +202,8 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
       // Nor while the panel is hidden: she has gone to grading or the rubric
       // while it thought, and the list can wait for her on its button. The
       // importer holds one list at a time, so only the first goes.
-      const list = added.find((e) => e.proposal?.kind === "import" || e.proposal?.kind === "import-file");
-      if (list && !list.unseen?.length && !hiddenNow.current) handOff(list);
+      const first = added.find((e) => e.proposal && listFor(e.proposal, e.table));
+      if (first && !first.unseen?.length && !hiddenNow.current) handOff(first);
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return;
       setEntries((prev) => [...prev, { id, role: "assistant", text: "", error: String((e as Error)?.message ?? e) }]);
@@ -382,6 +398,7 @@ export function AssistantPanel(props: AssistantPanelProps): JSX.Element {
                     courseId={data.course.id}
                     proposal={e.proposal}
                     table={e.table ?? null}
+                    waitsFor={e.waitsFor}
                     roster={data.roster}
                     teams={data.teams}
                     sections={data.sections ?? []}
