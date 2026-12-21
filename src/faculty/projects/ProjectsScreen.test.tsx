@@ -72,10 +72,15 @@ const setProjectReleased = vi.fn(async (_id: string, on: boolean) => ({
   takes_video: false,
 }));
 
+const setProjectTeamSet = vi.fn(async (_id: string, setId: string | null) => {
+  snapshot.project.team_set_id = setId;
+});
+
 vi.mock("@/projects/data", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/projects/data")>();
   return {
     ...real,
+    setProjectTeamSet,
     listProjects,
     loadProject,
     saveGraderName,
@@ -593,6 +598,81 @@ describe("a project with teams of its own (0073)", () => {
     expect(host.querySelector(".pj-note.pj-own")?.textContent).toBe("Own teams · Robot fair teams");
     const rows = [...host.querySelectorAll(".pj-teamrow")];
     expect(rows.map((r) => r.querySelector(".pj-teamname")?.textContent)).toEqual(["Pair 1", "Pair 2", "Pair 3"]);
+  });
+
+  const teamsHost = () => ({ form: vi.fn(), changed: vi.fn(async () => undefined) });
+  async function mountWith(data: FacultyData, th: ReturnType<typeof teamsHost>) {
+    await act(async () => {
+      root.render(<ProjectsScreen data={data} me="Will" home={0} teamsHost={th} onError={onError} />);
+    });
+    await settle();
+  }
+  const note = () => host.querySelector(".pj-note.pj-own") as HTMLElement | null;
+  const noteButtons = () => [...(note()?.querySelectorAll("button") ?? [])].map((b) => b.textContent?.trim());
+
+  it("goes to Form teams with this project ticked, to change its own teams", async () => {
+    const th = teamsHost();
+    await mountWith(ownData(), th);
+    await click(button(/Project fair/));
+
+    expect(note()?.textContent).toContain("Own teams · Robot fair teams");
+    expect(noteButtons()).toEqual(["Change teams", "Use class teams"]);
+    await click(button("Change teams"));
+    expect(th.form).toHaveBeenCalledWith("p1");
+  });
+
+  it("puts it on the class's teams, and one press gives it its own again", async () => {
+    setProjectTeamSet.mockClear();
+    const th = teamsHost();
+    await mountWith(ownData(), th);
+    await click(button(/Project fair/));
+
+    await click(button("Use class teams"));
+    expect(setProjectTeamSet.mock.calls).toEqual([["p1", null]]);
+    expect(th.changed).toHaveBeenCalledTimes(1);
+    expect(note()?.textContent).toContain("Class teams");
+    expect(noteButtons()).toEqual(["Form teams", "Use Robot fair teams again"]);
+    expect([...host.querySelectorAll(".pj-teamrow")].map((r) => r.querySelector(".pj-teamname")?.textContent)).toEqual([
+      "Team 1",
+      "Team 2",
+    ]);
+
+    await click(button("Use Robot fair teams again"));
+    expect(setProjectTeamSet.mock.calls[1]).toEqual(["p1", "robot"]);
+    expect(note()?.textContent).toContain("Own teams · Robot fair teams");
+  });
+
+  it("offers Form teams to a project on the class's teams", async () => {
+    snapshot.project.team_set_id = null;
+    const data = ownData();
+    data.projects = [{ id: "p1", title: "Project fair", activity_id: null, team_set_id: null, graded: false, individual: false }];
+    const th = teamsHost();
+    await mountWith(data, th);
+    await click(button(/Project fair/));
+
+    expect(note()?.textContent).toBe("Class teamsForm teams");
+    await click(button("Form teams"));
+    expect(th.form).toHaveBeenCalledWith("p1");
+  });
+
+  it("offers nothing once a team is graded: its teams are fixed", async () => {
+    snapshot.gradings = [
+      { project_id: "p1", team_id: "r1", slot: 1, grader_name: "Will", done_at: null, updated_by: "u1", updated_at: "" },
+    ];
+    await mountWith(ownData(), teamsHost());
+    await click(button(/Project fair/));
+
+    expect(note()?.textContent).toBe("Own teams · Robot fair teams");
+    expect(noteButtons()).toEqual([]);
+  });
+
+  it("offers nothing to someone who can't form teams", async () => {
+    const data = ownData();
+    data.can = { ...data.can, manageRoster: false };
+    await mountWith(data, teamsHost());
+    await click(button(/Project fair/));
+
+    expect(noteButtons()).toEqual([]);
   });
 
   it("is the class's again once it points back at the class's teams", async () => {

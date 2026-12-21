@@ -104,6 +104,17 @@ function SetupRow({
 
 const STATE_WORD = { empty: "not started", started: "in progress", done: "done" } as const;
 
+/** What the project page can do about its teams while nothing is graded. */
+export interface TeamsControl {
+  /** Open Form teams on Roster and teams, this project already ticked. */
+  onForm: () => void;
+  /** Put it back on the class's teams. Present while it has its own. */
+  onClassTeams?: () => void;
+  /** The set it just left for the class's, and the way back to it. */
+  again?: { name: string; onAgain: () => void };
+  busy?: boolean;
+}
+
 export function ProjectPage({
   snap,
   teams,
@@ -113,6 +124,7 @@ export function ProjectPage({
   postsGrades,
   ownTeams,
   fixedToOtherSet,
+  teamsControl,
   board,
   onBoard,
   backLabel,
@@ -142,10 +154,16 @@ export function ProjectPage({
   canRelease: boolean;
   /** Releasing also posts each member's grade to the gradebook: a video activity (0066). */
   postsGrades: boolean;
-  /** The name of the teams made for this project alone (0073), or null when it has none. */
+  /** The name of the set it grades when that set is its own (0073), or null when it has none. */
   ownTeams?: string | null;
   /** Its grades are on a team set the class has since moved on from. */
   fixedToOtherSet: boolean;
+  /**
+   * Its teams can still change (no grade yet) and this person may form teams:
+   * the way to Form teams with this project ticked, and, with teams of its
+   * own, back to the class's. Absent otherwise.
+   */
+  teamsControl?: TeamsControl | null;
   /** The Leaderboard tab is open (on the URL, so a reload keeps it). */
   board: boolean;
   onBoard: (open: boolean) => void;
@@ -340,15 +358,54 @@ export function ProjectPage({
       {ownTeams ? (
         <div className="pj-note pj-own" role="note">
           <FIcon name="groups" size={15} />
-          <span>
+          <span className="pj-own-name">
             <strong>Own teams</strong> · {ownTeams}
           </span>
+          {teamsControl ? (
+            <span className="pj-own-acts">
+              <button type="button" className="fv-btn sm" disabled={teamsControl.busy} onClick={teamsControl.onForm}>
+                Change teams
+              </button>
+              {teamsControl.onClassTeams ? (
+                <button
+                  type="button"
+                  className="fv-btn ghost sm"
+                  disabled={teamsControl.busy}
+                  onClick={teamsControl.onClassTeams}
+                >
+                  Use class teams
+                </button>
+              ) : null}
+            </span>
+          ) : null}
         </div>
       ) : fixedToOtherSet && !solo ? (
         <div className="pj-note" role="note">
           <FIcon name="groups" size={15} />
           <span>
             Graded with an earlier set of teams.
+          </span>
+        </div>
+      ) : teamsControl && !solo ? (
+        <div className="pj-note pj-own" role="note">
+          <FIcon name="groups" size={15} />
+          <span className="pj-own-name">
+            <strong>Class teams</strong>
+          </span>
+          <span className="pj-own-acts">
+            <button type="button" className="fv-btn sm" disabled={teamsControl.busy} onClick={teamsControl.onForm}>
+              Form teams
+            </button>
+            {teamsControl.again ? (
+              <button
+                type="button"
+                className="fv-btn ghost sm"
+                disabled={teamsControl.busy}
+                onClick={teamsControl.again.onAgain}
+              >
+                Use {teamsControl.again.name} again
+              </button>
+            ) : null}
           </span>
         </div>
       ) : null}

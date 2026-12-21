@@ -22,7 +22,7 @@ import type { FacultyData } from "../FacultyApp";
 import { projectOwnTeams } from "../ownTeams";
 import { FIcon } from "../icons";
 import { ProjectEditor } from "./ProjectEditor";
-import { ProjectView } from "./ProjectView";
+import { ProjectView, type TeamsHost } from "./ProjectView";
 import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectPlace, type ProjectWhere } from "./where";
 import "@/projects/projects.css";
 
@@ -30,6 +30,7 @@ export function ProjectsScreen({
   data,
   me,
   home,
+  teamsHost,
   onError,
 }: {
   data: FacultyData;
@@ -37,6 +38,8 @@ export function ProjectsScreen({
   me: string;
   /** Bumped when the sidebar's Projects tab is pressed: back to the list. */
   home: number;
+  /** Roster and teams, for a project page's Form teams and Use class teams. */
+  teamsHost?: TeamsHost;
   onError: (e: unknown) => void;
 }): JSX.Element {
   const [where, setWhere] = useState<ProjectWhere>(AT_LIST);
@@ -145,6 +148,7 @@ export function ProjectsScreen({
         place={{ team: where.team, slot: where.slot, edit: where.edit, board: where.board }}
         go={goPlace}
         back={{ label: "Back to projects", go: (mode) => go(AT_LIST, mode) }}
+        teamsHost={teamsHost}
         editor={(snap, exits) => (
           <ProjectEditor
             data={data}

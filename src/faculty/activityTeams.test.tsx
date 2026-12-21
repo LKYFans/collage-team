@@ -281,6 +281,30 @@ async function tick(...labels: string[]) {
   }
 }
 
+describe("arriving from a project page", () => {
+  it("opens Form teams with that project ticked, once", async () => {
+    const taken = vi.fn();
+    await act(async () => {
+      root.render(
+        <TeamsScreen
+          data={facultyData()}
+          onChanged={onChanged}
+          onError={() => undefined}
+          formFor={{ key: "p4", at: 1 }}
+          onFormForTaken={taken}
+        />,
+      );
+    });
+
+    expect(taken).toHaveBeenCalledTimes(1);
+    const sw = host.querySelector('[role="switch"][aria-labelledby="fv-ft-own"]');
+    expect(sw?.getAttribute("aria-checked")).toBe("true");
+    const ticked = Array.from(host.querySelectorAll('[role="checkbox"][aria-checked="true"]')).map((b) => b.textContent);
+    expect(ticked).toEqual(["Project · Poster"]);
+    expect(host.querySelector(".fv-drafttitle")?.textContent).toBe("Draft for Project · Poster");
+  });
+});
+
 describe("Form teams, just for chosen activities and projects", () => {
   it("applies for the activity, then Undo says that activity went back, not the class", async () => {
     await mount();

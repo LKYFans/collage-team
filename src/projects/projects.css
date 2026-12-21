@@ -706,7 +706,18 @@
    as body text, not a caption. */
 .pj-note.pj-own {
   align-items: center;
+  flex-wrap: wrap;
   font-size: var(--fv-sm);
+}
+.pj-own-name {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pj-own-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 @media (max-width: 900px) {

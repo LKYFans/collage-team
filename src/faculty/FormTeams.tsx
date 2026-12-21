@@ -234,6 +234,8 @@ export interface FormTeamsProps {
   initialScope?: SectionFilter;
   /** The class's teams now: what one section's new teams are made beside. */
   teams?: TeamWithMembers[];
+  /** Choices to open with ticked, the switch on: a project page's "Form teams". */
+  initialPicks?: string[];
   onApplied: (text: string, record: SeatRecord) => void;
   onDiscard: () => void;
   onError: (e: unknown) => void;
@@ -243,8 +245,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
   const { course, roster, activities, choices, tfs, sections } = props;
 
   // Who the draft is for: the class, or the activities and projects ticked.
-  const [own, setOwn] = useState(false);
-  const [pickIds, setPickIds] = useState<string[]>([]);
+  const [own, setOwn] = useState(Boolean(props.initialPicks?.length));
+  const [pickIds, setPickIds] = useState<string[]>(props.initialPicks ?? []);
   const [size, setSize] = useState<number | null>(null);
   const [avoid, setAvoid] = useState(true);
   const [seed, setSeed] = useState(1);

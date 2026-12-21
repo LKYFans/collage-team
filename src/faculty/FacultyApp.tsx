@@ -399,6 +399,8 @@ export function FacultyApp({
   const launcher = useRef<HTMLButtonElement | null>(null);
   /** A class list the assistant rewrote, on its way to the Teams importer. */
   const [handoff, setHandoff] = useState<Incoming | null>(null);
+  /** A project page's Form teams: Roster and teams opens on it with that project ticked. */
+  const [formFor, setFormFor] = useState<{ key: string; at: number } | null>(null);
   /** The activity that was just created, so its page can open ready to edit. */
   const [fresh, setFresh] = useState<string | null>(null);
   /** Bumped by the Projects tab when it's pressed while open: back to the list. */
@@ -1047,6 +1049,16 @@ export function FacultyApp({
     setScreen("detail");
   };
 
+  // A project page reaches Roster and teams through here: Form teams opens
+  // with that project ticked, and pointing it at other teams re-reads the course.
+  const teamsHost = {
+    form: (key: string) => {
+      setFormFor({ key, at: Date.now() });
+      setScreen("teams");
+    },
+    changed: () => refresh().catch(fail),
+  };
+
   const body = () => {
     if (screen === "courses") {
       if (!ready) {
@@ -1101,7 +1113,7 @@ export function FacultyApp({
           />
         ) : null;
       case "projects":
-        return <ProjectsScreen data={data} me={me} home={projectsHome} onError={fail} />;
+        return <ProjectsScreen data={data} me={me} home={projectsHome} teamsHost={teamsHost} onError={fail} />;
       case "teams":
         return (
           <TeamsScreen
@@ -1110,6 +1122,8 @@ export function FacultyApp({
             onError={fail}
             incoming={handoff}
             onIncomingTaken={() => setHandoff(null)}
+            formFor={formFor}
+            onFormForTaken={() => setFormFor(null)}
           />
         );
       case "tfs":
@@ -1153,6 +1167,7 @@ export function FacultyApp({
               activity={selected}
               me={me}
               fresh={fresh === selected.id}
+              teamsHost={teamsHost}
               onBack={() => {
                 setFresh(null);
                 setScreen("activities");

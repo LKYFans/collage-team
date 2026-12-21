@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listTeams } from "@/checkins/data";
+import { pointAt } from "@/checkins/ownSets";
 import type { TeamWithMembers } from "@/checkins/types";
 import { loadProject, loadVideoProject, myTFName, releaseVideo, setProjectReleased, watchProject } from "@/projects/data";
 import { useDraftsRunning } from "@/projects/drafts";
@@ -26,8 +27,8 @@ import type { ProjectGrading, ProjectScore, ProjectSnapshot } from "@/projects/t
 import { nextToGrade, teamRows, type DraftIndex, type ProjectAiReview, type VideoIndex } from "@/projects/video";
 import { listDraftPaths, listVideoTeams } from "@/projects/videoData";
 import type { FacultyData } from "../FacultyApp";
-import { projectOwnTeams } from "../ownTeams";
-import { ProjectPage, type HiddenFromStudents } from "./ProjectPage";
+import { ownTeamsChoices, projectOwnTeams } from "../ownTeams";
+import { ProjectPage, type HiddenFromStudents, type TeamsControl } from "./ProjectPage";
 import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
 import { GradingSheet } from "./GradingSheet";
@@ -56,6 +57,13 @@ export interface EditorExits {
   rubric: () => void;
 }
 
+/** Roster and teams, as a project page reaches it. */
+export interface TeamsHost {
+  form: (choiceKey: string) => void;
+  /** Re-read the course, done once what Roster and teams shows has caught up. */
+  changed: () => Promise<void>;
+}
+
 export function ProjectView({
   data,
   me,
@@ -67,6 +75,7 @@ export function ProjectView({
   hidden,
   landOnEditor = false,
   rubricSteps,
+  teamsHost,
   onChanged,
   onError,
 }: {
@@ -86,6 +95,12 @@ export function ProjectView({
   landOnEditor?: boolean;
   /** Across the top of the Rubric page until the rubric is first saved. */
   rubricSteps?: ReactNode;
+  /**
+   * Roster and teams, as the project page reaches it: Form teams with one
+   * choice ticked (its key, ownTeamsChoices), and a re-read once the project
+   * has been pointed at other teams.
+   */
+  teamsHost?: TeamsHost;
   /** The rubric or the results changed what the host shows about this project. */
   onChanged?: () => void;
   onError: (e: unknown) => void;
@@ -356,6 +371,47 @@ export function ProjectView({
 
   const can = data.can;
 
+  // ----------------------------------------------- changing the teams
+  // The same choice Form teams offers for this project: a video activity is
+  // offered under the activity, and one each student hands in alone is not.
+  const choice = useMemo(
+    () => (snap ? (ownTeamsChoices(data).find((c) => c.key === (activityId ?? snap.project.id)) ?? null) : null),
+    [data, snap, activityId],
+  );
+  const [teamsBusy, setTeamsBusy] = useState(false);
+  /** The set "Use class teams" just left, so one press puts it back. */
+  const [left, setLeft] = useState<{ setId: string; name: string } | null>(null);
+  const pointProject = async (to: string | null, after: () => void) => {
+    if (!snap) return;
+    setTeamsBusy(true);
+    try {
+      await pointAt({ kind: "project", id: snap.project.id }, to);
+      after();
+      await Promise.all([teamsHost?.changed(), reread()]);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setTeamsBusy(false);
+    }
+  };
+  // A grade fixes a project's teams (0059): then nothing here changes them.
+  const graded = Boolean(snap?.gradings.length) || Boolean(choice?.locked);
+  const teamsControl: TeamsControl | null =
+    teamsHost && can.manageRoster && choice && !graded
+      ? {
+          busy: teamsBusy,
+          onForm: () => teamsHost.form(choice.key),
+          onClassTeams:
+            own && setId
+              ? () => void pointProject(null, () => setLeft({ setId, name: own.name }))
+              : undefined,
+          again:
+            !own && left
+              ? { name: left.name, onAgain: () => void pointProject(left.setId, () => setLeft(null)) }
+              : undefined,
+        }
+      : null;
+
   // Only the instructor edits a project. A TF arriving on the editor's URL —
   // a pasted link — goes to what it was about instead.
   const noEditing = Boolean(place.edit) && !can.author;
@@ -471,6 +527,7 @@ export function ProjectView({
       postsGrades={activityId !== null}
       ownTeams={own?.name ?? null}
       fixedToOtherSet={needsOther}
+      teamsControl={teamsControl}
       board={place.board}
       // A tab, not a page: Back from either goes to the list.
       onBoard={(open) => go({ ...ON_TEAMS, board: open }, "replace")}

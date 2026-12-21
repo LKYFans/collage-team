@@ -306,8 +306,12 @@ export function TeamsScreen(props: {
   incoming?: Incoming | null;
   /** Called once the incoming list is in the importer, so it is not taken twice. */
   onIncomingTaken?: () => void;
+  /** Open Form teams with this choice ticked (a project page's button); `at` tells one press from the next. */
+  formFor?: { key: string; at: number } | null;
+  /** Called once Form teams is open on it, so it is not opened twice. */
+  onFormForTaken?: () => void;
 }): JSX.Element {
-  const { data, onChanged, onError, incoming, onIncomingTaken } = props;
+  const { data, onChanged, onError, incoming, onIncomingTaken, formFor, onFormForTaken } = props;
   const { course, roster, activities, checkIns, results, teams, tfs } = data;
 
   const [error, setError] = useState<string | null>(null);
@@ -519,6 +523,24 @@ export function TeamsScreen(props: {
     // propose reads the roster and teams of THIS render, which is the point.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming?.key]);
+
+  // A project page's Form teams or Change teams: the draft, that project
+  // ticked. The same Form teams as the header's button, nothing more.
+  const [openPicks, setOpenPicks] = useState<{ keys: string[]; at: number } | null>(null);
+  useEffect(() => {
+    if (!formFor || !data.can.manageRoster) return;
+    setBuilder(false);
+    setShowHistory(false);
+    if (importOpen) {
+      closePanel();
+      setPending(null);
+    }
+    setFormed(null);
+    setOpenPicks({ keys: [formFor.key], at: formFor.at });
+    setForming(true);
+    onFormForTaken?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formFor?.at]);
 
   // The importer sits under the roster, which for a class of eighty is a long
   // way down — so the list she just sent would otherwise be off the screen.
@@ -1236,6 +1258,7 @@ export function TeamsScreen(props: {
   };
 
   const toggleForming = () => {
+    setOpenPicks(null);
     if (forming) {
       setForming(false);
       return;
@@ -1894,7 +1917,7 @@ export function TeamsScreen(props: {
 
         {forming && canEdit && roster.length > 0 ? (
           <FormTeams
-            key={`${course.id}:${section}`}
+            key={`${course.id}:${section}:${openPicks?.at ?? ""}`}
             course={course}
             roster={roster}
             activities={activities}
@@ -1906,6 +1929,7 @@ export function TeamsScreen(props: {
             sections={sections ?? []}
             initialScope={section}
             teams={teams}
+            initialPicks={openPicks?.keys}
             onApplied={(text, record) => {
               setForming(false);
               setFormed({ text, record });
