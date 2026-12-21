@@ -318,6 +318,8 @@ export function TFsScreen(props: {
   );
 
   const section = course.code ?? course.name;
+  /** Bumped by the header's Add section button; the Sections card's name box takes the cursor. */
+  const [sectionAsk, setSectionAsk] = useState(0);
   const sections = data.sections ?? null;
   const known = new Set((sections ?? []).map((s) => s.id));
   /** The sections this TF leads that the course still has. */
@@ -384,6 +386,12 @@ export function TFsScreen(props: {
             onClick={() => file.current?.click()}
           >
             Upload a TF roster
+          </button>
+          {/* Teams are only formed inside a section, so making one is a
+              first step here, not something to find in a side card. */}
+          <button type="button" className="fv-btn outline" onClick={() => setSectionAsk((n) => n + 1)}>
+            <FIcon name="add" size={15} />
+            Add section
           </button>
           <button
             type="button"
@@ -607,6 +615,27 @@ export function TFsScreen(props: {
           </section>
 
           <div className="fv-tf-side">
+            {sections ? (
+              <SectionsPanel
+                courseId={course.id}
+                sections={sections}
+                roster={roster}
+                tfs={tfs}
+                onChanged={onChanged}
+                onError={onError}
+                focusKey={sectionAsk}
+              />
+            ) : sectionAsk ? (
+              // A database without 0069 has nowhere to keep a section.
+              <div className="fv-card fv-cardpad" role="alert" style={{ marginBottom: 14 }}>
+                <div className="fv-eyebrow">Sections</div>
+                <div className="fv-sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
+                  Sections are not set up on this database yet. Run
+                  supabase/migrations/0069_sections.sql in the Supabase SQL editor, then reload.
+                </div>
+              </div>
+            ) : null}
+
             <section className="fv-card fv-cardpad" aria-labelledby="fv-perm-h">
               <div className="fv-eyebrow" id="fv-perm-h">
                 Permissions
@@ -636,17 +665,6 @@ export function TFsScreen(props: {
                 () => void setPerm("tf_can_checkin", !checkin),
               )}
             </section>
-
-            {sections ? (
-              <SectionsPanel
-                courseId={course.id}
-                sections={sections}
-                roster={roster}
-                tfs={tfs}
-                onChanged={onChanged}
-                onError={onError}
-              />
-            ) : null}
 
             {/* The code admits somebody already on the list beside it, to
                 exactly what the switches above allow. This whole screen is

@@ -8,7 +8,7 @@
 // it is set on the TF list. So removing one deletes nothing but the name: its
 // students stay on the roster and on their teams, in no section.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addSection, removeSection, renameSection, setStudentsSection } from "@/checkins/data";
 import { NO_SECTION, sectionKey, tfsOf } from "@/checkins/sections";
 import type { CourseSection, CourseTF, Student } from "@/checkins/types";
@@ -25,6 +25,8 @@ export function SectionsPanel(props: {
   tfs: CourseTF[];
   onChanged: () => void;
   onError: (e: unknown) => void;
+  /** Changes each time the host's own Add section button is pressed: the name box takes the cursor. */
+  focusKey?: number;
 }): JSX.Element {
   const { courseId, sections, roster, tfs, onChanged, onError } = props;
   const [name, setName] = useState("");
@@ -34,6 +36,12 @@ export function SectionsPanel(props: {
   /** Two presses to remove: window.confirm is suppressed in this app. */
   const [armed, setArmed] = useState<string | null>(null);
   const [fillWith, setFillWith] = useState("");
+  const nameBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!props.focusKey) return;
+    nameBox.current?.scrollIntoView?.({ block: "center" });
+    nameBox.current?.focus();
+  }, [props.focusKey]);
 
   const known = new Set(sections.map((s) => s.id));
   const countOf = (key: string) => roster.filter((s) => sectionKey(s, known) === key).length;
@@ -149,6 +157,7 @@ export function SectionsPanel(props: {
 
       <div className="fv-sectionadd">
         <input
+          ref={nameBox}
           className="fv-in"
           placeholder={sections.length ? "Add another section" : "Name the first section, e.g. Section A"}
           aria-label="New section name"
