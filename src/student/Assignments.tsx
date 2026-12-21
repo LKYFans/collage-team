@@ -126,7 +126,8 @@ function videoStatusLabel(a: Assignment): string | null {
   if (a.status === "Turned in") return "Handed in";
   if (a.status !== "Not started" && a.status !== "Late") return null;
   // Results out and nothing handed in: the page takes no video any more.
-  return a.video?.released ? "No video handed in" : "Hand in your team's video";
+  if (a.video?.released) return "No video handed in";
+  return a.video?.individual ? "Hand in your video" : "Hand in your team's video";
 }
 
 /**
@@ -396,7 +397,8 @@ const CARD_BODY: CSSProperties = {
 
 function ActivityRow({ a, onSelect }: { a: Assignment; onSelect: (id: string) => void }) {
   const act = a.activity;
-  const scope = workScope(act.type);
+  // A video each student hands in alone (0072) is theirs, not their team's.
+  const scope = a.video?.individual ? "indiv" : workScope(act.type);
   // A count, never the files themselves. Six names and six thumbnails on every
   // row of a term is a wall, and this row is a thing you scan past; the point
   // here is only that there IS something to open one tap away.

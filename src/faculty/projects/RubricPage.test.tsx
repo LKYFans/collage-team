@@ -55,6 +55,7 @@ function freshSnapshot({ takesVideo = true, categories = true } = {}): ProjectSn
       released_at: null,
       takes_video: takesVideo,
       activity_id: null,
+      individual: false,
       created_at: "",
       updated_at: "",
     },

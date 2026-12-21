@@ -272,16 +272,16 @@ export function ProjectDetail({
         <Note>Your instructor hasn&rsquo;t released the results yet.</Note>
       ) : !results.team ? (
         <>
-          <Note>You weren&rsquo;t on any of the teams graded.</Note>
+          <Note>{project.individual ? "You weren’t on the list graded." : "You weren’t on any of the teams graded."}</Note>
           <Rubric categories={categories} />
         </>
       ) : results.graders === 0 ? (
         <>
-          <Note>{results.team.name} hasn&rsquo;t been graded yet.</Note>
+          <Note>{project.individual ? "Your video hasn’t" : `${results.team.name} hasn’t`} been graded yet.</Note>
           <Rubric categories={categories} />
         </>
       ) : (
-        <Results categories={categories} graders={results.graders} scores={results.scores} />
+        <Results categories={categories} graders={results.graders} scores={results.scores} individual={project.individual} />
       )}
     </div>
   );
@@ -291,8 +291,10 @@ function Results({
   categories,
   graders,
   scores,
+  individual,
 }: {
   categories: ProjectCategory[];
+  individual: boolean;
   graders: number;
   scores: Extract<ProjectResults, { graders: number }>["scores"];
 }) {
@@ -300,7 +302,7 @@ function Results({
   return (
     <>
       <div className="sv-card sv-pjtotal">
-        <div className="sv-eyebrow">Team score</div>
+        <div className="sv-eyebrow">{individual ? "Your score" : "Team score"}</div>
         <div className="sv-pjbig sv-num">
           {fmt(r.total)}
           <span className="sv-pjoutof"> / {r.outOf}</span>

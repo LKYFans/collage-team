@@ -125,7 +125,7 @@ export function AddActivityMenu({ disabled, title, offered, onPick, ap50 }: Prop
             </span>
             <span>
               <b>Video submission</b>
-              <span className="fv-sub">One video per team</span>
+              <span className="fv-sub">One per team or per student</span>
             </span>
           </button>
           {ap50 ? (

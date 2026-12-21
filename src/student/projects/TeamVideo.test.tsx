@@ -82,6 +82,7 @@ const project = (released_at: string | null = null): Project => ({
   released_at,
   takes_video: true,
   activity_id: null,
+  individual: false,
   created_at: "",
   updated_at: "",
 });
@@ -153,6 +154,14 @@ afterEach(() => {
 });
 
 describe("handing in a team's video", () => {
+  it("asks each student for their own on an individual one, and says only they and staff can watch", async () => {
+    await mount({ ...project(), individual: true });
+    expect(button(/Upload your video/)).toBeTruthy();
+    expect(host.querySelector("section")?.getAttribute("aria-label")).toBe("Your video");
+    expect(host.textContent).toContain("Only you and course staff can watch your video.");
+    expect(host.textContent).not.toMatch(/team/i);
+  });
+
   it("asks for one video for the whole team, up to 200 MB, and nothing about categories", async () => {
     await mount();
     expect(loadTeamVideo).toHaveBeenCalledWith("p1", "t1");

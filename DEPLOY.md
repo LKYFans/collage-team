@@ -227,3 +227,8 @@ students will see the URL.
 - [ ] Migrations `0002`, `0003` and `0004` run in Supabase
 - [ ] Signed-out `curl` of the REST API returns `[]`
 - [ ] Accounts created (a second one makes a placeholder-data sandbox)
+
+**Individual videos** (migration `0072_individual_videos.sql`): lets a Video submission be
+handed in by each student instead of each team (`Handed in by` on the activity's Edit page).
+Run it in Supabase → SQL Editor after `0071`; running it again is safe. Until it has run the
+app works as before, and choosing `Each student` says to run this file.

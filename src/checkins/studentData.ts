@@ -255,6 +255,8 @@ export interface Assignment {
 export interface VideoProgress {
   handedIn: boolean;
   released: boolean;
+  /** Each student hands in their own (0072), not one per team. */
+  individual: boolean;
 }
 
 export function statusOf(r: CheckInResult | null, stage: number): AssignmentStatus {
@@ -535,15 +537,18 @@ async function listMyLiveAbsences(studentId: string, activityIds: string[]): Pro
  */
 async function listVideoProgress(activityIds: string[]): Promise<Map<string, VideoProgress>> {
   const projects = (unwrap(
-    await db().from("projects").select("id,activity_id,released_at").in("activity_id", activityIds),
-  ) as { id: string; activity_id: string; released_at: string | null }[] | null) ?? [];
+    await db().from("projects").select("*").in("activity_id", activityIds),
+  ) as { id: string; activity_id: string; released_at: string | null; individual?: boolean }[] | null) ?? [];
   if (!projects.length) return new Map();
   const videos = (unwrap(
     await db().from("project_videos").select("project_id").in("project_id", projects.map((p) => p.id)),
   ) as { project_id: string }[] | null) ?? [];
   const handedIn = new Set(videos.map((v) => v.project_id));
   return new Map(
-    projects.map((p) => [p.activity_id, { handedIn: handedIn.has(p.id), released: Boolean(p.released_at) }]),
+    projects.map((p) => [
+      p.activity_id,
+      { handedIn: handedIn.has(p.id), released: Boolean(p.released_at), individual: p.individual === true },
+    ]),
   );
 }
 
