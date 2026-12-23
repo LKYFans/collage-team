@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Community project · Collage (mockup)</title>
+<meta name="viewport" content="width=1600">
+<!--
+  A sketch of a "Community project" tile for COMM 100's honors pairs, drawn in
+  the student Workspace's look (claude/friendly-bohr-ty4gq1: the Workspace
+  tiles, Progress's timeline, the staff Progress cards). Not built: one page,
+  invented students, everything in memory. record.cjs films it.
+
+  Open it through a local server (fonts don't load from file://):
+    python3 -m http.server 5199   then   http://localhost:5199/
+  ?view=student or ?view=faculty shows one side at full size; no query shows
+  the student, and window.__app.mode('split') puts both side by side.
+-->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Copernicus Trial"; src: url("fonts/copernicus-book.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Copernicus Trial"; src: url("fonts/copernicus-medium.ttf") format("truetype"); font-weight: 500 700; }
+
+:root {
+  --navy: #002341; --muted: #586d83; --muted2: #6b7c8f;
+  --line: #dfe4ea; --line2: #e8ecf1;
+  --app: #edf0f4; --panel: #f4f6f9; --card: #f8fafc; --inset: #eef2f6; --active: #d6e1ee; --c500: #b9cbe0;
+  --green: #0e7c57; --green-bg: #e7f5ef;
+  --blue: #0369a1; --blue-bg: #e0f2fe;
+  --amber: #a14a07; --amber-bg: #fff1de;
+  --red: #b42318; --red-bg: #fdecea;
+  --purple: #6d28d9; --purple-bg: #f3e8ff;
+  --serif: "Copernicus Trial", Georgia, serif;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow: 0 1px 2px rgba(0, 35, 65, 0.06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--sans); color: var(--navy); background: #dfe3e8; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+
+/* ------------------------------------------------------------ the stage */
+.stage { position: fixed; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: #dfe3e8; }
+.win {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  display: flex; flex-direction: column; background: #fff; overflow: hidden;
+  transition: opacity 0.28s ease;
+}
+.stage.split .win { border-radius: 12px; box-shadow: 0 0 0 1px rgba(0, 20, 40, 0.08), 0 18px 50px rgba(0, 20, 40, 0.18); }
+.win.off { opacity: 0; pointer-events: none; }
+.stage.fading .win, .stage.fading .lab, .stage.fading .when { opacity: 0; }
+.lab, .when { transition: opacity 0.28s ease; }
+.lab {
+  position: absolute; top: 34px; display: none; align-items: center; gap: 10px;
+  font-size: 19px; font-weight: 600; color: var(--navy);
+}
+.stage.split .lab { display: flex; }
+.lab .av { width: 30px; height: 30px; font-size: 12px; }
+.lab small { font-size: 15px; font-weight: 500; color: var(--muted); }
+.when {
+  position: absolute; top: 30px; right: 24px; display: none;
+  padding: 7px 16px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 16px; font-weight: 600;
+}
+.stage.split .when { display: block; }
+
+/* browser chrome, as the ES 55 video draws it */
+.tabs { height: 40px; flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px; background: #e6e9ee; }
+.lights { display: flex; gap: 8px; align-self: center; margin: 0 14px 0 4px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.tab { height: 33px; width: 248px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border-radius: 9px 9px 0 0; background: #fff; font-size: 12.5px; color: #1f2328; }
+.tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tab em { font-style: normal; color: #8a9099; }
+.tools { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-bottom: 1px solid #e3e6ea; }
+.nav { width: 30px; height: 30px; display: grid; place-items: center; color: #4b5159; }
+.addr { flex: 1; height: 32px; display: flex; align-items: center; gap: 9px; margin: 0 8px; padding: 0 14px; border-radius: 16px; background: #eef1f4; color: #1f2328; font-size: 13.5px; }
+.me { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 600; }
+
+/* ------------------------------------------------------------ the app */
+.app { flex: 1; min-height: 0; display: flex; background: var(--app); font-size: 14px; position: relative; }
+.side { width: 238px; flex: none; display: flex; flex-direction: column; padding: 22px 14px 12px; }
+.narrow .side { width: 196px; padding: 18px 10px 12px; }
+.course { font-family: var(--serif); font-weight: 500; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; }
+.narrow .course { font-size: 16.5px; }
+.course-sub { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.teamchip { margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; font-weight: 600; }
+.teamchip .av { width: 28px; height: 28px; background: #e9defc; color: var(--purple); font-size: 11px; }
+.navlist { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.navlist li { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 8px; color: #3c5268; font-size: 14px; }
+.navlist li.on { background: var(--active); color: var(--navy); font-weight: 600; }
+.navlist li b { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11.5px; display: grid; place-items: center; }
+.navlist li .new { margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--purple); background: var(--purple-bg); border-radius: 999px; padding: 2px 7px; }
+.side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #3c5268; }
+.side-foot span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-foot i { font-style: normal; font-size: 11px; font-weight: 600; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--navy); }
+.main { flex: 1; min-width: 0; margin: 12px 12px 12px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 30px 40px; scroll-behavior: smooth; }
+.narrow .scroll { padding: 20px 20px 32px; }
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: #3c5268; background: none; border: 0; padding: 0; cursor: pointer; }
+.eyebrow { margin-top: 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: #3c5268; }
+h1.h1 { margin: 6px 0 0; font-family: var(--serif); font-weight: 500; font-size: 28px; letter-spacing: -0.015em; line-height: 1.1; }
+.sub { margin-top: 6px; font-size: 13px; color: var(--muted); }
+h2.h2 { margin: 0 0 8px; font-family: var(--serif); font-weight: 600; font-size: 16px; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
+h2.h2 small { font-family: var(--sans); font-weight: 500; font-size: 12px; color: var(--muted); }
+.av { width: 26px; height: 26px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 10px; font-weight: 600; }
+.faces { display: inline-flex; }
+.faces .av { box-shadow: 0 0 0 2px var(--panel); margin-left: -4px; } .faces .av:first-child { margin-left: 0; }
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--navy); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn.small { height: 30px; padding: 0 11px; font-size: 12.5px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--inset); color: #3c5268; white-space: nowrap; }
+.chip.lead { background: #e0eefb; color: #12507f; }
+.chip.planner { background: #efe7fd; color: #5b21b6; }
+.chip.amber { background: var(--amber-bg); color: var(--amber); }
+.chip.red { background: var(--red-bg); color: var(--red); }
+.chip.green { background: var(--green-bg); color: var(--green); }
+.chip.blue { background: var(--blue-bg); color: var(--blue); }
+.muted { color: var(--muted); }
+
+/* ------------------------------------------------------- Workspace tiles */
+.rolecard { margin: 18px 0 4px; max-width: 760px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+.rolecard h3 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 18px; }
+.rolecard p { margin: 4px 0 14px; color: var(--muted); font-size: 13px; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.role { text-align: left; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.role b { font-size: 14.5px; }
+.role span { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.role .taken { margin-top: 6px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #3c5268; }
+.role .taken .av { width: 20px; height: 20px; font-size: 8.5px; }
+.role.mine { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; background: #f3f7fb; }
+.rolecard.done { display: flex; align-items: center; gap: 12px; padding: 13px 18px; }
+.rolecard.done .tick { width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; }
+.tools-grid { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 14px; }
+.narrow .tools-grid { grid-template-columns: repeat(3, 1fr); }
+.tile { width: 100%; display: flex; flex-direction: column; gap: 9px; padding: 10px 10px 12px; text-align: left; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.tile.hot { border-color: #9db3cb; box-shadow: 0 6px 18px rgba(0, 35, 65, 0.09); }
+.tile b { font-size: 13.5px; padding: 0 4px; display: flex; align-items: center; gap: 7px; }
+.tile small { padding: 0 4px; margin-top: -5px; font-size: 12px; color: var(--muted); line-height: 1.3; }
+.art { height: 112px; border-radius: 9px; background: var(--inset); display: grid; grid-template-columns: repeat(2, 56px); grid-auto-rows: 42px; gap: 8px; align-content: center; justify-content: center; }
+.art i { display: block; border-radius: 4px; box-shadow: 0 1px 2px rgba(0, 35, 65, 0.1); }
+.art.tl { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 28px; position: relative; }
+.art.tl::before { content: ""; position: absolute; left: 33px; top: 24px; bottom: 24px; width: 2px; background: var(--c500); }
+.art .row { position: relative; display: flex; align-items: center; gap: 10px; }
+.art .dot { flex: none; width: 12px; height: 12px; border-radius: 999px; box-shadow: 0 0 0 3px var(--inset); }
+.art .bar { height: 8px; border-radius: 4px; background: rgba(0, 35, 65, 0.13); }
+.art.ck { display: flex; flex-direction: column; justify-content: center; gap: 9px; padding: 0 24px; }
+.art.ck .box { flex: none; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+
+/* ------------------------------------------------ the student's checklist */
+.cp-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.cp-head > div:first-child { flex: 1; min-width: 0; }
+.pairbox { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.pairbox .who { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.pairbox .who .chip { margin-left: 2px; }
+.tally { margin-top: 18px; display: flex; align-items: center; gap: 14px; font-size: 13px; color: #3c5268; }
+.dots { display: inline-flex; align-items: center; gap: 5px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid #9fb0c2; background: transparent; }
+.dots i.done { background: var(--green); border-color: var(--green); }
+.dots i.doing { border-color: var(--blue); background: linear-gradient(90deg, var(--blue) 50%, transparent 50%); }
+.dots i.stuck { background: var(--red); border-color: var(--red); }
+.dots i.late { border-color: var(--amber); background: var(--amber-bg); }
+.cp-body { margin-top: 20px; display: flex; gap: 22px; align-items: flex-start; }
+.cp-steps { flex: 1; min-width: 0; max-width: 940px; display: flex; flex-direction: column; gap: 24px; }
+.cp-aside { width: 330px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+.narrow .cp-aside { display: none; }
+.phase { }
+.phase .h2 { margin-bottom: 4px; }
+.list { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.list::before { content: ""; position: absolute; left: 15px; top: 14px; bottom: 14px; width: 2px; background: var(--line); }
+.step { position: relative; display: flex; align-items: flex-start; gap: 12px; }
+.sicon { flex: none; margin-top: 7px; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; border: 2px solid #9fb0c2; background: var(--panel); box-shadow: 0 0 0 3px var(--panel); color: var(--muted); }
+.sicon.done { background: var(--green-bg); border-color: var(--green-bg); color: var(--green); }
+.sicon.doing { background: var(--blue-bg); border-color: var(--blue-bg); color: var(--blue); }
+.sicon.stuck { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+.sicon.late { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
+.scard { flex: 1; min-width: 0; border-radius: 12px; border: 1px solid transparent; }
+.scard.open { background: var(--card); border-color: var(--line); box-shadow: var(--shadow); }
+.scard.flash { animation: flash 2.4s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 4px rgba(161, 74, 7, 0.45); } 100% { box-shadow: var(--shadow); } }
+.srow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 12px; }
+.srow .t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.srow .t b { font-size: 14.5px; font-weight: 600; }
+.srow .d { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.srow .d.late { color: var(--amber); font-weight: 600; }
+.srow .d.stuck { color: var(--red); font-weight: 600; }
+.sbody { padding: 0 16px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.sbody p.what { margin: 0; font-size: 13.5px; line-height: 1.5; color: #24384d; }
+.proof { font-size: 12.5px; color: var(--muted); padding: 0 12px 10px; margin-top: -6px; }
+.script { border: 1px solid var(--line); border-radius: 11px; background: #fff; overflow: hidden; }
+.script-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--inset); font-size: 12.5px; font-weight: 600; color: #24384d; }
+.script-h .av { width: 20px; height: 20px; font-size: 8.5px; background: var(--navy); }
+.script-b { padding: 12px 14px; font-size: 13px; line-height: 1.55; color: #1c3044; white-space: pre-wrap; }
+.script-b mark { background: #fff1c2; color: inherit; padding: 0 2px; border-radius: 3px; }
+.script-b mark.empty { background: var(--amber-bg); color: var(--amber); }
+.fields { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: #3c5268; }
+.field input, .field textarea { font: inherit; font-size: 13.5px; font-weight: 400; color: var(--navy); padding: 8px 11px; border: 1px solid #cbd6e2; border-radius: 9px; background: #fff; outline: none; }
+.field input:focus, .field textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0, 35, 65, 0.1); }
+.field textarea { resize: none; height: 66px; line-height: 1.45; }
+.opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.opt { height: 32px; padding: 0 13px; border: 1px solid #cbd6e2; border-radius: 999px; background: #fff; font-size: 13px; cursor: pointer; }
+.opt.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.status { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.status .lbl { font-size: 12px; font-weight: 600; color: #3c5268; margin-right: 4px; }
+.sb { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px; border: 1px solid #cbd6e2; border-radius: 10px; background: #fff; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.sb.done.on { background: var(--green); border-color: var(--green); color: #fff; }
+.sb.doing.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sb.stuck { color: var(--red); }
+.sb.stuck.on { background: var(--red); border-color: var(--red); color: #fff; }
+.note { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.copied { font-size: 12.5px; color: var(--green); font-weight: 600; }
+.stuckbox { border: 1px solid #f3c4bf; background: #fff8f7; border-radius: 11px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.stuckbox h4 { margin: 0; font-size: 14px; }
+.sent { border-left: 0; background: var(--red-bg); color: #7a1d14; border-radius: 10px; padding: 11px 13px; font-size: 13px; line-height: 1.45; }
+.sent b { display: block; margin-bottom: 2px; }
+.reply { display: flex; gap: 10px; align-items: flex-start; }
+.reply .av { width: 30px; height: 30px; font-size: 11px; background: var(--navy); }
+.bubble { flex: 1; min-width: 0; background: #e6ebf2; border-radius: 12px; padding: 11px 13px; font-size: 13.5px; line-height: 1.5; }
+.bubble .by { font-size: 12px; font-weight: 600; color: #3c5268; margin-bottom: 3px; }
+.attach { margin-top: 10px; border: 1px solid var(--line); background: #fff; border-radius: 10px; }
+.attach .ah { display: flex; align-items: center; gap: 8px; padding: 8px 11px; font-size: 12.5px; font-weight: 600; }
+.attach .ab { padding: 0 12px 11px; font-size: 12.5px; line-height: 1.5; color: #1c3044; white-space: pre-wrap; }
+.aside-card { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 16px; box-shadow: var(--shadow); }
+.aside-card h3 { margin: 0 0 10px; font-family: var(--serif); font-weight: 600; font-size: 16px; }
+.aside-card .pp { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13.5px; }
+.aside-card .pp div { flex: 1; } .aside-card .pp small { display: block; color: var(--muted); font-size: 12px; }
+.aside-card p { margin: 0; font-size: 13px; color: #3c5268; line-height: 1.5; }
+
+/* ------------------------------------------------------ Kimberly's side */
+.fhead { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.fhead > div:first-child { flex: 1; min-width: 0; }
+.sets { margin-top: 16px; display: inline-flex; padding: 3px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); }
+.sets span { padding: 6px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #3c5268; }
+.sets span.on { background: #fff; color: var(--navy); box-shadow: var(--shadow); }
+.setting { margin-top: 16px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.setting .roles-def { flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.setting .roles-def div { display: flex; align-items: center; gap: 8px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--inset); border: 1px solid var(--line); }
+.seg span { padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: #3c5268; }
+.seg span.on { background: var(--navy); color: #fff; }
+.setting .rule { width: 100%; font-size: 12.5px; color: var(--muted); }
+.grid { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.narrow .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tcard { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; position: relative; text-align: left; }
+.narrow .tcard { padding: 13px 14px; }
+button.tcard { cursor: pointer; font: inherit; width: 100%; }
+.tcard .tt { display: flex; align-items: center; gap: 10px; }
+.tcard .tt h3 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 19px; letter-spacing: -0.01em; }
+.tcard .tt .faces { margin-left: 2px; }
+.tcard .tt .right { margin-left: auto; }
+.tcard .org { font-size: 14px; font-weight: 500; color: #1c3044; }
+.tcard .mem { display: flex; flex-direction: column; gap: 7px; }
+.tcard .mem div { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
+.tcard .mem .chip { margin-left: auto; }
+.tcard .foot { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.tcard .foot .btn { margin-left: auto; }
+.tcard .line { font-size: 13px; color: #24384d; display: flex; align-items: center; gap: 7px; line-height: 1.4; }
+.tcard .line svg { flex: none; }
+.tcard .meta { font-size: 12px; color: var(--muted); }
+.tcard.needs { border-color: #f0b8b1; background: #fffafa; }
+.tcard.needs .q { font-size: 13.5px; line-height: 1.45; color: #4a1610; background: var(--red-bg); border-radius: 9px; padding: 9px 11px; }
+.tcard.lates { border-color: #f1cf9f; }
+.tcard.flash { animation: cardin 2.6s ease-out; }
+@keyframes cardin { 0% { transform: scale(0.97); box-shadow: 0 0 0 5px rgba(180, 35, 24, 0.45); } 25% { transform: none; } 100% { box-shadow: var(--shadow); } }
+.sec { margin-top: 24px; }
+.sec .h2 .n { font-family: var(--sans); font-size: 12px; font-weight: 700; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; }
+.sec.needs .h2 .n { background: var(--red); color: #fff; }
+.sec .h2 .n.zero { background: var(--inset); color: var(--muted); }
+.sec.late .h2 .n { background: var(--amber-bg); color: var(--amber); }
+.sec.track .h2 .n { background: var(--green-bg); color: var(--green); }
+.empty { margin-top: 2px; padding: 14px 16px; border: 1px dashed #c9d4e0; border-radius: 12px; color: var(--muted); font-size: 13px; }
+.summ { display: flex; align-items: center; gap: 10px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #24384d; background: none; border: 0; cursor: pointer; padding: 0; }
+.switch i { width: 38px; height: 22px; border-radius: 999px; background: #c4cfdb; position: relative; transition: background 0.2s; }
+.switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.2s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.switch.on i { background: var(--green); } .switch.on i::after { left: 19px; }
+.mail { position: absolute; right: 30px; top: 128px; z-index: 5; width: 380px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 16px 40px rgba(0, 20, 40, 0.18); padding: 16px 18px; animation: rise 0.3s ease-out; }
+.mail .mh { font-size: 11.5px; color: var(--muted); }
+.mail h4 { margin: 4px 0 10px; font-size: 15px; }
+.mail ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.mail li { display: flex; gap: 8px; align-items: baseline; }
+.mail li b { min-width: 78px; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast { position: absolute; right: 22px; top: 18px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 11px 15px; border-radius: 12px; background: var(--navy); color: #fff; font-size: 13.5px; font-weight: 500; box-shadow: 0 12px 30px rgba(0, 20, 40, 0.25); animation: rise 0.3s ease-out; }
+.toast .pip { width: 9px; height: 9px; border-radius: 50%; background: #ff8a7a; }
+.toast.ok .pip { background: #6ee7b7; }
+.pp-body { margin-top: 18px; display: flex; gap: 22px; align-items: flex-start; }
+.pp-steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.pp-panel { width: 380px; flex: none; position: sticky; top: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.pp-panel .ph { padding: 14px 16px; border-bottom: 1px solid var(--line); font-family: var(--serif); font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.pp-panel .pb { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.pp-panel textarea { font: inherit; font-size: 13.5px; line-height: 1.5; width: 100%; height: 118px; resize: none; padding: 10px 12px; border: 1px solid #cbd6e2; border-radius: 10px; background: #fff; color: var(--navy); outline: none; }
+.pp-panel textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0, 35, 65, 0.1); }
+.att { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.att .lbl { font-size: 12px; font-weight: 600; color: #3c5268; }
+.att button { height: 28px; padding: 0 10px; border: 1px dashed #b5c3d2; border-radius: 8px; background: #fff; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.att button.on { border-style: solid; border-color: var(--navy); background: #eef3f8; font-weight: 600; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.prow .t { flex: 1; min-width: 0; }
+.prow .t b { font-size: 14px; font-weight: 600; }
+.prow .t small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.prow .r { font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+.prow .r.late { color: var(--amber); font-weight: 600; }
+.stuck-detail { margin: 2px 0 4px 44px; border: 1px solid #f0b8b1; background: #fffafa; border-radius: 11px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; color: #4a1610; }
+.stuck-detail .by { font-size: 12px; font-weight: 600; color: var(--red); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.stuck-detail .rep { margin-top: 10px; color: var(--navy); background: #eef3f8; border-radius: 9px; padding: 9px 11px; }
+
+/* the board's top row: who needs you, who is late, and every pair at a glance */
+.toprow { margin-top: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.narrow .toprow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.toprow .sec { margin-top: 0; display: flex; flex-direction: column; gap: 6px; }
+.toprow .col { display: flex; flex-direction: column; gap: 10px; }
+.narrow .toprow .sec.mx { display: none; }
+.matrix { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px 14px 10px; box-shadow: var(--shadow); }
+.mx-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, 32px); align-items: center; height: 25px; font-size: 12.5px; color: #24384d; }
+.mx-row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mx-row b { font-size: 11.5px; font-weight: 600; color: var(--muted); text-align: center; }
+.mx-row b.me { color: var(--navy); }
+.mx-row i { justify-self: center; width: 13px; height: 13px; border-radius: 50%; border: 1.6px solid #b3c1d0; }
+.mx-row i.done { background: var(--green); border-color: var(--green); }
+.mx-row i.doing { border-color: var(--blue); background: linear-gradient(90deg, var(--blue) 50%, transparent 50%); }
+.mx-row i.stuck { background: var(--red); border-color: var(--red); box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.18); }
+.mx-row i.late { border-color: var(--amber); background: var(--amber-bg); }
+.mx-row.ph { height: 22px; margin-top: 4px; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line2); padding-top: 4px; }
+.mx-row.ph:first-of-type { border-top: 0; margin-top: 0; }
+.mx-row.now > span { font-weight: 600; color: var(--navy); }
+.legend { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #b3c1d0; }
+.legend i.done { background: var(--green); border-color: var(--green); }
+.legend i.doing { border-color: var(--blue); background: linear-gradient(90deg, var(--blue) 50%, transparent 50%); }
+.legend i.stuck { background: var(--red); border-color: var(--red); }
+.legend i.late { border-color: var(--amber); background: var(--amber-bg); }
+.weekcard { margin-top: 22px; max-width: 760px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); padding: 16px 18px 10px; }
+.weekcard h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: 600; font-size: 17px; display: flex; align-items: baseline; gap: 10px; }
+.weekcard h3 small { font-family: var(--sans); font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.wrow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 4px; border: 0; border-top: 1px solid var(--line2); background: none; text-align: left; cursor: pointer; font-size: 14px; }
+.wrow:first-of-type { border-top: 0; }
+.wrow .sicon { margin: 0; width: 24px; height: 24px; box-shadow: none; }
+.wrow .t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; }
+.wrow .t b { font-weight: 600; }
+.wrow .d { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.wrow .d.today { color: var(--navy); font-weight: 600; }
+.tcard.flashy { animation: cardin 2.6s ease-out; }
+
+/* ------------------------------------------------------------ overlays */
+.spot { position: absolute; z-index: 60; border-radius: 12px; box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.9), 0 0 0 9999px rgba(0, 20, 40, 0.18); pointer-events: none; transition: all 0.35s ease; }
+.cap { position: absolute; z-index: 80; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; }
+.cap.on { opacity: 1; }
+.cap span { max-width: 1120px; padding: 11px 22px; border-radius: 12px; background: rgba(0, 25, 46, 0.9); color: #fff; font-size: 21px; font-weight: 500; line-height: 1.35; text-align: center; letter-spacing: -0.005em; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22); }
+.chap { position: absolute; z-index: 90; inset: 0; display: grid; place-items: center; background: #002341; color: #fffcf2; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+.chap.on { opacity: 1; }
+.chap .in { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 1150px; text-align: center; }
+.chap .k { font-size: 18px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #efdfad; }
+.chap h1 { margin: 0; font-size: 64px; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; }
+.chap.title h1 { font-family: var(--serif); font-weight: 500; font-size: 76px; }
+.chap p { margin: 4px 0 0; max-width: 940px; font-size: 26px; line-height: 1.4; color: rgba(255, 252, 242, 0.78); }
+.chap ol { list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: 1100px; text-align: left; }
+.chap ol li { padding: 16px 18px; border-radius: 14px; background: rgba(255, 252, 242, 0.08); font-size: 19px; font-weight: 600; line-height: 1.3; }
+.chap ol li small { display: block; margin-bottom: 6px; color: #efdfad; font-size: 14px; letter-spacing: 0.1em; }
+.chap ul.points { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 14px; text-align: left; width: max-content; }
+.chap ul.points li { position: relative; padding-left: 34px; font-size: 25px; line-height: 1.35; color: #fffcf2; }
+.chap ul.points li::before { content: ""; position: absolute; left: 4px; top: 11px; width: 13px; height: 13px; border-radius: 4px; background: #efdfad; }
+.cursor { position: absolute; z-index: 100; left: 0; top: 0; width: 24px; height: 24px; margin: -3px 0 0 -5px; pointer-events: none; opacity: 0; transition-property: transform, opacity; transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1), ease; }
+.cursor.on { opacity: 1; }
+.cursor svg { position: absolute; left: 0; top: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); }
+.ripple { position: absolute; left: 5px; top: 3px; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(180, 83, 9, 0.35); animation: ripple 0.5s ease-out forwards; }
+@keyframes ripple { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.tag { position: absolute; right: 14px; bottom: 10px; z-index: 50; font-size: 11px; color: #6b7c8f; }
+@media (prefers-reduced-motion: reduce) {
+  .scard.flash, .tcard.flash, .toast, .mail, .ripple { animation: none; }
+  .scroll { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="lab" id="labS"></div>
+  <div class="lab" id="labF"></div>
+  <div class="when" id="when"></div>
+  <div class="win" id="winS">
+    <div class="tabs"><div class="lights"><i></i><i></i><i></i></div><div class="tab"><span data-tab></span><em>×</em></div></div>
+    <div class="tools"><span class="nav" data-ic="left"></span><span class="nav" data-ic="right"></span><span class="nav" data-ic="reload"></span><div class="addr"><span data-ic="lock"></span><span data-addr></span></div><span class="me" style="background:#0f766e">DR</span></div>
+    <div class="app" id="appS"></div>
+  </div>
+  <div class="win" id="winF">
+    <div class="tabs"><div class="lights"><i></i><i></i><i></i></div><div class="tab"><span data-tab></span><em>×</em></div></div>
+    <div class="tools"><span class="nav" data-ic="left"></span><span class="nav" data-ic="right"></span><span class="nav" data-ic="reload"></span><div class="addr"><span data-ic="lock"></span><span data-addr></span></div><span class="me" style="background:#002341">KR</span></div>
+    <div class="app" id="appF"></div>
+  </div>
+  <div class="spot" id="spot" style="display:none"></div>
+  <div class="cap" id="cap"><span></span></div>
+  <div class="chap" id="chap"><div class="in"></div></div>
+  <div class="cursor" id="cursor"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.6-4.4 3.1 6.9 3-1.3-3-6.8h6.4z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+  <div class="tag">Mockup · sample data · not built</div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- icons
+const PATHS = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>',
+  stuck: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  reload: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  clip: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5h6"/><path d="M9 10h6M9 14h6"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  users: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/>',
+  folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  list: '<path d="m4 7 2 2 3.5-3.5"/><path d="m4 15 2 2 3.5-3.5"/><path d="M13 7.5h7M13 15.5h7"/>',
+  timeline: '<path d="M6 4v16"/><circle cx="6" cy="8" r="2"/><circle cx="6" cy="16" r="2"/><path d="M11 8h9M11 16h6"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  paper: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  phone: '<path d="M5 4h3.5l1.7 4.3-2.3 1.4a11 11 0 0 0 5.4 5.4l1.4-2.3L19 14.5V18a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+};
+const ic = (n, s = 16, w = 1.9) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+document.querySelectorAll("[data-ic]").forEach((el) => (el.innerHTML = ic(el.dataset.ic, el.dataset.ic === "lock" ? 13 : 17)));
+
+// ---------------------------------------------------------------- the class
+const P = {
+  al: { n: "Ana López", c: "#1f66a3" }, kt: { n: "Kevin Tran", c: "#0e7c57" },
+  jr: { n: "Jasmine Reyes", c: "#b45309" }, oh: { n: "Omar Haddad", c: "#6d28d9" },
+  dr: { n: "Daniela Ruiz", c: "#0f766e" }, mb: { n: "Marcus Bell", c: "#1f66a3" },
+  ps: { n: "Priya Shah", c: "#b45309" }, lr: { n: "Luis Romero", c: "#0e7c57" },
+  bc: { n: "Brianna Cole", c: "#6d28d9" }, tn: { n: "Tyler Nguyen", c: "#0f766e" },
+  sm: { n: "Sofia Martinez", c: "#be185d" }, ep: { n: "Ethan Park", c: "#1f66a3" },
+  kr: { n: "Dr. Rosenfeld", c: "#002341" },
+};
+const first = (id) => P[id].n.split(" ")[0];
+const ini = (id) => P[id].n.replace("Dr. ", "K ").split(" ").map((w) => w[0]).join("").slice(0, 2);
+const av = (id, size) => `<span class="av" style="background:${P[id].c}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px` : ""}" title="${esc(P[id].n)}">${ini(id)}</span>`;
+
+const ROLES = {
+  lead: { name: "Lead contact", blurb: "Reaches out" },
+  planner: { name: "Planner", blurb: "Schedules" },
+};
+const PHASES = {
+  1: { name: "Phase One", title: "Research and plan", week: "Week 3" },
+  2: { name: "Phase Two", title: "Reach out", week: "Week 4" },
+  3: { name: "Phase Three", title: "Present", week: "Week 6" },
+};
+const STEPS = [
+  { id: "pick", short: "Organization", ph: 1, title: "Pick an organization", who: "both", due: "2027-07-08", what: "Find a group near you whose members could use a friendly first look at AI tools. Say who they are and why you chose them." },
+  { id: "audience", short: "Audience", ph: 1, title: "Learn their audience", who: "planner", due: "2027-07-11", what: "Who will be in the room? What do they care about, and how do they get online?" },
+  { id: "script", short: "Outreach email", ph: 2, title: "Write the outreach email", who: "lead", due: "2027-07-12", what: "Fill in Dr. Rosenfeld's first email with what you learned. Then send it from your own email." },
+  { id: "reach", short: "Reach out", ph: 2, title: "Reach out", who: "lead", due: "2027-07-13", what: "Send your message, then say when and how." },
+  { id: "ai", short: "AI modules 1–3", ph: 2, title: "AI modules 1–3", who: "each", due: "2027-07-14", what: "Each of you works through the three modules on Canvas." },
+  { id: "hear", short: "Hear back", ph: 2, title: "Hear back", who: "lead", due: "2027-07-16", what: "Busy organizations can take a few days. No reply after three days? Try another way, or tell Dr. Rosenfeld." },
+  { id: "schedule", short: "Schedule", ph: 2, title: "Schedule it", who: "planner", due: "2027-07-18", what: "Agree a date, a time and a place. Week 6 works best." },
+  { id: "present", short: "Present", ph: 3, title: "Present", who: "both", due: "2027-07-29", what: "Run your 30-minute session together." },
+  { id: "thanks", short: "Thank-you", ph: 3, title: "Thank-you note", who: "planner", due: "2027-07-30", what: "A short note to your contact, within a day." },
+  { id: "reflect", short: "Reflection", ph: 3, title: "Reflection", who: "each", due: "2027-08-01", what: "Each of you writes your own, on Canvas." },
+];
+const step = (id) => STEPS.find((s) => s.id === id);
+
+const DAY = { "2027-07-01": "Thu Jul 1", "2027-07-02": "Fri Jul 2", "2027-07-06": "Tue Jul 6", "2027-07-07": "Wed Jul 7", "2027-07-08": "Thu Jul 8", "2027-07-09": "Fri Jul 9", "2027-07-11": "Sun Jul 11", "2027-07-12": "Mon Jul 12", "2027-07-13": "Tue Jul 13", "2027-07-14": "Wed Jul 14", "2027-07-15": "Thu Jul 15", "2027-07-16": "Fri Jul 16", "2027-07-18": "Sun Jul 18", "2027-07-19": "Mon Jul 19", "2027-07-29": "Thu Jul 29", "2027-07-30": "Fri Jul 30", "2027-08-01": "Sun Aug 1" };
+const dayOf = (iso) => DAY[iso] || iso;
+const daysBetween = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+
+const SCRIPTS = {
+  email: { name: "Outreach email" },
+  phone: { name: "Phone script", body: "Hi, I'm Daniela Ruiz from Cerritos College. I emailed Monday about a free AI session for your parents. Who plans your parent nights?" },
+  follow: { name: "Follow-up email" },
+  partners: { name: "Past partners" },
+};
+
+function D(by, at, proof) { return { s: "done", by, at, proof }; }
+function freshPairs() {
+  const T = { s: "todo" };
+  return [
+    { id: "p1", name: "Pair 1", org: "Maple Street Senior Center", m: [["al", "lead"], ["kt", "planner"]], by: "students", last: "today, 10:05 am",
+      st: { pick: D("al", "2027-07-07", "Maple Street Senior Center"), audience: D("kt", "2027-07-09", "Retirees, many new to smartphones"), script: D("al", "2027-07-09"), reach: D("al", "2027-07-09", "Called the front desk"), ai: D("kt", "2027-07-13"), hear: D("al", "2027-07-13", "Mr. Okafor, activities director"), schedule: { s: "doing" }, present: T, thanks: T, reflect: T } },
+    { id: "p2", name: "Pair 2", org: "Southside Family Pantry", m: [["jr", "lead"], ["oh", "planner"]], by: "students", last: "today, 8:40 am",
+      st: { pick: D("jr", "2027-07-06", "Southside Family Pantry"), audience: D("oh", "2027-07-11"), script: D("jr", "2027-07-12"), reach: D("jr", "2027-07-13", "Emailed the pantry manager"), ai: D("oh", "2027-07-14"), hear: { s: "doing" }, schedule: T, present: T, thanks: T, reflect: T } },
+    { id: "p3", name: "Pair 3", org: "Oak Park Parents Network", m: [["dr", "lead"], ["mb", "planner"]], by: "students", last: "Sun, 9:12 pm",
+      st: { pick: D("dr", "2027-07-06", "Oak Park Parents Network: parent nights at the Oak Park library"), audience: D("mb", "2027-07-11", "Parents of K–8 kids. Most use phones, not laptops."), script: T, reach: T, ai: { s: "doing", per: { dr: 3, mb: 2 } }, hear: T, schedule: T, present: T, thanks: T, reflect: T } },
+    { id: "p4", name: "Pair 4", org: "Greenleaf Library Friends", m: [["ps", "lead"], ["lr", "planner"]], by: "students", last: "Wed, 6:20 pm",
+      st: { pick: D("ps", "2027-07-08", "Greenleaf Library Friends"), audience: D("lr", "2027-07-11"), script: D("ps", "2027-07-14"), reach: { s: "doing" }, ai: { s: "doing", per: { ps: 3, lr: 1 } }, hear: T, schedule: T, present: T, thanks: T, reflect: T } },
+    { id: "p5", name: "Pair 5", org: "Eastside Teen Center", m: [["bc", "lead"], ["tn", "planner"]], by: "you", last: "yesterday, 4:15 pm",
+      st: { pick: D("bc", "2027-07-07", "Eastside Teen Center"), audience: D("tn", "2027-07-10"), script: D("bc", "2027-07-12"), reach: D("bc", "2027-07-14", "Emailed the youth director"), ai: D("tn", "2027-07-14"), hear: { s: "doing" }, schedule: T, present: T, thanks: T, reflect: T } },
+    { id: "p6", name: "Pair 6", org: "Hillview Community Garden", m: [["sm", "lead"], ["ep", "planner"]], by: "students", last: "yesterday, 7:02 pm",
+      st: { pick: D("sm", "2027-07-06", "Hillview Community Garden"), audience: D("ep", "2027-07-09"), script: D("sm", "2027-07-09"), reach: D("sm", "2027-07-09"), ai: D("ep", "2027-07-13"), hear: D("sm", "2027-07-12", "Ms. Greene, garden coordinator"), schedule: D("ep", "2027-07-15", "Sat Jul 24, 10 am, at the garden"), present: T, thanks: T, reflect: T } },
+  ];
+}
+
+// ---------------------------------------------------------------- state
+const S = {
+  today: "2027-07-12", week: 4, time: "",
+  pairs: freshPairs(),
+  picks: { p3: { dr: null, mb: "planner" }, p5: { bc: null, tn: null } }, // Week 2: who has picked a role
+  sRoute: "home", open: null, flashStep: null,
+  fill: { contact: "", care: "" }, copied: false,
+  reach: { when: null, how: null },
+  stuck: { open: false, reason: null, note: "" },
+  thread: [], // Kimberly's replies to Pair 3
+  reply: "", attach: [],
+  fRoute: "teams", fPair: null, flashPair: null, toast: null,
+  mail: false, nudged: {},
+};
+const pair = (id) => S.pairs.find((p) => p.id === id);
+const p3 = () => pair("p3");
+
+const isLate = (p, sid) => { const s = p.st[sid]; return s.s !== "done" && daysBetween(step(sid).due, S.today) > 0; };
+const stateOf = (p, sid) => (p.st[sid].s === "stuck" ? "stuck" : p.st[sid].s === "done" ? "done" : isLate(p, sid) ? "late" : p.st[sid].s);
+const ownerOf = (p, sid) => { const w = step(sid).who; if (w === "both") return "Both of you"; if (w === "each") return "Each of you"; const m = p.m.find((x) => x[1] === w); return m ? first(m[0]) : ROLES[w].name; };
+const ownerId = (p, sid) => { const w = step(sid).who; const m = p.m.find((x) => x[1] === w); return m ? m[0] : null; };
+const doneCount = (p) => STEPS.filter((s) => p.st[s.id].s === "done").length;
+function bucketOf(p) {
+  if (STEPS.some((s) => p.st[s.id].s === "stuck")) return "needs"; // set only once the student sends it
+  if (STEPS.some((s) => isLate(p, s.id))) return "late";
+  return "track";
+}
+const dotsHTML = (p) => `<span class="dots" aria-label="${doneCount(p)} of ${STEPS.length} steps done">${STEPS.map((s) => `<i class="${stateOf(p, s.id)}"></i>`).join("")}</span>`;
+
+// ---------------------------------------------------------------- shared bits
+function chrome(win, title, addr) {
+  win.querySelector("[data-tab]").textContent = title;
+  win.querySelector("[data-addr]").textContent = addr;
+}
+function sideS() {
+  return `<aside class="side">
+    <div class="course">Fundamentals of Oral Communication</div>
+    <div class="course-sub">COMM 100 · Honors · Summer 2027</div>
+    <div class="teamchip"><span class="av">P3</span>Pair 3</div>
+    <ul class="navlist">
+      <li>${ic("clip")} Assignments</li>
+      <li class="on">${ic("grid")} Workspace</li>
+      <li>${ic("folder")} Team files</li>
+    </ul>
+    <div class="side-foot"><span>daniela.r@college.example</span><i>Sign out</i></div>
+  </aside>`;
+}
+function sideF(on) {
+  const needs = S.pairs.filter((p) => bucketOf(p) === "needs").length;
+  const item = (k, icon, label, extra = "") => `<li class="${on === k ? "on" : ""}">${ic(icon)} ${label}${extra}</li>`;
+  return `<aside class="side">
+    <div class="course">Fundamentals of Oral Communication</div>
+    <div class="course-sub">Honors · Summer 2027</div>
+    <ul class="navlist">
+      ${item("activities", "clip", "Activities")}
+      ${item("teams", "users", "Teams")}
+      ${item("community", "list", "Community project", needs ? `<b>${needs}</b>` : "")}
+      ${item("progress", "timeline", "Progress")}
+    </ul>
+    <div class="side-foot"><span>Kimberly Rosenfeld · Instructor</span><i>Sign out</i></div>
+  </aside>`;
+}
+
+// ---------------------------------------------------------------- the student
+function sHome() {
+  const picks = S.picks.p3;
+  let role = "";
+  if (S.week === 2) {
+    if (!picks.dr) {
+      const opt = (k) => {
+        const taker = Object.entries(picks).find(([, r]) => r === k);
+        return `<button class="role" data-act="pickRole" data-role="${k}" data-q="role-${k}"><b>${ROLES[k].name}</b><span>${ROLES[k].blurb}</span>${taker ? `<span class="taken">${av(taker[0])} ${first(taker[0])}</span>` : ""}</button>`;
+      };
+      role = `<section class="rolecard" data-q="rolecard"><h3>Pick your role</h3><p>By Fri Jul 2</p><div class="roles">${opt("lead")}${opt("planner")}</div></section>`;
+    } else {
+      role = `<section class="rolecard done" data-q="rolecard"><span class="tick">${ic("check", 15, 2.6)}</span><div><b>You're Lead contact.</b> <span class="muted">Marcus is Planner.</span></div></section>`;
+    }
+  }
+  const p = p3();
+  const next = STEPS.find((s) => p.st[s.id].s !== "done");
+  const nextLine = S.week === 2 ? "Starts Week 3" : next ? `${next.short} · ${next.due === S.today ? "today" : dayOf(next.due)}` : "All done";
+  const ck = (cls, w) => `<span class="row"><span class="box" style="background:${cls === "g" ? "#0e7c57" : cls === "b" ? "#0369a1" : "transparent"};${cls === "o" ? "border:1.6px solid #9fb0c2" : ""}">${cls === "g" ? ic("check", 10, 3.2) : ""}</span><span class="bar" style="width:${w}"></span></span>`;
+  return `${sideS()}<main class="main"><div class="scroll" data-scroll="sh">
+    <div class="eyebrow" style="margin-top:0">Pair 3</div>
+    <h1 class="h1">Workspace</h1>
+    ${role}
+    <ul class="tools-grid" aria-label="Tools">
+      <li><button class="tile ${S.week === 2 ? "" : "hot"}" data-act="openProject" data-q="tile-community"><span class="art ck" aria-hidden="true">${ck("g", "62%")}${ck("g", "78%")}${ck("b", "54%")}${ck("o", "70%")}</span><b>Community project</b><small>${nextLine}</small></button></li>
+      <li><button class="tile"><span class="art" aria-hidden="true"><i style="background:#dcecfa;transform:rotate(-5deg)"></i><i style="background:#ffe9b3;transform:rotate(4deg)"></i><i style="background:#d9f2e3;transform:rotate(3deg)"></i><i style="background:#fbe0ec;transform:rotate(-3deg)"></i></span><b>Idea board</b></button></li>
+      <li><button class="tile"><span class="art tl" aria-hidden="true"><span class="row"><span class="dot" style="background:#0e7c57"></span><span class="bar" style="width:56%"></span></span><span class="row"><span class="dot" style="background:#6d28d9"></span><span class="bar" style="width:78%"></span></span><span class="row"><span class="dot" style="background:#0369a1"></span><span class="bar" style="width:64%"></span></span><span class="row"><span class="dot" style="background:#b45309"></span><span class="bar" style="width:46%"></span></span></span><b>Progress</b></button></li>
+    </ul>
+    ${S.week >= 3 ? weekCard() : ""}
+  </div></main>`;
+}
+
+// The steps due this week, whoever's they are, so each of them sees the other's too.
+function weekCard() {
+  const p = p3();
+  const mon = { 3: "2027-07-05", 4: "2027-07-12", 5: "2027-07-19", 6: "2027-07-26" }[S.week];
+  const rows = STEPS.filter((s) => { const d = daysBetween(mon, s.due); return d >= 0 && d <= 6; }).map((s) => {
+    const st = p.st[s.id], state = stateOf(p, s.id);
+    const whoId = ownerId(p, s.id);
+    const who = whoId === "dr" ? "You" : whoId ? first(whoId) : s.who === "both" ? "Both" : "Each";
+    const chip = s.who === "lead" ? "lead" : s.who === "planner" ? "planner" : "";
+    const d = state === "done" ? "Done" : st.per ? `Marcus ${st.per.mb}/3` : s.due === S.today ? "Today" : dayOf(s.due);
+    return `<button class="wrow" data-act="openStep" data-step="${s.id}" data-q="wk-${s.id}"><span class="sicon ${state}">${iconFor(state)}</span><span class="t"><b>${s.title}</b><span class="chip ${chip}">${who}</span></span><span class="d ${s.due === S.today && state !== "done" ? "today" : ""}">${d}</span>${ic("right", 15)}</button>`;
+  }).join("");
+  return `<section class="weekcard" data-q="weekcard"><h3>This week</h3>${rows}</section>`;
+}
+function iconFor(state) {
+  if (state === "done") return ic("check", 15, 2.6);
+  if (state === "doing") return ic("half", 15, 2);
+  if (state === "stuck") return ic("hand", 15, 2);
+  if (state === "late") return ic("clock", 15, 2.1);
+  return "";
+}
+function statusButtons(sid, cur) {
+  const b = (k, label, icon) => `<button class="sb ${k} ${cur === k ? "on" : ""}" data-act="status" data-step="${sid}" data-v="${k}" data-q="sb-${sid}-${k}">${ic(icon, 15, 2.2)} ${label}</button>`;
+  return `<div class="status">${b("done", "Done", "check")}${b("doing", "In progress", "half")}${b("stuck", "Stuck", "hand")}</div>`;
+}
+function fillMark(k, ph) {
+  const v = S.fill[k];
+  return v ? `<mark data-fill="${k}">${esc(v)}</mark>` : `<mark class="empty" data-fill="${k}">${ph}</mark>`;
+}
+function emailBody() {
+  return `<b>Subject:</b> Free AI basics session for Oak Park Parents Network
+
+Dear ${fillMark("contact", "[name]")},
+
+I'm Daniela Ruiz, a Communication student at Cerritos College. My partner Marcus Bell and I would like to offer a free 30-minute intro to AI tools, focused on ${fillMark("care", "[their interest]")}.
+
+Could we find a time the week of July 26?
+
+Thank you,
+Daniela Ruiz`;
+}
+function stepBody(p, s) {
+  const st = p.st[s.id];
+  const cur = st.draftStuck ? "stuck" : st.s;
+  let inner = "";
+  if (s.id === "script") {
+    inner += `<div class="fields">
+      <label class="field">Name<input data-bind="contact" data-q="in-contact" value="${esc(S.fill.contact)}"></label>
+      <label class="field">Their interest<input data-bind="care" data-q="in-care" value="${esc(S.fill.care)}"></label>
+    </div>
+    <div class="script"><div class="script-h">${av("kr")} Dr. Rosenfeld's template</div><div class="script-b">${emailBody()}</div></div>
+    <div class="status"><button class="btn small" data-act="copy" data-q="copy">${ic("copy", 14)} Copy</button>${S.copied ? `<span class="copied">Copied</span>` : ""}</div>`;
+  }
+  if (s.id === "reach") {
+    const o = (grp, v, label) => `<button class="opt ${S.reach[grp] === v ? "on" : ""}" data-act="reach" data-g="${grp}" data-v="${v}" data-q="reach-${grp}-${v}">${label}</button>`;
+    inner += `<div class="fields" style="grid-template-columns:1fr 1fr">
+      <div class="field">Sent<div class="opts">${o("when", "today", "Today")}${o("when", "yesterday", "Yesterday")}${o("when", "earlier", "Earlier")}</div></div>
+      <div class="field">By<div class="opts">${o("how", "Email", "Email")}${o("how", "Phone", "Phone")}${o("how", "In person", "In person")}</div></div>
+    </div>`;
+  }
+  if (s.id === "hear") {
+    inner += `<div class="note">${ic("mail", 14)} Emailed Ms. Alvarez Mon</div>`;
+  }
+  if (s.id === "ai" && st.per) {
+    inner += `<div class="note">You ${st.per.dr}/3 · Marcus ${st.per.mb}/3</div>`;
+  }
+  // Stuck: what's in the way, and what Dr. Rosenfeld said
+  if (cur === "stuck" && !st.sent) {
+    const r = (v) => `<button class="opt ${S.stuck.reason === v ? "on" : ""}" data-act="reason" data-v="${esc(v)}" data-q="reason-${v.split(" ")[0]}">${v}</button>`;
+    inner += `<div class="stuckbox" data-q="stuckbox"><h4>What's in the way?</h4>
+      <div class="opts">${r("No reply")}${r("Unsure what to say")}${r("Nervous to call")}${r("Partner's quiet")}${r("Other")}</div>
+      <label class="field">Note (optional)<textarea data-bind="note" data-q="stuck-note">${esc(S.stuck.note)}</textarea></label>
+      <div class="status"><button class="btn dark" data-act="askHelp" data-q="ask">${ic("send", 14)} Tell Dr. Rosenfeld</button><span class="note">${ic("eye", 14)} Private · not graded</span></div>
+    </div>`;
+  } else if (st.sent) {
+    inner += `<div class="sent"><b>Sent ${st.sentAt}</b>${esc(st.reason)}${st.note ? ` · “${esc(st.note)}”` : ""}</div>`;
+  }
+  if (st.reply) {
+    const att = st.reply.attach.map((k) => `<div class="attach"><div class="ah">${ic(k === "phone" ? "phone" : "paper", 14)} ${SCRIPTS[k].name}</div>${SCRIPTS[k].body ? `<div class="ab">${esc(SCRIPTS[k].body)}</div>` : ""}</div>`).join("");
+    inner += `<div class="reply" data-q="reply">${av("kr")}<div class="bubble"><div class="by">Dr. Rosenfeld · ${st.reply.at}</div>${esc(st.reply.text)}${att}</div></div>`;
+  }
+  if (s.id !== "ai") inner += statusButtons(s.id, cur === "todo" ? null : cur);
+  return `<div class="sbody">${inner}</div>`;
+}
+function sProject() {
+  const p = p3();
+  const phase = (n) => {
+    const rows = STEPS.filter((s) => s.ph === n).map((s) => {
+      const st = p.st[s.id];
+      const state = st.draftStuck ? "stuck" : stateOf(p, s.id);
+      const open = S.open === s.id;
+      let d = s.due === S.today ? "Today" : dayOf(s.due), dc = "";
+      if (state === "done") d = `Done · ${st.by === "dr" ? "you" : first(st.by)}`;
+      else if (state === "stuck") { d = st.reply ? "Replied" : "Stuck"; dc = "stuck"; }
+      else if (state === "late") { d = `${daysBetween(s.due, S.today)} days late`; dc = "late"; }
+      const owner = s.who === "both" ? "Both" : s.who === "each" ? "Each" : ownerId(p, s.id) === "dr" ? "You" : ownerOf(p, s.id);
+      const chip = s.who === "lead" ? "lead" : s.who === "planner" ? "planner" : "";
+      return `<div class="step" data-q="step-${s.id}"><span class="sicon ${state}">${iconFor(state)}</span>
+        <div class="scard ${open ? "open" : ""} ${S.flashStep === s.id ? "flash" : ""}">
+          <button class="srow" data-act="toggle" data-step="${s.id}" data-q="row-${s.id}"><span class="t"><b>${s.title}</b><span class="chip ${chip}">${owner}</span></span><span class="d ${dc}">${d}</span>${ic(open ? "down" : "right", 16)}</button>
+          ${open ? stepBody(p, s) : ""}
+        </div></div>`;
+    }).join("");
+    const ph = PHASES[n];
+    return `<section class="phase"><h2 class="h2">${ph.title} <small>${ph.week}</small></h2><div class="list">${rows}</div></section>`;
+  };
+  const n = doneCount(p);
+  return `${sideS()}<main class="main"><div class="scroll" data-scroll="sp">
+    <button class="back" data-act="home">${ic("left", 14)} Workspace</button>
+    <div class="cp-head"><div>
+      <div class="eyebrow">Oak Park Parents Network</div>
+      <h1 class="h1">Community project</h1>
+    </div>
+      <div class="pairbox"><span class="who">${av("dr")} Daniela <span class="chip lead">Lead contact</span></span><span class="who">${av("mb")} Marcus <span class="chip planner">Planner</span></span></div>
+    </div>
+    <div class="tally">${dotsHTML(p)} <span><b>${n}/${STEPS.length}</b> done</span></div>
+    <div class="cp-body">
+      <div class="cp-steps">${phase(1)}${phase(2)}${phase(3)}</div>
+    </div>
+  </div></main>`;
+}
+
+// ---------------------------------------------------------------- Kimberly
+function fTeams() {
+  const card = (p) => {
+    const picks = S.picks[p.id];
+    const mem = p.m.map(([id, r]) => {
+      const role = picks ? picks[id] : r;
+      return `<div>${av(id)} ${P[id].n}${role ? `<span class="chip ${role}">${ROLES[role].name}</span>` : `<span class="chip amber">Not picked</span>`}</div>`;
+    }).join("");
+    let foot = p.by === "you" && (!picks || Object.values(picks).every(Boolean)) ? "You assigned" : "";
+    if (picks && Object.values(picks).some((v) => !v)) {
+      const waiting = Object.entries(picks).filter(([, v]) => !v).map(([k]) => first(k));
+      foot = `${waiting.length === 2 ? `<button class="btn small" data-act="assign" data-id="${p.id}" data-q="assign-${p.id}">Assign roles</button>` : ""}`;
+    }
+    return `<div class="tcard ${S.flashPair === p.id ? "flashy" : ""}" data-q="team-${p.id}"><div class="tt"><h3>${p.name}</h3><span class="faces">${p.m.map(([id]) => av(id)).join("")}</span></div><div class="mem">${mem}</div><div class="foot">${foot}</div></div>`;
+  };
+  return `${sideF("teams")}<main class="main"><div class="scroll" data-scroll="ft">
+    <div class="fhead"><div><h1 class="h1">Teams</h1></div></div>
+    <div class="sets"><span>Groups · 3</span><span class="on">Honors pairs · 6</span></div>
+    <div class="setting">
+      <div class="roles-def"><div><span class="chip lead">Lead contact</span> ${ROLES.lead.blurb}</div><div><span class="chip planner">Planner</span> ${ROLES.planner.blurb}</div></div>
+      <div><div style="font-size:12px;font-weight:600;color:#3c5268;margin-bottom:6px">Roles</div><span class="seg"><span class="on">Students pick</span><span>I assign</span></span></div>
+      <div class="rule">Random after Fri Jul 2</div>
+    </div>
+    <div class="grid">${S.pairs.map(card).join("")}</div>
+  </div></main>`;
+}
+function boardCard(p) {
+  const b = bucketOf(p);
+  const tt = `<div class="tt"><h3>${p.name}</h3><span class="faces">${p.m.map(([id]) => av(id)).join("")}</span><span class="right">${ic("right", 16)}</span></div><div class="org">${p.org}</div><div>${dotsHTML(p)}</div>`;
+  if (b === "needs") {
+    const sid = STEPS.find((s) => p.st[s.id].s === "stuck").id;
+    const st = p.st[sid];
+    return `<button class="tcard needs ${S.flashPair === p.id ? "flash" : ""}" data-act="openPair" data-id="${p.id}" data-q="card-${p.id}">${tt}
+      <div class="line" style="color:var(--red);font-weight:600">${ic("hand", 15)} Stuck: ${step(sid).short} · ${st.reason}</div>
+      ${st.note ? `<div class="q">“${esc(st.note)}”</div>` : ""}
+      <div class="meta">${first(st.by)} · ${st.sentAt}${st.reply ? " · <b style='color:var(--navy)'>You replied</b>" : ""}</div></button>`;
+  }
+  if (b === "late") {
+    const lates = STEPS.filter((s) => isLate(p, s.id)).map((s) => {
+      const st = p.st[s.id];
+      const who = st.per ? " · " + Object.entries(st.per).filter(([, n]) => n < 3).map(([k, n]) => `${first(k)} ${n}/3`).join(" · ") : "";
+      return `<div class="line" style="color:var(--amber);font-weight:600">${ic("clock", 15)} ${s.short} · ${daysBetween(s.due, S.today)}d late${who}</div>`;
+    }).join("");
+    return `<div class="tcard lates" data-q="card-${p.id}">${tt}${lates}<div class="foot">Active ${p.last.split(",")[0]}<button class="btn small" data-act="nudge" data-id="${p.id}" data-q="nudge-${p.id}">${S.nudged[p.id] ? `${ic("check", 14)} Nudge sent` : `${ic("bell", 14)} Nudge`}</button></div></div>`;
+  }
+  const next = STEPS.find((s) => p.st[s.id].s !== "done");
+  const helped = p.id === "p3" && p.st.hear.helped;
+  return `<button class="tcard ${S.flashPair === p.id ? "flash" : ""}" data-act="openPair" data-id="${p.id}" data-q="card-${p.id}">${tt}
+    <div class="line">${p.st[next.id].s === "doing" ? ic("half", 15) : ic("right", 15)} ${p.st[next.id].s === "doing" ? "" : "Next: "}${next.short}</div>
+    ${helped ? `<div class="meta"><span class="chip green">Back on track</span></div>` : ""}</button>`;
+}
+function matrixHTML() {
+  let lastPh = 0;
+  const rows = STEPS.map((s) => {
+    const ph = s.ph !== lastPh ? `<div class="mx-row ph"><span>${PHASES[s.ph].week}</span></div>` : "";
+    lastPh = s.ph;
+    const now = daysBetween(S.today, s.due) >= -3 && daysBetween(S.today, s.due) <= 3;
+    return `${ph}<div class="mx-row ${now ? "now" : ""}"><span>${s.short}</span>${S.pairs.map((p) => `<i class="${stateOf(p, s.id)}"></i>`).join("")}</div>`;
+  }).join("");
+  return `<section class="sec mx" data-q="sec-matrix"><h2 class="h2">All steps</h2><div class="matrix">
+    <div class="mx-row"><span></span>${S.pairs.map((p) => `<b>${p.name.replace("Pair ", "P")}</b>`).join("")}</div>${rows}
+    <div class="legend"><span><i class="done"></i>Done</span><span><i class="doing"></i>In progress</span><span><i class="stuck"></i>Stuck</span><span><i class="late"></i>Late</span></div></div></section>`;
+}
+function fBoard() {
+  const by = { needs: [], late: [], track: [] };
+  S.pairs.forEach((p) => by[bucketOf(p)].push(p));
+  by.track.sort((a, b) => (b.bump || 0) - (a.bump || 0));
+  const head = (k, title) => `<h2 class="h2">${title} <span class="n ${by[k].length ? "" : "zero"}">${by[k].length}</span></h2>`;
+  const col = (k, title, empty) => `<section class="sec ${k}" data-q="sec-${k}">${head(k, title)}${by[k].length ? `<div class="col">${by[k].map(boardCard).join("")}</div>` : `<div class="empty">${empty}</div>`}</section>`;
+  return `${sideF("community")}<main class="main">${toastHTML()}<div class="scroll" data-scroll="fb">
+    <div class="fhead"><div><div class="eyebrow" style="margin-top:0">Week ${S.week} of 6</div><h1 class="h1">Community project</h1><div class="sub">Not graded</div></div>
+      <button class="switch ${S.mail ? "on" : ""}" data-act="mail" data-q="mail"><i></i> Morning email</button></div>
+    ${S.mail ? mailHTML() : ""}
+    <div class="toprow">${col("needs", "Needs you", "No one stuck")}${col("late", "Late", "None late")}${matrixHTML()}</div>
+    <section class="sec track" data-q="sec-track">${head("track", "On track")}<div class="grid" style="margin-top:6px">${by.track.map(boardCard).join("")}</div></section>
+  </div></main>`;
+}
+function mailHTML() {
+  const by = { needs: [], late: [], track: [] };
+  S.pairs.forEach((p) => by[bucketOf(p)].push(p));
+  return `<div class="mail" data-q="mailcard"><div class="mh">7:00 am</div><h4>Community project</h4><ul>
+    <li><b style="color:var(--red)">Needs you</b> ${by.needs.length ? by.needs.map((p) => p.name).join(", ") : "No one"}</li>
+    <li><b style="color:var(--amber)">Late</b> ${by.late.map((p) => p.name).join(", ") || "None"}</li>
+    <li><b style="color:var(--green)">On track</b> ${by.track.length}</li></ul></div>`;
+}
+function toastHTML() {
+  if (!S.toast) return "";
+  return `<div class="toast ${S.toast.ok ? "ok" : ""}" data-q="toast"><span class="pip"></span>${esc(S.toast.text)}</div>`;
+}
+function fPair() {
+  const p = pair(S.fPair);
+  const phase = (n) => {
+    const rows = STEPS.filter((s) => s.ph === n).map((s) => {
+      const state = stateOf(p, s.id);
+      const st = p.st[s.id];
+      let r = dayOf(s.due), rc = "";
+      if (state === "done") r = `Done ${dayOf(st.at).slice(4)}`;
+      else if (state === "late") { r = `${daysBetween(s.due, S.today)}d late`; rc = "late"; }
+      else if (state === "doing") r = st.per ? `Daniela ${st.per.dr}/3 · Marcus ${st.per.mb}/3` : "In progress";
+      else if (state === "stuck") { r = `Stuck ${st.sentAt}`; rc = "late"; }
+      const row = `<div class="step"><span class="sicon ${state}">${iconFor(state)}</span><div class="prow" style="flex:1"><div class="t"><b>${s.title}</b><small>${s.who === "both" ? "Both" : s.who === "each" ? "Each" : ownerOf(p, s.id)}</small></div><div class="r ${rc}" ${state === "stuck" ? 'style="color:var(--red)"' : ""}>${r}</div></div></div>`;
+      const detail = state === "stuck" ? `<div class="stuck-detail" data-q="stuck-detail"><div class="by">${ic("hand", 14)} ${first(st.by)} · ${st.sentAt} · ${esc(st.reason)}</div>“${esc(st.note)}”${st.reply ? `<div class="rep"><b>You · ${st.reply.at}:</b> ${esc(st.reply.text)}</div>` : ""}</div>` : "";
+      return row + detail;
+    }).join("");
+    return `<section><h2 class="h2">${PHASES[n].title} <small>${PHASES[n].week}</small></h2><div class="list">${rows}</div></section>`;
+  };
+  const sent = p.st.hear.reply;
+  const att = (k) => `<button class="${S.attach.includes(k) ? "on" : ""}" data-act="attach" data-v="${k}" data-q="att-${k}">${ic(k === "phone" ? "phone" : k === "partners" ? "list" : "paper", 13)} ${SCRIPTS[k].name}</button>`;
+  return `${sideF("community")}<main class="main">${toastHTML()}<div class="scroll" data-scroll="fp">
+    <button class="back" data-act="board" data-q="back-board">${ic("left", 14)} Community project</button>
+    <div class="fhead"><div><div class="eyebrow">${p.org}</div><h1 class="h1">${p.name}</h1></div>
+      <div class="pairbox">${p.m.map(([id, r]) => `<span class="who">${av(id)} ${first(id)} <span class="chip ${r}">${ROLES[r].name}</span></span>`).join("")}</div></div>
+    <div class="pp-body">
+      <div class="pp-steps">${phase(1)}${phase(2)}${phase(3)}</div>
+      <div class="pp-panel"><div class="ph">${ic("send", 16)} Reply</div><div class="pb">
+        ${sent ? `<div class="reply">${av("kr")}<div class="bubble"><div class="by">You · ${sent.at}</div>${esc(sent.text)}${sent.attach.map((k) => `<div class="attach"><div class="ah">${ic(k === "phone" ? "phone" : "paper", 14)} ${SCRIPTS[k].name}</div></div>`).join("")}</div></div><div class="note">${ic("check", 14)} Sent</div>` : `
+        <textarea data-bind="reply" data-q="reply-box" placeholder="Reply…">${esc(S.reply)}</textarea>
+        <div class="att">${att("phone")}${att("follow")}</div>
+        <div class="status"><button class="btn dark" data-act="sendReply" data-q="send">${ic("send", 14)} Send</button></div>`}
+      </div></div>
+    </div>
+  </div></main>`;
+}
+
+// ---------------------------------------------------------------- render
+const appS = document.getElementById("appS"), appF = document.getElementById("appF");
+const winS = document.getElementById("winS"), winF = document.getElementById("winF");
+function put(el, html) {
+  const keep = {};
+  el.querySelectorAll("[data-scroll]").forEach((n) => (keep[n.dataset.scroll] = n.scrollTop));
+  el.innerHTML = html;
+  el.querySelectorAll("[data-scroll]").forEach((n) => {
+    if (keep[n.dataset.scroll] != null) { n.style.scrollBehavior = "auto"; n.scrollTop = keep[n.dataset.scroll]; n.style.scrollBehavior = ""; }
+  });
+}
+function renderS() {
+  put(appS, S.sRoute === "home" ? sHome() : sProject());
+  chrome(winS, S.sRoute === "home" ? "Workspace · Collage" : "Community project · Collage", S.sRoute === "home" ? "collage-team.vercel.app/ck?s=workspace" : "collage-team.vercel.app/ck?s=community");
+}
+function renderF() {
+  put(appF, S.fRoute === "teams" ? fTeams() : S.fRoute === "board" ? fBoard() : fPair());
+  chrome(winF, S.fRoute === "teams" ? "Teams · Collage" : S.fRoute === "board" ? "Community project · Collage" : `${pair(S.fPair).name} · Collage`, `collage-team.vercel.app/ck?s=${S.fRoute === "teams" ? "teams" : "community"}&c=comm100${S.fRoute === "pair" ? "&pair=" + S.fPair.slice(1) : ""}`);
+}
+function render() { renderS(); renderF(); }
+
+// ---------------------------------------------------------------- actions
+let toastTimer, bumps = 0;
+function toast(text, ok) {
+  S.toast = { text, ok };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { S.toast = null; renderF(); }, 4200);
+}
+function flashPair(id) { S.flashPair = id; setTimeout(() => { if (S.flashPair === id) S.flashPair = null; }, 2700); }
+const ACT = {
+  openProject() { if (S.week === 2) return; S.sRoute = "project"; },
+  home() { S.sRoute = "home"; },
+  toggle(el) { const id = el.dataset.step; S.open = S.open === id ? null : id; },
+  pickRole(el) { S.picks.p3.dr = el.dataset.role; flashPair("p3"); },
+  copy() { S.copied = true; },
+  reach(el) { S.reach[el.dataset.g] = el.dataset.v; },
+  reason(el) { S.stuck.reason = el.dataset.v; },
+  status(el) {
+    const p = p3(), sid = el.dataset.step, v = el.dataset.v, st = p.st[sid];
+    if (v === "done") {
+      const proof = sid === "script" ? `Message ready for ${S.fill.contact || "their contact"}` : sid === "reach" ? `${S.reach.how || "Email"} to Ms. Alvarez` : sid === "hear" ? "Ms. Alvarez, volunteer coordinator" : st.proof;
+      p.st[sid] = { s: "done", by: "dr", at: S.today, proof };
+      const i = STEPS.findIndex((s) => s.id === sid);
+      const next = STEPS.slice(i + 1).find((s) => p.st[s.id].s !== "done" && s.id !== "ai");
+      S.open = next && step(next.id).who === "lead" ? next.id : null;
+    } else if (v === "doing") {
+      const wasStuck = st.s === "stuck";
+      p.st[sid] = { ...st, s: "doing", draftStuck: false, helped: wasStuck && !!st.reply };
+      if (wasStuck) { flashPair("p3"); toast("Pair 3 is back on track", true); }
+    } else if (v === "stuck") {
+      // A draft: Dr. Rosenfeld hears nothing until Daniela sends it.
+      p.st[sid] = { ...st, draftStuck: true };
+      S.stuck = { open: true, reason: null, note: "" };
+      return;
+    }
+    p.last = "just now"; p.bump = ++bumps;
+  },
+  askHelp() {
+    const p = p3(), st = p.st.hear;
+    p.st.hear = { ...st, s: "stuck", draftStuck: false, sent: true, by: "dr", reason: S.stuck.reason || "Other", note: S.stuck.note.trim(), sentAt: S.time || "just now" };
+    p.last = "just now"; p.bump = ++bumps;
+    flashPair("p3");
+    toast("Pair 3 is stuck");
+  },
+  // Kimberly
+  assign(el) { const pk = S.picks[el.dataset.id]; pk.bc = "lead"; pk.tn = "planner"; pair(el.dataset.id).by = "you"; flashPair(el.dataset.id); },
+  openStep(el) { S.sRoute = "project"; S.open = el.dataset.step; },
+  openPair(el) { S.fRoute = "pair"; S.fPair = el.dataset.id; },
+  board() { S.fRoute = "board"; },
+  attach(el) { const k = el.dataset.v; S.attach = S.attach.includes(k) ? S.attach.filter((x) => x !== k) : [...S.attach, k]; },
+  sendReply() {
+    const st = pair(S.fPair).st.hear;
+    st.reply = { text: S.reply.trim(), attach: [...S.attach], at: S.time || "just now" };
+    S.reply = ""; S.attach = [];
+    S.flashStep = "hear"; setTimeout(() => (S.flashStep = null), 2500);
+  },
+  mail() { S.mail = !S.mail; },
+  nudge(el) { S.nudged[el.dataset.id] = true; },
+};
+function onClick(e) {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const f = ACT[el.dataset.act];
+  if (!f) return;
+  f(el);
+  render();
+}
+appS.addEventListener("click", onClick);
+appF.addEventListener("click", onClick);
+function onInput(e) {
+  const el = e.target.closest("[data-bind]");
+  if (!el) return;
+  const k = el.dataset.bind;
+  if (k === "contact" || k === "care") {
+    S.fill[k] = el.value;
+    const m = appS.querySelector(`mark[data-fill="${k}"]`);
+    if (m) { m.textContent = el.value || (k === "contact" ? "[their name]" : "[what your audience cares about]"); m.classList.toggle("empty", !el.value); }
+  } else if (k === "note") S.stuck.note = el.value;
+  else if (k === "reply") S.reply = el.value;
+}
+appS.addEventListener("input", onInput);
+appF.addEventListener("input", onInput);
+
+// ---------------------------------------------------------------- layout
+const stage = document.getElementById("stage");
+const LAYOUT = {
+  student: { S: [0, 0, 1600, 900, 1], F: null },
+  faculty: { F: [0, 0, 1600, 900, 1], S: null },
+  split: { S: [24, 84, 960, 880, 0.79], F: [818, 84, 960, 880, 0.79] },
+};
+let curMode = null;
+function place(win, box) {
+  if (!box) { win.classList.add("off"); return; }
+  const [x, y, w, h, s] = box;
+  win.classList.remove("off");
+  win.style.width = w + "px"; win.style.height = h + "px";
+  win.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  win.querySelector(".app").classList.toggle("narrow", w < 1200);
+}
+function labels() {
+  document.getElementById("labS").innerHTML = `${av("dr")} Daniela <small>· student</small>`;
+  document.getElementById("labS").style.left = "26px";
+  document.getElementById("labF").innerHTML = `${av("kr")} Dr. Rosenfeld <small>· instructor</small>`;
+  document.getElementById("labF").style.left = "820px";
+  document.getElementById("when").textContent = `${dayOf(S.today)}${S.time ? ", " + S.time : ""} · Week ${S.week}`;
+}
+async function mode(m, fade = true) {
+  if (m === curMode) return;
+  if (fade && curMode) { stage.classList.add("fading"); await sleep(280); }
+  curMode = m;
+  stage.classList.toggle("split", m === "split");
+  place(winS, LAYOUT[m].S); place(winF, LAYOUT[m].F);
+  labels();
+  render();
+  await sleep(30);
+  stage.classList.remove("fading");
+  await sleep(300);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- the recorder's handles
+const cursor = document.getElementById("cursor");
+window.__demo = {
+  cursorTo(x, y, ms) { cursor.style.transitionDuration = `${ms}ms, 200ms`; cursor.style.transform = `translate(${x}px, ${y}px)`; return sleep(ms); },
+  cursorShow(on) { cursor.classList.toggle("on", !!on); },
+  press() { const r = document.createElement("span"); r.className = "ripple"; cursor.appendChild(r); setTimeout(() => r.remove(), 520); },
+  caption(t) { const c = document.getElementById("cap"); if (t) c.querySelector("span").textContent = t; c.classList.toggle("on", !!t); },
+  chapter(c) {
+    const el = document.getElementById("chap");
+    if (!c) { el.classList.remove("on"); return; }
+    el.className = `chap on ${c.tone || ""}`;
+    el.querySelector(".in").innerHTML = `${c.kicker ? `<div class="k">${c.kicker}</div>` : ""}<h1>${c.title}</h1>${c.sub ? `<p>${c.sub}</p>` : ""}${c.steps ? `<ol>${c.steps.map((s, i) => `<li><small>${i + 1}</small>${s}</li>`).join("")}</ol>` : ""}${c.points ? `<ul class="points">${c.points.map((s) => `<li>${s}</li>`).join("")}</ul>` : ""}`;
+  },
+  spot(b) { const s = document.getElementById("spot"); if (!b) { s.style.display = "none"; return; } s.style.display = "block"; Object.assign(s.style, { left: b.x - 6 + "px", top: b.y - 6 + "px", width: b.w + 12 + "px", height: b.h + 12 + "px" }); },
+};
+window.__app = {
+  S, mode, render, sleep,
+  set(patch) { Object.assign(S, patch); labels(); render(); },
+  // Friday: Marcus finished the modules mid-week; the rest of the class moved on.
+  friday() {
+    S.today = "2027-07-16"; S.week = 4; S.time = "2:14 pm";
+    const p = p3(); p.st.ai = D("mb", "2027-07-14"); p.last = "Wed, 8:30 pm";
+    S.sRoute = "project"; S.open = "hear"; S.fRoute = "board"; S.copied = false;
+    labels(); render();
+  },
+};
+
+// ---------------------------------------------------------------- start
+const view = new URLSearchParams(location.search).get("view");
+if (view === "faculty") { S.fRoute = "board"; window.__app.friday(); }
+mode(view === "faculty" ? "faculty" : view === "split" ? "split" : "student", false);
+</script>
+</body>
+</html>
