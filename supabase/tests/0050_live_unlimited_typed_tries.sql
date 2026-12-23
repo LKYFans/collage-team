@@ -6,8 +6,7 @@
 --
 -- LOCAL DATABASE ONLY, after every migration through 0050. Everything runs in
 -- one transaction that is rolled back, and each check runs as the
--- `authenticated` role with that person's JWT claims. (0049's own checks
--- expect a typed answer to stop at three tries, so they fail once this is in.)
+-- `authenticated` role with that person's JWT claims.
 
 \set ON_ERROR_STOP 1
 begin;

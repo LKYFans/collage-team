@@ -3,7 +3,8 @@
 --
 --   psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/0049_live_team_attempts.sql
 --
--- LOCAL DATABASE ONLY, after every migration through 0049. Like the 0047
+-- LOCAL DATABASE ONLY, after every migration through 0050 (which lets a team
+-- keep trying a typed answer past three tries; see the L number). Like the 0047
 -- checks, everything runs in one transaction that is rolled back, and each
 -- check runs as the `authenticated` role with that person's JWT claims.
 --
@@ -192,15 +193,19 @@ begin
   perform pg_temp.refused(A1, format('select cast_vote(%s, ''C'')', q1), 'no voting once it''s got', 'already locked');
   perform pg_temp.sees(A1, 'select 1 from live_keys', 0, 'answers at close: no key yet, even with the question got');
 
-  -- ---- L, a number: three wrong tries and it's over
+  -- ---- L, a number: past three wrong tries, still going until it's right
+  -- (0049 locked a typed answer wrong at three; since 0050 a team keeps going.)
   perform pg_temp.ok(A1, format($q$
     select cast_vote(%s, '0.5'); select lock_team_answer(%s);
     select cast_vote(%s, '0.4'); select lock_team_answer(%s);
   $q$, q2, q2, q2, q2), 'two wrong numbers');
   perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2, 0, 'two wrong tries: still going');
   perform pg_temp.ok(A1, format('select cast_vote(%s, ''0.2''); select lock_team_answer(%s)', q2, q2), 'a third wrong number');
-  perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2 || ' and correct = false', 1, 'out of tries: locked, wrong');
-  perform pg_temp.refused(A1, format('select cast_vote(%s, ''0.3'')', q2), 'no fourth try', 'already locked');
+  perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2, 0, 'three wrong tries: still going');
+  perform pg_temp.ok(A1, format('select cast_vote(%s, ''0.3''); select lock_team_answer(%s)', q2, q2), 'a fourth try: 0.3');
+  perform pg_temp.sees(A1, 'select 1 from live_attempts where question_id = ' || q2 || ' and attempt = 4 and correct', 1, 'right, on try 4');
+  perform pg_temp.sees(A1, 'select 1 from live_locks where question_id = ' || q2 || ' and correct', 1, 'right: the team is done with it');
+  perform pg_temp.refused(A1, format('select cast_vote(%s, ''0.31'')', q2), 'no voting once it''s got', 'already locked');
 
   -- ---- L, an expression, decided by prints
   perform pg_temp.ok(A1, format('select cast_vote(%s, ''0.5F''); select lock_team_answer(%s, %L)', q3, q3, half_print),
@@ -257,7 +262,7 @@ declare
 begin
   -- Own + team: own answers by the key, as before.
   perform pg_temp.expect(pg_temp.score(L, 'individual', A1), 2, 'own + team: A1 own score is 2 of 3');
-  -- Team A: q1 on try 2 (0.5), q2 never (0), q3 on try 1 (1).
+  -- Team A: q1 on try 2 (0.5), q2 on try 4 (0), q3 on try 1 (1).
   perform pg_temp.expect(pg_temp.score(L, 'team', tA), 1.5, 'own + team: team A is 0.5 + 0 + 1');
   -- Team B: q1 on try 3 (0.25), q2 not tried (0), q3 on try 3 (0.25).
   perform pg_temp.expect(pg_temp.score(L, 'team', tB), 0.5, 'own + team: team B is 0.25 + 0 + 0.25');
