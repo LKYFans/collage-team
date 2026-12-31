@@ -418,10 +418,10 @@ export function ProjectEditor({
           title={`Delete ${snap.project.title}?`}
           body={
             snap.gradings.length
-              ? `Its rubric and all ${snap.gradings.length} ${
+              ? `Its rubric, all ${snap.gradings.length} ${
                   snap.gradings.length === 1 ? "grading" : "gradings"
-                } go with it. This can't be undone.`
-              : "Its rubric goes with it. This can't be undone."
+                }, and every student's workspace and ledger go with it. This can't be undone.`
+              : "Its rubric and every student's workspace and ledger go with it. This can't be undone."
           }
           confirmLabel="Delete project"
           busy={busy}

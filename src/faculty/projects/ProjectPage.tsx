@@ -139,6 +139,7 @@ export function ProjectPage({
   drafts,
   me,
   onRubric,
+  onLedger,
   onGradeTeam,
   onDrafted,
 }: {
@@ -185,6 +186,8 @@ export function ProjectPage({
   me: string;
   /** Open the project's Rubric page. */
   onRubric: () => void;
+  /** Open the ledger of what students did in their workspaces (0074). Absent on a video activity, which has none. */
+  onLedger?: () => void;
   /** Grade a team: this grader's slot on it, or the team's page when every slot is someone else's. */
   onGradeTeam: (teamId: string) => void;
   /** A draft landed for a team. */
@@ -437,6 +440,11 @@ export function ProjectPage({
             )
           }
         >
+          {onLedger ? (
+            <button type="button" className={`fv-btn outline ${size}`} onClick={onLedger}>
+              Ledger
+            </button>
+          ) : null}
           <button type="button" className={`fv-btn outline ${size}`} onClick={exportCsv} disabled={!teams.length}>
             Download results
           </button>

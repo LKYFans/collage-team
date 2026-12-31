@@ -278,13 +278,15 @@ function wipeCostLine(cost: RosterRemoval | null, failed: boolean): string {
     );
   }
   if (cost === null) return "Counting what would go with them…";
-  if (!cost.work && !cost.files) return "Nothing has been handed in yet, so there is no work to lose.";
+  // Not counted: a database without 0074 has none.
+  const ledgers = "Any project workspaces go with them, and the ledgers of what was done there.";
+  if (!cost.work && !cost.files) return `Nothing has been handed in yet. ${ledgers}`;
   return (
     `Their work goes with them: ${plural(cost.work, "mark or submission", "marks and submissions")}` +
     (cost.files
       ? `, and ${plural(cost.files, "recording or handed-in file", "recordings and handed-in files")} of theirs`
       : "") +
-    ". None of it can be brought back."
+    `. ${ledgers} None of it can be brought back.`
   );
 }
 

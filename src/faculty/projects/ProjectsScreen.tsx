@@ -151,7 +151,7 @@ export function ProjectsScreen({
         data={data}
         me={me}
         of={{ project }}
-        place={{ team: where.team, slot: where.slot, edit: where.edit, board: where.board }}
+        place={{ team: where.team, slot: where.slot, edit: where.edit, board: where.board, ledger: where.ledger }}
         go={goPlace}
         back={{ label: "Back to projects", go: (mode) => go(AT_LIST, mode) }}
         teamsHost={teamsHost}
