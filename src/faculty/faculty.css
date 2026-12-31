@@ -3829,6 +3829,66 @@ button.fv-steplabel:hover { text-decoration: underline; }
   color: var(--fv-muted);
 }
 
+/* Who forms the teams, at the top of Form teams, and the two fields students
+   choosing asks for. */
+.fv-ft-by {
+  margin-top: 14px;
+}
+.fv-ft-by > button {
+  padding: 9px 10px;
+  font-size: var(--fv-sm);
+}
+.fv-ft-in {
+  height: 42px;
+  padding: 0 14px;
+  font-size: var(--fv-sm);
+}
+/* A set students choose on: whether they still can, how many have, and what
+   she can do about it. */
+.fv-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-md);
+  background: var(--fv-cream-100);
+  font-size: var(--fv-sm);
+}
+.fv-picks + .fv-tcards {
+  margin-top: 14px;
+}
+.fv-picks-state {
+  font-weight: 600;
+}
+.fv-picks-state::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--fv-neutral-400);
+}
+.fv-picks-state.open::before {
+  background: var(--fv-emerald);
+}
+.fv-picks-gap {
+  flex: 1;
+}
+.fv-picks-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-picks-when .fv-in {
+  width: auto;
+  height: 34px;
+  font-size: var(--fv-sm);
+}
+
 /* A team, as a card: its name, how many, and the names. */
 .fv-tcards {
   display: grid;

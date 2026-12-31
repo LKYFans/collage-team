@@ -5,7 +5,7 @@
 // import from the browser would find no key to send.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { ModelError, type Model, type ModelTurn } from "./model";
+import { ModelError, type Model, type ModelCall, type ModelTurn } from "./model";
 
 /**
  * Room for a 500-student list rewritten as rows, which is the longest answer
@@ -46,6 +46,27 @@ export function anthropicMessages(turns: ModelTurn[]): Anthropic.MessageParam[] 
   );
 }
 
+export function anthropicRequest(
+  model: string,
+  { system, turns, tools, requireTool, continues }: ModelCall,
+): Anthropic.MessageCreateParamsNonStreaming {
+  return {
+    model,
+    max_tokens: MAX_OUTPUT_TOKENS,
+    // Cached: the rules and the class are the same on every turn of one
+    // conversation, and only the new message changes.
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    messages: anthropicMessages(turns),
+    // On the request itself, this caches everything up to the last turn.
+    ...(continues ? { cache_control: { type: "ephemeral" as const } } : {}),
+    ...(tools.length
+      ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })) }
+      : {}),
+    // "any" makes Claude call one of the tools it was given.
+    ...(requireTool ? { tool_choice: { type: "any" as const } } : {}),
+  };
+}
+
 /**
  * Two tries of two minutes, inside the route's five-minute ceiling — so a slow
  * answer ends here as a sentence she can read, not as the host cutting the
@@ -57,24 +78,10 @@ const RETRIES = 1;
 export function anthropicModel(opts: { apiKey: string; model: string }): Model {
   const client = new Anthropic({ apiKey: opts.apiKey, maxRetries: RETRIES, timeout: TIMEOUT_MS });
 
-  return async ({ system, turns, tools, requireTool }) => {
+  return async (call) => {
     let res: Anthropic.Message;
     try {
-      res = await client.messages.create({
-        model: opts.model,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        // Cached: the rules and the class are the same on every turn of one
-        // conversation, and only the new message changes.
-        system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-        messages: anthropicMessages(turns),
-        tools: tools.map((t) => ({
-          name: t.name,
-          description: t.description,
-          input_schema: t.schema,
-        })),
-        // "any" makes Claude call one of the tools it was given.
-        ...(requireTool ? { tool_choice: { type: "any" as const } } : {}),
-      });
+      res = await client.messages.create(anthropicRequest(opts.model, call));
     } catch (e) {
       throw classify(e);
     }
@@ -86,6 +93,11 @@ export function anthropicModel(opts: { apiKey: string; model: string }): Model {
     const toolCalls = res.content.flatMap((b) =>
       b.type === "tool_use" ? [{ name: b.name, input: b.input }] : [],
     );
-    return { text, toolCalls, truncated: res.stop_reason === "max_tokens" };
+    return {
+      text,
+      toolCalls,
+      truncated: res.stop_reason === "max_tokens",
+      refused: res.stop_reason === "refusal",
+    };
   };
 }

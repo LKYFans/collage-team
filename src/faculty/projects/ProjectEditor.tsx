@@ -417,11 +417,10 @@ export function ProjectEditor({
         <ConfirmDialog
           title={`Delete ${snap.project.title}?`}
           body={
-            snap.gradings.length
-              ? `Its rubric and all ${snap.gradings.length} ${
-                  snap.gradings.length === 1 ? "grading" : "gradings"
-                } go with it. This can't be undone.`
-              : "Its rubric goes with it. This can't be undone."
+            (snap.gradings.length
+              ? `Its rubric, all ${snap.gradings.length} ${snap.gradings.length === 1 ? "grading" : "gradings"}, and every student's workspace go with it.`
+              : "Its rubric and every student's workspace go with it.") +
+            " The ledger of what students did there is kept, under Deleted projects. This can't be undone."
           }
           confirmLabel="Delete project"
           busy={busy}

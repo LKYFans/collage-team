@@ -441,6 +441,38 @@ select '0069 sections inside a course',
                             and column_name = 'section_ids')
             then 'applied'
             else 'NOT APPLIED — run 0069_sections.sql (after 0068)' end
+union all
+select '0074 student workspaces and the ledger',
+       case when to_regclass('public.ledger_events') is not null
+             and to_regprocedure('public.record_ai_turn(text,uuid,uuid,text,text,text,integer)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0074_workspaces_ledger.sql (after 0073)' end
+union all
+select '0075 students choose their own teams',
+       case when to_regprocedure('public.join_team(uuid)') is not null
+             and to_regprocedure('public.team_picks(uuid)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'team_sets'
+                            and column_name = 'picking')
+            then 'applied'
+            else 'NOT APPLIED — run 0075_students_pick_teams.sql (after 0074)' end
+union all
+select '0076 replaying a session from the ledger',
+       case when to_regclass('public.ledger_texts') is not null
+             and to_regprocedure('public.ledger_sessions(uuid,uuid)') is not null
+             and exists (select 1 from pg_trigger where tgname = 'trg_keep_ledger_text')
+            then 'applied'
+            else 'NOT APPLIED — run 0076_ledger_replay.sql (after 0075)' end
+union all
+select '0077 the ledger outlives the student and the project',
+       case when to_regprocedure('public.past_ledgers(uuid)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'ledger_events'
+                            and column_name = 'student_name')
+             and not exists (select 1 from pg_constraint
+                              where conname in ('ledger_events_student_id_fkey', 'ledger_events_project_id_fkey'))
+            then 'applied'
+            else 'NOT APPLIED — run 0077_ledger_is_kept.sql (after 0076)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

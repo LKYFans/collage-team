@@ -41,6 +41,11 @@ export interface ModelCall {
    * answers questions in words as often as it drafts.
    */
   requireTool?: boolean;
+  /**
+   * These turns come back with the next one, as in a long chat, so the provider
+   * should keep them cached if it can.
+   */
+  continues?: boolean;
 }
 
 export interface ModelResult {
@@ -53,6 +58,8 @@ export interface ModelResult {
    * be offered as if it were whole.
    */
   truncated?: boolean;
+  /** The provider's safety checks stopped the answer; what text there is may be cut short. */
+  refused?: boolean;
 }
 
 export type Model = (call: ModelCall) => Promise<ModelResult>;

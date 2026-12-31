@@ -68,12 +68,18 @@ export function StudentProjects({
   openId,
   onOpen,
   onBack,
+  onWorkspace,
+  chosenTeams,
 }: {
   enrolment: Enrolment;
   /** The project open, or null for the list. */
   openId: string | null;
   onOpen: (id: string) => void;
   onBack: () => void;
+  /** Open their workspace on the open project (0074). */
+  onWorkspace: () => void;
+  /** The team they chose for each project whose own teams students choose (0075). */
+  chosenTeams?: Map<string, string>;
 }) {
   const courseId = enrolment.course.id;
   const [projects, setProjects] = useState<StudentProject[] | null>(null);
@@ -139,6 +145,8 @@ export function StudentProjects({
               enrolment={enrolment}
               results={results.get(p.project.id)}
               failed={failed.get(p.project.id) ?? null}
+              onWorkspace={onWorkspace}
+              chosenTeamId={chosenTeams?.get(p.project.id) ?? null}
             />
           ) : null}
         </div>
@@ -213,6 +221,8 @@ export function ProjectDetail({
   failed,
   due = null,
   brief = null,
+  onWorkspace,
+  chosenTeamId = null,
 }: {
   p: StudentProject;
   enrolment: Enrolment;
@@ -223,6 +233,10 @@ export function ProjectDetail({
   due?: string | null;
   /** The instructions, above the video. A video activity's; a project fair has none. */
   brief?: string | null;
+  /** Open their workspace on it. A project fair's; a video activity has none. */
+  onWorkspace?: () => void;
+  /** The team they chose for it, where students choose the project's own teams (0075). */
+  chosenTeamId?: string | null;
 }) {
   const { project, categories } = p;
   const released = Boolean(project.released_at);
@@ -230,7 +244,9 @@ export function ProjectDetail({
   // Only a project that takes a video asks which team it is judged with.
   const myTeam = useProjectTeam(project.id, project.takes_video);
   // A video each student hands in alone (0072) judges a team of one: no team to name.
-  const members = myTeam.kind === "ready" && !project.individual ? teamLine(enrolment, myTeam.teamId) : null;
+  // Teams students choose for the project are named here whatever it takes.
+  const teamId = myTeam.kind === "ready" ? myTeam.teamId : chosenTeamId;
+  const members = project.individual ? null : teamLine(enrolment, teamId);
   const instructions = brief?.trim();
 
   return (
@@ -248,6 +264,12 @@ export function ProjectDetail({
           .filter(Boolean)
           .join(" · ")}
       </div>
+
+      {onWorkspace ? (
+        <button type="button" className="sv-btn primary" style={{ marginTop: 16 }} onClick={onWorkspace}>
+          Open workspace
+        </button>
+      ) : null}
 
       {instructions ? (
         <div className="sv-card sv-pjbrief">

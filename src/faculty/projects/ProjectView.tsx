@@ -32,6 +32,7 @@ import { ProjectPage, type HiddenFromStudents, type TeamsControl } from "./Proje
 import { RubricPage } from "./RubricPage";
 import { TeamPage } from "./TeamPage";
 import { GradingSheet } from "./GradingSheet";
+import { LedgerPage } from "./LedgerPage";
 import { TopBar } from "./TopBar";
 import { ON_TEAMS, type ProjectPlace } from "./where";
 import "@/teameval/teameval.css";
@@ -472,6 +473,21 @@ export function ProjectView({
     );
   }
 
+  // A video activity's students hand in a video; the workspace is a project fair's.
+  if (place.ledger && !activityId) {
+    return (
+      <LedgerPage
+        project={snap.project}
+        teams={teams}
+        roster={data.roster}
+        pick={place.ledger}
+        // A replay is a page of its own: Back leaves it for the list it was opened from.
+        onPick={(who) => go({ ...ON_TEAMS, ledger: who }, who !== "first" && "session" in who ? "push" : "replace")}
+        onBack={() => go(ON_TEAMS)}
+      />
+    );
+  }
+
   if (team && place.slot) {
     const next = nextToGrade(teamRows(snap, teams, videos ?? NO_VIDEOS, watching, myName), team.id);
     return (
@@ -543,6 +559,7 @@ export function ProjectView({
       drafts={drafts}
       me={myName}
       onRubric={() => openEditor({ ...ON_TEAMS, edit: "rubric" })}
+      onLedger={activityId ? undefined : () => go({ ...ON_TEAMS, ledger: "first" })}
       onGradeTeam={(teamId) => {
         const slot = mySlot(snap.project, snap.gradings, teamId, myName);
         go({ ...ON_TEAMS, team: teamId, slot });

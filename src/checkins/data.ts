@@ -511,6 +511,8 @@ export async function createTeamSet(input: {
   own?: boolean;
   name?: string;
   teamSize?: number | null;
+  /** Students choose their own teams on it (0075), until then or until it is closed. */
+  picks?: { closesAt: string | null };
 }): Promise<TeamSet> {
   const { data, error } = await db().from("team_sets").insert({
     course_id: input.courseId,
@@ -519,8 +521,14 @@ export async function createTeamSet(input: {
     ...(input.own ? { own: true } : {}),
     name: input.name || null,
     team_size: input.teamSize ?? null,
+    ...(input.picks ? { picking: "open", picks_close_at: input.picks.closesAt } : {}),
   }).select().single();
   if (error) {
+    if (input.picks && /\bpick(ing|s_close_at)\b/.test(error.message)) {
+      throw new Error(
+        "Letting students choose their teams needs supabase/migrations/0075_students_pick_teams.sql. Run it in the Supabase SQL editor.",
+      );
+    }
     if (input.own && /\bown\b/.test(error.message)) {
       throw new Error(
         "Teams for chosen activities and projects need supabase/migrations/0073_project_teams.sql. Run it in the Supabase SQL editor.",

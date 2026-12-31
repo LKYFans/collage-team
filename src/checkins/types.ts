@@ -365,6 +365,14 @@ export interface TeamSet {
    * student. Never teams anyone formed, so listTeamSets leaves it out.
    */
   solo?: boolean;
+  /**
+   * Who puts students on its teams (0075): the instructor, or the students
+   * themselves, who still can or have finished. Absent before 0075, which
+   * reads as the instructor. Read whether they can now through picksOpen.
+   */
+  picking?: "staff" | "open" | "closed";
+  /** When choosing closes by itself. */
+  picks_close_at?: string | null;
   created_at: string;
 }
 

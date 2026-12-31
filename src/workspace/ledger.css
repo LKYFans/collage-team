@@ -1,0 +1,289 @@
+/* The ledger table and its prompt panel, in both apps: only the tokens they
+   share (src/styles/base.css), and the host's own buttons. */
+
+.wk-ledger {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.wk-ledger.split {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 44%);
+}
+.wk-ledgermain,
+.wk-turn {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wk-ledgerhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.wk-ledgerhead h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.wk-ledgerhead .wk-tabs {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-right: auto;
+}
+.wk-ledgernote {
+  padding: 14px 0;
+}
+.wk-ledgerscroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--ct-line);
+  border-radius: 12px;
+  background: var(--ct-card);
+}
+.wk-ledgertable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.wk-ledgertable th {
+  position: sticky;
+  top: 0;
+  background: var(--ct-inset);
+  font-weight: 700;
+}
+.wk-ledgertable th,
+.wk-ledgertable td {
+  padding: 9px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ct-line);
+}
+.wk-ledgertable tr.on td {
+  background: var(--ct-active);
+}
+.wk-ledgertable .wk-when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wk-what {
+  overflow-wrap: anywhere;
+}
+.wk-what button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.wk-what button:focus-visible {
+  outline: 2px solid var(--ct-navy);
+  outline-offset: 2px;
+}
+.wk-older {
+  margin: 12px 14px;
+}
+
+.wk-turn {
+  padding: 16px 18px;
+  border: 1px solid var(--ct-line);
+  border-radius: 12px;
+  background: var(--ct-card);
+}
+.wk-turnbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.wk-turnbody section + section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ct-line);
+}
+.wk-turnbody h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.wk-turnbody p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.wk-said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wk-sessions td {
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.wk-sessions td:last-child {
+  text-align: right;
+}
+/* Read out, not shown: the column's buttons say it. */
+.wk-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------------------------------------------------------- the replay */
+.wk-replay {
+  min-width: 0;
+}
+.wk-replayhead {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.wk-replayhead h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.wk-player {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+}
+.wk-screen {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wk-block.marked {
+  outline: 3px solid var(--ct-navy);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wk-replay .wk-block:not(.full) {
+    transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+  }
+}
+.wk-controls {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wk-controls .wk-btn {
+  min-width: 78px;
+}
+.wk-controls input[type="range"] {
+  flex: 1;
+  min-width: 120px;
+  height: 34px;
+  accent-color: var(--ct-navy);
+  cursor: pointer;
+}
+.wk-controls output {
+  min-width: 68px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-rows {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--ct-line);
+  border-radius: 12px;
+  background: var(--ct-card);
+}
+.wk-rows button {
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--ct-line);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ct-navy);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.wk-rows button:hover {
+  background: var(--ct-hover);
+}
+.wk-rows button[aria-current] {
+  background: var(--ct-active);
+  box-shadow: inset 4px 0 0 var(--ct-navy);
+}
+.wk .wk-rows button:focus-visible {
+  outline-offset: -2px;
+}
+.wk-rowtop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  /* One above the other, each its own height, and the replay scrolls. */
+  .wk-replay {
+    overflow-y: auto;
+  }
+  .wk-player {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-screen .wk-stage {
+    flex: none;
+    height: 52dvh;
+  }
+  .wk-rows {
+    max-height: 40dvh;
+  }
+  .wk-ledgerhead {
+    flex-wrap: wrap;
+  }
+  .wk-ledger.split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* No room beside the table, so over it. */
+  .wk-turn {
+    position: fixed;
+    inset: 12px;
+    z-index: 60;
+    box-shadow: 0 0 0 100vmax rgba(0, 35, 65, 0.35);
+  }
+  .wk-ledgertable th,
+  .wk-ledgertable td {
+    padding: 8px 10px;
+  }
+  .wk-ledgertable .wk-when {
+    white-space: normal;
+  }
+}

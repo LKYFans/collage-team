@@ -39,6 +39,11 @@
 // then leaves the other sections on the teams they have: in the set in use
 // (applyIntoSet) for the class, carried over as they are for chosen work —
 // which they can only be when it all has the same teams now.
+//
+// STUDENTS CHOOSE (0075) makes the same new set with its teams empty and open:
+// students seat themselves until it closes. There is nothing to draw, so it
+// asks for seats, or for a number of teams, and shows the teams they will see.
+// Always every section: the database keeps a team inside one.
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { pairWeights, teammateHistory, type TeamLog } from "@/checkins/teammateHistory";
@@ -51,9 +56,12 @@ import {
   type SectionFilter,
 } from "@/checkins/sections";
 import type { Activity, Course, CourseSection, CourseTF, Student, TeamWithMembers } from "@/checkins/types";
+import { planSeats } from "@/checkins/picks";
 import { applyIntoSet, applyNewSet, type SeatRecord, type TeamsFor } from "./assistant/seating";
+import { fromLocalInput } from "./ActivityDetail";
 import { FIcon } from "./icons";
 import { pickedText, setNameFor, type OwnTeams } from "./ownTeams";
+import { EmptyTeams, fmtWhen } from "./StudentPicks";
 import { pairsSoFar, repeatsIn, repeatsText } from "./teammateLog";
 
 function plural(n: number, one: string, many: string): string {
@@ -244,6 +252,12 @@ export interface FormTeamsProps {
 export function FormTeams(props: FormTeamsProps): JSX.Element {
   const { course, roster, activities, choices, tfs, sections } = props;
 
+  /** Who puts students on the teams: this draft, or the students. */
+  const [by, setBy] = useState<"draw" | "students">("draw");
+  /** The number of teams typed for students to choose between; null, as many as the size makes. */
+  const [teamsAsked, setTeamsAsked] = useState<string | null>(null);
+  /** When choosing closes, as the input has it. */
+  const [closes, setCloses] = useState("");
   // Who the draft is for: the class, or the activities and projects ticked.
   const [own, setOwn] = useState(Boolean(props.initialPicks?.length));
   const [pickIds, setPickIds] = useState<string[]>(props.initialPicks ?? []);
@@ -264,16 +278,25 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
     const history = teammateHistory(props.log, now);
     return { history, weights: pairWeights(history, now) };
   }, [props.log]);
-  const teamSize = size ?? props.inUseSize ?? DEFAULT_SIZE;
-  const sizes = SIZES.includes(teamSize) ? SIZES : [...SIZES, teamSize].sort((a, b) => a - b);
 
   // Who the draft draws from. A section nobody is in is not on offer, and a
   // pick that has gone (its last student moved out) falls back to everyone.
   const groups = useMemo(() => groupBySection(roster, sections), [roster, sections]);
-  const scope: SectionFilter = groups.some((g) => g.key === scopeAsked) ? scopeAsked : "all";
+  const scope: SectionFilter = by === "draw" && groups.some((g) => g.key === scopeAsked) ? scopeAsked : "all";
   const scoped = useMemo(() => (scope === "all" ? groups : groups.filter((g) => g.key === scope)), [groups, scope]);
   const scopedRoster = useMemo(() => scoped.flatMap((g) => g.students), [scoped]);
   const partial = scope !== "all" && groups.length > 1;
+
+  const sizeAsked = size ?? props.inUseSize ?? DEFAULT_SIZE;
+  const teamsTyped = by === "students" && teamsAsked ? Number.parseInt(teamsAsked, 10) : NaN;
+  const seats = planSeats(
+    groups.map((g) => g.students.length),
+    teamsTyped >= 1 ? { by: "teams", teams: teamsTyped } : { by: "size", size: sizeAsked },
+  );
+  const teamSize = seats.size;
+  const sizes = SIZES.includes(teamSize) ? SIZES : [...SIZES, teamSize].sort((a, b) => a - b);
+  const closesAt = fromLocalInput(closes);
+  const closesPast = closesAt !== null && Date.parse(closesAt) <= Date.now();
 
   // The draft, drawn again whenever what it is drawn from changes. Seeded, so
   // the same settings give the same teams and "Draw teams again" is a new seed.
@@ -382,6 +405,33 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
       ? { kind: "own", work: chosen.map((c) => c.target) }
       : null;
   const draftNames = freeTeamNames(draft.length, landing.taken);
+  const emptyNames = freeTeamNames(seats.teams, []);
+
+  /** Make the set with its teams empty, open to students. */
+  async function openToStudents() {
+    if (!target || closesPast) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await applyNewSet(course.id, {
+        size: teamSize,
+        target,
+        groups: emptyNames.map((name) => ({ name, studentIds: [] })),
+        baseName: target.kind === "own" ? setNameFor(chosen) : `Chosen by students · teams of ${teamSize}`,
+        picks: { closesAt },
+      });
+      props.onApplied(
+        `Students can now choose from ${plural(out.created, "team", "teams")} of ${teamSize}` +
+          `${target.kind === "own" ? ` for ${targetName}` : ""}${closesAt ? `, until ${fmtWhen(closesAt)}` : ""}.`,
+        out.record,
+      );
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+      props.onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function apply() {
     if (!filled.length || !target) return;
@@ -431,40 +481,65 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
       <div className="fv-card fv-cardpad">
         <h2 className="fv-h2">Form teams</h2>
 
-        <label className="fv-flabel" htmlFor="fv-ft-section">
-          Section
-        </label>
-        {/* A team works inside one section, so this picks whose teams are
-            drawn: every section, each on its own, or one alone. */}
-        <select
-          id="fv-ft-section"
-          className="fv-select"
-          value={scope}
-          disabled={busy || groups.length < 2}
-          title={
-            sections.length
-              ? undefined
-              : "This course has no sections. Add them under Sections, on the roster below, to form teams section by section."
-          }
-          onChange={(e) => setScope(e.target.value)}
-        >
-          {groups.length > 1 ? (
-            <option value="all">
-              All sections · {plural(roster.length, "student", "students")}, each section drawn on its own
-            </option>
-          ) : null}
-          {groups.map((g) => (
-            <option key={g.key} value={groups.length > 1 ? g.key : "all"}>
-              {[
-                sections.length ? g.name : sectionName,
-                g.section ? tfsOf(g.section.id, tfs).join(", ") : sections.length ? "" : tfs.map((t) => t.name).join(", "),
-                plural(g.students.length, "student", "students"),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </option>
+        <div className="fv-seg fv-ft-by" role="radiogroup" aria-label="Who forms the teams">
+          {(
+            [
+              ["draw", "Draw teams"],
+              ["students", "Students choose"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={by === key}
+              className={by === key ? "on" : ""}
+              disabled={busy}
+              onClick={() => setBy(key)}
+            >
+              {label}
+            </button>
           ))}
-        </select>
+        </div>
+
+        {by === "draw" ? (
+          <>
+            <label className="fv-flabel" htmlFor="fv-ft-section">
+              Section
+            </label>
+            {/* A team works inside one section, so this picks whose teams are
+                drawn: every section, each on its own, or one alone. */}
+            <select
+              id="fv-ft-section"
+              className="fv-select"
+              value={scope}
+              disabled={busy || groups.length < 2}
+              title={
+                sections.length
+                  ? undefined
+                  : "This course has no sections. Add them under Sections, on the roster below, to form teams section by section."
+              }
+              onChange={(e) => setScope(e.target.value)}
+            >
+              {groups.length > 1 ? (
+                <option value="all">
+                  All sections · {plural(roster.length, "student", "students")}, each section drawn on its own
+                </option>
+              ) : null}
+              {groups.map((g) => (
+                <option key={g.key} value={groups.length > 1 ? g.key : "all"}>
+                  {[
+                    sections.length ? g.name : sectionName,
+                    g.section ? tfsOf(g.section.id, tfs).join(", ") : sections.length ? "" : tfs.map((t) => t.name).join(", "),
+                    plural(g.students.length, "student", "students"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
 
         <div className="fv-optrow">
           <span className="fv-opttitle" id="fv-ft-own">
@@ -540,53 +615,93 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
               aria-checked={teamSize === n}
               className={`fv-chip${teamSize === n ? " on" : ""}`}
               disabled={busy}
-              onClick={() => setSize(n)}
+              onClick={() => {
+                setSize(n);
+                setTeamsAsked(null);
+              }}
             >
               {n}
             </button>
           ))}
         </div>
 
-        <div className="fv-optrow">
-          <span className="fv-opttitle" id="fv-ft-avoid">
-            Avoid repeat teammates
-          </span>
-          {pastPairs ? (
-            <span className="fv-badge secondary fv-num" id="fv-ft-pairs">
-              {plural(pastPairs, "past pair", "past pairs")}
-            </span>
-          ) : null}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={avoid}
-            aria-labelledby="fv-ft-avoid"
-            aria-describedby={pastPairs ? "fv-ft-pairs" : undefined}
-            title={
-              log ? undefined : "Earlier teams could not be read just now, so this draft does not know who has worked together."
-            }
-            className={`fv-switch${avoid ? " on" : ""}`}
-            disabled={busy || !log}
-            onClick={() => setAvoid(!avoid)}
-          />
-        </div>
+        {by === "students" ? (
+          <>
+            <label className="fv-flabel" htmlFor="fv-ft-count">
+              Number of teams
+            </label>
+            <input
+              id="fv-ft-count"
+              className="fv-in fv-ft-in fv-num"
+              type="number"
+              min={groups.length}
+              value={teamsAsked ?? String(seats.teams)}
+              disabled={busy}
+              onChange={(e) => setTeamsAsked(e.target.value)}
+              onBlur={() => setTeamsAsked(teamsTyped >= 1 ? String(seats.teams) : null)}
+            />
+            <label className="fv-flabel" htmlFor="fv-ft-closes">
+              Closes (optional)
+            </label>
+            <input
+              id="fv-ft-closes"
+              className="fv-in fv-ft-in"
+              type="datetime-local"
+              value={closes}
+              disabled={busy}
+              aria-invalid={closesPast}
+              onChange={(e) => setCloses(e.target.value)}
+            />
+            {closesPast ? (
+              <div className="fv-galert" role="alert" style={{ marginTop: 10 }}>
+                That time has already passed.
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="fv-optrow">
+              <span className="fv-opttitle" id="fv-ft-avoid">
+                Avoid repeat teammates
+              </span>
+              {pastPairs ? (
+                <span className="fv-badge secondary fv-num" id="fv-ft-pairs">
+                  {plural(pastPairs, "past pair", "past pairs")}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={avoid}
+                aria-labelledby="fv-ft-avoid"
+                aria-describedby={pastPairs ? "fv-ft-pairs" : undefined}
+                title={
+                  log ? undefined : "Earlier teams could not be read just now, so this draft does not know who has worked together."
+                }
+                className={`fv-switch${avoid ? " on" : ""}`}
+                disabled={busy || !log}
+                onClick={() => setAvoid(!avoid)}
+              />
+            </div>
 
-        <button
-          type="button"
-          className="fv-btn primary full fv-draw"
-          disabled={busy}
-          onClick={() => setSeed((s) => s + 1)}
-        >
-          Draw teams again
-        </button>
+            <button
+              type="button"
+              className="fv-btn primary full fv-draw"
+              disabled={busy}
+              onClick={() => setSeed((s) => s + 1)}
+            >
+              Draw teams again
+            </button>
+          </>
+        )}
       </div>
 
       <div className="fv-draft">
         <div className="fv-drafthead">
           <h2 className="fv-h2 fv-drafttitle">
-            Draft for {targetName}
+            {by === "students" ? "Teams" : "Draft"} for {targetName}
           </h2>
-          {repeats.length ? (
+          {by === "draw" && repeats.length ? (
             <span className="fv-badge fv-repeats fv-num" title={repeatsText(repeats, nameOf, { unavoidable: !edited })}>
               <FIcon name="repeat" size={12} />
               {plural(repeats.length, "repeat", "repeats")}
@@ -598,11 +713,11 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           <button
             type="button"
             className="fv-btn primary"
-            disabled={busy || !filled.length || !target}
+            disabled={busy || !target || (by === "students" ? closesPast : !filled.length)}
             title={target || landing.mixed ? undefined : "Choose at least one first."}
-            onClick={() => void apply()}
+            onClick={() => void (by === "students" ? openToStudents() : apply())}
           >
-            {busy ? "Applying…" : "Apply"}
+            {by === "students" ? (busy ? "Opening…" : "Open to students") : busy ? "Applying…" : "Apply"}
           </button>
         </div>
 
@@ -612,7 +727,8 @@ export function FormTeams(props: FormTeamsProps): JSX.Element {
           </div>
         ) : null}
 
-        {scoped.map((g) => (
+        {by === "students" ? <EmptyTeams names={emptyNames} size={teamSize} /> : null}
+        {(by === "draw" ? scoped : []).map((g) => (
           <div key={g.key} className="fv-draftgroup">
             {scoped.length > 1 ? (
               <div className="fv-label fv-draftgroup-h">

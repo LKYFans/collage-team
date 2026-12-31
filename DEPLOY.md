@@ -180,6 +180,42 @@ which they all run with (and the projects grade) while the class keeps its own. 
 Supabase → SQL Editor after `0072`; running it again is safe. Until it has run the app
 works as before, and applying teams to a project alone says to run this file.
 
+**Workspaces and the ledger** (migration `0074_workspaces_ledger.sql`): every student gets
+a workspace on each project fair, a canvas with docs, notes, links and Claude chats, and
+the project's page gets a **Ledger** button showing what each student and team did there.
+Run it in Supabase → SQL Editor after `0073`; running it again is safe. Until it has run,
+opening a workspace or a ledger says to run this file. Then, for the Claude chats:
+
+1. Run `node scripts/ledger-secret.mjs`. It prints a secret and one SQL statement.
+2. In Vercel → Settings → Environment Variables, add the secret as `LEDGER_SERVER_SECRET`,
+   and an `ANTHROPIC_API_KEY` if there isn't one. Set a monthly spending limit in the
+   Claude Console: any student with a workspace can chat, up to 100 prompts each in 24 hours.
+3. Run the SQL statement in Supabase → SQL Editor, then redeploy.
+
+Without these the rest of a workspace works, and a chat says it is not switched on. Tell the
+class before you use it: every student accepts a notice saying what is recorded and who
+reads it, and what they write in a Claude chat is sent to Anthropic.
+
+**Students choose their own teams** (migration `0075_students_pick_teams.sql`): **Form
+teams** gets **Students choose**, which opens empty teams to the class, or to chosen
+activities and projects, until a time or until the instructor closes them. Run it in
+Supabase → SQL Editor after `0074`; running it again is safe. Until it has run the app works
+as before, and opening teams to students says to run this file.
+
+**Replaying a session** (migration `0076_ledger_replay.sql`): a student's ledger can be read
+as sessions, and each replayed on the canvas. From then on the text of every logged edit is
+kept, so run it before students start: an edit logged earlier replays without its words. Run
+it in Supabase → SQL Editor after `0075`; running it again is safe.
+
+**The ledger is kept** (migration `0077_ledger_is_kept.sql`): deleting a project, or taking a
+student off the roster, deletes their workspace and keeps the ledger: every prompt, reply and
+logged edit, with the student's name. Staff read it under the project's **Ledger**, or under
+**Deleted projects** on the Projects list. Run it in Supabase → SQL Editor after `0076`, and
+before this version of the app is live: until it has run, those deletes still take the ledger
+with them, whatever their dialogs say. Running it again is safe; `0074` can't be run again
+after it. Deleting the course deletes its ledgers. Nothing in the app erases one student's:
+if one asks for that, it is done by hand in the SQL Editor.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

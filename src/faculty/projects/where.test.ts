@@ -6,13 +6,7 @@ describe("where the Projects tab is, on the URL", () => {
     expect(readProjectWhere("?s=projects")).toEqual(AT_LIST);
     expect(readProjectWhere("?s=projects&proj=p1")).toEqual({ ...AT_LIST, project: "p1" });
     expect(readProjectWhere("?s=projects&proj=p1&team=t1")).toEqual({ ...AT_LIST, project: "p1", team: "t1" });
-    expect(readProjectWhere("?s=projects&proj=p1&team=t1&slot=2")).toEqual({
-      project: "p1",
-      team: "t1",
-      slot: 2,
-      edit: null,
-      board: false,
-    });
+    expect(readProjectWhere("?s=projects&proj=p1&team=t1&slot=2")).toEqual({ ...AT_LIST, project: "p1", team: "t1", slot: 2 });
     expect(readProjectWhere("?s=projects&edit=new")).toEqual({ ...AT_LIST, edit: "new" });
     expect(readProjectWhere("?s=projects&proj=p1&edit=edit")).toEqual({ ...AT_LIST, project: "p1", edit: "edit" });
   });
@@ -38,7 +32,7 @@ describe("where the Projects tab is, on the URL", () => {
   });
 
   it("writes its own keys and leaves everyone else's", () => {
-    const at = { project: "p1", team: "t1", slot: 2, edit: null, board: false };
+    const at = { ...AT_LIST, project: "p1", team: "t1", slot: 2 };
     expect(projectSearch("?s=projects&c=c1&join=ABC", at)).toBe(
       "?s=projects&c=c1&join=ABC&proj=p1&team=t1&slot=2",
     );
@@ -54,5 +48,28 @@ describe("where the Projects tab is, on the URL", () => {
     expect(projectSearch("?s=projects", { ...AT_LIST, project: "p1", board: true })).toBe("?s=projects&proj=p1&board=1");
     // Going to a team leaves the board behind.
     expect(projectSearch("?proj=p1&board=1", { ...AT_LIST, project: "p1", team: "t1" })).toBe("?proj=p1&team=t1");
+  });
+
+  it("keeps whose ledger is open across a reload", () => {
+    const on = { ...AT_LIST, project: "p1" };
+    for (const [ledger, param] of [
+      ["first", "1"],
+      [{ team: "t1" }, "team%3At1"],
+      [{ student: "s1" }, "student%3As1"],
+      [{ student: "s1", session: "v1" }, "student%3As1%3Av1"],
+    ] as const) {
+      const search = projectSearch("?s=projects", { ...on, ledger });
+      expect(search).toBe(`?s=projects&proj=p1&ledger=${param}`);
+      expect(readProjectWhere(search)).toEqual({ ...on, ledger });
+    }
+    // Of a project that was deleted there is nothing else to open.
+    const gone = { ...on, ledger: { student: "s1" }, deleted: true };
+    expect(readProjectWhere(projectSearch("", gone))).toEqual(gone);
+    expect(readProjectWhere("?proj=p1&team=t1&deleted=1")).toEqual({ ...on, ledger: "first", deleted: true });
+    expect(projectSearch("?proj=p1&ledger=1&deleted=1", AT_LIST)).toBe("");
+    // It is a page of its own, and needs a project.
+    expect(readProjectWhere("?proj=p1&team=t1&slot=2&ledger=1")).toEqual({ ...on, ledger: "first" });
+    expect(readProjectWhere("?ledger=1")).toEqual(AT_LIST);
+    expect(projectSearch("?proj=p1&ledger=1", { ...on, team: "t1" })).toBe("?proj=p1&team=t1");
   });
 });

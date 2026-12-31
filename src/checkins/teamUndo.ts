@@ -27,6 +27,7 @@ import {
   renameTeam,
   setCurrentTeamSet,
 } from "./data";
+import { closePicks, countOnTeams } from "./picks";
 import { countResourcesForTeams } from "./resources";
 import { pointAll, type Move } from "./ownSets";
 import type { Student, TeamWithMembers } from "./types";
@@ -46,7 +47,13 @@ export interface TeamChangeRecord {
    * the set it replaced, and remove the new one while nothing has been
    * recorded on it.
    */
-  newSet?: { setId: string; name: string; replaced: ReplacedSet };
+  newSet?: {
+    setId: string;
+    name: string;
+    replaced: ReplacedSet;
+    /** Made empty for students to choose on (0075): whoever is on its teams chose to be. */
+    picks?: true;
+  };
 }
 
 /** What a new set replaced: the class's set in use, or the sets the chosen activities and projects had (null: the class's teams). */
@@ -169,6 +176,23 @@ export async function undoNewSet(record: TeamChangeRecord): Promise<TeamUndoOutc
   if (replaced.kind === "own") await pointAll(replaced.moves.map((m) => ({ work: m.work, from: m.to, to: m.from })));
   else if (replaced.previousSetId) await setCurrentTeamSet(replaced.courseId, replaced.previousSetId);
   const switchedBack = replaced.kind !== "class" || Boolean(replaced.previousSetId);
+  if (ns.picks) {
+    // Counted after the switch back, which stops anyone else joining.
+    const chose = await countOnTeams(record.created.map((t) => t.teamId));
+    if (chose) {
+      await closePicks(ns.setId);
+      return {
+        restored: 0,
+        renamedBack: 0,
+        removed: 0,
+        switchedBack,
+        notes: [
+          `${plural(chose, "student has", "students have")} chosen a team in "${ns.name}", so it was kept — ` +
+            "no longer in use. It is in Team history.",
+        ],
+      };
+    }
+  }
   const recorded: string[] = [];
   for (const t of record.created) if (!(await bare(t.teamId))) recorded.push(t.name);
   if (recorded.length) {

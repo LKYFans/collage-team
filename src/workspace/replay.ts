@@ -1,0 +1,127 @@
+// A canvas rebuilt from the ledger's rows (0074), for watching how somebody
+// worked. No video is stored: a canvas at any moment is an earlier canvas with
+// the rows since then done to it, in the order they happened. Pure;
+// SessionReplay.tsx draws what this returns.
+//
+// Two things a row doesn't say:
+//
+//   - Typing is logged in stretches of about half a minute (0074), so a doc's
+//     words arrive a stretch at a time, as its rows do.
+//   - Bringing a block to the front is never logged. The student works on what
+//     is in front, so the block they last did something to is put there.
+
+import type { Box } from "./canvas";
+import type { LedgerEvent } from "./ledger";
+import type { Drawn } from "./types";
+
+/** A row, and on an edit's row what the block said after it: null when that wasn't kept (logged before 0076). */
+export interface Step {
+  event: LedgerEvent;
+  text: string | null;
+}
+
+export interface ReplayBlock extends Drawn {
+  /** Its words at this moment weren't kept, so `body` isn't what it said. */
+  textLost: boolean;
+  /** A chat's messages so far, oldest first. */
+  messages: number[];
+}
+
+export const EMPTY: ReplayBlock[] = [];
+
+/** The canvas with one row done to it. A row about a block that isn't there changes nothing. */
+function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
+  const id = event.blockId;
+  if (id === null) return canvas;
+  /** In front of everything: where the student's own hand puts a block, and a reply arriving doesn't. */
+  const z = canvas.reduce((n, b) => Math.max(n, b.z), 0) + 1;
+  const change = (to: (b: ReplayBlock) => Partial<ReplayBlock>) =>
+    canvas.map((b) => (b.id === id ? { ...b, ...to(b) } : b));
+  const said = (b: ReplayBlock) => (event.messageId === null ? b.messages : [...b.messages, event.messageId]);
+
+  switch (event.kind) {
+    case "block_added": {
+      const { block: kind, ...box } = event.detail;
+      return [...canvas, { id, kind, ...box, z, title: event.blockTitle ?? "", body: "", textLost: false, messages: [] }];
+    }
+    case "block_removed":
+      return canvas.filter((b) => b.id !== id);
+    case "block_moved":
+    case "block_resized":
+      return change(() => ({ ...event.detail, z }));
+    case "block_renamed":
+      return change(() => ({ title: event.detail.to, z }));
+    case "doc_edited":
+    case "note_edited":
+      return change(() => ({ body: text ?? "", textLost: text === null, z }));
+    case "link_set":
+      return change(() => ({ body: event.detail.url, z }));
+    case "block_opened":
+    case "block_closed":
+    case "link_opened":
+      return change(() => ({ z }));
+    case "prompt_sent":
+      return change((b) => ({ messages: said(b), z }));
+    case "ai_replied":
+      return change((b) => ({ messages: said(b) }));
+    case "recording_acknowledged":
+    case "session_started":
+    case "session_ended":
+    case "unrecognised":
+      return canvas;
+  }
+}
+
+/** The canvas `from` becomes once these rows, oldest first, have happened to it. */
+export const rebuild = (from: ReplayBlock[], steps: Step[]): ReplayBlock[] => steps.reduce(apply, from);
+
+export interface Replay {
+  /** The session's rows, oldest first. */
+  rows: LedgerEvent[];
+  /** The canvas just after each of them. */
+  canvases: ReplayBlock[][];
+}
+
+/**
+ * One session's rows, each with the canvas it left, out of everything the
+ * student has done on the project up to its end. What came before is where it
+ * starts from. A second tab's rows, in between, change the canvas too, but are
+ * not this session's to step through.
+ */
+export function replay(steps: Step[], session: string): Replay {
+  const rows: LedgerEvent[] = [];
+  const canvases: ReplayBlock[][] = [];
+  const at = steps.findIndex((s) => s.event.sessionId === session);
+  if (at < 0) return { rows, canvases };
+  let canvas = rebuild(EMPTY, steps.slice(0, at));
+  for (const step of steps.slice(at)) {
+    canvas = apply(canvas, step);
+    if (step.event.sessionId !== session) continue;
+    rows.push(step.event);
+    canvases.push(canvas);
+  }
+  return { rows, canvases };
+}
+
+const isEdit = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited";
+
+/**
+ * The edits whose words `replay` shows: every one from the session's first row
+ * on, and before that only the last on each block.
+ */
+export function editsToRead(events: LedgerEvent[], session: string): number[] {
+  const at = events.findIndex((e) => e.sessionId === session);
+  const before = new Map(events.slice(0, at).filter(isEdit).map((e) => [e.blockId, e.id]));
+  return [...before.values(), ...events.slice(at).filter(isEdit).map((e) => e.id)];
+}
+
+/** Everywhere a block is at any point, so the whole replay fits on screen without the view moving. */
+export const everywhere = (canvases: ReplayBlock[][]): Box[] => canvases.flat();
+
+const SHORTEST_MS = 400;
+const LONGEST_MS = 3000;
+
+/** How long to stay on a row before the next, at normal speed: as long as the student did, within reason. */
+export function waitAfter(row: LedgerEvent, next: LedgerEvent): number {
+  return Math.min(LONGEST_MS, Math.max(SHORTEST_MS, Date.parse(next.at) - Date.parse(row.at)));
+}

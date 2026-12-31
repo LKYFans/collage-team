@@ -50,3 +50,19 @@ export function requireSupabase(): SupabaseClient {
   }
   return supabase;
 }
+
+/**
+ * A database write sent as the page goes away. `keepalive` lets the request
+ * outlive the page, which the client above has no way to ask for, and the token
+ * is one already in hand: asking the client for it takes longer than a closing
+ * page has. Nothing comes back, and a browser refuses one over 64 KB.
+ */
+export function sendOnLeaving(method: "POST" | "PATCH", path: string, body: unknown, token: string): void {
+  if (!url || !anonKey) return;
+  fetch(`${url}/rest/v1/${path}`, {
+    method,
+    keepalive: true,
+    headers: { "content-type": "application/json", apikey: anonKey, authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  }).catch(() => undefined);
+}
