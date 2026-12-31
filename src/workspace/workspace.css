@@ -315,8 +315,25 @@
     gap: 0;
   }
   .wk-rail button {
-    width: 48px;
+    width: 40px;
+    min-height: 44px;
     flex: none;
+  }
+  /* A phone has room for the tools' pictures, not their names: each still says its name to a screen reader. */
+  .wk-rail button span,
+  .wk-board .wk-b span,
+  .wk-who .wk-b span {
+    display: none;
+  }
+  .wk-who .wk-b {
+    padding: 0 10px;
+  }
+  /* A phone's browser cannot share a tab. */
+  .wk-rail button.wk-wide {
+    display: none;
+  }
+  .wk-board .wk-b {
+    padding: 0 10px;
   }
   .wk-rail [data-tip]::after {
     display: none;
@@ -328,7 +345,7 @@
     display: none;
   }
   .wk-board {
-    max-width: calc(100% - 132px);
+    max-width: calc(100% - 84px);
   }
   .wk-switch .wk-av {
     display: none;

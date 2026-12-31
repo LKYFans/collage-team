@@ -2,10 +2,10 @@
 // The notice says how long the record is kept → Ada writes in a doc, asks Claude
 // and is halfway through a sentence when the instructor takes her off the
 // roster → her ledger is still under the project, marked removed: the prompt in
-// full, and a replay that ends on that half sentence → Ada's own way in is gone,
-// and her token reads none of it → the instructor deletes the project → its
-// ledger is under Deleted projects, the same rows, prompt and replay, and a
-// reload stays on it → what Clear roster asks says the ledgers are kept. Proof:
+// full, and a recording that plays to that half sentence, with her chat beside
+// it → Ada's own way in is gone, and her token reads none of it → the instructor
+// deletes the project → its ledger is under Deleted projects, the same rows,
+// prompt and recording, and a reload stays on it → what Clear roster asks says the ledgers are kept. Proof:
 // screenshots at 1440 and 390 wide, and the rows before and after each delete
 // read back from the database (read only: both deletes are button presses).
 //
@@ -38,6 +38,18 @@ async function until(read, what, ms = 15_000) {
   throw new Error(`Expected ${what}`);
 }
 const block = (page, title) => page.getByRole("region", { name: title, exact: true });
+/** A doc's body is its editor's document: its words, a line for each paragraph. */
+const textOf = (body) => {
+  const lines = [];
+  const each = (n) => {
+    if (n.type === "paragraph" || n.type === "heading") lines.push((n.content ?? []).map((c) => c.text ?? "").join(""));
+    else (n.content ?? []).forEach(each);
+  };
+  each(JSON.parse(body));
+  return lines.join("\n");
+};
+const HALF = "Our bridge spans 80 c";
+const CHAT = "Claude: How do I";
 
 const stub = createServer((req, res) => {
   let raw = "";
@@ -85,19 +97,20 @@ try {
   await ada.getByRole("button", { name: "Projects", exact: true }).click();
   await ada.getByRole("button", { name: /Term project/ }).click();
   await ada.getByRole("button", { name: "Open workspace" }).click();
-  await expectVisible(ada, ada.getByText("Until the whole course is deleted, even if this project is deleted or you leave the class"), "the notice says how long it is kept");
+  await expectVisible(ada, ada.getByText("Until your course is deleted, even if this project is deleted or you leave the class."), "the notice says how long it is kept");
   await proof(ada, "01-notice");
   await ada.getByRole("button", { name: "Accept and open my workspace" }).click();
-  const adds = ada.getByRole("toolbar", { name: "Add to the canvas" });
-  await adds.getByRole("button", { name: "Claude chat" }).click();
-  await block(ada, "Claude chat 1").getByRole("textbox", { name: "Message Claude" }).fill(PROMPT);
-  await block(ada, "Claude chat 1").getByRole("button", { name: "Send" }).click();
-  await expectVisible(ada, block(ada, "Claude chat 1").getByText("Test it at 5 kg first."), "Claude's reply (is the app pointed at :5189?)");
-  await adds.getByRole("button", { name: "Doc" }).click();
-  await block(ada, "Doc 1").getByRole("textbox").pressSequentially("Our bridge spans 80 c", { delay: 10 });
+  const rail = ada.getByRole("toolbar", { name: "Canvas tools" });
+  await rail.getByRole("button", { name: "Add a Claude chat" }).click();
+  await block(ada, "Claude").getByRole("textbox", { name: "Message Claude" }).fill(PROMPT);
+  await block(ada, "Claude").getByRole("button", { name: "Send" }).click();
+  await expectVisible(ada, block(ada, CHAT).getByText("Test it at 5 kg first."), "Claude's reply, in a chat named for the prompt (is the app pointed at :5189?)");
+  await rail.getByRole("button", { name: "Add a doc" }).click();
+  // She never leaves the doc, so it keeps the name it was made with.
+  await block(ada, "Untitled doc").locator(".ProseMirror").pressSequentially(HALF, { delay: 10 });
   const adaId = query(`select id from students where email = '${people["Ada Lovelace"]}'`);
   const projectId = query(`select p.id from projects p join students s on s.course_id = p.course_id where s.id = '${adaId}'`);
-  await until(() => query(`select body from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = '${adaId}' and b.kind = 'doc'`) === "Our bridge spans 80 c", "she is halfway through a sentence");
+  await until(() => query(`select body from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = '${adaId}' and b.kind = 'doc'`) .startsWith("{") && textOf(query(`select body from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = '${adaId}' and b.kind = 'doc'`)) === HALF, "she is halfway through a sentence");
   const record = (file) => {
     const sql = `select e.id, e.student_name, e.project_title, e.team_name, e.kind, coalesce(m.content, k.body) as said from ledger_events e left join ai_messages m on m.id = e.message_id left join ledger_texts k on k.event_id = e.id where e.student_id = '${adaId}' order by e.id`;
     const out = query(sql);
@@ -113,26 +126,33 @@ try {
   await f.getByRole("button", { name: "Remove?" }).click();
   await until(() => query(`select count(*) from students where id = '${adaId}'`) === "0", "the instructor takes Ada off the roster");
   const removed = record("03-db-removed.txt");
-  expect(removed.startsWith(working) && /\|doc_edited\|Our bridge spans 80 c$/.test(removed), "every row she had is there, and her half sentence after them");
+  const last = removed.split("\n").at(-1).match(/\|doc_edited\|(\{.*)$/);
+  expect(removed.startsWith(working) && last !== null && textOf(last[1]) === HALF, "every row she had is there, and her half sentence after them");
 
-  /** Ada's ledger, wherever it is reached: her row in the picker, her prompt whole, and a replay to its end. */
+  /** Ada's ledger, wherever it is reached: her row in the class, her prompt whole, and a recording played to its end. */
   const readAda = async (shot) => {
-    const picker = f.getByRole("navigation", { name: "Whose ledger" });
-    await picker.getByRole("button", { name: "Students" }).click();
-    await picker.getByRole("button", { name: "Ada Lovelace (removed) 1 prompt" }).click();
+    const hers = f.getByRole("navigation", { name: "Class" }).getByRole("button", { name: /Ada Lovelace \(removed\)/ });
+    await expectVisible(f, hers.getByLabel("1 prompt"), "Ada is in the class list, marked removed, with her one prompt");
+    await hers.click();
     await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace (removed)", level: 2 }), "Ada, marked removed");
-    await f.getByRole("row", { name: /How do I make an 80 cm bridge/ }).getByRole("button").first().click();
-    const whole = f.getByRole("complementary", { name: /Claude chat 1/ });
-    await expectVisible(f, whole.getByText(PROMPT), "her prompt in full");
-    await expectVisible(f, whole.getByText("Test it at 5 kg first."), "and the reply");
+    const views = f.getByRole("group", { name: "View" });
+    await views.getByRole("button", { name: "Ledger" }).click();
+    expect((await views.getByRole("button", { name: "Canvas" }).count()) === 0, "with no canvas to look at now");
+    await f.getByRole("row", { name: /How do I make an 80 cm bridge/ }).getByRole("button", { name: "Read in full" }).click();
+    await expectVisible(f, f.getByText("Prompt 1 of 1"), "her prompt's own page");
+    await expectVisible(f, f.getByText(PROMPT), "her prompt in full");
+    await expectVisible(f, f.getByText("Test it at 5 kg first."), "and the reply");
     await proof(f, `${shot}-prompt`);
-    await f.getByRole("button", { name: "Sessions", exact: true }).click();
-    await f.getByRole("button", { name: /^Replay / }).click();
+    await f.getByRole("button", { name: "Back to ledger" }).click();
+    await views.getByRole("button", { name: "Recordings" }).click();
+    await f.getByRole("button", { name: /^Play / }).click();
     await f.getByRole("slider", { name: "Action" }).press("End");
-    expect((await block(f, "Doc 1").getByRole("textbox").inputValue()) === "Our bridge spans 80 c", "her session replays to her last words");
-    expect((await block(f, "Claude chat 1").getByText(PROMPT).count()) === 1, "with her chat beside them");
+    await until(async () => (await block(f, "Untitled doc").locator(".ProseMirror").innerText()).trim() === HALF, "her recording plays to her last words");
+    await expectVisible(f, block(f, CHAT).getByText(PROMPT), "with her chat beside them");
+    await expectVisible(f, block(f, CHAT).getByText("Test it at 5 kg first."), "and Claude's reply in it");
     await proof(f, `${shot}-replay`);
-    await f.getByRole("button", { name: "Back to sessions" }).click();
+    await f.getByRole("button", { name: "Back to recordings" }).click();
+    await expectVisible(f, f.getByRole("button", { name: /^Play / }), "and Back is the list it was played from");
   };
   await tab("Projects").click();
   await f.getByRole("button", { name: /Term project/ }).click();
@@ -153,7 +173,7 @@ try {
   writeFileSync(join(EVIDENCE, "05-ada-reads.json"), JSON.stringify(seen, null, 2));
   expect(Object.values(seen).every((rows) => Array.isArray(rows) && rows.length === 0), "her own token reads no row, text, message or block");
   await ada.reload();
-  await until(async () => (await ada.getByRole("region", { name: "Doc 1" }).count()) === 0 && (await ada.getByRole("button", { name: "Open workspace" }).count()) === 0, "and her workspace is gone from her screen");
+  await until(async () => (await ada.getByRole("region", { name: "Untitled doc" }).count()) === 0 && (await ada.getByRole("button", { name: "Open workspace" }).count()) === 0, "and her workspace is gone from her screen");
   await ada.waitForTimeout(1500);
   await proof(ada, "05-ada-after");
 

@@ -339,7 +339,7 @@ try {
   await ada.getByRole("button", { name: "My ledger" }).click();
   await expectVisible(ada, ada.getByRole("heading", { name: "My ledger" }), "her ledger");
   await expectVisible(ada, ada.getByText("Your instructor sees this same list."), "says who else reads it");
-  await expectVisible(ada, ada.getByRole("row", { name: /Sent a prompt How do I make an 80 cm bridge.*Claude replied: Reply 1/ }), "with her prompt and its reply in one row");
+  await expectVisible(ada, ada.getByRole("row", { name: /Sent a prompt How do I make an 80 cm bridge[\s\S]*Claude replied: Reply 1/ }), "with her prompt and its reply in one row");
   await proof(ada, "05-my-ledger");
   await ada.setViewportSize(PHONE);
   await proof(ada, "05-my-ledger-390");
@@ -389,6 +389,68 @@ try {
   await share.getByRole("button", { name: "Done" }).click();
   await cy.getByRole("button", { name: "Open Ada Lovelace’s workspace" }).click();
   await expectVisible(cy, block(cy, "Report"), "and Cy sees Ada's doc");
+
+  // ---- the instructor: the class, a team's ledger, a student's, one prompt in full
+  await f.getByRole("button", { name: "Ledger" }).click();
+  const picker = f.getByRole("navigation", { name: "Class" });
+  await expectVisible(f, f.getByRole("heading", { name: "Team 1", level: 2 }), "the ledger opens on Team 1");
+  await expectVisible(f, f.getByRole("row", { name: /Sent a prompt How do I make an 80 cm bridge[\s\S]*Ada/ }).first(), "Ada's prompt, with her name");
+  await expectVisible(f, f.getByRole("row", { name: /Copied from Ada Lovelace[\s\S]*Bo/ }), "Bo's copy, with his");
+  await proof(f, "07-ledger-team");
+  await picker.getByRole("button", { name: /^Ada Lovelace/ }).click();
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "Ada's ledger");
+  await expectVisible(f, f.getByText(/3 prompts on 1 day/), "her prompts, counted");
+  expect((await f.getByRole("columnheader", { name: "Student" }).count()) === 0, "with no column of names");
+  await expectVisible(f, f.getByRole("row", { name: /Drew on the canvas/ }), "the stroke");
+  await expectVisible(f, f.getByRole("row", { name: /Put back on canvas/ }), "the note put back");
+  await proof(f, "08-ledger-student");
+  await f.getByRole("searchbox").fill("triangles");
+  await expectVisible(f, f.getByRole("row", { name: /Why triangles\?/ }), "search finds a prompt by its words");
+  expect((await f.getByRole("row", { name: /Drew on the canvas/ }).count()) === 0, "and leaves the rest out");
+  await f.getByRole("searchbox").fill("");
+  await f.getByRole("row", { name: /Sent a prompt How do I make an 80 cm bridge/ }).getByRole("button", { name: "Read in full" }).click();
+  await expectVisible(f, f.getByText("Prompt 1 of 3"), "the prompt's own page");
+  await expectVisible(f, f.getByText(PROMPT), "the whole prompt");
+  await expectVisible(f, f.getByText("Test it at 5 kg first."), "and the whole reply");
+  await expectVisible(f, f.getByRole("heading", { name: "What happened next" }), "and what happened next");
+  await proof(f, "08-ledger-prompt");
+  await f.getByRole("button", { name: "Next", exact: true }).click();
+  await expectVisible(f, f.getByText("Prompt 2 of 3"), "Next goes to the next prompt");
+  await f.getByRole("button", { name: "Back to ledger" }).click();
+
+  // a recording, played back
+  await f.getByRole("button", { name: "Recordings", exact: true }).click();
+  await f.getByRole("button", { name: /^Play / }).first().click();
+  await expectVisible(f, f.getByRole("button", { name: "Back to recordings" }), "the player");
+  const actions = f.getByRole("complementary", { name: "Actions in this recording" });
+  await expectVisible(f, actions, "with its list of actions");
+  await f.getByRole("slider", { name: "Action" }).press("End");
+  await expectVisible(f, f.getByRole("region", { name: "Report", exact: true }).locator("h1", { hasText: DOC }), "the last step shows the doc as she left it");
+  await expectVisible(f, f.getByRole("region", { name: "Claude: How do I", exact: true }).getByText("Reply 3. A truss spreads the load."), "and the chat");
+  expect((await f.locator(".wk-ink path").count()) === 1, "and the stroke");
+  await proof(f, "09-recording-end");
+  await f.getByRole("slider", { name: "Action" }).press("Home");
+  await f.getByRole("button", { name: "Playback speed" }).click();
+  await expectVisible(f, f.getByRole("button", { name: "Playback speed" }).getByText("2×"), "speed goes to 2×");
+  await f.getByRole("button", { name: "Play", exact: true }).click();
+  await expectVisible(f, f.getByRole("button", { name: "Pause", exact: true }), "it plays");
+  await f.getByRole("button", { name: "Pause", exact: true }).click();
+  await proof(f, "09-recording-playing");
+  await f.getByRole("button", { name: "Back to recordings" }).click();
+
+  // the export
+  await f.getByRole("button", { name: "Export AI use" }).click();
+  const [csv] = await Promise.all([f.waitForEvent("download"), f.getByRole("dialog", { name: "Export AI use" }).getByRole("button", { name: "Download CSV" }).click()]);
+  const text = (await (await import("node:fs/promises")).readFile(await csv.path(), "utf8"));
+  writeFileSync(join(EVIDENCE, "10-export.csv"), text);
+  expect(/^\uFEFF?Date,Time,Team,Student,Action,Item,Prompt,Claude’s reply,Pictures/.test(text), "the CSV has its columns");
+  expect(text.includes(PROMPT) && text.includes("Reply 1. A truss spreads the load."), "and the prompt with its reply");
+  step(`export: ${csv.suggestedFilename()}`);
+  await f.reload();
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "a reload keeps Ada's ledger open");
+  await f.setViewportSize(PHONE);
+  await proof(f, "10-ledger-student-390");
+  await f.setViewportSize(DESKTOP);
 
   // ---- Ada's own token, straight at the API
   const forged = await ada.evaluate(async () => {

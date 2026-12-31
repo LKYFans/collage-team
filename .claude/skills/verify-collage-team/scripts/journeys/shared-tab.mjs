@@ -1,13 +1,13 @@
 // Feature: shared-tab (features/project-workspaces.md).
-// Ada adds a Shared tab to her canvas and shares the tab her Claude is in → a
+// Ada adds a Claude tab to her canvas and shares the tab her Claude is in → a
 // picture of it is kept, and no more while only a cursor blinks → Bo, on her
 // team, and the instructor watch the next ones arrive without a reload → she
 // works on in the tab with the workspace behind it, and behind My ledger →
 // she stops, shares again and closes the tab, shares again and leaves the
-// workspace, and each ends the share → the instructor reads started and stopped,
-// with how many pictures and how long, opens a share's pictures, and steps
-// through a replay: at every stop the block shows the picture the database has
-// for that moment → she picks her whole screen instead, which is refused and
+// workspace, and each ends the share → the instructor reads a row for each share,
+// with how many pictures and how long, opens a share's pictures on their own
+// page and comes back, and steps through a recording: at every stop the block
+// shows the picture the database has for that moment → she picks her whole screen instead, which is refused and
 // logged → with her own token she can't put a picture on Bo's block, change,
 // replace or delete one, or write a sharing row. Cy, on another team, reads none.
 //
@@ -73,7 +73,8 @@ async function colorIn(img, saveAs) {
     .sort((a, b) => a[1] - b[1])[0];
   return off < 40 ? name : `none (${got.rgb})`;
 }
-const picture = (page, title = "Shared tab 1") => block(page, title).getByRole("img");
+const TAB = "My Claude tab";
+const picture = (page) => block(page, TAB).locator("img");
 /** Waits for a page that isn't reloaded to show the picture of this moment. */
 const shows = (page, color, what) =>
   until(async () => (await picture(page).count()) > 0 && (await colorIn(picture(page))) === color, what);
@@ -116,10 +117,10 @@ try {
     await s.getByRole("button", { name: "Projects", exact: true }).click();
     await s.getByRole("button", { name: /Term project/ }).click();
     await s.getByRole("button", { name: "Open workspace" }).click();
-    await expectVisible(s, s.getByText("Pictures of any browser tab you share in it"), `${name}'s notice says pictures are kept`);
+    await expectVisible(s, s.getByText(/Pictures of a browser tab, only while you share it\./), `${name}'s notice says pictures are kept`);
     if (name === "Ada Lovelace") await proof(s, "01-notice");
     await s.getByRole("button", { name: "Accept and open my workspace" }).click();
-    await expectVisible(s, s.getByRole("toolbar", { name: "Add to the canvas" }), `${name}'s canvas`);
+    await expectVisible(s, s.getByRole("toolbar", { name: "Canvas tools" }), `${name}'s canvas`);
     return s;
   };
 
@@ -137,10 +138,13 @@ try {
     claude.evaluate(([rgb, t]) => { window.mark(`rgb(${rgb})`); window.say(t); }, [COLORS[color].join(","), text]);
   await says("red", "Red: how do I make an 80 cm bridge hold 12 kg?");
   await ada.bringToFront();
-  await ada.getByRole("toolbar", { name: "Add to the canvas" }).getByRole("button", { name: "Shared tab" }).click();
-  const tab = block(ada, "Shared tab 1");
-  const share = tab.getByRole("button", { name: "Share my Claude tab" });
-  await expectVisible(ada, share, "the button to share");
+  const rail = ada.getByRole("toolbar", { name: "Canvas tools" });
+  await rail.getByRole("button", { name: "Show my Claude tab" }).click();
+  const tab = block(ada, TAB);
+  // Once a picture has been kept, the button says Share again.
+  const share = tab.getByRole("button", { name: /^Share (my Claude tab|again)$/ });
+  await expectVisible(ada, tab.getByRole("button", { name: "Share my Claude tab" }), "the button to share");
+  await expectVisible(ada, tab.getByText("Use your own Claude account"), "under what it is for");
   await expectVisible(ada, tab.getByText("Pictures of the tab are kept while you share it."), "beside it, that pictures are kept and who sees them");
   await proof(ada, "02-before-sharing");
   await share.click();
@@ -161,19 +165,18 @@ try {
 
   // ---- Bo, on her team, watches
   const bo = await student(b, "Bo Diaz");
-  await bo.getByRole("group", { name: "Whose canvas" }).getByRole("button", { name: "Ada" }).click();
+  await bo.getByRole("button", { name: "Open Ada Lovelace’s workspace" }).click();
   await shows(bo, "red", "Bo sees the picture, and what was on the tab");
   await colorIn(picture(bo), "04-picture-red.webp");
   await proof(bo, "04-bo-red");
-  expect((await block(bo, "Shared tab 1").getByRole("button", { name: /^(Share my|Stop)/ }).count()) === 0, "with nothing to share or stop");
+  expect((await block(bo, TAB).getByRole("button", { name: /^(Share|Stop)/ }).count()) === 0, "with nothing to share or stop");
 
   // ---- the instructor too, on her canvas as it is now
   await f.getByRole("button", { name: "Ledger" }).click();
-  const picker = f.getByRole("navigation", { name: "Whose ledger" });
-  await picker.getByRole("button", { name: "Students" }).click();
-  await picker.getByRole("button", { name: /^Ada Lovelace/ }).click();
-  const as = f.getByRole("group", { name: "Show as" });
-  await as.getByRole("button", { name: "Canvas" }).click();
+  await f.getByRole("navigation", { name: "Class" }).getByRole("button", { name: /^Ada Lovelace/ }).click();
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "Ada's ledger");
+  const views = f.getByRole("group", { name: "View" });
+  await views.getByRole("button", { name: "Canvas" }).click();
   await shows(f, "red", "the instructor sees it on her canvas");
 
   await says("green", "Green: keep the panels close to square and the diagonals near 60 degrees.");
@@ -188,17 +191,18 @@ try {
 
   // ---- something else on the canvas between two pictures, and sharing goes on behind My ledger
   await ada.bringToFront();
-  await ada.getByRole("toolbar", { name: "Add to the canvas" }).getByRole("button", { name: "Note" }).click();
-  await block(ada, "Note 1").getByRole("textbox").fill("Try square panels");
+  await rail.getByRole("button", { name: "Add a note" }).click();
+  await block(ada, "Note").getByRole("textbox").fill("Try square panels");
   await ada.getByRole("button", { name: "My ledger" }).click();
-  await expectVisible(ada, ada.getByRole("cell", { name: "Started sharing a tab" }), "her own ledger says she is sharing");
+  await expectVisible(ada, ada.getByRole("row", { name: /Shared a Claude tab sharing now/ }), "her own ledger says she is sharing");
   await says("blue", "Blue: lap each joint with a thin gusset on both sides.");
   await until(() => shotCount() === 3, "a third picture, with the canvas out of sight");
   await shows(bo, "blue", "which Bo gets too");
-  await ada.getByRole("button", { name: "Canvas", exact: true }).click();
+  await ada.getByRole("button", { name: "Workspace", exact: true }).click();
   await expectVisible(ada, tab.getByText("3 pictures"), "3 pictures by the block's count");
   await tab.getByRole("button", { name: "Stop sharing" }).click();
-  await expectVisible(ada, share, "she stops, and can share again");
+  await expectVisible(ada, tab.getByRole("button", { name: "Share again" }), "she stops, and can share again");
+  await expectVisible(ada, tab.getByText(/^Last picture, /), "under it, when the last picture was kept");
   await until(() => lastKind() === "share_stopped", "the ledger says so");
   const first = ledger().at(-1).detail;
   expect(first.pictures === 3 && first.seconds >= 15, `with 3 pictures and ${first.seconds} seconds`);
@@ -228,20 +232,24 @@ try {
   expect(shotCount() === kept + 1, "with no more pictures after");
 
   // ---- the instructor reads it
-  await as.getByRole("button", { name: "Actions" }).click();
-  await expectVisible(f, f.getByRole("cell", { name: /^Stopped sharing the tab: 3 pictures in \d+ s$/ }), "stopped, in words, with the count and the length");
-  expect((await f.getByRole("cell", { name: "Started sharing a tab" }).count()) === 3, "three rows of starting");
+  await f.reload();
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "a reload stays on Ada's ledger");
+  await expectVisible(f, f.getByText(/3 shared tabs/), "which counts her three shared tabs");
+  const first3 = f.getByRole("row", { name: /Shared a Claude tab 3 pictures over \d+ min/ });
+  await expectVisible(f, first3, "the first share is one row, with its count and its length");
+  expect((await f.getByRole("row", { name: /Shared a Claude tab \d+ pictures? over \d+ min/ }).count()) === 3, "three rows, one for each share, all of them over");
   await proof(f, "07-ledger");
-  await f.getByRole("row", { name: /3 pictures/ }).getByRole("button").click();
-  const panel = f.getByRole("complementary", { name: "Shared tab 1" });
-  const pictures = panel.getByRole("list", { name: "Pictures" }).getByRole("img");
-  await expectVisible(f, pictures, "the share's pictures");
+  await first3.getByRole("button", { name: "See the pictures" }).click();
+  const pictures = f.getByRole("img", { name: /^Picture \d+ of the shared Claude tab$/ });
+  await expectVisible(f, pictures.first(), "the share's pictures, on a page of their own");
+  await expectVisible(f, f.getByText(/Shared a Claude tab, 3 pictures over \d+ min\./), "which says whose share it is");
+  await expectVisible(f, f.getByText("A picture is kept each time the tab changes."), "and how they come to be kept");
   const seen = [];
   for (const img of await pictures.all()) seen.push(await colorIn(img));
   expect(seen.join(" ") === "red green blue", "red, green, blue: that share's three, in order");
-  const times = await panel.locator("figcaption").allInnerTexts();
-  expect(times.length === 3 && times.every((t) => /\d:\d\d:\d\d/.test(t)), `each with its time (${times.join(" · ")})`);
-  const [big] = await Promise.all([f.context().waitForEvent("page"), panel.getByRole("link", { name: /full size$/ }).first().click()]);
+  const times = await f.locator(".lg-shots figcaption").allInnerTexts();
+  expect(times.length === 3 && times.every((t) => /^\d+:\d\d [AP]M$/.test(t)), `each with its time (${times.join(" · ")})`);
+  const [big] = await Promise.all([f.context().waitForEvent("page"), f.getByRole("link", { name: "Open picture 1 full size" }).click()]);
   await big.waitForURL(/tab-shots/, { waitUntil: "load" });
   await until(async () => big.evaluate(() => document.images[0]?.naturalWidth === 1280), "pressing one opens it full size");
   await big.close();
@@ -249,7 +257,8 @@ try {
   await f.setViewportSize(PHONE);
   await proof(f, "08-pictures-390");
   await f.setViewportSize(DESKTOP);
-  await panel.getByRole("button", { name: "Close" }).click();
+  await f.getByRole("button", { name: "Back to ledger" }).click();
+  await expectVisible(f, first3, "Back is the ledger, where it was");
 
   // ---- and replays it: every stop against the database
   const session = query(`select session_id from ledger_events where student_id = ${ADA} and kind = 'session_ended'`);
@@ -258,26 +267,31 @@ try {
     from (select occurred_at at, kind what, 0 picture, id::text from ledger_events where session_id = '${session}'
           union all select taken_at, 'picture', 1, id::text from tab_shots where session_id = '${session}') x`);
   writeFileSync(join(EVIDENCE, "09-db-stops.json"), JSON.stringify(stops, null, 2));
-  await as.getByRole("button", { name: "Sessions" }).click();
-  await f.getByRole("button", { name: /^Replay / }).last().click();
+  await views.getByRole("button", { name: "Recordings" }).click();
+  await f.getByRole("button", { name: /^Play Ada’s recording/ }).last().click();
   const where = f.getByRole("status", { name: "Where it is" });
-  await until(async () => (await where.innerText()) === `1 of ${stops.length}`, `the replay has ${stops.length} stops: its rows and its pictures`);
+  await until(async () => (await where.innerText()) === `1 of ${stops.length}`, `the recording has ${stops.length} stops: its rows and its pictures`);
+  const slider = f.getByRole("slider", { name: "Action" });
   for (const [i, s] of stops.entries()) {
     const src = (await picture(f).count()) ? decodeURIComponent(new URL(await picture(f).getAttribute("src")).pathname) : null;
     if (s.path ? !src?.endsWith(s.path) : src !== null) throw new Error(`At stop ${i + 1} (${s.what}) expected ${s.path}, on screen ${src}`);
     if (i === stops.findIndex((x) => x.what === "picture")) {
-      expect((await colorIn(picture(f))) === "red", "the first picture in the replay is the red one");
+      expect((await colorIn(picture(f))) === "red", "the first picture in the recording is the red one");
+      expect(/Picture of the shared tab/.test(await slider.getAttribute("aria-valuetext")), "and the slider says it is a picture");
       await proof(f, "09-replay-red");
     }
     if (s.what === "block_added" && s.path) {
       expect((await colorIn(picture(f))) === "green", "when she added the note, the tab was green");
       await proof(f, "09-replay-green");
     }
-    if (i < stops.length - 1) await f.getByRole("button", { name: "Next", exact: true }).click();
+    if (i < stops.length - 1) {
+      await slider.press("ArrowRight");
+      await until(async () => (await where.innerText()) === `${i + 2} of ${stops.length}`, `stop ${i + 2}`, 5000);
+    }
   }
   step(`ok: at each of the ${stops.length} stops the block shows the picture the database has for that moment`);
   await proof(f, "09-replay-end");
-  await f.getByRole("button", { name: "Back to sessions" }).click();
+  await f.getByRole("button", { name: "Back to recordings" }).click();
 
   // ---- the whole screen, picked instead of a tab
   wrong = await launch({ share: "Entire screen" });
@@ -288,14 +302,14 @@ try {
   await ada2.getByRole("button", { name: /Term project/ }).click();
   await ada2.getByRole("button", { name: "Open workspace" }).click();
   const before = shotCount();
-  await block(ada2, "Shared tab 1").getByRole("button", { name: "Share my Claude tab" }).click();
-  await expectVisible(ada2, block(ada2, "Shared tab 1").getByRole("alert").getByText(/You picked the whole screen/), "she is told to pick a tab");
+  await block(ada2, TAB).getByRole("button", { name: "Share again" }).click();
+  await expectVisible(ada2, block(ada2, TAB).getByRole("alert").getByText(/You picked the whole screen/), "she is told to pick a tab");
   await until(() => lastKind() === "share_refused" && ledger().at(-1).detail.picked === "monitor", "the refusal is on the ledger");
   await sleep(4000);
   expect(shotCount() === before && query("select count(*) from tab_shares where stopped_at is null and student_id = " + ADA) === "0", "nothing was shared, and no picture kept");
   await proof(ada2, "10-refused");
-  await as.getByRole("button", { name: "Actions" }).click();
-  await expectVisible(f, f.getByRole("cell", { name: "Picked the whole screen to share, not a tab, so nothing was shared" }), "the instructor reads that too");
+  await f.reload();
+  await expectVisible(f, f.getByRole("row", { name: /Picked the whole screen to share, so nothing was shared/ }), "the instructor reads that too");
   await proof(f, "10-ledger-refused");
 
   // ---- Ada's own token, straight at the API, while Bo has a share open
@@ -311,8 +325,8 @@ try {
     await bo2.getByRole("button", { name: "Projects", exact: true }).click();
     await bo2.getByRole("button", { name: /Term project/ }).click();
     await bo2.getByRole("button", { name: "Open workspace" }).click();
-    await bo2.getByRole("toolbar", { name: "Add to the canvas" }).getByRole("button", { name: "Shared tab" }).click();
-    await block(bo2, "Shared tab 1").getByRole("button", { name: "Share my Claude tab" }).click();
+    await bo2.getByRole("toolbar", { name: "Canvas tools" }).getByRole("button", { name: "Show my Claude tab" }).click();
+    await block(bo2, TAB).getByRole("button", { name: "Share my Claude tab" }).click();
     const BO = `(select id from students where email = '${people["Bo Diaz"]}')`;
     await until(() => query(`select count(*) from tab_shots where student_id = ${BO}`) === "1", "Bo is sharing");
     const his = json(`select row_to_json(s) from tab_shares s where student_id = ${BO} and stopped_at is null`);

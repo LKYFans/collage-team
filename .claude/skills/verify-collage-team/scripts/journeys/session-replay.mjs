@@ -1,13 +1,15 @@
 // Feature: session-replay (features/project-workspaces.md).
 // Ada works in her workspace twice. First a doc, a note and a question to
 // Claude; then she comes back, moves and renames the doc, types more, asks
-// again, takes the note off, and types a last line. What her canvas is in the
-// database is read off at three moments: when the first session ends, halfway
-// through the second, and at its end → the instructor finds two sessions under
-// her name, opens the second, plays it, pauses, and scrubs to each of those
-// moments: every block's place, size, name and words, every message, and the
-// highlighted row are what the database had → Ada replays the same session from
-// My ledger → Bo, her teammate, is offered no ledger or replay of hers, and his
+// again, takes the note off and puts it back with Undo, and types a last line.
+// What her canvas is in the database is read off at three moments: when the
+// first visit ends, halfway through the second, and at its end → the instructor
+// finds two recordings under her name, opens the second, plays it, pauses, and
+// scrubs to each of those moments: every block's place, size, name and words,
+// every chat message, and the highlighted row are what the database had; the
+// note is gone at the row that removed it and back at the next → Back is the
+// list it was played from, a team's too → Ada plays the same recording from My
+// ledger → Bo, her teammate, is offered no ledger or recording of hers, and his
 // own token reads none of it. Proof: screenshots at 1440 and 390 wide, and the
 // rows and canvases read back from the database (read only).
 //
@@ -57,33 +59,49 @@ async function dragBy(page, locator, dx, dy) {
   await page.mouse.up();
 }
 const block = (page, title) => page.getByRole("region", { name: title, exact: true });
+/** A doc's body is its editor's document: its words, a line for each paragraph. */
+const textOf = (body) => {
+  const lines = [];
+  const each = (n) => {
+    if (n.type === "paragraph" || n.type === "heading") lines.push((n.content ?? []).map((c) => c.text ?? "").join(""));
+    else (n.content ?? []).forEach(each);
+  };
+  each(JSON.parse(body));
+  return lines.join("\n");
+};
 
 /** Ada's canvas as the database has it now: each block, and what a doc, a note or a chat says. */
 const inDatabase = () =>
-  json(`select json_agg(json_build_object('title', b.title, 'x', b.x, 'y', b.y, 'w', b.w, 'h', b.h, 'says',
+  json(`select json_agg(json_build_object('title', b.title, 'x', b.x, 'y', b.y, 'w', b.w, 'h', b.h, 'kind', b.kind, 'says',
           case b.kind when 'chat' then coalesce((select json_agg(m.content order by m.id) from ai_messages m where m.block_id = b.id), '[]')
                       else to_json(b.body) end) order by b.title)
-          from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = ${ADA} and b.removed_at is null`);
-/** The same, off the screen. */
+          from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = ${ADA} and b.removed_at is null`)
+    .map(({ kind, says, ...b }) => ({ ...b, says: kind === "doc" ? textOf(says) : says }));
+/** The same, off the screen: the canvas a recording is showing. */
 const onScreen = (page) =>
-  page.locator(".wk-replay .wk-block").evaluateAll((all) =>
+  page.locator(".lg-stage .wk-block").evaluateAll((all) =>
     all
       .map((el) => ({
         title: el.getAttribute("aria-label"),
         x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height),
-        says: el.querySelector("textarea") ? el.querySelector("textarea").value : [...el.querySelectorAll(".wk-msg div")].map((d) => d.textContent),
+        says: el.querySelector("textarea")
+          ? el.querySelector("textarea").value
+          : el.querySelector(".ProseMirror")
+            ? [...el.querySelectorAll(".ProseMirror :is(p, h1, h2, h3)")].map((t) => t.textContent).join("\n")
+            : [...el.querySelectorAll(".wk-msg div")].map((d) => d.textContent),
       }))
       .sort((a, b) => (a.title < b.title ? -1 : 1)),
   );
-/** The rows of Ada's newest session, oldest first. */
+/** The rows of one of Ada's sessions, oldest first. */
 const rowsOf = (session) =>
   json(`select json_agg(json_build_object('kind', kind, 'block', block_title) order by occurred_at, id) from ledger_events where session_id = '${session}'`);
 const count = (kind) => Number(query(`select count(*) from ledger_events where student_id = ${ADA} and kind = '${kind}'`));
-const bodyOf = (title) => query(`select body from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = ${ADA} and b.title = '${title}'`);
-const highlighted = async (page) => {
-  const rows = page.getByRole("list", { name: "Actions in this session" }).getByRole("button");
-  return rows.evaluateAll((all) => all.map((b) => b.getAttribute("aria-current")).indexOf("step"));
+const saved = (title) => {
+  const [kind, body] = query(`select b.kind || '|' || b.body from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = ${ADA} and b.title = '${title}' and b.removed_at is null`).split(/\|(.*)/s);
+  return kind === "doc" && body ? textOf(body) : body;
 };
+const actions = (page) => page.getByRole("complementary", { name: "Actions in this recording" }).getByRole("button");
+const highlighted = (page) => actions(page).evaluateAll((all) => all.map((b) => b.getAttribute("aria-current")).indexOf("step"));
 
 let asked = 0;
 const stub = createServer((req, res) => {
@@ -137,60 +155,70 @@ try {
     await s.getByRole("button", { name: "Accept and open my workspace" }).click();
     return s;
   };
+  /** Types at the end of a doc, and waits for the database to have it. */
   const write = async (page, title, text) => {
-    const field = block(page, title).getByRole("textbox");
-    await field.press("ControlOrMeta+End");
-    await field.pressSequentially(text, { delay: 10 });
-    const all = await field.inputValue();
-    await until(() => bodyOf(title) === all, `“${text.trim()}” is saved in ${title}`);
+    await block(page, title).locator(".ProseMirror :is(p, h1)").last().click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(text, { delay: 10 });
+    await until(() => saved(title).endsWith(text), `“${text.trim()}” is saved in ${title}`);
   };
-  const ask = async (page, prompt, reply) => {
-    const chat = block(page, "Claude chat 1");
-    await chat.getByRole("textbox", { name: "Message Claude" }).fill(prompt);
-    await chat.getByRole("button", { name: "Send" }).click();
-    await expectVisible(page, chat.getByText(reply), `the answer to “${prompt}” (is the app pointed at :5189?)`);
+  const CHAT = "Claude: How do I";
+  const ask = async (page, title, prompt, reply) => {
+    await block(page, title).getByRole("textbox", { name: "Message Claude" }).fill(prompt);
+    await block(page, title).getByRole("button", { name: "Send" }).click();
+    await expectVisible(page, block(page, CHAT).getByText(reply), `the answer to “${prompt}” (is the app pointed at :5189?)`);
   };
 
-  // ---- Ada's first session
+  // ---- Ada's first visit
   const ada = await student("Ada Lovelace");
-  const adds = ada.getByRole("toolbar", { name: "Add to the canvas" });
-  await expectVisible(ada, adds, "Ada's canvas");
-  await adds.getByRole("button", { name: "Doc" }).click();
-  await write(ada, "Doc 1", "Our bridge spans 80 cm.");
-  await adds.getByRole("button", { name: "Note" }).click();
-  await write(ada, "Note 1", "Ask about the glue");
-  await adds.getByRole("button", { name: "Claude chat" }).click();
-  await ask(ada, "How do I make a bridge hold 12 kg?", "Reply 1. A truss spreads the load.");
+  const rail = ada.getByRole("toolbar", { name: "Canvas tools" });
+  await expectVisible(ada, rail, "Ada's canvas");
+  const ground = () => ada.mouse.click(1300, 500);
+  const DOC = "Our bridge spans 80 cm.";
+  await rail.getByRole("button", { name: "Add a doc" }).click();
+  await block(ada, "Untitled doc").locator(".ProseMirror").pressSequentially(DOC, { delay: 10 });
+  await ground();
+  await expectVisible(ada, block(ada, DOC), "a doc, named for its first line");
+  await until(() => saved(DOC) === DOC, "and saved");
+  await rail.getByRole("button", { name: "Add a note" }).click();
+  await block(ada, "Note").getByRole("textbox").fill("Ask about the glue");
+  await ground();
+  await until(() => saved("Note") === "Ask about the glue", "a note, saved");
+  await rail.getByRole("button", { name: "Add a Claude chat" }).click();
+  await ask(ada, "Claude", "How do I make a bridge hold 12 kg?", "Reply 1. A truss spreads the load.");
+  await until(() => query(`select count(*) from workspace_blocks b join workspaces w on w.id = b.workspace_id where w.student_id = ${ADA} and b.title = '${CHAT}'`) === "1", "the chat is named for its first prompt");
   await ada.getByRole("button", { name: "Term project" }).click();
-  await until(() => count("session_ended") === 1, "leaving ends the first session");
-  const first = inDatabase();
-  const before = { blocks: first, sessions: 1 };
+  await until(() => count("session_ended") === 1, "leaving ends the first visit");
+  const before = { blocks: inDatabase() };
 
   // ---- her second
   await ada.getByRole("button", { name: "Open workspace" }).click();
-  await expectVisible(ada, block(ada, "Doc 1"), "the canvas again");
-  await until(() => count("session_started") === 2, "a second session starts");
+  await expectVisible(ada, block(ada, DOC), "the canvas again");
+  await until(() => count("session_started") === 2, "a second visit starts");
   const session = query(`select session_id from ledger_events where student_id = ${ADA} and kind = 'session_started' order by id desc limit 1`);
-  await ada.getByRole("button", { name: "Fit all" }).click();
-  await dragBy(ada, block(ada, "Doc 1").locator("header h2"), -60, 90);
-  await until(() => count("block_moved") === 1, "she moves the doc");
-  await block(ada, "Doc 1").getByRole("button", { name: "Rename Doc 1" }).click();
-  await ada.getByRole("textbox", { name: "New name for Doc 1" }).fill("Report");
-  await ada.keyboard.press("Enter");
-  await until(() => count("block_renamed") === 1, "renames it");
+  const did = (kind) => Number(query(`select count(*) from ledger_events where session_id = '${session}' and kind = '${kind}'`));
+  await ada.getByRole("button", { name: "Fit" }).click();
+  await dragBy(ada, block(ada, DOC).getByRole("button", { name: /^Move / }), -60, 90);
+  await until(() => did("block_moved") === 1, "she moves the doc");
+  await block(ada, DOC).getByRole("button", { name: `Open ${DOC} full screen` }).click();
+  await until(() => did("block_opened") === 1, "opens it full screen");
+  await ada.getByRole("textbox", { name: "Name" }).fill("Report");
+  await ada.getByRole("textbox", { name: "Name" }).press("Enter");
+  await until(() => did("block_renamed") === 1, "renames it");
   await write(ada, "Report", " It holds 12 kg.");
-  await block(ada, "Report").getByRole("button", { name: "Open Report full screen" }).click();
-  await until(() => count("block_opened") === 1, "and opens it full screen, which logs what she typed");
-  // ---- halfway: what the database has now is what a replay has to show then
-  const half = { blocks: inDatabase(), at: rowsOf(session).length - 1 };
   await ada.getByRole("button", { name: "Back to canvas" }).click();
-  await until(() => count("block_closed") === 1, "back to the canvas");
-  await ask(ada, "Why triangles?", "Reply 2. A truss spreads the load.");
-  await dragBy(ada, block(ada, "Report").getByRole("button", { name: /^Resize/ }), 40, 30);
-  await until(() => count("block_resized") === 1, "she resizes the doc");
-  await block(ada, "Note 1").getByRole("button", { name: "Remove Note 1" }).click();
-  await ada.getByRole("alertdialog").or(ada.getByRole("dialog")).getByRole("button", { name: "Remove" }).click();
-  await until(() => count("block_removed") === 1, "takes the note off");
+  await until(() => did("block_closed") === 1, "and goes back to the canvas, which logs what she typed");
+  // ---- halfway: what the database has now is what a recording has to show then
+  const half = { blocks: inDatabase(), at: rowsOf(session).length - 1 };
+  await ask(ada, CHAT, "Why triangles?", "Reply 2. A truss spreads the load.");
+  // The reply moved the view: a handle off screen can't be dragged.
+  await ada.getByRole("button", { name: "Fit" }).click();
+  await dragBy(ada, block(ada, "Report").getByRole("button", { name: /^Resize / }), 40, 30);
+  await until(() => did("block_resized") === 1, "she resizes the doc");
+  await block(ada, "Note").getByRole("button", { name: "Remove Note" }).click();
+  await until(() => did("block_removed") === 1, "takes the note off");
+  await ada.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await until(() => did("block_restored") === 1, "and puts it back with Undo");
   await write(ada, "Report", " Triangles, then.");
   await ada.getByRole("button", { name: "Term project" }).click();
   await until(() => count("session_ended") === 2, "and leaves");
@@ -199,89 +227,133 @@ try {
   writeFileSync(join(EVIDENCE, "00-db-second-session.json"), JSON.stringify(rows, null, 2));
   expect(half.at > 2 && half.at < rows.length - 3, `halfway is row ${half.at + 1} of ${rows.length}`);
   expect(JSON.stringify(half.blocks) !== JSON.stringify(before.blocks) && JSON.stringify(half.blocks) !== JSON.stringify(end.blocks), "and the canvas was different before, then and after");
+  const gone = rows.findIndex((r) => r.kind === "block_removed");
+  expect(gone > half.at && rows[gone + 1].kind === "block_restored", "the note's removal and its return are two rows, one after the other");
 
-  // ---- the instructor finds both sessions
+  // ---- the instructor finds both recordings
   await f.getByRole("button", { name: "Ledger" }).click();
-  const picker = f.getByRole("navigation", { name: "Whose ledger" });
-  await picker.getByRole("button", { name: "Students" }).click();
+  const picker = f.getByRole("navigation", { name: "Class" });
+  await picker.getByRole("button", { name: /^Ada Lovelace/ }).click();
   await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "Ada's ledger");
-  await f.getByRole("button", { name: "Sessions" }).click();
-  const list = f.getByRole("table").getByRole("row");
-  await until(async () => (await list.count()) === 3, "two sessions, under a header");
-  expect(/\b1\s*Replay$/.test((await list.nth(1).innerText()).replace(/\s+/g, " ")), "one prompt in the second");
-  await proof(f, "01-sessions");
+  await expectVisible(f, f.getByText(/2 prompts on 1 day/), "with her two prompts counted");
+  const views = f.getByRole("group", { name: "View" });
+  await views.getByRole("button", { name: "Recordings" }).click();
+  const plays = f.getByRole("button", { name: /^Play Ada’s recording/ });
+  await until(async () => (await plays.count()) === 2, "two recordings");
+  await expectVisible(f, f.getByText(/2 recordings, \d+ min in total\./), "counted above them");
+  // Newest first.
+  const second = f.getByRole("row", { name: /^Play Ada’s recording/ }).first();
+  expect(new RegExp(`Report[\\s\\S]*1 prompt, ${rows.length} actions`).test(await second.innerText()), `the second says what she worked on, 1 prompt and ${rows.length} actions`);
+  await proof(f, "01-recordings");
   await f.setViewportSize(PHONE);
-  await proof(f, "01-sessions-390");
+  await proof(f, "01-recordings-390");
   await f.setViewportSize(DESKTOP);
 
-  /** The second session, opened by whoever is on `page`, holds up against the database at three moments. */
+  /** The second recording, opened by whoever is on `page`, holds up against the database at three moments. */
   const check = async (page, who) => {
     const slider = page.getByRole("slider", { name: "Action" });
-    await expectVisible(page, slider, `${who} opens the second session`);
-    const shown = page.getByRole("list", { name: "Actions in this session" }).getByRole("button");
+    await expectVisible(page, slider, `${who} opens the second recording`);
+    const shown = actions(page);
     expect((await shown.count()) === rows.length, `${who} sees its ${rows.length} rows`);
-    same(await onScreen(page), before.blocks, `${who}: it starts from the canvas the first session left`, `${who}-start.json`);
+    same(await onScreen(page), before.blocks, `${who}: it starts from the canvas the first visit left`, `${who}-start.json`);
     await slider.fill(String(half.at));
     same(await onScreen(page), half.blocks, `${who}: scrubbed halfway, the canvas is what the database had then`, `${who}-halfway.json`);
     expect((await highlighted(page)) === half.at, `${who}: and row ${half.at + 1} is the highlighted one`);
-    expect(rows[half.at].kind === "block_opened" && /Report[\s\S]*Opened it full screen/.test(await shown.nth(half.at).innerText()), `${who}: which says what the database's does`);
+    expect(rows[half.at].kind === "block_closed" && /Went back to the canvas[\s\S]*Report/.test(await shown.nth(half.at).innerText()), `${who}: which says what the database's does`);
+    expect((await block(page, CHAT).locator(".wk-msg").count()) === 2, `${who}: the chat has its first prompt and reply, and not the second yet`);
     await proof(page, `${who}-halfway`);
+    await shown.nth(gone).click();
+    await until(async () => (await highlighted(page)) === gone && (await block(page, "Note").count()) === 0, `${who}: at the row that removed the note, it is off the canvas`);
+    await proof(page, `${who}-note-removed`);
+    await shown.nth(gone + 1).click();
+    await expectVisible(page, block(page, "Note"), `${who}: at the next, put back`);
+    expect((await block(page, "Note").getByRole("textbox").inputValue()) === "Ask about the glue" && /Put back on canvas[\s\S]*Note/.test(await shown.nth(gone + 1).innerText()), `${who}: with what it said, and the row says so`);
     await slider.press("End");
     same(await onScreen(page), end.blocks, `${who}: at the end it is the canvas she left`, `${who}-end.json`);
+    await expectVisible(page, block(page, CHAT).getByText("Reply 2. A truss spreads the load."), `${who}: with Claude's second reply in the chat`);
   };
 
-  await list.nth(1).getByRole("button", { name: /^Replay / }).click();
+  await plays.first().click();
   await check(f, "instructor");
-  expect((await f.locator(".wk-replay textarea:not([readonly])").count()) === 0 && (await f.getByRole("toolbar", { name: "Add to the canvas" }).count()) === 0, "nothing on it can be changed");
+  expect((await f.locator(".lg-stage textarea:not([readonly]), .lg-stage .ProseMirror[contenteditable='true']").count()) === 0
+    && (await f.getByRole("toolbar", { name: "Canvas tools" }).count()) === 0
+    && (await f.getByRole("button", { name: /^(Remove|Move|Resize) / }).count()) === 0, "nothing on it can be changed");
   await proof(f, "02-end");
 
   // ---- plays, pauses, steps
+  const where = f.getByRole("status", { name: "Where it is" });
+  const speed = f.getByRole("button", { name: "Playback speed" });
+  await speed.click();
+  await speed.click();
+  await expectVisible(f, speed.getByText("4×"), "the speed goes 1×, 2×, 4×");
   await f.getByRole("button", { name: "Play", exact: true }).click();
-  await f.getByRole("group", { name: "Speed" }).getByRole("button", { name: "4×" }).click();
-  await until(async () => (await highlighted(f)) >= 3, "played from the start, it moves along the rows");
-  await f.getByRole("button", { name: "Pause" }).click();
+  await until(async () => (await highlighted(f)) >= 3, "played from the end, it starts over and moves along the rows");
+  await f.getByRole("button", { name: "Pause", exact: true }).click();
   const paused = await highlighted(f);
   await f.waitForTimeout(1500);
-  expect((await highlighted(f)) === paused, "paused, it stays");
+  expect((await highlighted(f)) === paused && paused < rows.length - 1, "paused, it stays");
+  expect((await where.innerText()) === `${paused + 1} of ${rows.length}`, `and says where it is: ${paused + 1} of ${rows.length}`);
   await proof(f, "03-paused");
-  await f.getByRole("button", { name: "Next", exact: true }).click();
-  expect((await highlighted(f)) === paused + 1, "Next is one row on");
-  await f.getByRole("button", { name: "Previous" }).click();
+  await f.getByRole("slider", { name: "Action" }).press("ArrowRight");
+  expect((await highlighted(f)) === paused + 1, "the right arrow is one row on");
+  await f.getByRole("slider", { name: "Action" }).press("ArrowLeft");
   await f.getByRole("button", { name: "Play", exact: true }).click();
-  await until(async () => (await f.getByRole("button", { name: "Play", exact: true }).count()) === 1, "played on, it stops by itself", 40_000);
+  await until(async () => (await f.getByRole("button", { name: "Play", exact: true }).count()) === 1 && (await highlighted(f)) === rows.length - 1, "played on, it stops by itself at the end", 40_000);
   same(await onScreen(f), end.blocks, "on the canvas she left", "instructor-played.json");
 
   await f.reload();
-  await expectVisible(f, f.getByRole("slider", { name: "Action" }), "a reload keeps the replay open");
+  await expectVisible(f, f.getByRole("slider", { name: "Action" }), "a reload keeps the recording open");
+  await expectVisible(f, f.getByText("Recording 1 of 2"), "which says it is the first of two");
+  await f.getByRole("button", { name: "Next", exact: true }).click();
+  await expectVisible(f, f.getByText("Recording 2 of 2"), "Next is her earlier one");
+  await f.getByRole("button", { name: "Previous", exact: true }).click();
+  await expectVisible(f, f.getByText("Recording 1 of 2"), "and Previous comes back");
   await f.getByRole("slider", { name: "Action" }).fill(String(half.at));
   await f.setViewportSize(PHONE);
-  await f.getByRole("button", { name: "Fit all" }).click();
+  await f.getByRole("button", { name: "Fit" }).click();
   await proof(f, "04-replay-390");
   await f.setViewportSize(DESKTOP);
-  await f.getByRole("button", { name: "Back to sessions" }).click();
-  await expectVisible(f, f.getByRole("button", { name: /^Replay / }).first(), "back to the list of sessions");
+  await f.getByRole("button", { name: "Back to recordings" }).click();
+  await until(async () => (await plays.count()) === 2, "Back is her list of recordings");
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "under her name");
+
+  // ---- played off her team's list, Back is that list
+  await picker.getByRole("button", { name: /^Team 1/ }).click();
+  await expectVisible(f, f.getByRole("heading", { name: "Team 1", level: 2 }), "Team 1's ledger");
+  await views.getByRole("button", { name: "Recordings" }).click();
+  await until(async () => (await plays.count()) === 2, "the team's recordings are hers, with her name");
+  await plays.first().click();
+  await expectVisible(f, f.getByRole("slider", { name: "Action" }), "one of them plays");
+  await expectVisible(f, f.getByRole("heading", { name: "Ada Lovelace", level: 2 }), "under her name");
+  await f.getByRole("button", { name: "Back to recordings" }).click();
+  await expectVisible(f, f.getByRole("heading", { name: "Team 1", level: 2 }), "and Back is the team's list again");
+  await until(async () => (await plays.count()) === 2, "with its recordings");
+  await proof(f, "04-back-to-team");
 
   // ---- Ada, the same from My ledger
   await ada.getByRole("button", { name: "Open workspace" }).click();
   await ada.getByRole("button", { name: "My ledger" }).click();
-  await ada.getByRole("button", { name: "Sessions" }).click();
+  await ada.getByRole("group", { name: "View" }).getByRole("button", { name: "Recordings" }).click();
   // Newest first: the visit she is on now, then the second.
-  await until(async () => (await ada.getByRole("button", { name: /^Replay / }).count()) === 3, "her three sessions, this one too");
-  await ada.getByRole("button", { name: /^Replay / }).nth(1).click();
+  const mine = ada.getByRole("button", { name: /^Play my recording/ });
+  await until(async () => (await mine.count()) === 3, "her three recordings, this visit too");
+  await mine.nth(1).click();
   await check(ada, "ada");
   await ada.setViewportSize(PHONE);
-  await ada.getByRole("button", { name: "Fit all" }).click();
+  await ada.getByRole("button", { name: "Fit" }).click();
   await proof(ada, "05-ada-replay-390");
   await ada.setViewportSize(DESKTOP);
+  await ada.getByRole("button", { name: "Back to recordings" }).click();
+  await until(async () => (await mine.count()) === 3, "and Back is her list");
 
   // ---- Bo, on her team
   const bo = await student("Bo Diaz");
-  await bo.getByRole("group", { name: "Whose canvas" }).getByRole("button", { name: "Ada" }).click();
+  await bo.getByRole("button", { name: "Open Ada Lovelace’s workspace" }).click();
   await expectVisible(bo, block(bo, "Report"), "Bo sees Ada's canvas");
   await bo.getByRole("button", { name: "My ledger" }).click();
-  await bo.getByRole("button", { name: "Sessions" }).click();
-  await until(async () => (await bo.getByRole("button", { name: /^Replay / }).count()) === 1, "but My ledger has his own one session");
-  await proof(bo, "06-bo-sessions");
+  await bo.getByRole("group", { name: "View" }).getByRole("button", { name: "Recordings" }).click();
+  await until(async () => (await bo.getByRole("button", { name: /^Play / }).count()) === 1, "but My ledger has his own one recording");
+  await proof(bo, "06-bo-recordings");
   const read = await bo.evaluate(async ([pid, sid]) => {
     const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
     const token = JSON.parse(localStorage.getItem(key)).access_token;

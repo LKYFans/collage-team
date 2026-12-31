@@ -327,7 +327,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
           <strong className="wk-chip">View only</strong>
         ) : (
           <button type="button" className="wk-b mini" onClick={() => setRecorded(true)}>
-            <WIcon name="Visibility" /> Recorded
+            <WIcon name="Visibility" /> <span>Recorded</span>
           </button>
         )}
       </div>
@@ -353,7 +353,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
         ) : null}
         {mate ? null : (
           <button type="button" className="wk-b p" onClick={() => setSharing(true)}>
-            <WIcon name="PersonAdd" /> Share
+            <WIcon name="PersonAdd" /> <span>Share</span>
           </button>
         )}
       </div>

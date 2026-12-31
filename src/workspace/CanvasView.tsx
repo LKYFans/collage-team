@@ -402,7 +402,7 @@ export function CanvasView<B extends Drawn>({
                 {railTool("Note", "N", "StickyNote2", () => void add("note"), { off: adding, label: "Add a note" })}
                 {railTool("Link", "L", "Language", () => setLinking(true), { off: adding, label: "Add a link" })}
                 {railTool("Draw", "P", "Draw", () => setTool(tool === "pen" ? "move" : "pen"), { on: tool === "pen" })}
-                <button type="button" aria-label="Show my Claude tab" data-tip="Show my Claude tab" data-at="end" disabled={adding} onClick={() => void add("tab")}>
+                <button type="button" className="wk-wide" aria-label="Show my Claude tab" data-tip="Show my Claude tab" data-at="end" disabled={adding} onClick={() => void add("tab")}>
                   <WIcon name="ScreenShare" />
                   <span>Show tab</span>
                 </button>

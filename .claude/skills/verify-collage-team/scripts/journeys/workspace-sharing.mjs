@@ -1,14 +1,14 @@
 // Feature: canvas-sharing (features/project-workspaces.md).
 // Ada and Bo on Team 1, Cy and Di on Team 2. Ada has a doc, a link, a Claude chat
-// and an empty shared tab. Cy has no tab for her canvas, and his own token reads
-// none of it → Ada finds him by name and shares → her tab comes up on Cy's screen
-// without a reload, he reads all of it and can change none → he copies her doc,
-// goes to it, writes on: hers is unchanged, live on his screen as before → both
-// ledgers say it with names, and the instructor reads the same → a replay of Cy's
-// session, his own and the instructor's, shows the copy when he made it, with her
-// words → Cy's token is refused sharing, copying and writing what isn't his →
-// Ada takes it back while he is looking: the tab goes, and his token reads
-// nothing of hers again. Proof: screenshots at 1440 and 390 wide, the API's
+// and an empty Claude tab. Cy has no way to her workspace, and his own token
+// reads none of it → Ada finds him by name and shares → her face comes up on
+// Cy's screen without a reload, under Shared with me, he reads all of it and can
+// change none → he copies her doc, goes to it, writes on: hers is unchanged, live
+// on his screen as before → both ledgers say it with names, and the instructor
+// reads the same → a recording of Cy's, his own and the instructor's, shows the
+// copy when he made it, with her words → Cy's token is refused sharing, copying,
+// drawing and writing what isn't his → Ada takes it back while he is looking: her
+// workspace goes, and his token reads nothing of hers again. Proof: screenshots at 1440 and 390 wide, the API's
 // answers, and rows read back from the database (read only: every write is a
 // button press, or a forgery that has to be refused).
 //
@@ -49,9 +49,26 @@ async function until(read, what, ms = 15_000) {
   }
   throw new Error(`Expected ${what}`);
 }
-/** What is in view: a student's own canvas stays in the page behind the one they are looking at. */
-const block = (page, title) => page.getByRole("region", { name: title, exact: true }).filter({ visible: true });
-const tabs = (page) => page.getByRole("group", { name: "Whose canvas" });
+/** What is in view: a student's own canvas stays in the page, hidden, behind the one they are looking at. */
+const block = (page, title) => page.getByRole("region", { name: title, exact: true });
+/** A doc's body is its editor's document: its words, a line for each paragraph. */
+const textOf = (body) => {
+  const lines = [];
+  const each = (n) => {
+    if (n.type === "paragraph" || n.type === "heading") lines.push((n.content ?? []).map((c) => c.text ?? "").join(""));
+    else (n.content ?? []).forEach(each);
+  };
+  each(JSON.parse(body));
+  return lines.join("\n");
+};
+/** The words of a doc on screen. */
+const words = async (page, title) => (await block(page, title).locator(".ProseMirror").innerText()).trim();
+/** Whose workspaces a student can open, in the order of their faces. */
+const faces = async (page) => {
+  const all = await page.getByRole("button", { name: /^Open .+’s workspace$/ }).all();
+  return (await Promise.all(all.map((b) => b.getAttribute("aria-label")))).map((l) => l.replace(/^Open (.+)’s workspace$/, "$1")).join();
+};
+const CHAT = "Claude: Why triangles?";
 
 /** Straight at the API with the token of whoever is on `page`. */
 const api = (page, calls) =>
@@ -117,40 +134,47 @@ try {
     await s.getByRole("button", { name: "Projects", exact: true }).click();
     await s.getByRole("button", { name: /Term project/ }).click();
     await s.getByRole("button", { name: "Open workspace" }).click();
-    await expectVisible(s, s.getByText("any classmate you share your canvas with"), `${name}'s notice says who sees a shared canvas`);
+    await expectVisible(s, s.getByText(/Your team, and classmates you share with, see your canvas/), `${name}'s notice says who sees a shared workspace`);
     if (name === "Ada Lovelace") await proof(s, "01-notice");
     await s.getByRole("button", { name: "Accept and open my workspace" }).click();
-    await expectVisible(s, s.getByRole("toolbar", { name: "Add to the canvas" }), `${name}'s canvas`);
+    await expectVisible(s, s.getByRole("toolbar", { name: "Canvas tools" }), `${name}'s canvas`);
     return s;
   };
 
   // ---- Ada's canvas: one block of each kind but a note
   const ada = await student("Ada Lovelace");
-  const adds = ada.getByRole("toolbar", { name: "Add to the canvas" });
-  await adds.getByRole("button", { name: "Doc" }).click();
-  await block(ada, "Doc 1").getByRole("textbox").fill(HERS);
-  await block(ada, "Doc 1").getByRole("button", { name: "Rename Doc 1" }).click();
-  await ada.getByRole("textbox", { name: "New name for Doc 1" }).fill("Report");
-  await ada.keyboard.press("Enter");
-  await adds.getByRole("button", { name: "Link" }).click();
-  await block(ada, "Link 1").getByRole("textbox", { name: "Web address" }).fill("docs.google.com/document/d/abc");
-  await block(ada, "Link 1").getByRole("button", { name: "Set link" }).click();
-  await adds.getByRole("button", { name: "Claude chat" }).click();
-  await block(ada, "Claude chat 1").getByRole("textbox", { name: "Message Claude" }).fill("Why triangles?");
-  await block(ada, "Claude chat 1").getByRole("button", { name: "Send" }).click();
-  await expectVisible(ada, block(ada, "Claude chat 1").getByText("A truss spreads the load."), "Claude's reply (is the app pointed at :5189?)");
-  await adds.getByRole("button", { name: "Shared tab" }).click();
-  await until(() => bodyOf(blockOf("Ada Lovelace", "Report")) === HERS, "her doc is saved");
+  const rail = ada.getByRole("toolbar", { name: "Canvas tools" });
+  await rail.getByRole("button", { name: "Add a doc" }).click();
+  await block(ada, "Untitled doc").locator(".ProseMirror").pressSequentially(HERS, { delay: 10 });
+  await ada.mouse.click(1300, 500);
+  await block(ada, HERS).getByRole("button", { name: `Open ${HERS} full screen` }).click();
+  await ada.getByRole("textbox", { name: "Name" }).fill("Report");
+  await ada.getByRole("textbox", { name: "Name" }).press("Enter");
+  await ada.getByRole("button", { name: "Back to canvas" }).click();
+  await expectVisible(ada, block(ada, "Report"), "her doc, called Report");
+  await rail.getByRole("button", { name: "Add a link" }).click();
+  const asks = ada.getByRole("dialog", { name: "Add a link" });
+  await asks.getByRole("textbox", { name: "Website or Google Doc" }).fill("docs.google.com/document/d/abc");
+  await asks.getByRole("button", { name: "Add link" }).click();
+  await expectVisible(ada, block(ada, "Google Doc"), "her link");
+  await rail.getByRole("button", { name: "Add a Claude chat" }).click();
+  await block(ada, "Claude").getByRole("textbox", { name: "Message Claude" }).fill("Why triangles?");
+  await block(ada, "Claude").getByRole("button", { name: "Send" }).click();
+  await expectVisible(ada, block(ada, CHAT).getByText("A truss spreads the load."), "Claude's reply, in a chat named for the prompt (is the app pointed at :5189?)");
+  await rail.getByRole("button", { name: "Show my Claude tab" }).click();
+  await expectVisible(ada, block(ada, "My Claude tab"), "her Claude tab");
+  await until(() => textOf(bodyOf(blockOf("Ada Lovelace", "Report"))) === HERS, "her doc is saved");
   const hers = {
     ws: query(`select id from workspaces where student_id = '${idOf("Ada Lovelace")}'`),
-    doc: blockOf("Ada Lovelace", "Report"), link: blockOf("Ada Lovelace", "Link 1"),
-    chat: blockOf("Ada Lovelace", "Claude chat 1"), tab: blockOf("Ada Lovelace", "Shared tab 1"),
+    doc: blockOf("Ada Lovelace", "Report"), link: blockOf("Ada Lovelace", "Google Doc"),
+    chat: blockOf("Ada Lovelace", CHAT), tab: blockOf("Ada Lovelace", "My Claude tab"),
   };
+  expect(Object.values(hers).every((id) => /^[0-9a-f-]{36}$/.test(id)), "all four blocks are in the database");
 
   // ---- Cy, on the other team, has no way in
   const cy = await student("Cy Young");
-  await expectVisible(cy, tabs(cy).getByRole("button", { name: "Di" }), "Cy's teammate has a tab");
-  expect((await tabs(cy).getByRole("button").allInnerTexts()).join() === "My canvas,Di", "and nobody else has");
+  await expectVisible(cy, cy.getByRole("button", { name: "Open Di Prince’s workspace" }), "Cy can open his teammate's workspace");
+  expect((await faces(cy)) === "Di Prince", "and nobody else's");
   const cyWs = query(`select id from workspaces where student_id = '${idOf("Cy Young")}'`);
   const reads = [
     ["GET", `workspaces?id=eq.${hers.ws}`], ["GET", `workspace_blocks?workspace_id=eq.${hers.ws}`],
@@ -168,15 +192,20 @@ try {
 
   // ---- Ada shares with him
   await ada.getByRole("button", { name: "Share", exact: true }).click();
-  const dialog = ada.getByRole("dialog", { name: "Share my canvas" });
-  await expectVisible(ada, dialog.getByText("Nobody yet"), "shared with nobody yet");
-  const listed = await dialog.getByRole("list", { name: "Classmates" }).getByRole("listitem").locator("span").allInnerTexts();
-  expect(listed.join() === "Cy Young,Di Prince", "her classmates are offered, not her teammate or herself");
-  await dialog.getByRole("searchbox", { name: "Find a classmate" }).fill("cy");
+  const dialog = ada.getByRole("dialog", { name: "Share my workspace" });
+  const viewers = dialog.getByRole("list", { name: "Who can view" }).getByRole("listitem");
+  await expectVisible(ada, viewers.filter({ hasText: "Team 1" }).getByText("Always"), "her team can always view");
+  await expectVisible(ada, viewers.filter({ hasText: "Your instructor" }).getByText("Always"), "and her instructor");
+  const offered = dialog.getByRole("list", { name: "Classmates" }).getByRole("button");
+  await expectVisible(ada, offered.first(), "her classmates");
+  expect((await viewers.count()) === 2, "and nobody else yet");
+  expect((await Promise.all((await offered.all()).map((x) => x.getAttribute("aria-label")))).join() === "Add Cy Young,Add Di Prince", "her classmates are offered, not her teammate or herself");
+  await dialog.getByRole("searchbox", { name: "Add a classmate" }).fill("cy");
+  await until(async () => (await offered.count()) === 1, "typing a name narrows the list to him");
   await proof(ada, "03-share-find");
-  await dialog.getByRole("button", { name: "Share with Cy Young" }).click();
-  await expectVisible(ada, dialog.getByRole("list", { name: "Shared with" }).getByText("Cy Young"), "Cy is on the list it is shared with");
-  await dialog.getByRole("searchbox", { name: "Find a classmate" }).fill("");
+  await dialog.getByRole("button", { name: "Add Cy Young" }).click();
+  await expectVisible(ada, dialog.getByRole("list", { name: "Who can view" }).getByRole("button", { name: "Remove Cy Young" }), "Cy is on the list of who can view");
+  await dialog.getByRole("searchbox", { name: "Add a classmate" }).fill("");
   await proof(ada, "03-shared");
   await ada.setViewportSize(PHONE);
   await proof(ada, "03-shared-390");
@@ -185,103 +214,117 @@ try {
   await until(async () => (await dialog.count()) === 0, "the dialog closes");
 
   // ---- it comes up on Cy's screen by itself, to read
-  const adaTab = tabs(cy).getByRole("button", { name: "Ada Lovelace" });
-  await expectVisible(cy, adaTab, "Ada's tab, without a reload");
-  expect((await tabs(cy).getByRole("button").allInnerTexts()).join() === "My canvas,Di,Ada Lovelace", "after his teammate's");
-  await adaTab.click();
+  const adaFace = cy.getByRole("button", { name: "Open Ada Lovelace’s workspace" });
+  await expectVisible(cy, adaFace, "Ada's face, without a reload");
+  expect((await faces(cy)) === "Di Prince,Ada Lovelace", "after his teammate's");
+  await cy.getByRole("button", { name: "My workspace. Change workspace" }).click();
+  const menu = cy.getByRole("menu", { name: "Workspaces" });
+  await expectVisible(cy, menu.getByText("Shared with me"), "the menu of workspaces has her under Shared with me");
+  await proof(cy, "04-cy-menu");
+  await menu.getByRole("menuitemradio", { name: "Ada Lovelace" }).click();
   await expectVisible(cy, block(cy, "Report"), "her doc");
-  expect((await block(cy, "Report").getByRole("textbox").inputValue()) === HERS, "with her words");
-  await expectVisible(cy, block(cy, "Claude chat 1").getByText("A truss spreads the load."), "her chat");
-  expect((await cy.getByRole("button", { name: /^(Remove|Rename|Move|Resize) / }).filter({ visible: true }).count()) === 0
-    && (await cy.getByRole("toolbar", { name: "Add to the canvas" }).filter({ visible: true }).count()) === 0
-    && (await cy.locator("textarea:not([readonly])").filter({ visible: true }).count()) === 0
+  await expectVisible(cy, cy.getByText("View only"), "marked view only");
+  expect((await words(cy, "Report")) === HERS, "with her words");
+  await expectVisible(cy, block(cy, CHAT).getByText("A truss spreads the load."), "her chat");
+  expect((await cy.getByRole("button", { name: /^(Remove|Move|Resize) / }).count()) === 0
+    && (await cy.getByRole("toolbar", { name: "Canvas tools" }).count()) === 0
+    && (await cy.locator(".ProseMirror[contenteditable='true'], textarea:not([readonly])").filter({ visible: true }).count()) === 0
     && (await cy.getByRole("button", { name: "Share", exact: true }).count()) === 0, "nothing on it to change, add to or share on");
   expect((await readBy(cy, "04-cy-reads-shared.json")) === "1 4 2 0", "his token reads her workspace, 4 blocks and 2 messages, and still not her ledger");
-  for (const title of ["Report", "Link 1"]) {
-    expect((await block(cy, title).getByRole("button", { name: "Copy to my canvas" }).count()) === 1, `${title} can be copied`);
+  for (const title of ["Report", "Google Doc"]) {
+    expect((await block(cy, title).getByRole("button", { name: `Copy ${title} to my canvas` }).count()) === 1, `${title} can be copied`);
   }
-  for (const title of ["Claude chat 1", "Shared tab 1"]) {
-    expect((await block(cy, title).getByRole("button", { name: "Copy to my canvas" }).count()) === 0, `${title} can't`);
+  for (const title of [CHAT, "My Claude tab"]) {
+    expect((await block(cy, title).getByRole("button", { name: /^Copy / }).count()) === 0, `${title} can't`);
   }
+  await cy.getByRole("button", { name: "Fit" }).click();
   await proof(cy, "04-cy-looks");
 
   // ---- he copies her doc and goes on from it
   await block(cy, "Report").getByRole("button", { name: "Open Report full screen" }).click();
-  await block(cy, "Report").getByRole("button", { name: "Copy to my canvas" }).click();
+  await block(cy, "Report").getByRole("button", { name: "Copy Report to my canvas" }).click();
   await expectVisible(cy, cy.getByRole("status").getByText("“Report” is now on your canvas"), "he is told, over a full screen too");
   await proof(cy, "05-copied-full-screen");
-  await cy.getByRole("button", { name: "Go to my canvas" }).click();
+  await cy.getByRole("status").getByRole("button", { name: "Go to my workspace" }).click();
   await expectVisible(cy, block(cy, "Report").getByText("Copied from Ada Lovelace"), "the copy on his canvas, saying whose it was");
   await proof(cy, "05-cy-copy");
-  const field = block(cy, "Report").getByRole("textbox");
-  expect((await field.inputValue()) === HERS, "with her words in it");
+  expect((await words(cy, "Report")) === HERS, "with her words in it");
   const copy = blockOf("Cy Young", "Report");
-  await field.press("ControlOrMeta+End");
-  await field.pressSequentially(HIS, { delay: 10 });
-  await until(() => bodyOf(copy) === HERS + HIS, "what he adds is saved in his");
-  expect(bodyOf(hers.doc) === HERS, "and hers says what it did");
-  await adaTab.click();
+  const write = async (page, text) => {
+    // A block off screen is still in the page, where a click can't reach it.
+    await page.getByRole("button", { name: "Fit" }).click();
+    await block(page, "Report").locator(".ProseMirror p").last().click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(text, { delay: 10 });
+  };
+  await write(cy, HIS);
+  await until(() => textOf(bodyOf(copy)) === HERS + HIS, "what he adds is saved in his");
+  expect(textOf(bodyOf(hers.doc)) === HERS, "and hers says what it did");
+  await adaFace.click();
   await expectVisible(cy, block(cy, "Report"), "her canvas again");
-  expect((await block(cy, "Report").getByRole("textbox").inputValue()) === HERS, "on his screen too");
-  await block(ada, "Report").getByRole("textbox").press("ControlOrMeta+End");
-  await block(ada, "Report").getByRole("textbox").pressSequentially(" It holds 12 kg.", { delay: 10 });
-  await until(async () => (await block(cy, "Report").getByRole("textbox").inputValue()).endsWith("12 kg."), "what she types next shows up on his screen");
-  expect(bodyOf(copy) === HERS + HIS, "and not in his copy");
+  expect((await words(cy, "Report")) === HERS, "on his screen too");
+  await write(ada, " It holds 12 kg.");
+  await until(async () => (await words(cy, "Report")).endsWith("12 kg."), "what she types next shows up on his screen");
+  expect(textOf(bodyOf(copy)) === HERS + HIS, "and not in his copy");
   await cy.reload();
   await expectVisible(cy, block(cy, "Report").getByText("Copied from Ada Lovelace"), "a reload finds the copy");
   await cy.setViewportSize(PHONE);
+  await cy.getByRole("button", { name: "Fit" }).click();
   await proof(cy, "05-cy-copy-390");
   await cy.setViewportSize(DESKTOP);
 
   // ---- a teammate can copy as well
   const bo = await student("Bo Diaz");
-  await tabs(bo).getByRole("button", { name: "Ada" }).click();
-  await block(bo, "Link 1").getByRole("button", { name: "Copy to my canvas" }).click();
-  await bo.getByRole("button", { name: "Go to my canvas" }).click();
-  await expectVisible(bo, block(bo, "Link 1").getByRole("link", { name: /Open docs\.google\.com/ }), "Bo has her link");
-  await expectVisible(bo, block(bo, "Link 1").getByText("Copied from Ada Lovelace"), "from her");
+  await bo.getByRole("button", { name: "Open Ada Lovelace’s workspace" }).click();
+  await block(bo, "Google Doc").getByRole("button", { name: "Copy Google Doc to my canvas" }).click();
+  await bo.getByRole("status").getByRole("button", { name: "Go to my workspace" }).click();
+  await expectVisible(bo, block(bo, "Google Doc").getByRole("link", { name: "Open in Google Docs" }), "Bo has her link");
+  await expectVisible(bo, block(bo, "Google Doc").getByText("Copied from Ada Lovelace"), "from her");
 
   // ---- the ledgers
-  const COPIED = "Copied “Report” from Ada Lovelace";
-  const SHARED = "Shared this canvas with Cy Young";
+  const COPIED = "Copied from Ada Lovelace";
+  const SHARED = "Shared the canvas with Cy Young";
   await cy.getByRole("button", { name: "My ledger" }).click();
-  await expectVisible(cy, cy.getByRole("cell", { name: COPIED }), "Cy's ledger says what he copied and from whom");
-  await expectVisible(cy, cy.getByRole("cell", { name: `Edited the doc: ${HIS.length} characters added, ${(HERS + HIS).length} in all` }), "and counts only what he wrote himself");
+  await expectVisible(cy, cy.getByRole("row", { name: new RegExp(`${COPIED}[\\s\\S]*Report`) }), "Cy's ledger says what he copied and from whom");
+  await expectVisible(cy, cy.getByRole("row", { name: /Edited the doc[\s\S]*Report/ }), "and that he wrote in it");
   await proof(cy, "06-cy-ledger");
   await ada.getByRole("button", { name: "My ledger" }).click();
-  await expectVisible(ada, ada.getByRole("cell", { name: SHARED }), "Ada's says who she shared with");
+  await expectVisible(ada, ada.getByRole("row", { name: new RegExp(SHARED) }), "Ada's says who she shared with");
   await proof(ada, "06-ada-ledger");
   const his = ledger("06-db-cy.txt", "Cy Young");
   expect((his.match(/^block_copied /gm) ?? []).length === 1 && !/^(block_added|prompt_sent|ai_replied) /m.test(his), "in the database one copy, and no block or prompt he didn't make");
+  const edits = [...his.matchAll(/^doc_edited (.+)$/gm)].map((m) => JSON.parse(m[1]).delta);
+  expect(edits.length > 0 && edits.reduce((a, n) => a + n, 0) === HIS.length, `and his edits count only the ${HIS.length} characters he wrote himself`);
   await f.getByRole("button", { name: "Ledger" }).click();
-  await expectVisible(f, f.getByRole("row", { name: new RegExp(`Ada Lovelace.*${SHARED}`) }), "the instructor reads Ada's row, under Team 1");
-  const picker = f.getByRole("navigation", { name: "Whose ledger" });
-  await picker.getByRole("button", { name: "Students" }).click();
+  await expectVisible(f, f.getByRole("heading", { name: "Team 1", level: 2 }), "the instructor's ledger opens on Team 1");
+  await expectVisible(f, f.getByRole("row", { name: new RegExp(`${SHARED}[\\s\\S]*Ada`) }), "with Ada's row, under her name");
+  const picker = f.getByRole("navigation", { name: "Class" });
   await picker.getByRole("button", { name: /^Cy Young/ }).click();
-  await expectVisible(f, f.getByRole("cell", { name: COPIED }), "and Cy's");
+  await expectVisible(f, f.getByRole("row", { name: new RegExp(`${COPIED}[\\s\\S]*Report`) }), "and Cy's");
   await proof(f, "07-instructor-ledger");
 
-  // ---- his session, replayed: the copy arrives when he made it
+  // ---- his recording, played back: the copy arrives when he made it
   const replays = async (page, who) => {
-    await page.getByRole("button", { name: "Sessions" }).click();
+    await page.getByRole("button", { name: "Recordings", exact: true }).click();
     // Newest first: the reload began the second.
-    await page.getByRole("button", { name: /^Replay / }).last().click();
-    const rows = page.getByRole("list", { name: "Actions in this session" }).getByRole("button");
-    await expectVisible(page, rows.filter({ hasText: COPIED }), `${who} replays the session he copied in`);
+    await page.getByRole("button", { name: /^Play / }).last().click();
+    const rows = page.getByRole("complementary", { name: "Actions in this recording" }).getByRole("button");
+    await expectVisible(page, rows.filter({ hasText: COPIED }), `${who} plays the recording he copied in`);
     const at = (await rows.allInnerTexts()).findIndex((t) => t.includes(COPIED));
     await rows.nth(at - 1).click();
     expect((await block(page, "Report").count()) === 0, `${who}: just before, it isn't there`);
     await rows.nth(at).click();
     await expectVisible(page, block(page, "Report").getByText("Copied from Ada Lovelace"), `${who}: then it is, and says whose it was`);
-    expect((await block(page, "Report").getByRole("textbox").inputValue()) === HERS, `${who}: with her words and none of his`);
+    expect((await words(page, "Report")) === HERS, `${who}: with her words and none of his`);
     await proof(page, `08-replay-${who}`);
     await page.getByRole("slider", { name: "Action" }).press("End");
-    expect((await block(page, "Report").getByRole("textbox").inputValue()) === HERS + HIS, `${who}: and his by the end`);
-    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await until(async () => (await words(page, "Report")) === HERS + HIS, `${who}: and his by the end`);
+    await page.getByRole("button", { name: "Back to recordings" }).click();
+    await expectVisible(page, page.getByRole("button", { name: /^Play / }).first(), `${who}: Back is the list of recordings`);
   };
   await replays(f, "instructor");
   await replays(cy, "cy");
-  await cy.getByRole("button", { name: "Canvas", exact: true }).click();
+  await cy.getByRole("button", { name: "Workspace", exact: true }).click();
 
   // ---- Cy's own token, straight at the API
   const box = { session_id: session, kind: "doc", x: 0, y: 0, w: 400, h: 300, title: "Forged" };
@@ -289,7 +332,7 @@ try {
     ["POST", "rpc/share_workspace", { wid: hers.ws, sid: idOf("Di Prince"), session }],
     ["POST", "rpc/stop_sharing_workspace", { wid: hers.ws, sid: idOf("Cy Young"), session }],
     ["POST", "workspace_shares", { workspace_id: hers.ws, student_id: idOf("Di Prince") }],
-    copyOf(blockOf("Bo Diaz", "Link 1")),
+    copyOf(blockOf("Bo Diaz", "Google Doc")),
     ["POST", "rpc/copy_block", { bid: hers.doc, session, wid: hers.ws }],
     ["POST", "workspace_blocks", { ...box, workspace_id: hers.ws }],
     ["POST", "workspace_blocks", { ...box, workspace_id: cyWs, copied_from: hers.doc, copied_from_name: "Ada Lovelace" }],
@@ -298,40 +341,43 @@ try {
     copyOf(hers.chat),
     ["POST", "rpc/ledger_log", { wid: cyWs, what: "block_copied", session, bid: copy }],
     ["POST", "rpc/workspace_classmates", { wid: hers.ws }],
+    ["POST", "rpc/draw_ink", { wid: hers.ws, session, x: 0, y: 0, w: 40, h: 40, path: "M0 0 L20 20" }],
   ]);
   const roster = await api(cy, [
     ["GET", "students?select=name,email"],
     ["POST", "rpc/workspace_classmates", { wid: cyWs }],
     ["POST", "rpc/shared_with_me", { pid: query(`select project_id from workspaces where id = '${cyWs}'`) }],
     ["PATCH", `workspace_blocks?id=eq.${hers.doc}`, { body: "Forged" }],
+    ["PATCH", `workspace_blocks?id=eq.${hers.doc}`, { removed_at: new Date().toISOString() }],
   ]);
   writeFileSync(join(EVIDENCE, "09-forgeries.json"), JSON.stringify({ forged, roster }, null, 2));
   for (const r of forged) expect(r.status >= 400, `${r.method} ${r.path.split("?")[0]} ${JSON.stringify(r.sent).slice(0, 60)} is refused: ${r.status} ${r.body?.message}`);
-  const [table, mates, sharers, wrote] = roster.map((r) => r.body);
+  const [table, mates, sharers, wrote, took] = roster.map((r) => r.body);
   expect(table.map((s) => s.name).sort().join() === "Cy Young,Di Prince", "the roster table gives him himself and his teammate, as before");
   expect(mates.map((s) => s.name).join() === "Ada Lovelace,Bo Diaz" && mates.every((s) => Object.keys(s).sort().join() === "id,name,shared"), "his classmates are names and ids, nothing more");
   expect(sharers.length === 1 && Object.keys(sharers[0]).sort().join() === "id,name", "and so is who shared with him");
   expect(wrote.length === 0 && !bodyOf(hers.doc).includes("Forged"), "writing over her doc reaches no rows");
+  expect(took.length === 0 && query(`select count(*) from workspace_blocks where id = '${hers.doc}' and removed_at is null`) === "1", "and nor does taking it off her canvas");
 
   // ---- Ada takes it back while he is looking
-  await adaTab.click();
-  await expectVisible(cy, block(cy, "Claude chat 1"), "Cy is on her canvas");
-  await ada.getByRole("button", { name: "Canvas", exact: true }).click();
+  await adaFace.click();
+  await expectVisible(cy, block(cy, CHAT), "Cy is on her canvas");
+  await ada.getByRole("button", { name: "Workspace", exact: true }).click();
   await ada.getByRole("button", { name: "Share", exact: true }).click();
   await dialog.getByRole("button", { name: "Remove Cy Young" }).click();
-  await expectVisible(ada, dialog.getByText("Nobody yet"), "shared with nobody again");
+  await until(async () => (await viewers.count()) === 2 && (await dialog.getByRole("button", { name: "Add Cy Young" }).count()) === 1, "only her team and her instructor can view again");
   await dialog.getByRole("button", { name: "Done" }).click();
-  await until(async () => (await adaTab.count()) === 0, "her tab is gone from his screen, without a reload");
+  await until(async () => (await adaFace.count()) === 0, "her face is gone from his screen, without a reload");
   await expectVisible(cy, block(cy, "Report").getByText("Copied from Ada Lovelace"), "he is back on his own canvas, with his copy");
-  expect((await block(cy, "Claude chat 1").count()) === 0, "and nothing of hers");
+  expect((await block(cy, CHAT).count()) === 0, "and nothing of hers");
   await proof(cy, "10-taken-back");
   expect((await readBy(cy, "10-cy-reads-after.json")) === "0 0 0 0", "his token reads nothing of hers");
   expect((await api(cy, [copyOf(hers.doc)]))[0].status === 403, "and copies nothing");
   await cy.reload();
-  await expectVisible(cy, tabs(cy).getByRole("button", { name: "Di" }), "after a reload");
-  expect((await adaTab.count()) === 0, "her tab is still gone");
+  await expectVisible(cy, cy.getByRole("button", { name: "Open Di Prince’s workspace" }), "after a reload");
+  expect((await adaFace.count()) === 0, "her workspace is still gone");
   await ada.getByRole("button", { name: "My ledger" }).click();
-  await expectVisible(ada, ada.getByRole("cell", { name: "Stopped sharing this canvas with Cy Young" }), "and her ledger says she took it back");
+  await expectVisible(ada, ada.getByRole("row", { name: /Stopped sharing the canvas with Cy Young/ }), "and her ledger says she took it back");
   ledger("10-db-ada.txt", "Ada Lovelace");
   step("PASS workspace-sharing");
 } finally {
