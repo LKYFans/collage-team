@@ -116,7 +116,7 @@ export function MyTab({ block, session }: { block: Drawn; session: () => string 
     <div className="wk-tab">
       {able ? (
         <div className="wk-taboffer">
-          <p>Pictures of the tab are kept while you share it. Your team and the course staff can see them.</p>
+          <p>Pictures of the tab are kept while you share it. Your team, the course staff and anyone you share your canvas with can see them.</p>
           <button type="button" className="wk-btn primary" disabled={busy} onClick={() => void start()}>
             Share my Claude tab
           </button>

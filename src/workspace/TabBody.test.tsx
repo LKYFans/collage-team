@@ -83,7 +83,7 @@ describe("before a tab is shared", () => {
 
   it("says pictures are kept and who sees them, beside the button", async () => {
     await show();
-    expect(box.textContent).toContain("Pictures of the tab are kept while you share it. Your team and the course staff can see them.");
+    expect(box.textContent).toContain("Pictures of the tab are kept while you share it. Your team, the course staff and anyone you share your canvas with can see them.");
   });
 
   it("lets go of a window at once, logs it and says to pick a tab", async () => {

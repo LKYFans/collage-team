@@ -1,11 +1,12 @@
 // A student's workspace: nothing before the recording notice is accepted, then
-// their canvas, their ledger and their teammates' canvases, read-only.
+// their canvas, their ledger, and the canvases of teammates and of classmates
+// who shared one, read-only but for copying a block onto their own.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Enrolment } from "@/checkins/studentData";
-import type { Block, Workspace as Row } from "@/workspace/types";
+import type { Block, Classmate, Workspace as Row } from "@/workspace/types";
 
 const block = (id: string, over: Partial<Block>): Block => ({
   id, workspace_id: "w-ada", kind: "doc", x: 0, y: 0, w: 520, h: 560, z: 1, title: "Doc 1", body: "", created_at: "", updated_at: "", ...over,
@@ -19,22 +20,32 @@ const addBlock = vi.fn(async (workspace_id: string, _s: string, b: object) => bl
 const saveBlock = vi.fn(async (id: string, _s: string, patch: object) => ({ ...canvases["w-ada"].find((b) => b.id === id)!, ...patch }));
 const removeBlock = vi.fn(async () => undefined);
 const logEvent = vi.fn(async (_w: string, _what: string, _s: string, _b?: string) => undefined);
+const copyBlock = vi.fn(async (id: string, _s: string) => ({ ...canvases["w-bo"].find((b) => b.id === id)!, id: "copy", workspace_id: "w-ada", x: 2000, copied_from_name: "Bo Diaz" }));
+let sharedWithMe: Classmate[];
+let heardOfSharing: (() => void) | null = null;
 let heard: ((session: string | null) => void) | null = null;
 
 vi.mock("@/workspace/data", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  loadWorkspace: vi.fn(async (_p: string, student: string) => (student === "ada" ? row : student === "bo" ? { ...mine, id: "w-bo", student_id: "bo" } : null)),
+  loadWorkspace: vi.fn(async (_p: string, student: string) => (student === "ada" ? row : student === "bo" ? { ...mine, id: "w-bo", student_id: "bo" } : student === "di" ? { ...mine, id: "w-di", student_id: "di" } : null)),
   loadBlocks: vi.fn(async (id: string) => structuredClone(canvases[id])),
   watchBlocks: vi.fn((_id: string, cb: (s: string | null) => void) => {
     heard = cb;
     return () => undefined;
   }),
+  loadSharedWithMe: vi.fn(async () => sharedWithMe),
+  watchSharedWithMe: vi.fn((_id: string, cb: () => void) => {
+    heardOfSharing = cb;
+    return () => undefined;
+  }),
   acceptRecording,
+  copyBlock,
   addBlock,
   saveBlock,
   removeBlock,
   logEvent,
   settleLedger: vi.fn(async () => undefined),
+  loadMessages: vi.fn(async () => []),
   loadLedger: vi.fn(async () => ({ events: [], older: null })),
 }));
 vi.mock("@/projects/data", async (orig) => ({
@@ -92,9 +103,11 @@ beforeEach(() => {
   box = document.body.appendChild(document.createElement("div"));
   root = createRoot(box);
   row = mine;
+  sharedWithMe = [];
   canvases = {
     "w-ada": [block("d", { body: "Hello" }), block("l", { kind: "link", title: "Link 1", x: 600, body: "https://docs.google.com/x" })],
-    "w-bo": [block("b", { workspace_id: "w-bo", title: "Bo's doc", body: "His words" })],
+    "w-bo": [block("b", { workspace_id: "w-bo", title: "Bo's doc", body: "His words" }), block("c", { workspace_id: "w-bo", kind: "chat", title: "His chat" })],
+    "w-di": [block("e", { workspace_id: "w-di", title: "Di's doc", body: "Her words" })],
   };
   vi.clearAllMocks();
 });
@@ -179,11 +192,54 @@ describe("a student's workspace", () => {
     expect(pane.querySelector("textarea")!.value).toBe("His words");
     expect(pane.querySelector("textarea")!.readOnly).toBe(true);
     expect([...pane.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
-      "Open Bo's doc full screen", "Zoom out", "Zoom in", "Fit all",
+      "Open Bo's doc full screen", "Copy to my canvas", "Open His chat full screen", "Zoom out", "Zoom in", "Fit all",
     ]);
     await press("Cy");
     expect(box.textContent).toContain("Cy hasn’t opened a workspace yet.");
     await press("My canvas");
     expect(box.querySelector("textarea")).toBe(own);
+  });
+
+  it("copies a teammate's block onto their own canvas, says so, and goes to it", async () => {
+    await show();
+    await press("Bo");
+    await press("Copy to my canvas");
+    expect(copyBlock).toHaveBeenCalledWith("b", logEvent.mock.calls[0][2]);
+    expect(box.querySelector('[role="status"]')!.textContent).toContain("“Bo's doc” is now on your canvas");
+    await press("Go to my canvas");
+    const pane = [...box.querySelectorAll<HTMLElement>(".wk-pane")].find((p) => !p.hidden)!;
+    const copy = pane.querySelector<HTMLElement>('[aria-label="Bo\'s doc"]')!;
+    expect(copy.textContent).toContain("Copied from Bo Diaz");
+    expect(copy.querySelector("textarea")!.readOnly).toBe(false);
+    expect(box.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("says why a copy didn't work, and leaves the canvas as it was", async () => {
+    copyBlock.mockRejectedValueOnce(new Error("That block was removed"));
+    await show();
+    await press("Bo");
+    await press("Copy to my canvas");
+    expect(box.querySelector('[role="alert"]')!.textContent).toContain("That block was removed");
+    await press("My canvas");
+    expect([...box.querySelectorAll(".wk-block")].map((b) => b.getAttribute("aria-label"))).toEqual(["Doc 1", "Link 1"]);
+  });
+
+  it("gives a classmate's canvas a tab while it is shared, after the teammates', and goes back when it is taken away", async () => {
+    await show();
+    const tabs = () => [...box.querySelectorAll(".wk-mates button")].map((b) => b.textContent);
+    expect(tabs()).toEqual(["My canvas", "Bo", "Cy"]);
+    // Bo is on the team already, however it came to be shared with both ways.
+    sharedWithMe = [{ id: "di", name: "Di Prince" }, { id: "bo", name: "Bo Diaz" }];
+    await act(async () => heardOfSharing!());
+    await settle();
+    expect(tabs()).toEqual(["My canvas", "Bo", "Cy", "Di Prince"]);
+    await press("Di Prince");
+    expect(box.textContent).toContain("Di's doc");
+    sharedWithMe = [];
+    await act(async () => heardOfSharing!());
+    await settle();
+    expect(tabs()).toEqual(["My canvas", "Bo", "Cy"]);
+    expect(box.textContent).not.toContain("Di's doc");
+    expect(button("My canvas").getAttribute("aria-pressed")).toBe("true");
   });
 });
