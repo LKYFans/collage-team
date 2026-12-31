@@ -441,6 +441,12 @@ select '0069 sections inside a course',
                             and column_name = 'section_ids')
             then 'applied'
             else 'NOT APPLIED — run 0069_sections.sql (after 0068)' end
+union all
+select '0074 student workspaces and the ledger',
+       case when to_regclass('public.ledger_events') is not null
+             and to_regprocedure('public.record_ai_turn(text,uuid,uuid,text,text,text,integer)') is not null
+            then 'applied'
+            else 'NOT APPLIED — run 0074_workspaces_ledger.sql (after 0073)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
