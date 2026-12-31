@@ -21,7 +21,7 @@ import { MyLedger } from "@/workspace/StudentLedger";
 import { MyTab } from "@/workspace/TabBody";
 import { WatchedCanvas } from "@/workspace/WatchedCanvas";
 import { acceptRecording, loadSharedWithMe, loadWorkspace, watchSharedWithMe } from "@/workspace/data";
-import { History, type Step } from "@/workspace/history";
+import { History, type Change, type Step } from "@/workspace/history";
 import { WIcon } from "@/workspace/icons";
 import type { Block, BlockKind, Classmate, Workspace as Row } from "@/workspace/types";
 import { Avatar, Menu, Recorded, RecordedDialog, firstName, useToast, type MenuItem } from "@/workspace/ui";
@@ -185,7 +185,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
   const [recorded, setRecorded] = useState(false);
   const [switching, setSwitching] = useState<HTMLElement | null>(null);
   const [bring, setBring] = useState<Block | null>(null);
-  const { toast, say } = useToast();
+  const { toast, say, clear } = useToast();
 
   const blocks = mine.blocks;
   const blocksRef = useRef(blocks);
@@ -204,29 +204,38 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
     },
     [edit, remove, restore],
   );
-  const undo = useCallback(() => {
-    const steps = history.undo();
-    redraw();
-    if (steps) void apply(steps);
-  }, [history, apply]);
-  const redo = useCallback(() => {
-    const steps = history.redo();
-    redraw();
-    if (steps) void apply(steps);
-  }, [history, apply]);
+  // One at a time: a block put back has to be back before the next step moves it.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const run = useCallback(
+    (steps: Step[] | null) => {
+      redraw();
+      // An Undo offered for an earlier change would now take back this one.
+      clear();
+      if (steps) queue.current = queue.current.then(() => apply(steps)).catch(() => undefined);
+    },
+    [apply, clear],
+  );
+  const undo = useCallback(() => run(history.undo()), [history, run]);
+  const redo = useCallback(() => run(history.redo()), [history, run]);
+  /** A change now on the history, which ends any Undo offered for the one before it. */
+  const did = useCallback(
+    (change: Change) => {
+      clear();
+      history.push(change);
+      redraw();
+    },
+    [history, clear],
+  );
 
   const { canUndo, canRedo } = history;
   const canvas = useMemo<CanvasEdit>(() => {
-    const did = (id: string) => {
-      history.push({ undo: [{ do: "remove", id }], redo: [{ do: "restore", id }] });
-      redraw();
-    };
+    const made_ = (id: string) => did({ undo: [{ do: "remove", id }], redo: [{ do: "restore", id }] });
     return {
       add: async (kind, box, z, url) => {
         const made = await add({ kind, title: kind === "link" ? linkTitle(url ?? "") || "Link" : TITLES[kind], ...box, z });
         if (!made) return null;
         if (url) edit(made.id, { body: url }, 0);
-        did(made.id);
+        made_(made.id);
         return made;
       },
       change: (id, patch, wait) => {
@@ -235,32 +244,29 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
         if (was && [x, y, w, h].some((n) => n !== undefined)) {
           const to = Object.fromEntries(Object.entries({ x, y, w, h }).filter(([, n]) => n !== undefined)) as Step extends { to: infer T } ? T : never;
           const from = Object.fromEntries(Object.keys(to).map((k) => [k, was[k as "x"]]));
-          history.push({ undo: [{ do: "patch", id, to: from }], redo: [{ do: "patch", id, to }] });
-          redraw();
+          did({ undo: [{ do: "patch", id, to: from }], redo: [{ do: "patch", id, to }] });
         }
         edit(id, patch, wait);
       },
       remove: (block) =>
         void remove(block.id).then((gone) => {
           if (!gone) return;
-          history.push({ undo: [{ do: "restore", id: block.id }], redo: [{ do: "remove", id: block.id }] });
-          redraw();
+          did({ undo: [{ do: "restore", id: block.id }], redo: [{ do: "remove", id: block.id }] });
           say({ text: `${block.title} removed`, action: { label: "Undo", run: undo } });
         }),
       opened: (id, open) => report(open ? "block_opened" : "block_closed", id),
-      draw: (box, path) => void draw(box, path).then((made) => made && did(made.id)),
+      draw: (box, path) => void draw(box, path).then((drawn) => drawn && made_(drawn.id)),
       tidy: (to) => {
         const all = blocksRef.current ?? [];
         const moved = to.filter((t) => all.some((b) => b.id === t.id && (b.x !== t.x || b.y !== t.y)));
         if (!moved.length) return;
-        history.push({
+        did({
           undo: moved.map((t) => {
             const was = all.find((b) => b.id === t.id)!;
             return { do: "patch", id: t.id, to: { x: was.x, y: was.y } };
           }),
           redo: moved.map((t) => ({ do: "patch", id: t.id, to: { x: t.x, y: t.y } })),
         });
-        redraw();
         for (const t of moved) edit(t.id, { x: t.x, y: t.y }, 0);
         say({ text: "Canvas tidied", action: { label: "Undo", run: undo } });
       },
@@ -269,7 +275,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
       canUndo,
       canRedo,
     };
-  }, [add, edit, remove, draw, report, history, undo, redo, say, canUndo, canRedo]);
+  }, [add, edit, remove, draw, report, did, undo, redo, say, canUndo, canRedo]);
 
   // ----------------------------------------------------- whose canvas
   const team = useProjectTeam(row.project_id, true);
@@ -327,7 +333,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
           <strong className="wk-chip">View only</strong>
         ) : (
           <button type="button" className="wk-b mini" onClick={() => setRecorded(true)}>
-            <WIcon name="Visibility" /> <span>Recorded</span>
+            <WIcon name="Visibility" /> <span className="wk-word">Recorded</span>
           </button>
         )}
       </div>
@@ -353,7 +359,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
         ) : null}
         {mate ? null : (
           <button type="button" className="wk-b p" onClick={() => setSharing(true)}>
-            <WIcon name="PersonAdd" /> <span>Share</span>
+            <WIcon name="PersonAdd" /> <span className="wk-word">Share</span>
           </button>
         )}
       </div>

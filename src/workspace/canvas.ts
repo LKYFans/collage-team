@@ -166,6 +166,40 @@ export function stroke(drawn: Point[]): { box: Box; path: string } | null {
   }
 }
 
+/** The widest and tallest a stroke's box may be, as 0080 checks. */
+const MOST_STROKE = 4000;
+
+/**
+ * What was drawn as the strokes the database keeps: one, unless it is wider or
+ * taller than a stroke may be, when it is cut into several that meet end to end.
+ */
+export function strokes(drawn: Point[]): { box: Box; path: string }[] {
+  // No step is longer than half a stroke, so a cut never lands inside one.
+  const fine: Point[] = [];
+  for (const p of drawn) {
+    const last = fine[fine.length - 1];
+    const parts = last ? Math.ceil(Math.max(Math.abs(p.x - last.x), Math.abs(p.y - last.y)) / (MOST_STROKE / 2)) : 1;
+    for (let i = 1; i <= parts; i++) fine.push(last ? { x: last.x + ((p.x - last.x) * i) / parts, y: last.y + ((p.y - last.y) * i) / parts } : p);
+  }
+  const runs: Point[][] = [];
+  let run: Point[] = [];
+  let low = { x: 0, y: 0 };
+  let high = { x: 0, y: 0 };
+  for (const p of fine) {
+    if (run.length && (Math.max(high.x, p.x) - Math.min(low.x, p.x) > MOST_STROKE - 2 || Math.max(high.y, p.y) - Math.min(low.y, p.y) > MOST_STROKE - 2)) {
+      runs.push(run);
+      run = [run[run.length - 1]];
+      low = high = run[0];
+    }
+    if (!run.length) low = high = p;
+    low = { x: Math.min(low.x, p.x), y: Math.min(low.y, p.y) };
+    high = { x: Math.max(high.x, p.x), y: Math.max(high.y, p.y) };
+    run.push(p);
+  }
+  if (run.length) runs.push(run);
+  return runs.map(stroke).filter((s): s is { box: Box; path: string } => s !== null);
+}
+
 /** The view moved, no more than it takes, so all of `box` is on screen clear of the panels (its top left corner, if it's too big). */
 export function reveal(view: View, box: Box, screen: Size, pad: Pad = NO_PAD): View {
   const shift = (start: number, length: number, room: number, near: number, far: number) => {

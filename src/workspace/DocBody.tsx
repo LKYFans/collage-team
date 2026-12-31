@@ -87,10 +87,19 @@ const Picture = Image.extend({
       alt: { default: null },
     };
   },
+  // A picture has no address of its own, so one cut or copied inside a doc is known by its path.
+  parseHTML() {
+    return [{ tag: "img[data-path]", getAttrs: (el: HTMLElement) => (PICTURE_PATH.test(el.getAttribute("data-path") ?? "") ? null : false) }];
+  },
   addNodeView() {
     return ReactNodeViewRenderer(PictureView);
   },
 });
+
+/** Whether what is pasted or dropped carries words, and not only files. */
+export function hasText(data: DataTransfer | null | undefined): boolean {
+  return !!data && ["text/html", "text/plain"].some((kind) => data.getData(kind).trim() !== "");
+}
 
 /** The picture no wider than PICTURE_WIDTH, as a JPEG; a PNG stays one, for its see-through parts. */
 async function shrink(file: Blob): Promise<Blob> {
@@ -262,12 +271,15 @@ export function DocBody({
     editorProps: {
       attributes: { "aria-label": `Text of ${block.title}`, role: "textbox", "aria-multiline": "true" },
       handlePaste: (_view, event) => {
+        // Word and Excel put a picture of the text beside the text: the text is what was meant.
+        if (hasText(event.clipboardData)) return false;
         const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
         if (!files.length) return false;
         addPictures.current(files);
         return true;
       },
       handleDrop: (_view, event) => {
+        if (hasText(event.dataTransfer)) return false;
         const files = [...(event.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
         if (!files.length) return false;
         event.preventDefault();

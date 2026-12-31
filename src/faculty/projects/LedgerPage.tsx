@@ -154,6 +154,10 @@ export function LedgerPage({
   const exportGroups = useMemo<ExportGroup[]>(() => groups.map((g) => ({ team: g.team, students: g.students })), [groups]);
 
   const session = pick !== "first" && "session" in pick ? pick.session : null;
+  // Left by the browser's Back, or by picking someone else: there is no list to go back to.
+  useEffect(() => {
+    if (!session) setFrom(null);
+  }, [session]);
   // The first team until somebody is picked, or the first student on a project with no teams.
   const all = groups.flatMap((g) => [
     ...(g.team ? [{ who: { team: g.team.id } as LedgerWho, name: g.team.name }] : []),

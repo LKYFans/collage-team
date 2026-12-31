@@ -230,15 +230,23 @@ language sql stable security definer set search_path = public as $$
   select coalesce(is_my_workspace(doc_picture_workspace(object_name)), false);
 $$;
 
-/** Whoever is on the roster or the staff of the course the picture's workspace is in. */
+/**
+ * Whoever can read the workspace the picture was added to, and whoever can read a doc that holds it: a copied doc
+ * keeps the path of the picture it was copied with. Being in the same course is not enough, since Storage lists
+ * every file this lets through.
+ */
 create or replace function can_read_doc_picture(object_name text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from workspaces w
-     where w.id = doc_picture_workspace(object_name)
-       and (project_staff(project_course(w.project_id))
-         or exists (select 1 from students s
-                     where s.user_id = auth.uid() and s.course_id = project_course(w.project_id))));
+  select coalesce(can_read_workspace(doc_picture_workspace(object_name)), false)
+      or exists (
+        select 1
+          from workspaces home
+          join workspaces w on w.project_id = home.project_id
+          join workspace_blocks b on b.workspace_id = w.id
+         where home.id = doc_picture_workspace(object_name)
+           and b.kind = 'doc'
+           and position(object_name in b.body) > 0
+           and can_read_workspace(w.id));
 $$;
 
 drop policy if exists "read doc picture objects" on storage.objects;

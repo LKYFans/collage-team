@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAP, MAX_ZOOM, MIN_ZOOM, SIZES, fit, place, reveal, stroke, tidy, zoomAt, type Box, type View } from "./canvas";
+import { GAP, MAX_ZOOM, MIN_ZOOM, SIZES, fit, place, reveal, stroke, strokes, tidy, zoomAt, type Box, type View } from "./canvas";
 
 const screen = { w: 1000, h: 600 };
 const onScreen = (v: View, p: { x: number; y: number }) => ({ x: p.x * v.zoom + v.x, y: p.y * v.zoom + v.y });
@@ -121,5 +121,23 @@ describe("a stroke of the pen", () => {
     const made = stroke(long)!;
     expect(made.path.length).toBeLessThanOrEqual(20_000);
     expect(made.path).toMatch(/^M-?[0-9]{1,4} -?[0-9]{1,4}( L-?[0-9]{1,4} -?[0-9]{1,4})+$/);
+  });
+});
+
+describe("strokes", () => {
+  it("keeps a short stroke as one", () => {
+    expect(strokes([{ x: 10, y: 10 }, { x: 40, y: 12 }])).toEqual([{ box: { x: 10, y: 10, w: 30, h: 2 }, path: "M0 0 L30 2" }]);
+  });
+  it("cuts a long one into strokes that fit and meet end to end", () => {
+    const made = strokes([{ x: 0, y: 0 }, { x: 9000, y: 4500 }]);
+    expect(made.length).toBeGreaterThan(1);
+    for (const s of made) expect(Math.max(s.box.w, s.box.h)).toBeLessThanOrEqual(4000);
+    const ends = made.map((s) => {
+      const points = s.path.split(" L").map((p) => p.replace("M", "").split(" ").map(Number));
+      return { from: { x: s.box.x + points[0][0], y: s.box.y + points[0][1] }, to: { x: s.box.x + points.at(-1)![0], y: s.box.y + points.at(-1)![1] } };
+    });
+    expect(ends[0].from).toEqual({ x: 0, y: 0 });
+    expect(ends.at(-1)!.to).toEqual({ x: 9000, y: 4500 });
+    ends.slice(1).forEach((e, i) => expect(e.from).toEqual(ends[i].to));
   });
 });

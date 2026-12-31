@@ -90,6 +90,11 @@ export function LedgerView({
   const [find, setFind] = useState("");
   const [aiOnly, setAiOnly] = useState(false);
   const [tab, setTab] = useState<Tab>(session ? "recordings" : "ledger");
+  // Picking a team from a student's canvas: a team has none, so its ledger shows.
+  const gone = tab === "canvas" && !(canvas && !team);
+  useEffect(() => {
+    if (gone) setTab("ledger");
+  }, [gone]);
   const [open, setOpen] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
   const [recorded, setRecorded] = useState(false);

@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LinkDialog, isGoogleDoc } from "./BlockBody";
-import { NO_PAD, SIZES, fit, place, reveal, stroke, tidy, zoomAt, type Box, type Pad, type Point, type Size, type View } from "./canvas";
+import { NO_PAD, SIZES, fit, place, reveal, strokes, tidy, zoomAt, type Box, type Pad, type Point, type Size, type View } from "./canvas";
 import { KIND_ICON, WIcon, type IconName } from "./icons";
 import { isCopyable, type Block, type BlockKind, type BlockPatch, type Drawn } from "./types";
 
@@ -306,8 +306,7 @@ export function CanvasView<B extends Drawn>({
     if (!d || d.id !== e.pointerId) return;
     drawing.current = null;
     setLine(null);
-    const made = e.type === "pointerup" ? stroke(d.points) : null;
-    if (made) edit?.draw(made.box, made.path);
+    if (e.type === "pointerup") for (const made of strokes(d.points)) edit?.draw(made.box, made.path);
   };
 
   const solid = blocks.filter((b) => b.kind !== "ink");

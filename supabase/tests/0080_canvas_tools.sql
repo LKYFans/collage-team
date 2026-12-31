@@ -136,6 +136,8 @@ declare
   must_change text := $q$do $do$ begin %s; if not found then raise exception 'no row was changed'; end if; end $do$ $q$;
   ada_ws uuid;
   bo_ws  uuid;
+  cy_ws  uuid;
+  cy_s uuid := '10000000-0000-4000-8000-0000000080b3';
   ink uuid;
   path text;
 begin
@@ -183,7 +185,16 @@ begin
   perform pg_temp.ok(ada, format(put_file, path), 'Ada adds one');
   perform pg_temp.eq(pg_temp.val(ada, format(sees_file, path)), '1', 'she reads it');
   perform pg_temp.eq(pg_temp.val(bo, format(sees_file, path)), '1', 'so does Bo, on her team');
-  perform pg_temp.eq(pg_temp.val(cy, format(sees_file, path)), '1', 'and Cy, in her class: a doc copied to his canvas keeps its pictures');
+  perform pg_temp.eq(pg_temp.val(cy, format(sees_file, path)), '0', 'Cy, in her class and not on her team, doesn''t');
+  perform pg_temp.eq(pg_temp.val(cy, $q$select count(*) from storage.objects where bucket_id = 'doc-pictures'$q$), '0', 'and a list of the bucket shows him nothing');
+  perform pg_temp.ok(ada, format('update workspace_blocks set body = %L where id = %L', '{"path":"' || path || '"}', doc), 'Ada puts it in her doc');
+  cy_ws := pg_temp.val(cy, format('select (accept_recording(%L, %L)).id', bridge, s1))::uuid;
+  perform pg_temp.ok(ada, format('select share_workspace(%L, %L, %L)', ada_ws, cy_s, s1), 'she shares her canvas with Cy');
+  perform pg_temp.eq(pg_temp.val(cy, format(sees_file, path)), '1', 'now he reads it');
+  perform pg_temp.ok(cy, format('select copy_block(%L, %L)', doc, s1), 'he copies her doc');
+  perform pg_temp.ok(ada, format('select stop_sharing_workspace(%L, %L, %L)', ada_ws, cy_s, s1), 'she stops sharing');
+  perform pg_temp.eq(pg_temp.val(cy, format(sees_file, path)), '1', 'his copy keeps its picture');
+  perform pg_temp.ok(cy, format('update workspace_blocks set removed_at = now(), session_id = %L where workspace_id = %L', s1, cy_ws), 'he removes the copy');
   perform pg_temp.eq(pg_temp.val(o, format(sees_file, path)), '1', 'and the instructor');
   perform pg_temp.eq(pg_temp.val(ed, format(sees_file, path)), '0', 'Ed, on another course, doesn''t');
   perform pg_temp.refused(cy, format(must_change, format('delete from storage.objects where name = %L', path)), 'and nobody takes it away');

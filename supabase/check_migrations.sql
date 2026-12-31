@@ -488,6 +488,13 @@ select '0079 sharing a canvas, and copying a block',
              and exists (select 1 from pg_trigger where tgname = 'trg_keep_copied_text')
             then 'applied'
             else 'NOT APPLIED — run 0079_workspace_sharing.sql (after 0078)' end
+union all
+select '0080 drawing, putting a block back, pictures in a doc',
+       case when to_regprocedure('public.draw_ink(uuid,uuid,integer,integer,integer,integer,text)') is not null
+             and to_regprocedure('public.can_read_doc_picture(text)') is not null
+             and exists (select 1 from storage.buckets where id = 'doc-pictures' and not public)
+            then 'applied'
+            else 'NOT APPLIED — run 0080_canvas_tools.sql (after 0079)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
@@ -503,5 +510,5 @@ select id as bucket,
        round(file_size_limit / 1024.0 / 1024.0)::text || ' MB' as per_file_limit,
        array_to_string(allowed_mime_types, ', ') as accepts
   from storage.buckets
- where id in ('recordings', 'submissions', 'resources', 'activity-files', 'feedback', 'imports', 'tab-shots')
+ where id in ('recordings', 'submissions', 'resources', 'activity-files', 'feedback', 'imports', 'tab-shots', 'doc-pictures')
  order by id;
