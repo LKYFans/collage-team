@@ -10,9 +10,9 @@ import { selectAll, selectAllIn } from "@/checkins/data";
 import { sendOnLeaving } from "@/lib/supabaseClient";
 import { db, unwrap, unwrapWrite } from "./db";
 import { readLedgerRow, type LedgerEvent, type LedgerRow } from "./ledger";
-import { editsToRead, type Step } from "./replay";
+import { textsToRead, type Step } from "./replay";
 import { loadSessionShots, type Seen } from "./tabShots";
-import type { AiMessage, Block, BlockKind, BlockPatch, Workspace } from "./types";
+import type { AiMessage, Block, BlockKind, BlockPatch, Classmate, Workspace } from "./types";
 
 export { RefusedError, WorkspacesNotInstalledError } from "./db";
 
@@ -30,7 +30,8 @@ export async function acceptRecording(projectId: string, session: string): Promi
   return unwrap(await db().rpc("accept_recording", { pid: projectId, session })) as Workspace;
 }
 
-const BLOCK = "id,workspace_id,kind,x,y,w,h,z,title,body,created_at,updated_at";
+/** Everything on the row: naming copied_from_name would fail, and take the canvas with it, on a database without 0079. */
+const BLOCK = "*";
 
 /** The blocks on a canvas now, the removed ones left out. */
 export function loadBlocks(workspaceId: string): Promise<Block[]> {
@@ -78,6 +79,11 @@ export async function removeBlock(id: string, session: string): Promise<void> {
   unwrap(await db().from("workspace_blocks").update({ removed_at, session_id: session }).eq("id", id).select("id").single());
 }
 
+/** Copy a block on somebody else's canvas onto the signed-in student's own for the same project. */
+export async function copyBlock(id: string, session: string): Promise<Block> {
+  return unwrap(await db().rpc("copy_block", { bid: id, session })) as Block;
+}
+
 /** A chat's messages, oldest first. `after` is the last one already in hand. */
 export function loadMessages(blockId: string, after = 0): Promise<AiMessage[]> {
   return selectAll<AiMessage>((from, to) =>
@@ -104,6 +110,44 @@ export function watchBlocks(workspaceId: string, onChange: (session: string | nu
   );
   channel.subscribe((status) => {
     if (status === "SUBSCRIBED") onChange(null);
+  });
+  return () => {
+    void db().removeChannel(channel);
+  };
+}
+
+// ----------------------------------------------------------- sharing
+
+/** Whom the student's own workspace is shared with, and who else in the class it could be. */
+export async function loadClassmates(workspaceId: string): Promise<(Classmate & { shared: boolean })[]> {
+  return unwrap(await db().rpc("workspace_classmates", { wid: workspaceId })) as (Classmate & { shared: boolean })[];
+}
+
+export async function shareWorkspace(workspaceId: string, studentId: string, session: string): Promise<void> {
+  unwrap(await db().rpc("share_workspace", { wid: workspaceId, sid: studentId, session }));
+}
+
+export async function stopSharingWorkspace(workspaceId: string, studentId: string, session: string): Promise<void> {
+  unwrap(await db().rpc("stop_sharing_workspace", { wid: workspaceId, sid: studentId, session }));
+}
+
+/** Whose workspaces on this project are shared with the signed-in student. Nobody's on a database without 0079. */
+export async function loadSharedWithMe(projectId: string): Promise<Classmate[]> {
+  const res = await db().rpc("shared_with_me", { pid: projectId });
+  if (res.error?.code === "PGRST202") return [];
+  return unwrap(res) as Classmate[];
+}
+
+/** Calls back when a workspace is shared with this student or taken back, and each time it starts listening. */
+export function watchSharedWithMe(studentId: string, onChange: () => void): () => void {
+  const channel = db().channel(`shared-with:${studentId}:${++watchers}`);
+  channel.on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "workspace_shares", filter: `student_id=eq.${studentId}` },
+    onChange,
+  );
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") onChange();
   });
   return () => {
     void db().removeChannel(channel);
@@ -272,7 +316,7 @@ export async function loadSession(projectId: string, studentId: string, session:
   const events = rows.map(readLedgerRow);
   const tabs = events.flatMap((e) => (e.kind === "block_added" && e.detail.block === "tab" && e.blockId ? [e.blockId] : []));
   const [texts, messages, shots] = await Promise.all([
-    selectAllIn<{ event_id: number; body: string }>(editsToRead(events, session).map(String), (ids, from, to) =>
+    selectAllIn<{ event_id: number; body: string }>(textsToRead(events, session).map(String), (ids, from, to) =>
       db().from("ledger_texts").select("event_id,body").in("event_id", ids).order("event_id").range(from, to),
     ),
     selectAllIn<AiMessage>(

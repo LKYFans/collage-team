@@ -17,6 +17,8 @@ interface Details {
   session_started: None;
   session_ended: None;
   block_added: { block: BlockKind; x: number; y: number; w: number; h: number };
+  /** `title` and `from` are the block's name and its student's when it was copied (0079). */
+  block_copied: { block: BlockKind; x: number; y: number; w: number; h: number; title: string; source: string; from: string };
   block_removed: None;
   block_moved: { x: number; y: number };
   block_resized: { w: number; h: number };
@@ -34,6 +36,8 @@ interface Details {
   share_started: { share: string };
   share_stopped: { share: string; pictures: number; seconds: number };
   share_refused: { picked: string };
+  canvas_shared: { student: string; name: string };
+  canvas_unshared: { student: string; name: string };
 }
 
 export type LedgerKind = keyof Details;
@@ -84,6 +88,8 @@ class Fields {
 
 const none = (): None => ({});
 const edited = (f: Fields): Edited => ({ delta: f.number("delta"), chars: f.number("chars") });
+const placed = (f: Fields) => ({ block: f.block("block"), x: f.number("x"), y: f.number("y"), w: f.number("w"), h: f.number("h") });
+const classmate = (f: Fields) => ({ student: f.text("student"), name: f.text("name") });
 const url = (f: Fields) => ({ url: f.text("url") });
 
 // ------------------------------------------------------------- saying
@@ -124,8 +130,12 @@ const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: De
   session_started: { read: none, say: () => "Opened the workspace" },
   session_ended: { read: none, say: () => "Left the workspace" },
   block_added: {
-    read: (f) => ({ block: f.block("block"), x: f.number("x"), y: f.number("y"), w: f.number("w"), h: f.number("h") }),
+    read: placed,
     say: (d) => `Added ${A_BLOCK[d.block]}`,
+  },
+  block_copied: {
+    read: (f) => ({ ...placed(f), title: f.text("title"), source: f.text("source"), from: f.text("from") }),
+    say: (d) => `Copied “${d.title}” from ${d.from}`,
   },
   block_removed: { read: none, say: () => "Removed it" },
   block_moved: { read: (f) => ({ x: f.number("x"), y: f.number("y") }), say: () => "Moved it" },
@@ -157,6 +167,8 @@ const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: De
     read: (f) => ({ picked: f.text("picked") }),
     say: (d) => `Picked ${sayPicked(d.picked)} to share, not a tab, so nothing was shared`,
   },
+  canvas_shared: { read: classmate, say: (d) => `Shared this canvas with ${d.name}` },
+  canvas_unshared: { read: classmate, say: (d) => `Stopped sharing this canvas with ${d.name}` },
 };
 
 export const LEDGER_KINDS = Object.keys(KINDS) as LedgerKind[];

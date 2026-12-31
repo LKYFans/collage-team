@@ -480,6 +480,14 @@ select '0078 a shared tab, and the pictures kept of it',
              and exists (select 1 from storage.buckets where id = 'tab-shots' and not public)
             then 'applied'
             else 'NOT APPLIED — run 0078_shared_tab.sql (after 0077)' end
+union all
+select '0079 sharing a canvas, and copying a block',
+       case when to_regclass('public.workspace_shares') is not null
+             and to_regprocedure('public.share_workspace(uuid,uuid,uuid)') is not null
+             and to_regprocedure('public.copy_block(uuid,uuid)') is not null
+             and exists (select 1 from pg_trigger where tgname = 'trg_keep_copied_text')
+            then 'applied'
+            else 'NOT APPLIED — run 0079_workspace_sharing.sql (after 0078)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

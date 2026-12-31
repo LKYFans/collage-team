@@ -17,7 +17,7 @@ import type { Box } from "./canvas";
 import type { LedgerEvent } from "./ledger";
 import type { Drawn, Shot } from "./types";
 
-/** A row, and on an edit's row what the block said after it: null when that wasn't kept (logged before 0076). */
+/** A row, and on an edit's or a copy's row what the block said after it: null when that wasn't kept (logged before 0076). */
 export interface Step {
   event: LedgerEvent;
   text: string | null;
@@ -47,6 +47,10 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
       const { block: kind, ...box } = event.detail;
       return [...canvas, { id, kind, ...box, z, title: event.blockTitle ?? "", body: "", textLost: false, messages: [] }];
     }
+    case "block_copied": {
+      const { block: kind, x, y, w, h, title, from } = event.detail;
+      return [...canvas, { id, kind, x, y, w, h, z, title, copied_from_name: from, body: text ?? "", textLost: text === null, messages: [] }];
+    }
     case "block_removed":
       return canvas.filter((b) => b.id !== id);
     case "block_moved":
@@ -73,6 +77,8 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
     case "recording_acknowledged":
     case "session_started":
     case "session_ended":
+    case "canvas_shared":
+    case "canvas_unshared":
     case "unrecognised":
       return canvas;
   }
@@ -129,16 +135,17 @@ export function stops(rows: LedgerEvent[], shots: Shot[]): Stop[] {
   return all.filter((s) => s.row >= 0);
 }
 
-const isEdit = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited";
+/** Whether the words the block had after this row were kept with it. */
+const hasText = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited" || e.kind === "block_copied";
 
 /**
- * The edits whose words `replay` shows: every one from the session's first row
- * on, and before that only the last on each block.
+ * The rows whose words `replay` shows: every edit and copy from the session's
+ * first row on, and before that only the last on each block.
  */
-export function editsToRead(events: LedgerEvent[], session: string): number[] {
+export function textsToRead(events: LedgerEvent[], session: string): number[] {
   const at = events.findIndex((e) => e.sessionId === session);
-  const before = new Map(events.slice(0, at).filter(isEdit).map((e) => [e.blockId, e.id]));
-  return [...before.values(), ...events.slice(at).filter(isEdit).map((e) => e.id)];
+  const before = new Map(events.slice(0, at).filter(hasText).map((e) => [e.blockId, e.id]));
+  return [...before.values(), ...events.slice(at).filter(hasText).map((e) => e.id)];
 }
 
 /** Everywhere a block is at any point, so the whole replay fits on screen without the view moving. */

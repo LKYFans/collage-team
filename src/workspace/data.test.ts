@@ -32,7 +32,7 @@ vi.mock("@/lib/supabaseClient", () => ({
 }));
 
 import { sendOnLeaving } from "@/lib/supabaseClient";
-import { RefusedError, WorkspacesNotInstalledError, loadLedger, loadSession, loadTurn, loadWorkspace, reportLeaving, saveBlock } from "./data";
+import { RefusedError, WorkspacesNotInstalledError, loadLedger, loadSession, loadSharedWithMe, loadTurn, loadWorkspace, reportLeaving, saveBlock } from "./data";
 import type { LedgerEvent } from "./ledger";
 
 beforeEach(() => {
@@ -93,6 +93,16 @@ describe("what goes wrong", () => {
   it("says which file to run on a database without 0074", async () => {
     answers.push({ error: { message: "Could not find the table 'public.workspaces' in the schema cache" }, status: 404 });
     await expect(loadWorkspace("p", "ada")).rejects.toBeInstanceOf(WorkspacesNotInstalledError);
+  });
+});
+
+describe("a database without 0079", () => {
+  it("has nobody sharing a canvas, and is asked for no column it lacks", async () => {
+    answers.push({ error: { message: "Could not find the function public.shared_with_me", code: "PGRST202" } as never, status: 404 });
+    expect(await loadSharedWithMe("p")).toEqual([]);
+    answers.push({ data: {} });
+    await saveBlock("b", "s", { x: 1 });
+    expect(ops(1)).toContain('select("*")');
   });
 });
 

@@ -42,6 +42,12 @@ describe("a row in words", () => {
     expect(say("block_renamed", { from: "Doc 1", to: "Report" })).toBe("Renamed it from “Doc 1” to “Report”");
   });
 
+  it("says what was copied from whom, and who a canvas was shared with", () => {
+    expect(say("block_copied", { block: "doc", x: 0, y: 0, w: 400, h: 300, title: "Report", source: "b9", from: "Bo Diaz" })).toBe("Copied “Report” from Bo Diaz");
+    expect(say("canvas_shared", { student: "cy", name: "Cy Young" })).toBe("Shared this canvas with Cy Young");
+    expect(say("canvas_unshared", { student: "cy", name: "Cy Young" })).toBe("Stopped sharing this canvas with Cy Young");
+  });
+
   it("says how much an edit changed", () => {
     expect(say("doc_edited", { delta: 1240, chars: 5300 })).toBe("Edited the doc: 1,240 characters added, 5,300 in all");
     expect(say("note_edited", { delta: -1, chars: 9 })).toBe("Edited the note: 1 character removed, 9 in all");
