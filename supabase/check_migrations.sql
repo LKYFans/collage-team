@@ -447,6 +447,15 @@ select '0074 student workspaces and the ledger',
              and to_regprocedure('public.record_ai_turn(text,uuid,uuid,text,text,text,integer)') is not null
             then 'applied'
             else 'NOT APPLIED — run 0074_workspaces_ledger.sql (after 0073)' end
+union all
+select '0075 students choose their own teams',
+       case when to_regprocedure('public.join_team(uuid)') is not null
+             and to_regprocedure('public.team_picks(uuid)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'team_sets'
+                            and column_name = 'picking')
+            then 'applied'
+            else 'NOT APPLIED — run 0075_students_pick_teams.sql (after 0074)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

@@ -710,4 +710,72 @@ describe("sections", () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(button("Apply").disabled).toBe(false);
   });
+
+  it("counts each section on its own when students choose, and offers no one section", async () => {
+    await mount(roster, { sections: [A, B], teams: seated, initialScope: B.id });
+    await act(async () => button("Students choose").click());
+    await act(async () => button("3").click());
+    // Four in A is two teams, five in B is two more: three would leave a section short.
+    expect(cards().map((c) => c.getAttribute("aria-label"))).toEqual(["Team 1", "Team 2", "Team 3", "Team 4"]);
+    expect(host.querySelector("#fv-ft-section")).toBeNull();
+  });
+});
+
+describe("Students choose", () => {
+  const roster = Array.from({ length: 5 }, (_, i) => student(i + 1));
+  const type = async (id: string, value: string) =>
+    act(async () => {
+      const input = host.querySelector<HTMLInputElement>(`#${id}`) as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const chosenSize = () => host.querySelector('[aria-labelledby="fv-ft-size"] [aria-checked="true"]')?.textContent;
+  const teamCount = () => host.querySelector<HTMLInputElement>("#fv-ft-count")?.value;
+
+  it("gives the seats for a number of teams, and the number for the seats", async () => {
+    await mount(roster);
+    await act(async () => button("Students choose").click());
+    await type("fv-ft-count", "2");
+    await type("fv-ft-count", "1");
+    expect(chosenSize()).toBe("5");
+    await type("fv-ft-count", "2");
+    expect(chosenSize()).toBe("3");
+    await act(async () => button("2").click());
+    expect(teamCount()).toBe("3");
+    expect(cards()).toHaveLength(3);
+  });
+
+  it("opens empty teams the class moves onto, with nobody put on them", async () => {
+    const { onApplied } = await mount(roster);
+    await act(async () => button("Students choose").click());
+    await act(async () => button("2").click());
+    await act(async () => button("Open to students").click());
+    const [courseId, input] = applyNewSet.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(courseId).toBe("c1");
+    expect(input).toEqual({
+      size: 2,
+      target: { kind: "class", currentSetId: "old" },
+      groups: ["Team 1", "Team 2", "Team 3"].map((name) => ({ name, studentIds: [] })),
+      baseName: "Chosen by students · teams of 2",
+      picks: { closesAt: null },
+    });
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens them for chosen work until a time, and not until one that has passed", async () => {
+    await mount(roster, offer([challenge], { projects: [project("p1", "Robot fair")] }));
+    await act(async () => button("Students choose").click());
+    await act(async () => ownSwitch().click());
+    expect(button("Open to students").disabled).toBe(true);
+    await act(async () => pick("Project · Robot fair").click());
+    await type("fv-ft-closes", "2020-01-05T17:00");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("already passed");
+    expect(button("Open to students").disabled).toBe(true);
+    await type("fv-ft-closes", "2099-01-05T17:00");
+    await act(async () => button("Open to students").click());
+    const input = (applyNewSet.mock.calls[0] as unknown as [string, Sent & { picks: { closesAt: string } }])[1];
+    expect(workIds()).toEqual(["project p1"]);
+    expect(input.baseName).toBe("Robot fair teams");
+    expect(input.picks.closesAt).toBe(new Date("2099-01-05T17:00").toISOString());
+  });
 });

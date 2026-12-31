@@ -289,6 +289,8 @@ export async function applyNewSet(
     groups: { name: string; studentIds: string[] }[];
     /** What to call the set, made unique against the sets already there. Default "New Set". */
     baseName?: string;
+    /** Open it for students to choose on (0075). The groups are then its empty teams. */
+    picks?: { closesAt: string | null };
   },
 ): Promise<SeatOutcome & { setName: string }> {
   const { target } = input;
@@ -302,6 +304,7 @@ export async function applyNewSet(
     own: target.kind === "own",
     name,
     teamSize: input.size,
+    picks: input.picks,
   });
   const created: SeatRecord["created"] = [];
   let moved = 0;
@@ -331,7 +334,12 @@ export async function applyNewSet(
     created: created.length,
     renamed: 0,
     setName: name,
-    record: { moved: [], created, renamed: [], newSet: { setId: set.id, name, replaced } },
+    record: {
+      moved: [],
+      created,
+      renamed: [],
+      newSet: { setId: set.id, name, replaced, ...(input.picks ? { picks: true } : {}) },
+    },
   };
 }
 

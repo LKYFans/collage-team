@@ -63,8 +63,10 @@ import { teammateHistory } from "@/checkins/teammateHistory";
 import { getTutorialSheet, studentMarks } from "@/checkins/tutorial";
 import { applyTeamUndo, planTeamUndo, teamUndoText, undoNewSet } from "@/checkins/teamUndo";
 import { TeamHistory } from "./TeamHistory";
-import type { Student, TeamWithMembers } from "@/checkins/types";
+import type { Student, TeamSet, TeamWithMembers } from "@/checkins/types";
 import { pointAt, workOf } from "@/checkins/ownSets";
+import { picksOpen, watchPicks } from "@/checkins/picks";
+import { spread } from "@/live/singleFlight";
 import type { SeatRecord } from "./assistant/seating";
 import { FormTeams, TeamCard, layoutText } from "./FormTeams";
 import { andList, ownTeamsChoices, type OwnTeams } from "./ownTeams";
@@ -83,6 +85,7 @@ import { importRecord } from "./importUndo";
 import { useLastImport } from "./lastImport";
 import { InviteCodeCard } from "./InviteCodeCard";
 import { SectionsPanel } from "./SectionsPanel";
+import { PicksLine } from "./StudentPicks";
 import { stintKey, stintText } from "./teammateLog";
 import { FAvatar, FIcon } from "./icons";
 import { FacultyError, type FacultyData } from "./FacultyApp";
@@ -480,6 +483,36 @@ export function TeamsScreen(props: {
     const order = [...new Set(rows.map((c) => c.ownSetId))];
     return rows.sort((a, b) => order.indexOf(a.ownSetId) - order.indexOf(b.ownSetId));
   }, [choices]);
+
+  // Sets in use that students choose on, or chose on (0075): the class's, and
+  // the ones made for chosen work.
+  const picks = useMemo(
+    () =>
+      (data.teamSets ?? [])
+        .filter((s) => s.picking && s.picking !== "staff")
+        .flatMap((set): { set: TeamSet; name?: string; teams: TeamWithMembers[] }[] => {
+          if (set.id === data.teamSetId) return [{ set, teams }];
+          const own = owned.find((c) => c.ownSetId === set.id);
+          return own ? [{ set, name: own.ownSetName ?? own.label, teams: own.teams }] : [];
+        }),
+    [data.teamSets, data.teamSetId, owned, teams],
+  );
+  // While one is open, who is on which team changes under this page.
+  const choosing = picks.some((p) => picksOpen(p.set));
+  const reread = useRef(onChanged);
+  reread.current = onChanged;
+  useEffect(() => {
+    if (!choosing) return;
+    let timer: number | undefined;
+    const unwatch = watchPicks(course.id, () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => reread.current(), spread(300, 500));
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unwatch();
+    };
+  }, [choosing, course.id]);
 
   const history = useMemo(
     () => (data.teamLog && logOpen.size ? teammateHistory(data.teamLog, new Date()) : null),
@@ -1660,6 +1693,23 @@ export function TeamsScreen(props: {
     </>
   );
 
+  /** The class's line goes over its teams, the others under the work they are for. */
+  const picksLines = (which: (p: (typeof picks)[number]) => boolean) =>
+    picks
+      .filter(which)
+      .map((p) => (
+        <PicksLine
+          key={p.set.id}
+          set={p.set}
+          name={p.name}
+          teams={p.teams}
+          students={roster.length}
+          canEdit={canEdit}
+          onChanged={onChanged}
+          onError={fail}
+        />
+      ));
+
   const teamsSection =
     roster.length === 0 ? null : (
       <section className="fv-tm-section" aria-labelledby="fv-teams-h">
@@ -1668,7 +1718,7 @@ export function TeamsScreen(props: {
             <h2 className="fv-h2" id="fv-teams-h">
               Teams
             </h2>
-            {shownTeams.length ? (
+            {inUseSizes.length || (shownTeams.length && !picks.length) ? (
               <div style={{ marginTop: 4 }}>{`${layoutText(inUseSizes)}${inSection}.`}</div>
             ) : null}
           </div>
@@ -1687,6 +1737,7 @@ export function TeamsScreen(props: {
             </button>
           ) : null}
         </div>
+        {picksLines((p) => !p.name)}
         {shownTeams.length ? (
           <div className="fv-tcards wide">
             {shownTeams.map((t) => (
@@ -1728,7 +1779,9 @@ export function TeamsScreen(props: {
                   <li key={c.key} className="fv-ownrow">
                     <span className="fv-ownrow-name">{c.label}</span>
                     <span className="fv-ownrow-set">{c.ownSetName}</span>
-                    <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
+                    {sizes.length || !picks.some((p) => p.set.id === c.ownSetId) ? (
+                      <span className="fv-badge secondary fv-num">{layoutText(sizes)}</span>
+                    ) : null}
                     {c.locked ? (
                       <span className="fv-actopt-lock" role="img" aria-label="Locked" title={c.locked}>
                         <FIcon name="lock" size={14} />
@@ -1749,6 +1802,7 @@ export function TeamsScreen(props: {
                 );
               })}
             </ul>
+            {picksLines((p) => Boolean(p.name))}
           </div>
         ) : null}
       </section>

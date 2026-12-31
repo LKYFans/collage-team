@@ -29,6 +29,10 @@ vi.mock("./resources", () => ({ countResourcesForTeams }));
 const setProjectTeamSet = vi.fn(async (_projectId: string, _setId: string | null) => undefined);
 vi.mock("@/projects/data", () => ({ setProjectTeamSet }));
 
+const countOnTeams = vi.fn(async (_teamIds: string[]) => 0);
+const closePicks = vi.fn(async (_setId: string) => undefined);
+vi.mock("./picks", () => ({ countOnTeams, closePicks }));
+
 const {
   applyTeamUndo: applyUndo,
   planTeamUndo: planUndo,
@@ -164,6 +168,20 @@ describe("undoNewSet", () => {
     expect(setCurrentTeamSet).toHaveBeenCalledWith("c1", "set-old");
     expect(deleteTeamSet).not.toHaveBeenCalled();
     expect(out.notes[0]).toMatch(/recorded on Team 2/);
+  });
+
+  it("keeps a set students have chosen on, closed and out of use", async () => {
+    countOneTeamMarks.mockImplementation(async () => 0);
+    countOnTeams.mockResolvedValueOnce(3);
+    const opened = { ...madeSet, newSet: { ...madeSet.newSet, picks: true as const } };
+    const out = await undoNewSet(opened);
+    expect(setCurrentTeamSet).toHaveBeenCalledWith("c1", "set-old");
+    expect(deleteTeamSet).not.toHaveBeenCalled();
+    expect(closePicks).toHaveBeenCalledWith("set-new");
+    expect(out.notes[0]).toMatch(/^3 students have chosen a team/);
+    // Nobody has: there is nothing to keep.
+    await undoNewSet(opened);
+    expect(deleteTeamSet).toHaveBeenCalledWith("set-new");
   });
 
   const forWork = (setId: string, name: string, moves: { kind: "activity" | "project"; id: string; from: string | null }[]) => ({

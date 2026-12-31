@@ -197,6 +197,12 @@ class before you use it: every student accepts a notice saying what is recorded 
 reads it, and what they write in a Claude chat is sent to Anthropic. Deleting a project, or
 taking a student off the roster, deletes their workspace and ledger with it.
 
+**Students choose their own teams** (migration `0075_students_pick_teams.sql`): **Form
+teams** gets **Students choose**, which opens empty teams to the class, or to chosen
+activities and projects, until a time or until the instructor closes them. Run it in
+Supabase → SQL Editor after `0074`; running it again is safe. Until it has run the app works
+as before, and opening teams to students says to run this file.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

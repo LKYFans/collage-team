@@ -23,6 +23,7 @@ import { SCOPE_OF, type Course, type Student } from "@/checkins/types";
 import { SIcon } from "./icons";
 import { Assignments } from "./Assignments";
 import { MyWork } from "./MyWork";
+import { pickLabel, TeamPicks, useTeamPicks } from "./TeamPicks";
 import { assignmentKey, TeamResources } from "./TeamResources";
 import { GradedView } from "./GradedView";
 import { SubmitScreen } from "./SubmitScreen";
@@ -41,9 +42,30 @@ import { spread } from "@/live/singleFlight";
  * "courses" is the list of a student's classes, shown only to a student on
  * more than one; every other screen is inside one class.
  */
-type Screen = "courses" | "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "workspace";
+type Screen =
+  | "courses"
+  | "list"
+  | "detail"
+  | "work"
+  | "submit"
+  | "tr"
+  | "trDetail"
+  | "projects"
+  | "workspace"
+  | "team";
 
-const SCREENS: string[] = ["courses", "list", "detail", "work", "submit", "tr", "trDetail", "projects", "workspace"];
+const SCREENS: string[] = [
+  "courses",
+  "list",
+  "detail",
+  "work",
+  "submit",
+  "tr",
+  "trDetail",
+  "projects",
+  "workspace",
+  "team",
+];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
@@ -66,7 +88,8 @@ const OF_PROJECT: string[] = ["projects", "workspace"];
  * Projects (0063) are ?s=projects&proj=<project>, the faculty app's own
  * spelling again: one link opens the project's grading for the staff and its
  * rubric and released results for a student. ?s=workspace&proj=<project> is
- * the student's own workspace on it.
+ * the student's own workspace on it. ?s=team is where they choose their team
+ * while the instructor has one open to choose (0075).
  *
  * ?c=<course> is the faculty app's spelling too, and the class a link is
  * about. It only matters to a student on more than one class: with one, there
@@ -849,6 +872,15 @@ export function StudentApp({
     };
   }, [load]);
 
+  // Teams the instructor has open for students to choose (0075). A change to a
+  // team they are on is read into the enrolment, which the rest of the app uses.
+  const { picks, error: picksError, reload: reloadPicks } = useTeamPicks(
+    enrolment?.course.id ?? null,
+    screen === "team",
+    () => void load().catch(() => undefined),
+  );
+  const choose = pickLabel(picks ?? []);
+
   const selected = assignments.find((a) => a.activity.id === selId) ?? null;
 
   // The instructor can now hide an activity that is already open, so one can
@@ -1001,7 +1033,8 @@ export function StudentApp({
         <nav className="sv-nav">
           <button
             className={
-              "sv-navbtn" + (screen === "tr" || screen === "trDetail" || OF_PROJECT.includes(screen) ? "" : " on")
+              "sv-navbtn" +
+              (screen === "tr" || screen === "trDetail" || screen === "team" || OF_PROJECT.includes(screen) ? "" : " on")
             }
             onClick={() => {
               setScreen("list");
@@ -1081,7 +1114,17 @@ export function StudentApp({
         <div className="sv-panel">
           {enrolment && !home && (
             <div className="sv-panelbar">
-              <TeamStack enrolment={enrolment} />
+              {choose && screen !== "team" ? (
+                <button
+                  type="button"
+                  className={`sv-btn sm ${choose === "Change team" ? "outline" : "primary"}`}
+                  onClick={() => setScreen("team")}
+                >
+                  {choose}
+                </button>
+              ) : null}
+              {/* Beside a button that says to choose one, "not on a team yet" says nothing more. */}
+              {choose && !enrolment.team ? null : <TeamStack enrolment={enrolment} />}
             </div>
           )}
           {notice && (
@@ -1350,6 +1393,12 @@ export function StudentApp({
     );
   }
 
+  if (screen === "team") {
+    return shell(
+      <TeamPicks picks={picks} error={picksError} studentId={enrolment.student.id} reload={reloadPicks} />,
+    );
+  }
+
   if (screen === "workspace" && projId) {
     return shell(
       <Workspace key={projId} enrolment={enrolment} projectId={projId} onBack={() => setScreen("projects")} />,
@@ -1364,6 +1413,9 @@ export function StudentApp({
         onOpen={(id) => setProjId(id)}
         onBack={() => setProjId(null)}
         onWorkspace={() => setScreen("workspace")}
+        chosenTeams={
+          new Map((picks ?? []).flatMap((p) => p.project_ids.flatMap((id) => (p.my_team_id ? [[id, p.my_team_id]] : []))))
+        }
       />,
     );
   }
