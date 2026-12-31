@@ -850,8 +850,18 @@ textarea.te-catname {
   gap: 12px;
   margin-top: 16px;
 }
+/* A screen's title, and how far through the form it is. */
 .te-stephead {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
+  /* Room above it when Back or Next brings it to the top. */
+  scroll-margin-top: 18px;
+}
+.te-stephead .lq-h2 {
+  flex: 1;
+  margin: 0;
+}
+.te-stephead .te-progress {
+  flex: 0 1 min(120px, 16%);
 }
 .te-progress {
   flex: 1;
@@ -867,61 +877,235 @@ textarea.te-catname {
   background: var(--te-accent);
   transition: width 200ms ease;
 }
-.te-steptitle {
-  margin-bottom: 12px !important;
-}
 
-/* One category on a person's page: what each score means, best first. */
-.te-ratecard {
-  margin-bottom: 12px;
-}
 .te-ratename {
   margin: 0 0 10px;
   font-size: var(--fv-base);
   font-weight: 700;
   color: var(--fv-navy);
 }
-.te-opts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+
+/* Rating the team (RatingGrid): a row each, a column per category. This
+   screen alone is wider than the text column, so five categories fit. */
+.te-stu.te-wide {
+  --lq-col: 1100px;
 }
-.te-opt {
+.te-stu.te-wide .lq-sscroll {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.te-stu.te-wide .lq-sscroll > * {
+  max-width: none;
+}
+.te-grid {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  padding: 8px 12px 8px 8px;
   border: 1px solid var(--fv-neutral-200);
-  border-radius: var(--fv-r-md);
+  border-radius: var(--fv-r-xl);
   background: #fff;
-  font: inherit;
   font-size: var(--fv-sm);
-  text-align: left;
-  color: var(--fv-ink, inherit);
+  color: var(--fv-navy);
+}
+.te-grow {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+.te-grow + .te-grow {
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.te-gname {
+  margin: 0;
+  padding: 5px 6px 5px 14px;
+  font-size: var(--fv-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.te-ghead {
+  align-items: end;
+}
+.te-ghead > span {
+  padding: 8px 6px 6px;
+  border-bottom: 3px solid transparent;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+/* The category whose scores are spelled out under the grid. */
+.te-ghead > span.on {
+  border-bottom-color: var(--te-accent);
+}
+.te-gcell {
+  min-width: 0;
+  padding: 6px;
+}
+.te-picks {
+  display: flex;
+  gap: 3px;
+}
+.te-pick {
+  position: relative;
+  flex: 1;
+  min-width: 24px;
   cursor: pointer;
 }
-.te-opt .te-score {
-  margin-top: 0;
+.te-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+  /* Tabbing to a cell brings it clear of the key and the footer. */
+  scroll-margin-bottom: 180px;
 }
-.te-opt:hover:not(:disabled) {
+.te-pick span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border: 1px solid var(--fv-neutral-300);
+  border-radius: 7px;
+  background: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.te-pick:hover input:enabled + span {
   border-color: var(--te-accent);
 }
-.te-opt:disabled {
-  opacity: 0.45;
+.te-pick input:checked + span {
+  border-color: var(--te-accent);
+  background: var(--te-accent);
+  color: #fff;
+}
+.te-pick input:focus-visible + span {
+  outline: 2px solid var(--fv-navy-700);
+  outline-offset: 2px;
+}
+.te-pick:has(input:disabled) {
   cursor: default;
 }
-.te-opt.on {
-  font-weight: 600;
+.te-pick input:disabled + span {
+  opacity: 0.45;
 }
-.te-opt.on.s1 { background: var(--te-s1-bg); border-color: var(--te-s1); }
-.te-opt.on.s2 { background: var(--te-s2-bg); border-color: var(--te-s2); }
-.te-opt.on.s3 { background: var(--te-s3-bg); border-color: var(--te-s3); }
-.te-opt.on.s4 { background: var(--te-s4-bg); border-color: var(--te-s4); }
-.te-opt.on.s5 { background: var(--te-s5-bg); border-color: var(--te-s5); }
-.te-opt.on .te-score {
+
+/* What the scores mean in the category in hand. It holds to the bottom of
+   the screen, so a big team doesn't scroll it away. */
+.te-key {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  margin-top: 12px;
+  padding: 10px 14px;
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--te-accent);
+  border-radius: var(--fv-r-xl);
+  background: var(--te-accent-50);
+}
+.te-key > section {
+  grid-area: 1 / 1;
+}
+.te-key > section[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.te-key .te-ratename {
+  margin-bottom: 2px;
+}
+.te-meanings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fv-sm);
+  line-height: 1.35;
+}
+.te-meanings li {
+  display: flex;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+.te-meanings li > span {
+  min-width: 0;
+  /* The shell's "pretty" trades a line for a neater edge; here the line counts. */
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.te-meanings li.on {
+  background: var(--te-accent);
+  color: #fff;
+}
+.te-key .te-meanings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* No room for the columns: a card each, the categories down it. */
+.te-grid.cards {
+  gap: 12px;
+  border: 0;
+  background: none;
+}
+.te-grid.cards .te-grow {
+  display: block;
+  padding: 14px 16px 6px;
+  border: 1px solid var(--fv-neutral-200);
+  border-radius: var(--fv-r-xl);
   background: #fff;
+}
+.te-grid.cards .te-gname {
+  padding: 0;
+  font-family: var(--fv-serif);
+  font-size: 20px;
+}
+.te-grid.cards .te-gcell {
+  padding: 8px 0 10px;
+}
+.te-grid.cards .te-gcell + .te-gcell {
+  border-top: 1px solid var(--fv-neutral-200);
+}
+.te-gcat > summary {
+  padding: 6px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.te-gcat .te-meanings {
+  margin-bottom: 8px;
+}
+.te-grid.cards .te-pick span {
+  height: 44px;
+}
+.te-gmeaning {
+  margin: 8px 0 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.te-gcat[open] ~ .te-gmeaning {
+  display: none;
+}
+/* A tablet, or a long list of categories: name, scores and sentence on a line. */
+@container lqs (min-width: 600px) {
+  .te-grid.cards .te-gcell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px minmax(0, 1.2fr);
+    gap: 0 16px;
+    align-items: center;
+    padding: 5px 0;
+  }
+  .te-grid.cards .te-pick span {
+    height: 40px;
+  }
+  .te-gcat[open] {
+    grid-column: 1 / -1;
+  }
+  .te-gmeaning {
+    margin: 0;
+  }
 }
 
 /* ------------------------------------------------------- student results */
