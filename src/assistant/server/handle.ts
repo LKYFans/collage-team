@@ -46,6 +46,7 @@ export function bearer(header: string | null): string | null {
 export function wait(seconds: number): string {
   if (seconds < 60) return `${seconds} seconds`;
   const minutes = Math.ceil(seconds / 60);
+  if (minutes > 90) return `${Math.ceil(minutes / 60)} hours`;
   return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 

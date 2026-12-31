@@ -30,7 +30,7 @@ export interface CanvasEdit {
 const KIND_NAME: Record<BlockKind, string> = { chat: "Claude chat", doc: "Doc", note: "Note", link: "Link" };
 
 /** Which kinds the Add buttons offer, in order. */
-const ADDS: BlockKind[] = ["doc", "note", "link"];
+const ADDS: BlockKind[] = ["chat", "doc", "note", "link"];
 
 /** Arrow keys held down are one move, once they have been still this long. */
 const KEYS_SETTLE_MS = 700;

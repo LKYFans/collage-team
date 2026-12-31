@@ -180,6 +180,23 @@ which they all run with (and the projects grade) while the class keeps its own. 
 Supabase → SQL Editor after `0072`; running it again is safe. Until it has run the app
 works as before, and applying teams to a project alone says to run this file.
 
+**Workspaces and the ledger** (migration `0074_workspaces_ledger.sql`): every student gets
+a workspace on each project fair, a canvas with docs, notes, links and Claude chats, and
+the project's page gets a **Ledger** button showing what each student and team did there.
+Run it in Supabase → SQL Editor after `0073`; running it again is safe. Until it has run,
+opening a workspace or a ledger says to run this file. Then, for the Claude chats:
+
+1. Run `node scripts/ledger-secret.mjs`. It prints a secret and one SQL statement.
+2. In Vercel → Settings → Environment Variables, add the secret as `LEDGER_SERVER_SECRET`,
+   and an `ANTHROPIC_API_KEY` if there isn't one. Set a monthly spending limit in the
+   Claude Console: any student with a workspace can chat, up to 100 prompts each in 24 hours.
+3. Run the SQL statement in Supabase → SQL Editor, then redeploy.
+
+Without these the rest of a workspace works, and a chat says it is not switched on. Tell the
+class before you use it: every student accepts a notice saying what is recorded and who
+reads it, and what they write in a Claude chat is sent to Anthropic. Deleting a project, or
+taking a student off the roster, deletes their workspace and ledger with it.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

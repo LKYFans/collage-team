@@ -12,6 +12,7 @@ import type { Enrolment } from "@/checkins/studentData";
 import { listStudentProjects } from "@/projects/data";
 import type { Project } from "@/projects/types";
 import { LinkBody, TextBody } from "@/workspace/BlockBody";
+import { ChatBody } from "@/workspace/ChatBody";
 import { CanvasView, nextTitle, type CanvasEdit } from "@/workspace/CanvasView";
 import { LedgerTable } from "@/workspace/LedgerTable";
 import { acceptRecording, loadWorkspace } from "@/workspace/data";
@@ -204,7 +205,9 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
                   onLink={(url) => edit(b.id, { body: url }, 0)}
                   onOpen={() => report("link_opened", b.id)}
                 />
-              ) : b.kind === "chat" ? null : (
+              ) : b.kind === "chat" ? (
+                <ChatBody block={b} fresh={fresh} asker="You" session={mine.session} />
+              ) : (
                 <TextBody
                   block={{ ...b, kind: b.kind }}
                   fresh={fresh}
@@ -289,10 +292,10 @@ function TheirCanvas({ projectId, studentId, name }: { projectId: string; studen
   if (!load) return <p>Loading…</p>;
   if ("error" in load) return <p role="alert">{load.error}</p>;
   if (!load.row) return <p>{name} hasn’t opened a workspace yet.</p>;
-  return <Watched key={load.row.id} workspaceId={load.row.id} />;
+  return <Watched key={load.row.id} workspaceId={load.row.id} name={name} />;
 }
 
-function Watched({ workspaceId }: { workspaceId: string }) {
+function Watched({ workspaceId, name }: { workspaceId: string; name: string }) {
   const { blocks, error } = useWatchedCanvas(workspaceId);
   if (!blocks) return error ? <p role="alert">{error}</p> : <p>Loading…</p>;
   return (
@@ -301,7 +304,9 @@ function Watched({ workspaceId }: { workspaceId: string }) {
       body={(b) =>
         b.kind === "link" ? (
           <LinkBody block={b} fresh={false} />
-        ) : b.kind === "chat" ? null : (
+        ) : b.kind === "chat" ? (
+          <ChatBody block={b} fresh={false} asker={name} />
+        ) : (
           <TextBody block={{ ...b, kind: b.kind }} fresh={false} />
         )
       }

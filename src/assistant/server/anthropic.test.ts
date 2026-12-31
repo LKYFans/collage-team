@@ -2,7 +2,7 @@
 // builds from the turns.
 
 import { describe, expect, it } from "vitest";
-import { anthropicMessages } from "./anthropic";
+import { anthropicMessages, anthropicRequest } from "./anthropic";
 
 describe("anthropicMessages", () => {
   it("keeps words-only turns as plain strings, as they always were", () => {
@@ -29,5 +29,24 @@ describe("anthropicMessages", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("anthropicRequest", () => {
+  const turns = [{ role: "user" as const, text: "Hi" }];
+  const tool = { name: "t", description: "d", schema: { type: "object" as const, properties: {}, required: [] } };
+
+  it("sends the tools it is given, and makes Claude use one when it must", () => {
+    const req = anthropicRequest("m", { system: "s", turns, tools: [tool], requireTool: true });
+    expect(req.tools).toEqual([{ name: "t", description: "d", input_schema: tool.schema }]);
+    expect(req.tool_choice).toEqual({ type: "any" });
+    expect(req).not.toHaveProperty("cache_control");
+  });
+
+  it("sends a chat with no tools at all, and has its turns cached for the next one", () => {
+    const req = anthropicRequest("m", { system: "s", turns, tools: [], continues: true });
+    expect(req).not.toHaveProperty("tools");
+    expect(req).not.toHaveProperty("tool_choice");
+    expect(req.cache_control).toEqual({ type: "ephemeral" });
   });
 });

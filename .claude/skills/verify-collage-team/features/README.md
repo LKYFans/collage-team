@@ -43,5 +43,6 @@ Keep implementation details out unless they change what a driver must do.
 - [Join a course with a code](./join-with-code.md): instructor creates the student code, student signs up with it, both sides and the database agree. Journey: `ck drive join-with-code`.
 - [Activities](./activities.md): instructor adds a week and a hand-in activity, makes it visible, and a student sees it under Assignments.
 - [Roster and teams](./roster-and-teams.md): instructor pastes a class list with team numbers, previews, confirms, and can undo; forms teams for the class, or one set for any mix of activities and projects ticked together, each of which locks once a mark or a grade is recorded on it. Journeys: `ck drive one-activity-teams`, `ck drive project-teams`.
+- [Project workspaces and the ledger](./project-workspaces.md): a student accepts the recording notice, works on a canvas with docs, notes, links and Claude chats, and a teammate watches; the instructor reads what each student and team did. Journey: `ck drive project-workspace` (start the app as its page says, or the chat part fails).
 
-Not mapped yet (add a file when you first verify one): Check-in sheet, Review, TFs and the TF code, Projects, Live questions (team mode), Team evaluation, Team files, grading and release, the Assistant.
+Not mapped yet (add a file when you first verify one): Check-in sheet, Review, TFs and the TF code, Projects (grading a fair), Live questions (team mode), Team evaluation, Team files, grading and release, the Assistant.
