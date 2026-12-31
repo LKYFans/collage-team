@@ -1,0 +1,248 @@
+// Reads and writes for workspaces and their ledger (0074).
+//
+// Straight to the tables, under RLS: a student writes their own blocks, their
+// team and the staff read them, and the ledger is read-only for everyone. What
+// changes a block is logged by the database as it is written, so nothing here
+// writes a ledger row for it. logEvent is for the few things that change no
+// row: coming in, leaving, opening a block or a link.
+
+import { dbError, selectAll } from "@/checkins/data";
+import { requireSupabase, sendOnLeaving } from "@/lib/supabaseClient";
+import { readLedgerRow, type LedgerEvent, type LedgerRow } from "./ledger";
+import type { AiMessage, Block, BlockKind, BlockPatch, Workspace } from "./types";
+
+const db = () => requireSupabase();
+
+/** A database without 0074. */
+export class WorkspacesNotInstalledError extends Error {
+  constructor() {
+    super(
+      "This database has no workspaces yet — run supabase/migrations/0074_workspaces_ledger.sql " +
+        "in the Supabase SQL editor.",
+    );
+    this.name = "WorkspacesNotInstalledError";
+  }
+}
+
+/** The database read a write and said no. Sending the same one again won't help. */
+export class RefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RefusedError";
+  }
+}
+
+const THINGS =
+  /\b(workspaces|workspace_blocks|ai_messages|ledger_events|accept_recording|ledger_log|ledger_settle|ledger_overview)\b/;
+const MISSING = /does not exist|schema cache|could not find/i;
+
+function problem(error: { message: string }): Error {
+  return THINGS.test(error.message) && MISSING.test(error.message) ? new WorkspacesNotInstalledError() : dbError(error);
+}
+
+function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw problem(res.error);
+  return res.data as T;
+}
+
+/** As unwrap, telling a refusal from a request that never got through. */
+function unwrapWrite<T>(res: { data: T | null; error: { message: string } | null; status: number }): T {
+  if (!res.error) return res.data as T;
+  const e = problem(res.error);
+  // 401 is a token about to be refreshed, 408 and 429 pass by themselves.
+  const refused = res.status >= 400 && res.status < 500 && ![401, 408, 429].includes(res.status);
+  throw refused ? new RefusedError(e.message) : e;
+}
+
+// --------------------------------------------------------- workspaces
+
+/** One student's workspace on a project, or null when they haven't opened one. */
+export async function loadWorkspace(projectId: string, studentId: string): Promise<Workspace | null> {
+  return unwrap(
+    await db().from("workspaces").select("*").eq("project_id", projectId).eq("student_id", studentId).maybeSingle(),
+  ) as Workspace | null;
+}
+
+/** Accept that work here is recorded, which opens the signed-in student's workspace. */
+export async function acceptRecording(projectId: string, session: string): Promise<Workspace> {
+  return unwrap(await db().rpc("accept_recording", { pid: projectId, session })) as Workspace;
+}
+
+const BLOCK = "id,workspace_id,kind,x,y,w,h,z,title,body,created_at,updated_at";
+
+/** The blocks on a canvas now, the removed ones left out. */
+export function loadBlocks(workspaceId: string): Promise<Block[]> {
+  return selectAll<Block>((from, to) =>
+    db()
+      .from("workspace_blocks")
+      .select(BLOCK)
+      .eq("workspace_id", workspaceId)
+      .is("removed_at", null)
+      .order("created_at")
+      .order("id")
+      .range(from, to),
+  );
+}
+
+export interface NewBlock {
+  kind: BlockKind;
+  title: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+}
+
+export async function addBlock(workspaceId: string, session: string, block: NewBlock): Promise<Block> {
+  return unwrap(
+    await db()
+      .from("workspace_blocks")
+      .insert({ ...block, workspace_id: workspaceId, session_id: session })
+      .select(BLOCK)
+      .single(),
+  ) as Block;
+}
+
+export async function saveBlock(id: string, session: string, patch: BlockPatch): Promise<Block> {
+  return unwrapWrite(
+    await db().from("workspace_blocks").update({ ...patch, session_id: session }).eq("id", id).select(BLOCK).single(),
+  ) as Block;
+}
+
+/** Off the canvas. The row stays, for the ledger; the database sets the time. */
+export async function removeBlock(id: string, session: string): Promise<void> {
+  const removed_at = new Date().toISOString();
+  unwrap(await db().from("workspace_blocks").update({ removed_at, session_id: session }).eq("id", id).select("id").single());
+}
+
+/** A chat's messages, oldest first. `after` is the last one already in hand. */
+export function loadMessages(blockId: string, after = 0): Promise<AiMessage[]> {
+  return selectAll<AiMessage>((from, to) =>
+    db().from("ai_messages").select("*").eq("block_id", blockId).gt("id", after).order("id").range(from, to),
+  );
+}
+
+let watchers = 0;
+
+/**
+ * Calls back when the canvas changes, with the sitting that changed it, and
+ * once each time it starts listening: anything that moved before that, or while
+ * the connection was down, went unheard.
+ */
+export function watchBlocks(workspaceId: string, onChange: (session: string | null) => void): () => void {
+  const channel = db().channel(`workspace:${workspaceId}:${++watchers}`);
+  channel.on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "workspace_blocks", filter: `workspace_id=eq.${workspaceId}` },
+    (change) => {
+      const session = (change.new as { session_id?: unknown }).session_id;
+      onChange(typeof session === "string" ? session : null);
+    },
+  );
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") onChange(null);
+  });
+  return () => {
+    void db().removeChannel(channel);
+  };
+}
+
+// ----------------------------------------------------------- the ledger
+
+type Reported = "session_started" | "session_ended" | "block_opened" | "block_closed" | "link_opened";
+
+/** Report something that changed no row. The database takes only these. */
+export async function logEvent(workspaceId: string, what: Reported, session: string, blockId?: string): Promise<void> {
+  unwrap(await db().rpc("ledger_log", { wid: workspaceId, what, session, bid: blockId ?? null }));
+}
+
+/** The last things a closing page says: what isn't saved yet, and that they left. */
+export function reportLeaving(
+  token: string,
+  workspaceId: string,
+  session: string,
+  unsaved: Iterable<[blockId: string, patch: BlockPatch]>,
+): void {
+  for (const [id, patch] of unsaved) {
+    sendOnLeaving("PATCH", `workspace_blocks?id=eq.${id}`, { ...patch, session_id: session }, token);
+  }
+  sendOnLeaving("POST", "rpc/ledger_log", { wid: workspaceId, what: "session_ended", session }, token);
+}
+
+/** Log the typing nobody has logged yet, so a ledger about to be read is up to date. */
+export async function settleLedger(projectId: string): Promise<void> {
+  unwrap(await db().rpc("ledger_settle", { pid: projectId }));
+}
+
+/** Whose rows: one student's, or everything done as a member of one team. */
+export type LedgerWho = { student: string } | { team: string };
+
+/** Where a page ends: the row to go on from. */
+export interface LedgerKey {
+  at: string;
+  id: number;
+}
+
+export interface LedgerPage {
+  events: LedgerEvent[];
+  /** Null when there is nothing older. */
+  older: LedgerKey | null;
+}
+
+const PAGE = 50;
+const EVENT = "id,occurred_at,student_id,team_id,team_name,block_id,block_title,session_id,kind,detail,message_id";
+
+/** One page of the ledger, newest first. */
+export async function loadLedger(projectId: string, who: LedgerWho, before: LedgerKey | null = null): Promise<LedgerPage> {
+  let query = db().from("ledger_events").select(EVENT).eq("project_id", projectId);
+  query = "student" in who ? query.eq("student_id", who.student) : query.eq("team_id", who.team);
+  if (before) {
+    // Several rows can share a time (a rename and an edit saved together), so
+    // the id breaks the tie. The .lte is the same bound, for the index.
+    query = query
+      .lte("occurred_at", before.at)
+      .or(`occurred_at.lt."${before.at}",and(occurred_at.eq."${before.at}",id.lt.${before.id})`);
+  }
+  const rows = unwrap(
+    await query.order("occurred_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE + 1),
+  ) as LedgerRow[];
+  const events = rows.slice(0, PAGE).map(readLedgerRow);
+  const last = events[events.length - 1];
+  return { events, older: rows.length > PAGE ? { at: last.at, id: last.id } : null };
+}
+
+export interface LedgerTurn {
+  prompt: AiMessage | null;
+  reply: AiMessage | null;
+}
+
+/** The whole prompt and reply behind either one's row: they are written together, one after the other. */
+export async function loadTurn(event: LedgerEvent): Promise<LedgerTurn> {
+  const { blockId, messageId } = event;
+  if (blockId === null || messageId === null) return { prompt: null, reply: null };
+  const prompted = event.kind === "prompt_sent";
+  const messages = db().from("ai_messages").select("*").eq("block_id", blockId);
+  const rows = unwrap(
+    await (prompted ? messages.gte("id", messageId) : messages.lte("id", messageId))
+      .order("id", { ascending: prompted })
+      .limit(2),
+  ) as AiMessage[];
+  return {
+    prompt: rows.find((m) => m.role === "user") ?? null,
+    reply: rows.find((m) => m.role === "assistant") ?? null,
+  };
+}
+
+/** How much one student did on a project while on one team. */
+export interface LedgerTally {
+  student_id: string;
+  team_id: string | null;
+  team_name: string | null;
+  actions: number;
+  prompts: number;
+}
+
+export async function loadLedgerTallies(projectId: string): Promise<LedgerTally[]> {
+  return (unwrap(await db().rpc("ledger_overview", { pid: projectId })) ?? []) as LedgerTally[];
+}
