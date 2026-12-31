@@ -26,8 +26,8 @@
   --te-accent-50: #f0fdfa;
   --te-s1: #b91c1c;
   --te-s1-bg: #fdecec;
-  --te-s2: #b45309;
-  --te-s2-bg: #fff4e5;
+  --te-s2: #9b4444;
+  --te-s2-bg: #f9eeee;
   --te-s3: #4b5563;
   --te-s3-bg: #f1f2f4;
   --te-s4: #0f766e;
@@ -1187,7 +1187,7 @@ textarea.te-catname {
   color: var(--te-accent);
 }
 .te-rarrow.team.low {
-  color: var(--te-s2);
+  color: var(--te-s1);
 }
 .te-arrowsvg {
   display: block;
@@ -1207,13 +1207,12 @@ textarea.te-catname {
 /* A phone: narrower arrow columns, so the descriptions keep room to read. */
 @container lqs (max-width: 520px) {
   .te-rrow {
-    grid-template-columns: 40px 64px minmax(0, 1fr);
+    grid-template-columns: 40px 92px minmax(0, 1fr);
   }
   .te-rhead > span {
     white-space: normal;
     text-align: center;
     padding: 8px 2px;
-    font-size: 12px;
   }
   .te-rdesc {
     grid-template-columns: 26px minmax(0, 1fr);
