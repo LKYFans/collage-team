@@ -7,7 +7,7 @@
 // joins the list when its turn comes back recorded. Until then it is shown as
 // being answered, and if it fails it goes back in the box with the reason.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_PROMPT } from "./chat";
 import { sendPrompt } from "./chatClient";
 import { loadMessages } from "./data";
@@ -59,14 +59,6 @@ export function ChatBody({
     };
   }, [block.id, block.updated_at, take]);
 
-  // A new reply is read from its first line, so that is what is scrolled to.
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = list.current;
-    const end = el?.lastElementChild as HTMLElement | null | undefined;
-    if (el && end) el.scrollTop = end.offsetTop - 12;
-  }, [messages?.length, sending]);
-
   const send = async () => {
     const prompt = draft.trim();
     if (!session || !prompt || sending !== null) return;
@@ -91,17 +83,10 @@ export function ChatBody({
   const error = unsent ?? unread;
   return (
     <div className="wk-chat">
-      <div className="wk-said-list" data-scrolls ref={list} role="log" aria-label={`Messages in ${block.title}`}>
-        {messages?.map((m) => <Message key={m.id} by={m.role === "user" ? asker : "Claude"} mine={m.role === "user"} text={m.content} />)}
-        {sending !== null ? (
-          <>
-            <Message by={asker} mine text={sending} />
-            <p>Claude is answering…</p>
-          </>
-        ) : null}
+      <MessageList title={block.title} messages={messages ?? []} sending={sending} asker={asker}>
         {messages === null && !error ? <p>Loading…</p> : null}
         {messages?.length === 0 && !session ? <p>No messages yet</p> : null}
-      </div>
+      </MessageList>
       {error ? (
         <div className="wk-chaterror" role="alert">
           {error}
@@ -138,6 +123,45 @@ export function ChatBody({
           </div>
         </form>
       ) : null}
+    </div>
+  );
+}
+
+/** What was said in a chat, scrolled to the last of it. */
+export function MessageList({
+  title,
+  messages,
+  sending = null,
+  asker,
+  children,
+}: {
+  title: string;
+  messages: AiMessage[];
+  /** A prompt on its way, below the rest. */
+  sending?: string | null;
+  asker: string;
+  children?: ReactNode;
+}) {
+  // A new reply is read from its first line, so that is what is scrolled to.
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = list.current;
+    const end = el?.lastElementChild as HTMLElement | null | undefined;
+    if (el && end) el.scrollTop = end.offsetTop - 12;
+  }, [messages.length, sending]);
+
+  return (
+    <div className="wk-said-list" data-scrolls ref={list} role="log" aria-label={`Messages in ${title}`}>
+      {messages.map((m) => (
+        <Message key={m.id} by={m.role === "user" ? asker : "Claude"} mine={m.role === "user"} text={m.content} />
+      ))}
+      {sending !== null ? (
+        <>
+          <Message by={asker} mine text={sending} />
+          <p>Claude is answering…</p>
+        </>
+      ) : null}
+      {children}
     </div>
   );
 }

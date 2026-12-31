@@ -483,4 +483,7 @@
     height: 72dvh;
     flex: none;
   }
+  .wk-pane:has(.wk-replay) {
+    height: auto;
+  }
 }

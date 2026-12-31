@@ -203,6 +203,11 @@ activities and projects, until a time or until the instructor closes them. Run i
 Supabase → SQL Editor after `0074`; running it again is safe. Until it has run the app works
 as before, and opening teams to students says to run this file.
 
+**Replaying a session** (migration `0076_ledger_replay.sql`): a student's ledger can be read
+as sessions, and each replayed on the canvas. From then on the text of every logged edit is
+kept, so run it before students start: an edit logged earlier replays without its words. Run
+it in Supabase → SQL Editor after `0075`; running it again is safe.
+
 Never put the **`service_role`** key here. It bypasses all security and would
 be handed to every visitor.
 

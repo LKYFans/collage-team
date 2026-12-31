@@ -32,7 +32,7 @@ vi.mock("@/lib/supabaseClient", () => ({
 }));
 
 import { sendOnLeaving } from "@/lib/supabaseClient";
-import { RefusedError, WorkspacesNotInstalledError, loadLedger, loadTurn, loadWorkspace, reportLeaving, saveBlock } from "./data";
+import { RefusedError, WorkspacesNotInstalledError, loadLedger, loadSession, loadTurn, loadWorkspace, reportLeaving, saveBlock } from "./data";
 import type { LedgerEvent } from "./ledger";
 
 beforeEach(() => {
@@ -103,5 +103,32 @@ describe("a page closing", () => {
       ["PATCH", "workspace_blocks?id=eq.b1", { body: "last words", session_id: "s" }, "token"],
       ["POST", "rpc/ledger_log", { wid: "w", what: "session_ended", session: "s" }, "token"],
     ]);
+  });
+});
+
+describe("a session to replay", () => {
+  it("is every row up to its end, with the words of its edits and the messages its rows name", async () => {
+    const at = "2026-10-05T14:01:02.123456+00:00";
+    const edit = { ...row(2, at), kind: "doc_edited", detail: { delta: 1, chars: 1 }, block_id: "d" };
+    const prompt = { ...row(3, at), kind: "prompt_sent", detail: { excerpt: "Hi", chars: 2 }, block_id: "c", message_id: 9 };
+    answers.push(
+      { data: [{ session_id: "s", started_at: at, ended_at: at, prompts: 1 }] },
+      { data: [row(1, at), edit, prompt] },
+      { data: [] }, // selectAll asks until it hears there is no more
+      { data: [{ event_id: 2, body: "a" }] },
+      { data: [{ id: 9, content: "Hi" }] },
+    );
+    const got = await loadSession("p", "ada", "s");
+    expect(ops(1)).toContain(`lte("occurred_at","${at}")`);
+    expect([calls[3].table, calls[4].table]).toEqual(["ledger_texts", "ai_messages"]);
+    expect(got?.steps.map((s) => [s.event.id, s.text])).toEqual([[1, null], [2, "a"], [3, null]]);
+    expect(got?.messages.get(9)).toEqual({ id: 9, content: "Hi" });
+  });
+
+  it("is nothing when the student has no such session, and says which file to run without 0076", async () => {
+    answers.push({ data: [] });
+    expect(await loadSession("p", "ada", "s")).toBeNull();
+    answers.push({ error: { message: "Could not find the function public.ledger_sessions(pid, sid) in the schema cache" }, status: 404 });
+    await expect(loadSession("p", "ada", "s")).rejects.toThrow("0076_ledger_replay.sql");
   });
 });

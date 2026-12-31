@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { WIcon } from "./icons";
-import type { Block } from "./types";
+import type { Drawn } from "./types";
 
 /** The most each may hold, as 0074 checks. */
 const MOST = { doc: 200_000, note: 5_000 };
@@ -15,7 +15,7 @@ export function TextBody({
   fresh,
   onText,
 }: {
-  block: Block & { kind: "doc" | "note" };
+  block: Drawn & { kind: "doc" | "note" };
   fresh: boolean;
   onText?: (text: string) => void;
 }) {
@@ -54,7 +54,7 @@ export function LinkBody({
   onLink,
   onOpen,
 }: {
-  block: Block;
+  block: Drawn;
   fresh: boolean;
   onLink?: (url: string) => void;
   onOpen?: () => void;

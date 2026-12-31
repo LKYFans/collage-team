@@ -456,6 +456,13 @@ select '0075 students choose their own teams',
                             and column_name = 'picking')
             then 'applied'
             else 'NOT APPLIED — run 0075_students_pick_teams.sql (after 0074)' end
+union all
+select '0076 replaying a session from the ledger',
+       case when to_regclass('public.ledger_texts') is not null
+             and to_regprocedure('public.ledger_sessions(uuid,uuid)') is not null
+             and exists (select 1 from pg_trigger where tgname = 'trg_keep_ledger_text')
+            then 'applied'
+            else 'NOT APPLIED — run 0076_ledger_replay.sql (after 0075)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets

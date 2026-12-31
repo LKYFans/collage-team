@@ -180,3 +180,13 @@ export function sayEvent(event: LedgerEvent): string {
   const say = KINDS[event.kind].say as (d: LedgerEvent["detail"]) => string;
   return say(event.detail);
 }
+
+/** When it happened, to the second: a prompt and what came of it are often in the same minute. */
+export const fmtAt = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });

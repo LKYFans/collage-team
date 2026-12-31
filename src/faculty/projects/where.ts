@@ -9,8 +9,8 @@
 
 import type { LedgerWho } from "@/workspace/data";
 
-/** Whose ledger is open: a student's, a team's, or whoever is first when nobody has been picked. */
-export type LedgerPick = LedgerWho | "first";
+/** Whose ledger is open: a student's, a team's, one session of a student's being replayed, or whoever is first when nobody has been picked. */
+export type LedgerPick = LedgerWho | { student: string; session: string } | "first";
 
 export interface ProjectWhere {
   /** The open project. */
@@ -44,14 +44,20 @@ export const AT_LIST: ProjectWhere = { project: null, team: null, slot: null, ed
 /** A project's team list. */
 export const ON_TEAMS: ProjectPlace = { team: null, slot: null, edit: null, board: false, ledger: null };
 
-/** "1", "team:<id>" or "student:<id>". */
+/** "1", "team:<id>", "student:<id>" or "student:<id>:<session>". */
 function readPick(v: string | null): LedgerPick | null {
   if (!v) return null;
-  const [kind, id] = v.split(":");
-  return id && kind === "team" ? { team: id } : id && kind === "student" ? { student: id } : "first";
+  const [kind, id, session] = v.split(":");
+  if (id && kind === "team") return { team: id };
+  if (id && kind === "student") return session ? { student: id, session } : { student: id };
+  return "first";
 }
 
-const pickParam = (p: LedgerPick) => (p === "first" ? "1" : "team" in p ? `team:${p.team}` : `student:${p.student}`);
+function pickParam(p: LedgerPick): string {
+  if (p === "first") return "1";
+  if ("team" in p) return `team:${p.team}`;
+  return "session" in p ? `student:${p.student}:${p.session}` : `student:${p.student}`;
+}
 
 function readPlace(q: URLSearchParams): ProjectPlace {
   const ledger = readPick(q.get("ledger"));

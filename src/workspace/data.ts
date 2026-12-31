@@ -6,9 +6,10 @@
 // writes a ledger row for it. logEvent is for the few things that change no
 // row: coming in, leaving, opening a block or a link.
 
-import { dbError, selectAll } from "@/checkins/data";
+import { dbError, selectAll, selectAllIn } from "@/checkins/data";
 import { requireSupabase, sendOnLeaving } from "@/lib/supabaseClient";
 import { readLedgerRow, type LedgerEvent, type LedgerRow } from "./ledger";
+import { editsToRead, type Step } from "./replay";
 import type { AiMessage, Block, BlockKind, BlockPatch, Workspace } from "./types";
 
 const db = () => requireSupabase();
@@ -34,9 +35,15 @@ export class RefusedError extends Error {
 
 const THINGS =
   /\b(workspaces|workspace_blocks|ai_messages|ledger_events|accept_recording|ledger_log|ledger_settle|ledger_overview)\b/;
+const REPLAY_THINGS = /\b(ledger_texts|ledger_sessions)\b/;
 const MISSING = /does not exist|schema cache|could not find/i;
 
 function problem(error: { message: string }): Error {
+  if (REPLAY_THINGS.test(error.message) && MISSING.test(error.message)) {
+    return new Error(
+      "This database can't replay a session yet — run supabase/migrations/0076_ledger_replay.sql in the Supabase SQL editor.",
+    );
+  }
   return THINGS.test(error.message) && MISSING.test(error.message) ? new WorkspacesNotInstalledError() : dbError(error);
 }
 
@@ -245,4 +252,63 @@ export interface LedgerTally {
 
 export async function loadLedgerTallies(projectId: string): Promise<LedgerTally[]> {
   return (unwrap(await db().rpc("ledger_overview", { pid: projectId })) ?? []) as LedgerTally[];
+}
+
+// ------------------------------------------------------------- sessions
+
+/** One visit to a workspace, from its first row in the ledger to its last. */
+export interface LedgerSession {
+  id: string;
+  startedAt: string;
+  endedAt: string;
+  prompts: number;
+}
+
+/** A student's sessions on a project, newest first. */
+export async function loadSessions(projectId: string, studentId: string): Promise<LedgerSession[]> {
+  const rows = unwrap(await db().rpc("ledger_sessions", { pid: projectId, sid: studentId })) as {
+    session_id: string;
+    started_at: string;
+    ended_at: string;
+    prompts: number;
+  }[];
+  return rows.map((r) => ({ id: r.session_id, startedAt: r.started_at, endedAt: r.ended_at, prompts: r.prompts }));
+}
+
+export interface SessionRecord {
+  /** Everything the student did on the project up to the session's end, oldest first. */
+  steps: Step[];
+  messages: Map<number, AiMessage>;
+}
+
+/** What it takes to replay one session, or null when the student has no such session. */
+export async function loadSession(projectId: string, studentId: string, session: string): Promise<SessionRecord | null> {
+  const found = (await loadSessions(projectId, studentId)).find((s) => s.id === session);
+  if (!found) return null;
+  const rows = await selectAll<LedgerRow>((from, to) =>
+    db()
+      .from("ledger_events")
+      .select(EVENT)
+      .eq("project_id", projectId)
+      .eq("student_id", studentId)
+      .lte("occurred_at", found.endedAt)
+      .order("occurred_at")
+      .order("id")
+      .range(from, to),
+  );
+  const events = rows.map(readLedgerRow);
+  const [texts, messages] = await Promise.all([
+    selectAllIn<{ event_id: number; body: string }>(editsToRead(events, session).map(String), (ids, from, to) =>
+      db().from("ledger_texts").select("event_id,body").in("event_id", ids).order("event_id").range(from, to),
+    ),
+    selectAllIn<AiMessage>(
+      events.flatMap((e) => (e.messageId === null ? [] : [String(e.messageId)])),
+      (ids, from, to) => db().from("ai_messages").select("*").in("id", ids).order("id").range(from, to),
+    ),
+  ]);
+  const said = new Map(texts.map((t) => [t.event_id, t.body]));
+  return {
+    steps: events.map((event) => ({ event, text: said.get(event.id) ?? null })),
+    messages: new Map(messages.map((m) => [m.id, m])),
+  };
 }

@@ -481,7 +481,8 @@ export function ProjectView({
         teams={teams}
         roster={data.roster}
         pick={place.ledger}
-        onPick={(who) => go({ ...ON_TEAMS, ledger: who }, "replace")}
+        // A replay is a page of its own: Back leaves it for the list it was opened from.
+        onPick={(who) => go({ ...ON_TEAMS, ledger: who }, who !== "first" && "session" in who ? "push" : "replace")}
         onBack={() => go(ON_TEAMS)}
       />
     );

@@ -29,6 +29,9 @@ export interface Block {
   updated_at: string;
 }
 
+/** As much of a block as it takes to draw one. A replayed block (replay.ts) is only this. */
+export type Drawn = Omit<Block, "workspace_id" | "created_at" | "updated_at">;
+
 /** What a student can change about a block that is on their canvas. */
 export type BlockPatch = Partial<Pick<Block, "x" | "y" | "w" | "h" | "z" | "title" | "body">>;
 

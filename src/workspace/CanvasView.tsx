@@ -17,12 +17,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SIZES, fit, place, reveal, zoomAt, type Box, type Point, type Size, type View } from "./canvas";
 import { WIcon } from "./icons";
-import type { Block, BlockKind, BlockPatch } from "./types";
+import type { Block, BlockKind, BlockPatch, Drawn } from "./types";
 
-export interface CanvasEdit {
-  add: (kind: BlockKind, box: Box, z: number) => Promise<Block | null>;
+export interface CanvasEdit<B extends Drawn = Block> {
+  add: (kind: BlockKind, box: Box, z: number) => Promise<B | null>;
   change: (id: string, patch: BlockPatch, wait: number) => void;
-  remove: (block: Block) => void;
+  remove: (block: B) => void;
   /** A block was opened full screen, or closed again. */
   opened: (id: string, open: boolean) => void;
 }
@@ -46,15 +46,21 @@ export function nextTitle(kind: BlockKind, blocks: Pick<Block, "title">[]): stri
   return `${name} ${Math.max(0, ...taken.filter(Number.isInteger)) + 1}`;
 }
 
-export function CanvasView({
+export function CanvasView<B extends Drawn>({
   blocks,
   edit,
   body,
+  frame,
+  mark,
 }: {
-  blocks: Block[];
-  edit?: CanvasEdit;
+  blocks: B[];
+  edit?: CanvasEdit<B>;
   /** What is inside a block. `fresh`: it was just added here, so it can take the cursor. */
-  body: (block: Block, fresh: boolean) => ReactNode;
+  body: (block: B, fresh: boolean) => ReactNode;
+  /** What to fit on screen, when that isn't the blocks as they are now. */
+  frame?: Box[];
+  /** The block to pick out from the rest. */
+  mark?: string | null;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -62,8 +68,9 @@ export function CanvasView({
   const [full, setFull] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const blocksRef = useRef(blocks);
-  blocksRef.current = blocks;
+  const boxes: Box[] = frame ?? blocks;
+  const boxesRef = useRef(boxes);
+  boxesRef.current = boxes;
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -73,7 +80,7 @@ export function CanvasView({
       // Hidden behind another tab: keep the last real size.
       if (!next.w || !next.h) return;
       setSize(next);
-      setView((v) => v ?? fit(blocksRef.current, next));
+      setView((v) => v ?? fit(boxesRef.current, next));
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -143,7 +150,7 @@ export function CanvasView({
   // pointer isn't, and mustn't move under it.
   const keys = useRef(false);
   const onBlockFocus = useCallback(
-    (block: Block) => {
+    (block: Box) => {
       if (keys.current && size && !fullRef.current) setView((v) => (v ? reveal(v, block, size) : v));
     },
     [size],
@@ -151,7 +158,7 @@ export function CanvasView({
 
   // ------------------------------------------------------- blocks
   const top = blocks.reduce((n, b) => Math.max(n, b.z), 0);
-  const toFront = (b: Block) => {
+  const toFront = (b: B) => {
     if (edit && b.z < top) edit.change(b.id, { z: top + 1 }, 1000);
   };
 
@@ -214,6 +221,7 @@ export function CanvasView({
               key={b.id}
               block={b}
               zoom={view.zoom}
+              marked={mark === b.id}
               full={shown === b.id}
               hidden={shown !== null && shown !== b.id}
               edit={edit}
@@ -245,7 +253,7 @@ export function CanvasView({
             <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>
               <WIcon name="add" />
             </button>
-            <button type="button" onClick={() => size && setView(fit(blocks, size))}>
+            <button type="button" onClick={() => size && setView(fit(boxes, size))}>
               Fit all
             </button>
           </div>
@@ -255,9 +263,10 @@ export function CanvasView({
   );
 }
 
-function BlockFrame({
+function BlockFrame<B extends Drawn>({
   block,
   zoom,
+  marked,
   full,
   hidden,
   edit,
@@ -266,11 +275,12 @@ function BlockFrame({
   onFocus,
   children,
 }: {
-  block: Block;
+  block: B;
   zoom: number;
+  marked: boolean;
   full: boolean;
   hidden: boolean;
-  edit?: CanvasEdit;
+  edit?: CanvasEdit<B>;
   onFront: () => void;
   onFull: (on: boolean) => void;
   onFocus: () => void;
@@ -340,8 +350,9 @@ function BlockFrame({
 
   return (
     <section
-      className={`wk-block ${block.kind}${full ? " full" : ""}${held ? " held" : ""}`}
+      className={`wk-block ${block.kind}${full ? " full" : ""}${held ? " held" : ""}${marked ? " marked" : ""}`}
       aria-label={block.title}
+      aria-current={marked || undefined}
       hidden={hidden}
       style={full ? undefined : { left: box.x, top: box.y, width: box.w, height: box.h, zIndex: held ? 2147483647 : block.z }}
       onPointerDown={onFront}

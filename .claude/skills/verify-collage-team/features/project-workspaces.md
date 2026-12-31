@@ -7,6 +7,7 @@ Each student has a workspace on every project fair of their course: a canvas the
 - `student-workspace` the notice, the canvas and its four kinds of block, `My ledger`, and the strip of teammates along the bottom. Journey: `ck drive project-workspace`.
 - `workspace-chat` a Claude chat block: the prompt goes to `/api/workspace-chat`, and the reply is shown only once both are recorded. 100 prompts per student in any 24 hours.
 - `project-ledger` the instructor's `Ledger`: `Teams` or `Students`, prompts counted beside each name, 50 rows at a time, and a prompt or reply opened in full. Same journey.
+- `session-replay` one student's ledger as `Sessions` (date, start, length, prompts), and any of them replayed: the canvas as it was after each row, rebuilt from the ledger, with that row highlighted beside it (0076). The student has the same under `My ledger`. Journey: `ck drive session-replay`.
 
 ## How to get to it (user POV)
 
@@ -28,10 +29,13 @@ Preconditions:
 - **Her own ledger.** `My ledger`. Rows are cells such as `Renamed it from “Doc 1” to “Report”`.
 - **A teammate looks on.** In the group `Whose canvas`, press the first name. No toolbar to add, no `Rename`, `Move`, `Resize` or `Remove`, and the text is read-only. It changes as the owner types.
 - **The instructor reads.** `f.getByRole("button", { name: "Ledger" }).click()` opens the first team, with a `Student` column. `Students` in the navigation `Whose ledger` lists the class. Pressing an `Asked Claude …` or `Claude replied …` row opens the panel with the whole prompt and reply.
+- **Replay a session.** With a student picked, `Sessions`, then the row's `Replay …` button (named by its date and start). `Previous`, `Play` / `Pause`, `Next`, the slider `Action` (`slider.fill("4")` is the fifth row) and the group `Speed`. The current row is the `aria-current="step"` button in the list `Actions in this session`; pressing any row goes there. `Back to sessions` leaves. The address keeps the open session.
 
 ## Gotchas
 
 - Typing is one `doc_edited` or `note_edited` row for each stretch of about 30 seconds, with the characters added. A stretch still open is written when somebody opens the ledger, at the time of its last save, so read the ledger through a screen before counting those rows in the database.
+- A session is one visit to the workspace: a reload or going back to the project starts another. The visit a student is on now is in their own list.
+- To compare a replay with the database at one moment, make the student do something that settles their typing (open the block full screen), once the text itself is saved: text saved after the last row isn't in a replay yet.
 - `ck down` and up makes a new ledger secret. An app started before the database was reset says `The server's ledger secret doesn't match this database` on every chat: restart it.
 - With no `ANTHROPIC_API_KEY` a chat says `Claude chats are not switched on for this site yet.` and everything else works.
 - Port 5189 has to be free: the journey plays Claude on it.

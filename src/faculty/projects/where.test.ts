@@ -63,6 +63,7 @@ describe("where the Projects tab is, on the URL", () => {
       ["first", "1"],
       [{ team: "t1" }, "team%3At1"],
       [{ student: "s1" }, "student%3As1"],
+      [{ student: "s1", session: "v1" }, "student%3As1%3Av1"],
     ] as const) {
       const search = projectSearch("?s=projects", { ...on, ledger });
       expect(search).toBe(`?s=projects&proj=p1&ledger=${param}`);

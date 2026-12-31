@@ -4,23 +4,13 @@
 // which block. The instructor reads any student's or team's here, and a student
 // reads their own. A prompt's row, or its reply's, opens both in full beside it.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { loadLedger, loadTurn, settleLedger, type LedgerPage, type LedgerTurn, type LedgerWho } from "./data";
-import { sayEvent, type LedgerEvent } from "./ledger";
+import { fmtAt, sayEvent, type LedgerEvent } from "./ledger";
 import type { AiMessage } from "./types";
 import "./ledger.css";
 
 const messageOf = (e: unknown) => String((e as Error)?.message ?? e);
-
-/** To the second: a prompt and what came of it are often in the same minute. */
-const fmtAt = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-  });
 
 const whoKey = (who: LedgerWho) => ("student" in who ? `student:${who.student}` : `team:${who.team}`);
 
@@ -30,6 +20,7 @@ export function LedgerTable({
   title,
   nameOf,
   button,
+  tabs,
   before,
   onRefreshed,
 }: {
@@ -41,6 +32,8 @@ export function LedgerTable({
   nameOf?: (studentId: string) => string;
   /** The host app's small outlined button. */
   button: string;
+  /** Beside the title: what else there is to see of whoever this is. */
+  tabs?: ReactNode;
   /** What to wait for before reading from the top: the reader's own unsaved work. */
   before?: () => Promise<void>;
   /** The ledger was read again from the top. */
@@ -100,6 +93,7 @@ export function LedgerTable({
       <section className="wk-ledgermain" aria-label={title}>
         <div className="wk-ledgerhead">
           <h2>{title}</h2>
+          {tabs}
           <button
             type="button"
             className={button}

@@ -14,7 +14,7 @@ import type { Project } from "@/projects/types";
 import { LinkBody, TextBody } from "@/workspace/BlockBody";
 import { ChatBody } from "@/workspace/ChatBody";
 import { CanvasView, nextTitle, type CanvasEdit } from "@/workspace/CanvasView";
-import { LedgerTable } from "@/workspace/LedgerTable";
+import { StudentLedger } from "@/workspace/StudentLedger";
 import { acceptRecording, loadWorkspace } from "@/workspace/data";
 import type { Block, Workspace as Row } from "@/workspace/types";
 import { useMyCanvas, useWatchedCanvas } from "@/workspace/useCanvas";
@@ -120,11 +120,12 @@ function Notice({ projectId, onAccepted }: { projectId: string; onAccepted: (row
       <ul>
         <li>Every prompt you send Claude, and every reply</li>
         <li>Each block you add, move, rename, write in or remove, and each link you open</li>
+        <li>What each doc and note said along the way, as you write it</li>
         <li>When you did it</li>
       </ul>
       <h3>Who can see it</h3>
       <ul>
-        <li>The course staff: your canvas, your chats and this record</li>
+        <li>The course staff: your canvas, your chats and this record, which they can replay</li>
         <li>Your teammates: your canvas and your chats</li>
         <li>You: your own record, under My ledger</li>
         <li>Anthropic, which runs Claude: what you write in a Claude chat</li>
@@ -146,6 +147,8 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
   const mine = useMyCanvas(row.id);
   const { add, edit, remove, report, flush } = mine;
   const [removing, setRemoving] = useState<Block | null>(null);
+  /** The session being replayed, under My ledger. */
+  const [session, setSession] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const blocks = mine.blocks;
@@ -222,12 +225,15 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
       </div>
       {showing === "ledger" ? (
         <div className="wk-pane">
-          <LedgerTable
+          <StudentLedger
             projectId={row.project_id}
-            who={{ student: row.student_id }}
+            studentId={row.student_id}
             title="My ledger"
+            asker="You"
             button="wk-btn"
             before={flush}
+            session={session}
+            onSession={setSession}
           />
         </div>
       ) : null}

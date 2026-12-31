@@ -3,12 +3,14 @@
 // A project's ledger (0074): what each student did in their workspace, every
 // prompt and reply included. Pick a team or a student on the left; a team's
 // ledger is the same rows for everybody who was on it at the time, with a
-// column of names. A team that has since been re-formed keeps its rows, so it
+// column of names. A student's can be read as sessions too, and one session
+// replayed, which takes the whole page. A team that has since been re-formed keeps its rows, so it
 // stays on the list, marked earlier.
 
 import { useEffect, useMemo, useState } from "react";
 import type { Student, TeamWithMembers } from "@/checkins/types";
 import { LedgerTable } from "@/workspace/LedgerTable";
+import { StudentLedger } from "@/workspace/StudentLedger";
 import { loadLedgerTallies, type LedgerTally, type LedgerWho } from "@/workspace/data";
 import { TopBar } from "./TopBar";
 import type { LedgerPick } from "./where";
@@ -52,7 +54,7 @@ export function LedgerPage({
   teams: TeamWithMembers[];
   roster: Student[];
   pick: LedgerPick;
-  onPick: (who: LedgerWho) => void;
+  onPick: (who: LedgerPick) => void;
   onBack: () => void;
 }) {
   const [tallies, setTallies] = useState<LedgerTally[] | null>(null);
@@ -84,6 +86,7 @@ export function LedgerPage({
   // An earlier team is only known once the counts are in.
   const picked = list.find((c) => c.id === pickedId) ?? (pickedId && !tallies ? null : (list[0] ?? null));
   const whoOf = (id: string): LedgerWho => (tab === "teams" ? { team: id } : { student: id });
+  const session = pick !== "first" && "session" in pick ? pick.session : null;
 
   const top = <TopBar onBack={onBack} label={`Back to ${project.title}`} title={`${project.title}: ledger`} />;
   if (error) {
@@ -103,8 +106,8 @@ export function LedgerPage({
   return (
     <div className="fv-panel te-fac pj">
       {top}
-      <div className="pj-ledger">
-        <nav className="pj-ledgerpick" aria-label="Whose ledger">
+      <div className={`pj-ledger${session ? " alone" : ""}`}>
+        <nav className="pj-ledgerpick" aria-label="Whose ledger" hidden={session !== null}>
           <div className="fv-seg pj-tabseg" role="group" aria-label="Pick from">
             {(["teams", "students"] as const).map((t) => (
               <button
@@ -138,14 +141,25 @@ export function LedgerPage({
             ))}
           </ul>
         </nav>
-        {picked ? (
+        {picked && tab === "teams" ? (
           <LedgerTable
             projectId={project.id}
-            who={whoOf(picked.id)}
+            who={{ team: picked.id }}
             title={picked.name}
-            nameOf={tab === "teams" ? (id) => names.get(id) ?? "" : undefined}
+            nameOf={(id) => names.get(id) ?? ""}
             button="fv-btn outline sm"
             onRefreshed={() => setReads((n) => n + 1)}
+          />
+        ) : picked ? (
+          <StudentLedger
+            projectId={project.id}
+            studentId={picked.id}
+            title={picked.name}
+            asker={picked.name}
+            button="fv-btn outline sm"
+            onRefreshed={() => setReads((n) => n + 1)}
+            session={session}
+            onSession={(s) => onPick(s ? { student: picked.id, session: s } : { student: picked.id })}
           />
         ) : (
           <div>{list.length ? "Loading…" : "No students on the roster"}</div>
