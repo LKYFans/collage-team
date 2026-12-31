@@ -13,6 +13,7 @@ import { requireSupabase } from "@/lib/supabaseClient";
 import {
   RefusedError,
   addBlock,
+  copyBlock,
   loadBlocks,
   logEvent,
   removeBlock,
@@ -91,6 +92,8 @@ export interface MyCanvas extends Canvas {
   /** Changes aren't getting through; they are being sent again. */
   unsaved: boolean;
   add: (block: NewBlock) => Promise<Block | null>;
+  /** Copy a block of somebody else's onto this canvas. Rejects with why not. */
+  copy: (id: string) => Promise<Block>;
   /** Change a block, saved within `wait` ms. */
   edit: (id: string, patch: BlockPatch, wait: number) => void;
   remove: (id: string) => Promise<void>;
@@ -185,6 +188,15 @@ export function useMyCanvas(workspaceId: string): MyCanvas {
     [workspaceId, change, setError],
   );
 
+  const copy = useCallback<MyCanvas["copy"]>(
+    async (id) => {
+      const row = await copyBlock(id, sitting.current);
+      change((all) => [...all, row]);
+      return row;
+    },
+    [change],
+  );
+
   const remove = useCallback<MyCanvas["remove"]>(
     async (id) => {
       // What was typed last is part of the record, so it goes first.
@@ -207,6 +219,7 @@ export function useMyCanvas(workspaceId: string): MyCanvas {
     session,
     unsaved: saver.trouble,
     add,
+    copy,
     edit,
     remove,
     report,

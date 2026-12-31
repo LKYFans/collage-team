@@ -269,6 +269,19 @@
   display: flex;
   flex-direction: column;
 }
+/* Whose block this was, on one that was copied. */
+.wk-from {
+  flex: none;
+  padding: 6px 16px;
+  border-bottom: 1px solid rgba(0, 35, 65, 0.14);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.wk-copy {
+  flex: none;
+  align-self: flex-start;
+  margin: 8px 12px 10px;
+}
 .wk-size {
   position: absolute;
   right: 0;
@@ -474,6 +487,179 @@
 }
 .wk-block.full .wk-chaterror {
   margin-inline: max(24px, calc(50% - 380px));
+}
+
+/* A shared tab: the tab live, or the last picture of it. */
+.wk-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.wk-tab p {
+  flex: none;
+  margin: 0;
+}
+.wk-tab p[role="alert"] {
+  padding: 8px 12px;
+  border: 1px solid var(--ct-navy);
+  border-radius: 9px;
+  font-weight: 600;
+}
+.wk-taboffer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.wk-taboffer p {
+  flex: 1 1 220px;
+}
+.wk-tabbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-tabbar .wk-btn {
+  margin-left: auto;
+}
+.wk-sharing {
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--ct-navy);
+  color: var(--ct-card);
+}
+.wk-tab video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+.wk-shot {
+  margin: 0;
+  font-size: 15px;
+}
+.wk-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--ct-line);
+}
+.wk-shot figcaption {
+  font-variant-numeric: tabular-nums;
+}
+/* In a block it takes the room there is, whole. */
+.wk-tab .wk-shot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-tab .wk-shot img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  object-fit: contain;
+  object-position: top;
+}
+
+/* What came of a copy. Over a block that fills the screen, too. */
+.wk-copied {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 66;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--ct-navy);
+  border-radius: 12px;
+  background: var(--ct-card);
+  box-shadow: 0 10px 28px rgba(0, 35, 65, 0.28);
+  font-size: 15px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------ who sees it */
+.wk-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 20px 22px;
+  overflow-y: auto;
+  border: 1px solid var(--ct-line);
+  border-radius: 14px;
+  background: var(--ct-card);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ct-navy);
+}
+.wk-dialog::backdrop {
+  background: rgba(0, 35, 65, 0.34);
+}
+.wk-dialoghead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wk-dialog h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.wk-dialog h3 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.wk-dialog p {
+  margin: 8px 0 0;
+}
+.wk-dialog ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-dialog li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ct-line);
+}
+.wk-dialog li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wk-classmates {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.wk-dialog input {
+  width: 100%;
+  height: 38px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--ct-navy);
+  border-radius: 8px;
+  background: white;
+  font: inherit;
 }
 
 @media (max-width: 760px) {

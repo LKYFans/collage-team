@@ -473,6 +473,21 @@ select '0077 the ledger outlives the student and the project',
                               where conname in ('ledger_events_student_id_fkey', 'ledger_events_project_id_fkey'))
             then 'applied'
             else 'NOT APPLIED — run 0077_ledger_is_kept.sql (after 0076)' end
+union all
+select '0078 a shared tab, and the pictures kept of it',
+       case when to_regclass('public.tab_shots') is not null
+             and to_regprocedure('public.keep_tab_shot(uuid,uuid,integer,integer)') is not null
+             and exists (select 1 from storage.buckets where id = 'tab-shots' and not public)
+            then 'applied'
+            else 'NOT APPLIED — run 0078_shared_tab.sql (after 0077)' end
+union all
+select '0079 sharing a canvas, and copying a block',
+       case when to_regclass('public.workspace_shares') is not null
+             and to_regprocedure('public.share_workspace(uuid,uuid,uuid)') is not null
+             and to_regprocedure('public.copy_block(uuid,uuid)') is not null
+             and exists (select 1 from pg_trigger where tgname = 'trg_keep_copied_text')
+            then 'applied'
+            else 'NOT APPLIED — run 0079_workspace_sharing.sql (after 0078)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
@@ -488,5 +503,5 @@ select id as bucket,
        round(file_size_limit / 1024.0 / 1024.0)::text || ' MB' as per_file_limit,
        array_to_string(allowed_mime_types, ', ') as accepts
   from storage.buckets
- where id in ('recordings', 'submissions', 'resources', 'activity-files', 'feedback', 'imports')
+ where id in ('recordings', 'submissions', 'resources', 'activity-files', 'feedback', 'imports', 'tab-shots')
  order by id;

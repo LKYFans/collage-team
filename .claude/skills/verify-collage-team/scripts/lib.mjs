@@ -28,14 +28,22 @@ export function step(msg) {
  * $PW_CHROMIUM, then the preinstalled /opt/pw-browsers/chromium (Claude Code
  * cloud containers), because the repo's playwright version may not match the
  * browser that is installed.
+ *
+ * `share`: the title of the tab, or "Entire screen", that this browser picks by
+ * itself when a page asks to share one. Only a browser with a window can share,
+ * so it needs a display: run the journey under xvfb-run.
  */
-export async function launch() {
+export async function launch({ share } = {}) {
+  const options = share ? { headless: false, args: [`--auto-select-desktop-capture-source=${share}`] } : {};
+  if (share && !process.env.DISPLAY) {
+    throw new Error('No display. Run it as: xvfb-run -a -s "-screen 0 1600x1000x24" ck drive <journey>');
+  }
   try {
-    return await chromium.launch();
+    return await chromium.launch(options);
   } catch (e) {
     const exe = process.env.PW_CHROMIUM || "/opt/pw-browsers/chromium";
     step(`default chromium unavailable (${String(e.message).split("\n")[0]}); using ${exe}`);
-    return await chromium.launch({ executablePath: exe });
+    return await chromium.launch({ ...options, executablePath: exe });
   }
 }
 

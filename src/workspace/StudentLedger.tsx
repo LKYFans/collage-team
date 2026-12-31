@@ -2,12 +2,14 @@
 
 // One student's ledger: every action, or the same thing as sessions, each of
 // which can be replayed on the canvas. The instructor reads any student's here,
-// and a student reads their own.
+// with their canvas as it is now beside it, and a student reads their own.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LedgerTable } from "./LedgerTable";
 import { SessionReplay } from "./SessionReplay";
+import { WatchedCanvas } from "./WatchedCanvas";
 import { loadSessions, settleLedger, type LedgerSession } from "./data";
+import { fmtLength } from "./ledger";
 
 const messageOf = (e: unknown) => String((e as Error)?.message ?? e);
 
@@ -15,14 +17,8 @@ const fmtDay = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-/** "45 s", "26 min" or "1 h 5 min". */
-export function fmtLength(ms: number): string {
-  const s = Math.round(ms / 1000);
-  if (s < 60) return `${s} s`;
-  const min = Math.round(s / 60);
-  if (min < 60) return `${min} min`;
-  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
-}
+type Tab = "actions" | "sessions" | "canvas";
+const TAB_NAME: Record<Tab, string> = { actions: "Actions", sessions: "Sessions", canvas: "Canvas" };
 
 export function StudentLedger({
   projectId,
@@ -32,6 +28,7 @@ export function StudentLedger({
   button,
   before,
   onRefreshed,
+  canvas = false,
   session,
   onSession,
 }: {
@@ -46,11 +43,13 @@ export function StudentLedger({
   /** What to wait for before reading: the reader's own unsaved work. */
   before?: () => Promise<void>;
   onRefreshed?: () => void;
+  /** Offer their canvas too, as it is now. */
+  canvas?: boolean;
   /** The session being replayed. */
   session: string | null;
   onSession: (session: string | null) => void;
 }) {
-  const [tab, setTab] = useState<"actions" | "sessions">(session ? "sessions" : "actions");
+  const [tab, setTab] = useState<Tab>(session ? "sessions" : "actions");
   if (session) {
     return (
       <SessionReplay
@@ -70,14 +69,27 @@ export function StudentLedger({
   }
   const tabs = (
     <div className="wk-tabs" role="group" aria-label="Show as">
-      {(["actions", "sessions"] as const).map((t) => (
+      {(["actions", "sessions", ...(canvas ? (["canvas"] as const) : [])] as const).map((t) => (
         <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>
-          {t === "actions" ? "Actions" : "Sessions"}
+          {TAB_NAME[t]}
         </button>
       ))}
     </div>
   );
-  return tab === "actions" ? (
+  if (tab === "canvas" && canvas) {
+    return (
+      <div className="wk-ledger">
+        <section className="wk-ledgermain wk" aria-label={title}>
+          <div className="wk-ledgerhead">
+            <h2>{title}</h2>
+            {tabs}
+          </div>
+          <WatchedCanvas key={studentId} projectId={projectId} studentId={studentId} name={title} />
+        </section>
+      </div>
+    );
+  }
+  return tab !== "sessions" ? (
     <LedgerTable
       projectId={projectId}
       who={{ student: studentId }}

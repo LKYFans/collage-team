@@ -9,7 +9,8 @@
 // change however far it went: nothing is said until the block is dropped.
 //
 // Without `edit` it is somebody else's canvas: it pans, zooms and opens blocks
-// full screen, and changes nothing.
+// full screen, and changes nothing. With `onCopy` its docs, notes and links can
+// be copied onto the looker's own.
 //
 // Full screen is the same element with other CSS, not a second copy: a chat
 // waiting on its reply, or a cursor in the middle of a doc, isn't disturbed.
@@ -17,7 +18,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SIZES, fit, place, reveal, zoomAt, type Box, type Point, type Size, type View } from "./canvas";
 import { WIcon } from "./icons";
-import type { Block, BlockKind, BlockPatch, Drawn } from "./types";
+import { isCopyable, type Block, type BlockKind, type BlockPatch, type Drawn } from "./types";
 
 export interface CanvasEdit<B extends Drawn = Block> {
   add: (kind: BlockKind, box: Box, z: number) => Promise<B | null>;
@@ -27,10 +28,10 @@ export interface CanvasEdit<B extends Drawn = Block> {
   opened: (id: string, open: boolean) => void;
 }
 
-const KIND_NAME: Record<BlockKind, string> = { chat: "Claude chat", doc: "Doc", note: "Note", link: "Link" };
+const KIND_NAME: Record<BlockKind, string> = { chat: "Claude chat", tab: "Shared tab", doc: "Doc", note: "Note", link: "Link" };
 
 /** Which kinds the Add buttons offer, in order. */
-const ADDS: BlockKind[] = ["chat", "doc", "note", "link"];
+const ADDS: BlockKind[] = ["chat", "tab", "doc", "note", "link"];
 
 /** Arrow keys held down are one move, once they have been still this long. */
 const KEYS_SETTLE_MS = 700;
@@ -52,6 +53,8 @@ export function CanvasView<B extends Drawn>({
   body,
   frame,
   mark,
+  bring,
+  onCopy,
 }: {
   blocks: B[];
   edit?: CanvasEdit<B>;
@@ -61,6 +64,10 @@ export function CanvasView<B extends Drawn>({
   frame?: Box[];
   /** The block to pick out from the rest. */
   mark?: string | null;
+  /** A block to bring on screen, each time this changes. */
+  bring?: B | null;
+  /** On somebody else's canvas: copy a block onto the looker's own. Settles once it is done or has failed. */
+  onCopy?: (block: B) => Promise<void>;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -156,6 +163,12 @@ export function CanvasView<B extends Drawn>({
     [size],
   );
 
+  useEffect(() => {
+    if (bring && size) setView((v) => (v ? reveal(v, bring, size) : v));
+    // Not when only the size changes: the student may have moved on since.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bring]);
+
   // ------------------------------------------------------- blocks
   const top = blocks.reduce((n, b) => Math.max(n, b.z), 0);
   const toFront = (b: B) => {
@@ -228,6 +241,7 @@ export function CanvasView<B extends Drawn>({
               onFront={() => toFront(b)}
               onFull={(on) => open(on ? b.id : null)}
               onFocus={() => onBlockFocus(b)}
+              onCopy={onCopy && isCopyable(b.kind) ? () => onCopy(b) : undefined}
             >
               {body(b, fresh === b.id)}
             </BlockFrame>
@@ -273,6 +287,7 @@ function BlockFrame<B extends Drawn>({
   onFront,
   onFull,
   onFocus,
+  onCopy,
   children,
 }: {
   block: B;
@@ -284,11 +299,13 @@ function BlockFrame<B extends Drawn>({
   onFront: () => void;
   onFull: (on: boolean) => void;
   onFocus: () => void;
+  onCopy?: () => Promise<void>;
   children: ReactNode;
 }) {
   /** Where it is being dragged or sized to, before it is dropped. */
   const [held, setHeld] = useState<Partial<Box> | null>(null);
   const [naming, setNaming] = useState(false);
+  const [copying, setCopying] = useState(false);
   const box: Box = { x: block.x, y: block.y, w: block.w, h: block.h, ...held };
   const least = SIZES[block.kind].least;
 
@@ -414,7 +431,21 @@ function BlockFrame<B extends Drawn>({
           </button>
         ) : null}
       </header>
+      {block.copied_from_name ? <div className="wk-from">Copied from {block.copied_from_name}</div> : null}
       <div className="wk-body">{children}</div>
+      {onCopy ? (
+        <button
+          type="button"
+          className="wk-btn wk-copy"
+          disabled={copying}
+          onClick={() => {
+            setCopying(true);
+            void onCopy().finally(() => setCopying(false));
+          }}
+        >
+          {copying ? "Copying…" : "Copy to my canvas"}
+        </button>
+      ) : null}
       {edit && !full ? (
         <button
           type="button"

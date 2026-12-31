@@ -27,6 +27,7 @@ const loadSession = vi.fn(async () => ({
     row(7, "c", "ai_replied", { excerpt: "Yo", chars: 2, model: "m" }, { message: 8 }),
   ],
   messages: new Map([said(7, "user", "Hi"), said(8, "assistant", "Yo")]),
+  shots: [],
 }));
 vi.mock("./data", () => ({ loadSession }));
 

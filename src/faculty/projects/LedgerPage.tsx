@@ -3,8 +3,9 @@
 // A project's ledger (0074): what each student did in their workspace, every
 // prompt and reply included. Pick a team or a student on the left; a team's
 // ledger is the same rows for everybody who was on it at the time, with a
-// column of names. A student's can be read as sessions too, and one session
-// replayed, which takes the whole page. A team that has since been re-formed keeps its rows, so it
+// column of names. A student's can be read as sessions too, one of them
+// replayed, which takes the whole page, and their canvas watched as it is now.
+// A team that has since been re-formed keeps its rows, so it
 // stays on the list, marked earlier, and so does a student taken off the roster,
 // marked removed. A deleted project's ledger (0077) is read here too.
 
@@ -185,6 +186,7 @@ export function LedgerPage({
             asker={names.get(picked.id) ?? picked.name}
             button="fv-btn outline sm"
             onRefreshed={() => setReads((n) => n + 1)}
+            canvas={!deleted && roster.some((s) => s.id === picked.id)}
             session={session}
             onSession={(s) => onPick(s ? { student: picked.id, session: s } : { student: picked.id })}
           />

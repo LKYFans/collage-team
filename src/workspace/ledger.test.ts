@@ -42,10 +42,24 @@ describe("a row in words", () => {
     expect(say("block_renamed", { from: "Doc 1", to: "Report" })).toBe("Renamed it from “Doc 1” to “Report”");
   });
 
+  it("says what was copied from whom, and who a canvas was shared with", () => {
+    expect(say("block_copied", { block: "doc", x: 0, y: 0, w: 400, h: 300, title: "Report", source: "b9", from: "Bo Diaz" })).toBe("Copied “Report” from Bo Diaz");
+    expect(say("canvas_shared", { student: "cy", name: "Cy Young" })).toBe("Shared this canvas with Cy Young");
+    expect(say("canvas_unshared", { student: "cy", name: "Cy Young" })).toBe("Stopped sharing this canvas with Cy Young");
+  });
+
   it("says how much an edit changed", () => {
     expect(say("doc_edited", { delta: 1240, chars: 5300 })).toBe("Edited the doc: 1,240 characters added, 5,300 in all");
     expect(say("note_edited", { delta: -1, chars: 9 })).toBe("Edited the note: 1 character removed, 9 in all");
     expect(say("doc_edited", { delta: 0, chars: 9 })).toBe("Edited the doc, 9 characters in all");
+  });
+
+  it("says what came of sharing a tab", () => {
+    expect(say("share_started", { share: "s" })).toBe("Started sharing a tab");
+    expect(say("share_stopped", { share: "s", pictures: 212, seconds: 1560 })).toBe("Stopped sharing the tab: 212 pictures in 26 min");
+    expect(say("share_stopped", { share: "s", pictures: 1, seconds: 9 })).toBe("Stopped sharing the tab: 1 picture in 9 s");
+    expect(say("share_refused", { picked: "monitor" })).toBe("Picked the whole screen to share, not a tab, so nothing was shared");
+    expect(say("share_refused", { picked: "window" })).toContain("Picked a whole window");
   });
 
   it("opens a prompt with its first words on one line, and says when there are more", () => {

@@ -3,21 +3,25 @@
 // A student's workspace on a project (0074).
 //
 // Nothing opens before they have accepted that what they do here is recorded
-// and who reads it. Then it is their canvas, their own ledger, and their
-// teammates' canvases to look at. Their canvas stays mounted behind the other
+// and who reads it. Then it is their canvas, their own ledger, and the canvases
+// of their teammates, and of classmates who shared one, to look at. Their canvas stays mounted behind the other
 // two: a reply on its way, or a sentence half typed, is still there after.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Enrolment } from "@/checkins/studentData";
+import { singleFlight } from "@/live/singleFlight";
 import { listStudentProjects } from "@/projects/data";
 import type { Project } from "@/projects/types";
 import { LinkBody, TextBody } from "@/workspace/BlockBody";
 import { ChatBody } from "@/workspace/ChatBody";
 import { CanvasView, nextTitle, type CanvasEdit } from "@/workspace/CanvasView";
+import { ShareDialog } from "@/workspace/ShareDialog";
 import { StudentLedger } from "@/workspace/StudentLedger";
-import { acceptRecording, loadWorkspace } from "@/workspace/data";
-import type { Block, Workspace as Row } from "@/workspace/types";
-import { useMyCanvas, useWatchedCanvas } from "@/workspace/useCanvas";
+import { MyTab } from "@/workspace/TabBody";
+import { WatchedCanvas } from "@/workspace/WatchedCanvas";
+import { acceptRecording, loadSharedWithMe, loadWorkspace, watchSharedWithMe } from "@/workspace/data";
+import type { Block, Classmate, Workspace as Row } from "@/workspace/types";
+import { useMyCanvas } from "@/workspace/useCanvas";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { SIcon } from "../icons";
 import { onTeam, useProjectTeam } from "./TeamVideo";
@@ -120,13 +124,15 @@ function Notice({ projectId, onAccepted }: { projectId: string; onAccepted: (row
       <ul>
         <li>Every prompt you send Claude, and every reply</li>
         <li>Each block you add, move, rename, write in or remove, and each link you open</li>
+        <li>Who you share your canvas with, and each block you copy from somebody else’s</li>
         <li>What each doc and note said along the way, as you write it</li>
+        <li>Pictures of any browser tab you share in it, every few seconds while the tab changes</li>
         <li>When you did it</li>
       </ul>
       <h3>Who can see it</h3>
       <ul>
-        <li>The course staff: your canvas, your chats and this record, which they can replay</li>
-        <li>Your teammates: your canvas and your chats</li>
+        <li>The course staff: your canvas, your chats, the pictures of tabs you share and this record, which they can replay</li>
+        <li>Your teammates, and any classmate you share your canvas with: your canvas, your chats and the pictures of tabs you share. They can copy your docs, notes and links</li>
         <li>You: your own record, under My ledger</li>
         <li>Anthropic, which runs Claude: what you write in a Claude chat</li>
       </ul>
@@ -146,14 +152,42 @@ function Notice({ projectId, onAccepted }: { projectId: string; onAccepted: (row
 
 type Showing = "canvas" | "ledger" | { mate: string };
 
+/** The classmates outside the team whose canvas is shared with this student, followed as that changes. */
+function useSharedWithMe(projectId: string, studentId: string): Classmate[] {
+  const [people, setPeople] = useState<Classmate[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const read = singleFlight(() =>
+      loadSharedWithMe(projectId).then(
+        (got) => {
+          if (alive) setPeople(got);
+        },
+        // The tabs stay as they were until the next change: the database decides what they open.
+        () => undefined,
+      ),
+    );
+    void read();
+    const stop = watchSharedWithMe(studentId, () => void read());
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [projectId, studentId]);
+  return people;
+}
+
 function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: React.ReactNode }) {
   const [showing, setShowing] = useState<Showing>("canvas");
   const mine = useMyCanvas(row.id);
-  const { add, edit, remove, report, flush } = mine;
+  const { add, copy, edit, remove, report, flush } = mine;
   const [removing, setRemoving] = useState<Block | null>(null);
   /** The session being replayed, under My ledger. */
   const [session, setSession] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  /** What came of the last copy, until it is answered. */
+  const [copied, setCopied] = useState<{ block: Block } | { failed: string } | null>(null);
+  const [bring, setBring] = useState<Block | null>(null);
 
   const blocks = mine.blocks;
   const canvas = useMemo<CanvasEdit>(
@@ -171,15 +205,32 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
     team.kind === "ready" && team.teamId
       ? (onTeam(enrolment, team.teamId)?.members ?? []).filter((m) => m.id !== enrolment.student.id)
       : [];
+  const shared = useSharedWithMe(row.project_id, row.student_id).filter((c) => !mates.some((m) => m.id === c.id));
+  // A classmate goes by their whole name: a teammate may have the same first one.
+  const others = [...mates.map((m) => ({ id: m.id, tab: firstName(m.name) })), ...shared.map((c) => ({ id: c.id, tab: c.name }))];
   const mateId = typeof showing === "object" ? showing.mate : null;
-  const mate = mates.find((m) => m.id === mateId) ?? null;
+  const mate = others.find((m) => m.id === mateId) ?? null;
   const onCanvas = showing === "canvas" || (mateId !== null && !mate);
+
+  const copyBlock = useCallback(
+    (block: Block) =>
+      copy(block.id).then(
+        (made) => setCopied({ block: made }),
+        (e: unknown) => setCopied({ failed: messageOf(e) }),
+      ),
+    [copy],
+  );
 
   return (
     <section className="sv-screen wk">
       <div className="wk-top">
         {back}
         <h1>Workspace</h1>
+        {onCanvas ? (
+          <button type="button" className="wk-btn" onClick={() => setSharing(true)}>
+            Share
+          </button>
+        ) : null}
         <div className="wk-tabs" role="group" aria-label="Show">
           <button type="button" aria-pressed={showing !== "ledger"} onClick={() => setShowing("canvas")}>
             Canvas
@@ -204,6 +255,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
           <CanvasView
             blocks={blocks}
             edit={canvas}
+            bring={bring}
             body={(b, fresh) =>
               b.kind === "link" ? (
                 <LinkBody
@@ -214,6 +266,8 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
                 />
               ) : b.kind === "chat" ? (
                 <ChatBody block={b} fresh={fresh} asker="You" session={mine.session} />
+              ) : b.kind === "tab" ? (
+                <MyTab block={b} session={mine.session} />
               ) : (
                 <TextBody
                   block={{ ...b, kind: b.kind }}
@@ -243,22 +297,49 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
       ) : null}
       {mate ? (
         <div className="wk-pane">
-          <TheirCanvas key={mate.id} projectId={row.project_id} studentId={mate.id} name={firstName(mate.name)} />
+          <WatchedCanvas key={mate.id} projectId={row.project_id} studentId={mate.id} name={mate.tab} onCopy={copyBlock} />
         </div>
       ) : null}
 
-      {showing !== "ledger" && mates.length ? (
+      {showing !== "ledger" && others.length ? (
         <div className="wk-mates" role="group" aria-label="Whose canvas">
           <button type="button" aria-pressed={onCanvas} onClick={() => setShowing("canvas")}>
             My canvas
           </button>
-          {mates.map((m) => (
+          {others.map((m) => (
             <button key={m.id} type="button" aria-pressed={mate?.id === m.id} onClick={() => setShowing({ mate: m.id })}>
-              {firstName(m.name)}
+              {m.tab}
             </button>
           ))}
         </div>
       ) : null}
+
+      {copied ? (
+        <div className="wk-copied" role={"block" in copied ? "status" : "alert"}>
+          {"block" in copied ? (
+            <>
+              “{copied.block.title}” is now on your canvas
+              <button
+                type="button"
+                className="wk-btn primary"
+                onClick={() => {
+                  setBring(copied.block);
+                  setCopied(null);
+                  setShowing("canvas");
+                }}
+              >
+                Go to my canvas
+              </button>
+            </>
+          ) : (
+            copied.failed
+          )}
+          <button type="button" className="wk-btn" onClick={() => setCopied(null)}>
+            Close
+          </button>
+        </div>
+      ) : null}
+      {sharing ? <ShareDialog workspaceId={row.id} session={mine.session} onClose={() => setSharing(false)} /> : null}
 
       {removing ? (
         <ConfirmDialog
@@ -277,49 +358,5 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
         />
       ) : null}
     </section>
-  );
-}
-
-// ----------------------------------------------------- a teammate's canvas
-
-function TheirCanvas({ projectId, studentId, name }: { projectId: string; studentId: string; name: string }) {
-  const [load, setLoad] = useState<{ row: Row | null } | { error: string } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const read = () =>
-      loadWorkspace(projectId, studentId).then(
-        (row) => alive && setLoad({ row }),
-        (e: unknown) => alive && setLoad({ error: messageOf(e) }),
-      );
-    void read();
-    // They may open it while this waits.
-    window.addEventListener("focus", read);
-    return () => {
-      alive = false;
-      window.removeEventListener("focus", read);
-    };
-  }, [projectId, studentId]);
-  if (!load) return <p>Loading…</p>;
-  if ("error" in load) return <p role="alert">{load.error}</p>;
-  if (!load.row) return <p>{name} hasn’t opened a workspace yet.</p>;
-  return <Watched key={load.row.id} workspaceId={load.row.id} name={name} />;
-}
-
-function Watched({ workspaceId, name }: { workspaceId: string; name: string }) {
-  const { blocks, error } = useWatchedCanvas(workspaceId);
-  if (!blocks) return error ? <p role="alert">{error}</p> : <p>Loading…</p>;
-  return (
-    <CanvasView
-      blocks={blocks}
-      body={(b) =>
-        b.kind === "link" ? (
-          <LinkBody block={b} fresh={false} />
-        ) : b.kind === "chat" ? (
-          <ChatBody block={b} fresh={false} asker={name} />
-        ) : (
-          <TextBody block={{ ...b, kind: b.kind }} fresh={false} />
-        )
-      }
-    />
   );
 }

@@ -34,7 +34,8 @@ export type Bucket =
   | "activity-files"
   | "feedback"
   | "imports"
-  | "project-videos";
+  | "project-videos"
+  | "tab-shots";
 
 /** How long a signed link lives. Long enough to use, short enough that a copied one dies. */
 export const SIGNED_SECONDS = 60 * 60;

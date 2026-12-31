@@ -6,60 +6,15 @@
 // writes a ledger row for it. logEvent is for the few things that change no
 // row: coming in, leaving, opening a block or a link.
 
-import { dbError, selectAll, selectAllIn } from "@/checkins/data";
-import { requireSupabase, sendOnLeaving } from "@/lib/supabaseClient";
+import { selectAll, selectAllIn } from "@/checkins/data";
+import { sendOnLeaving } from "@/lib/supabaseClient";
+import { db, unwrap, unwrapWrite } from "./db";
 import { readLedgerRow, type LedgerEvent, type LedgerRow } from "./ledger";
-import { editsToRead, type Step } from "./replay";
-import type { AiMessage, Block, BlockKind, BlockPatch, Workspace } from "./types";
+import { textsToRead, type Step } from "./replay";
+import { loadSessionShots, type Seen } from "./tabShots";
+import type { AiMessage, Block, BlockKind, BlockPatch, Classmate, Workspace } from "./types";
 
-const db = () => requireSupabase();
-
-/** A database without 0074. */
-export class WorkspacesNotInstalledError extends Error {
-  constructor() {
-    super(
-      "This database has no workspaces yet — run supabase/migrations/0074_workspaces_ledger.sql " +
-        "in the Supabase SQL editor.",
-    );
-    this.name = "WorkspacesNotInstalledError";
-  }
-}
-
-/** The database read a write and said no. Sending the same one again won't help. */
-export class RefusedError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "RefusedError";
-  }
-}
-
-const THINGS =
-  /\b(workspaces|workspace_blocks|ai_messages|ledger_events|accept_recording|ledger_log|ledger_settle|ledger_overview)\b/;
-const REPLAY_THINGS = /\b(ledger_texts|ledger_sessions)\b/;
-const MISSING = /does not exist|schema cache|could not find/i;
-
-function problem(error: { message: string }): Error {
-  if (REPLAY_THINGS.test(error.message) && MISSING.test(error.message)) {
-    return new Error(
-      "This database can't replay a session yet — run supabase/migrations/0076_ledger_replay.sql in the Supabase SQL editor.",
-    );
-  }
-  return THINGS.test(error.message) && MISSING.test(error.message) ? new WorkspacesNotInstalledError() : dbError(error);
-}
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw problem(res.error);
-  return res.data as T;
-}
-
-/** As unwrap, telling a refusal from a request that never got through. */
-function unwrapWrite<T>(res: { data: T | null; error: { message: string } | null; status: number }): T {
-  if (!res.error) return res.data as T;
-  const e = problem(res.error);
-  // 401 is a token about to be refreshed, 408 and 429 pass by themselves.
-  const refused = res.status >= 400 && res.status < 500 && ![401, 408, 429].includes(res.status);
-  throw refused ? new RefusedError(e.message) : e;
-}
+export { RefusedError, WorkspacesNotInstalledError } from "./db";
 
 // --------------------------------------------------------- workspaces
 
@@ -75,7 +30,8 @@ export async function acceptRecording(projectId: string, session: string): Promi
   return unwrap(await db().rpc("accept_recording", { pid: projectId, session })) as Workspace;
 }
 
-const BLOCK = "id,workspace_id,kind,x,y,w,h,z,title,body,created_at,updated_at";
+/** Everything on the row: naming copied_from_name would fail, and take the canvas with it, on a database without 0079. */
+const BLOCK = "*";
 
 /** The blocks on a canvas now, the removed ones left out. */
 export function loadBlocks(workspaceId: string): Promise<Block[]> {
@@ -123,6 +79,11 @@ export async function removeBlock(id: string, session: string): Promise<void> {
   unwrap(await db().from("workspace_blocks").update({ removed_at, session_id: session }).eq("id", id).select("id").single());
 }
 
+/** Copy a block on somebody else's canvas onto the signed-in student's own for the same project. */
+export async function copyBlock(id: string, session: string): Promise<Block> {
+  return unwrap(await db().rpc("copy_block", { bid: id, session })) as Block;
+}
+
 /** A chat's messages, oldest first. `after` is the last one already in hand. */
 export function loadMessages(blockId: string, after = 0): Promise<AiMessage[]> {
   return selectAll<AiMessage>((from, to) =>
@@ -149,6 +110,44 @@ export function watchBlocks(workspaceId: string, onChange: (session: string | nu
   );
   channel.subscribe((status) => {
     if (status === "SUBSCRIBED") onChange(null);
+  });
+  return () => {
+    void db().removeChannel(channel);
+  };
+}
+
+// ----------------------------------------------------------- sharing
+
+/** Whom the student's own workspace is shared with, and who else in the class it could be. */
+export async function loadClassmates(workspaceId: string): Promise<(Classmate & { shared: boolean })[]> {
+  return unwrap(await db().rpc("workspace_classmates", { wid: workspaceId })) as (Classmate & { shared: boolean })[];
+}
+
+export async function shareWorkspace(workspaceId: string, studentId: string, session: string): Promise<void> {
+  unwrap(await db().rpc("share_workspace", { wid: workspaceId, sid: studentId, session }));
+}
+
+export async function stopSharingWorkspace(workspaceId: string, studentId: string, session: string): Promise<void> {
+  unwrap(await db().rpc("stop_sharing_workspace", { wid: workspaceId, sid: studentId, session }));
+}
+
+/** Whose workspaces on this project are shared with the signed-in student. Nobody's on a database without 0079. */
+export async function loadSharedWithMe(projectId: string): Promise<Classmate[]> {
+  const res = await db().rpc("shared_with_me", { pid: projectId });
+  if (res.error?.code === "PGRST202") return [];
+  return unwrap(res) as Classmate[];
+}
+
+/** Calls back when a workspace is shared with this student or taken back, and each time it starts listening. */
+export function watchSharedWithMe(studentId: string, onChange: () => void): () => void {
+  const channel = db().channel(`shared-with:${studentId}:${++watchers}`);
+  channel.on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "workspace_shares", filter: `student_id=eq.${studentId}` },
+    onChange,
+  );
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") onChange();
   });
   return () => {
     void db().removeChannel(channel);
@@ -295,6 +294,8 @@ export interface SessionRecord {
   /** Everything the student did on the project up to the session's end, oldest first. */
   steps: Step[];
   messages: Map<number, AiMessage>;
+  /** The pictures of shared tabs taken in the session, oldest first, after the one each showed when it began. */
+  shots: Seen[];
 }
 
 /** What it takes to replay one session, or null when the student has no such session. */
@@ -313,18 +314,21 @@ export async function loadSession(projectId: string, studentId: string, session:
       .range(from, to),
   );
   const events = rows.map(readLedgerRow);
-  const [texts, messages] = await Promise.all([
-    selectAllIn<{ event_id: number; body: string }>(editsToRead(events, session).map(String), (ids, from, to) =>
+  const tabs = events.flatMap((e) => (e.kind === "block_added" && e.detail.block === "tab" && e.blockId ? [e.blockId] : []));
+  const [texts, messages, shots] = await Promise.all([
+    selectAllIn<{ event_id: number; body: string }>(textsToRead(events, session).map(String), (ids, from, to) =>
       db().from("ledger_texts").select("event_id,body").in("event_id", ids).order("event_id").range(from, to),
     ),
     selectAllIn<AiMessage>(
       events.flatMap((e) => (e.messageId === null ? [] : [String(e.messageId)])),
       (ids, from, to) => db().from("ai_messages").select("*").in("id", ids).order("id").range(from, to),
     ),
+    loadSessionShots(session, found.startedAt, tabs),
   ]);
   const said = new Map(texts.map((t) => [t.event_id, t.body]));
   return {
     steps: events.map((event) => ({ event, text: said.get(event.id) ?? null })),
     messages: new Map(messages.map((m) => [m.id, m])),
+    shots,
   };
 }

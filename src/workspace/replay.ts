@@ -9,12 +9,15 @@
 //     words arrive a stretch at a time, as its rows do.
 //   - Bringing a block to the front is never logged. The student works on what
 //     is in front, so the block they last did something to is put there.
+//
+// A shared tab's pictures (0078) have no rows, because there can be hundreds.
+// They are stops of their own between the rows: see `stops`.
 
 import type { Box } from "./canvas";
 import type { LedgerEvent } from "./ledger";
-import type { Drawn } from "./types";
+import type { Drawn, Shot } from "./types";
 
-/** A row, and on an edit's row what the block said after it: null when that wasn't kept (logged before 0076). */
+/** A row, and on an edit's or a copy's row what the block said after it: null when that wasn't kept (logged before 0076). */
 export interface Step {
   event: LedgerEvent;
   text: string | null;
@@ -44,6 +47,10 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
       const { block: kind, ...box } = event.detail;
       return [...canvas, { id, kind, ...box, z, title: event.blockTitle ?? "", body: "", textLost: false, messages: [] }];
     }
+    case "block_copied": {
+      const { block: kind, x, y, w, h, title, from } = event.detail;
+      return [...canvas, { id, kind, x, y, w, h, z, title, copied_from_name: from, body: text ?? "", textLost: text === null, messages: [] }];
+    }
     case "block_removed":
       return canvas.filter((b) => b.id !== id);
     case "block_moved":
@@ -59,6 +66,9 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
     case "block_opened":
     case "block_closed":
     case "link_opened":
+    case "share_started":
+    case "share_stopped":
+    case "share_refused":
       return change(() => ({ z }));
     case "prompt_sent":
       return change((b) => ({ messages: said(b), z }));
@@ -67,6 +77,8 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
     case "recording_acknowledged":
     case "session_started":
     case "session_ended":
+    case "canvas_shared":
+    case "canvas_unshared":
     case "unrecognised":
       return canvas;
   }
@@ -103,16 +115,37 @@ export function replay(steps: Step[], session: string): Replay {
   return { rows, canvases };
 }
 
-const isEdit = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited";
+/** Somewhere a replay can be at: a row, or a picture taken while a row was the last thing done. */
+export interface Stop {
+  at: string;
+  /** Which of the session's rows it is, or follows. */
+  row: number;
+  shot: Shot | null;
+}
+
+/** A session's rows and the pictures taken during it, in the order they happened. */
+export function stops(rows: LedgerEvent[], shots: Shot[]): Stop[] {
+  const all: Stop[] = [
+    ...rows.map((r, row) => ({ at: r.at, row, shot: null })),
+    ...shots.map((shot) => ({ at: shot.taken_at, row: -1, shot })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  let row = -1;
+  for (const s of all) row = s.row = s.shot ? row : s.row;
+  // What was taken before the first row was already on screen when it began.
+  return all.filter((s) => s.row >= 0);
+}
+
+/** Whether the words the block had after this row were kept with it. */
+const hasText = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited" || e.kind === "block_copied";
 
 /**
- * The edits whose words `replay` shows: every one from the session's first row
- * on, and before that only the last on each block.
+ * The rows whose words `replay` shows: every edit and copy from the session's
+ * first row on, and before that only the last on each block.
  */
-export function editsToRead(events: LedgerEvent[], session: string): number[] {
+export function textsToRead(events: LedgerEvent[], session: string): number[] {
   const at = events.findIndex((e) => e.sessionId === session);
-  const before = new Map(events.slice(0, at).filter(isEdit).map((e) => [e.blockId, e.id]));
-  return [...before.values(), ...events.slice(at).filter(isEdit).map((e) => e.id)];
+  const before = new Map(events.slice(0, at).filter(hasText).map((e) => [e.blockId, e.id]));
+  return [...before.values(), ...events.slice(at).filter(hasText).map((e) => e.id)];
 }
 
 /** Everywhere a block is at any point, so the whole replay fits on screen without the view moving. */
@@ -121,7 +154,7 @@ export const everywhere = (canvases: ReplayBlock[][]): Box[] => canvases.flat();
 const SHORTEST_MS = 400;
 const LONGEST_MS = 3000;
 
-/** How long to stay on a row before the next, at normal speed: as long as the student did, within reason. */
-export function waitAfter(row: LedgerEvent, next: LedgerEvent): number {
+/** How long to stay on a stop before the next, at normal speed: as long as the student did, within reason. */
+export function waitAfter(row: { at: string }, next: { at: string }): number {
   return Math.min(LONGEST_MS, Math.max(SHORTEST_MS, Date.parse(next.at) - Date.parse(row.at)));
 }

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readLedgerRow } from "./ledger";
-import { EMPTY, editsToRead, rebuild, replay, waitAfter, type ReplayBlock, type Step } from "./replay";
+import { EMPTY, textsToRead, rebuild, replay, stops, waitAfter, type ReplayBlock, type Step } from "./replay";
 
 let clock = 0;
 /** The next row, a second after the last. */
@@ -46,6 +46,13 @@ describe("a canvas, rebuilt", () => {
     expect(canvas.map((b) => [b.id, b.body, b.messages])).toEqual([["l", "https://a.test/", []], ["c", "", [7]]]);
     const [, chat] = rebuild(canvas, [step("ai_replied", "c", { excerpt: "Yo", chars: 2, model: "m" }, { message: 8 })]);
     expect(chat.messages).toEqual([7, 8]);
+  });
+
+  it("puts a copied block on with the words it came with, and whose they were", () => {
+    const from = { block: "doc", x: 424, y: 5, w: 300, h: 200, title: "Report", source: "b9", from: "Bo Diaz" };
+    const copy = only(rebuild(EMPTY, [step("canvas_shared", null, { student: "cy", name: "Cy" }), step("block_copied", "d", from, { text: "His words" })]));
+    expect(copy).toMatchObject({ id: "d", kind: "doc", x: 424, y: 5, w: 300, h: 200, title: "Report", body: "His words", copied_from_name: "Bo Diaz", textLost: false });
+    expect(only(rebuild([copy], [wrote("d", "His words, and mine")]))).toMatchObject({ body: "His words, and mine", copied_from_name: "Bo Diaz" });
   });
 
   it("takes a removed block away, and changes nothing for a row about one that isn't there", () => {
@@ -104,7 +111,27 @@ describe("one session", () => {
 
   it("needs the words of its own edits, and of each block's last one before it", () => {
     const [, , , second, , third] = steps.map((s) => s.event.id);
-    expect(editsToRead(steps.map((s) => s.event), "s2")).toEqual([second, third]);
+    expect(textsToRead(steps.map((s) => s.event), "s2")).toEqual([second, third]);
+    // A copy never typed in since has its words on the copy's own row.
+    const copy = step("block_copied", "e", { block: "note", x: 0, y: 0, w: 300, h: 200, title: "N", source: "b9", from: "Bo" });
+    expect(textsToRead([copy, ...steps].map((s) => s.event), "s2")).toEqual([copy.event.id, second, third]);
+  });
+});
+
+describe("the pictures of a shared tab", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 9, 5, 15, 0, s)).toISOString();
+  const row = (s: number) => ({ ...step("share_started", "t", { share: "sh" }).event, at: at(s) });
+  const shot = (id: string, s: number) => ({ id, block_id: "t", taken_at: at(s), path: "", width: 1280, height: 720 });
+
+  it("are stops between the rows, each under the last thing done", () => {
+    const got = stops([row(10), row(20), row(30)], [shot("before", 5), shot("a", 12), shot("b", 15), shot("c", 20), shot("d", 40)]);
+    expect(got.map((s) => [s.row, s.shot?.id ?? null])).toEqual([
+      [0, null], [0, "a"], [0, "b"], [1, null], [1, "c"], [2, null], [2, "d"],
+    ]);
+  });
+
+  it("leave a session without any as its rows", () => {
+    expect(stops([row(1), row(1), row(2)], []).map((s) => s.row)).toEqual([0, 1, 2]);
   });
 });
 

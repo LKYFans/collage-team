@@ -131,6 +131,22 @@
   overflow-wrap: anywhere;
 }
 
+.wk-shots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+.wk-shots figure {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.wk-shots figcaption {
+  font-weight: 700;
+}
+
 .wk-sessions td {
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
@@ -271,6 +287,10 @@
   }
   .wk-ledger.split {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-ledgermain .wk-stage {
+    flex: none;
+    height: 60dvh;
   }
   /* No room beside the table, so over it. */
   .wk-turn {

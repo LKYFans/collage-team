@@ -17,6 +17,8 @@ interface Details {
   session_started: None;
   session_ended: None;
   block_added: { block: BlockKind; x: number; y: number; w: number; h: number };
+  /** `title` and `from` are the block's name and its student's when it was copied (0079). */
+  block_copied: { block: BlockKind; x: number; y: number; w: number; h: number; title: string; source: string; from: string };
   block_removed: None;
   block_moved: { x: number; y: number };
   block_resized: { w: number; h: number };
@@ -30,6 +32,12 @@ interface Details {
   /** The opening of the message; the whole of it is in ai_messages. */
   prompt_sent: { excerpt: string; chars: number };
   ai_replied: { excerpt: string; chars: number; model: string };
+  /** `share` finds its pictures in tab_shots (0078). */
+  share_started: { share: string };
+  share_stopped: { share: string; pictures: number; seconds: number };
+  share_refused: { picked: string };
+  canvas_shared: { student: string; name: string };
+  canvas_unshared: { student: string; name: string };
 }
 
 export type LedgerKind = keyof Details;
@@ -80,6 +88,8 @@ class Fields {
 
 const none = (): None => ({});
 const edited = (f: Fields): Edited => ({ delta: f.number("delta"), chars: f.number("chars") });
+const placed = (f: Fields) => ({ block: f.block("block"), x: f.number("x"), y: f.number("y"), w: f.number("w"), h: f.number("h") });
+const classmate = (f: Fields) => ({ student: f.text("student"), name: f.text("name") });
 const url = (f: Fields) => ({ url: f.text("url") });
 
 // ------------------------------------------------------------- saying
@@ -98,15 +108,34 @@ const sayExcerpt = ({ excerpt, chars }: { excerpt: string; chars: number }) => {
   return `“${line}${chars > Array.from(excerpt).length ? "…" : ""}”`;
 };
 
-const A_BLOCK: Record<BlockKind, string> = { chat: "a Claude chat", doc: "a doc", note: "a note", link: "a link" };
+/** "45 s", "26 min" or "1 h 5 min". */
+export function fmtLength(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+}
+
+export const pictures = (n: number) => `${count(n)} ${n === 1 ? "picture" : "pictures"}`;
+
+/** What was picked to share, when it wasn't a tab. */
+export const sayPicked = (picked: string) =>
+  picked === "monitor" ? "the whole screen" : picked === "window" ? "a whole window" : "something else";
+
+const A_BLOCK: Record<BlockKind, string> = { chat: "a Claude chat", tab: "a shared tab", doc: "a doc", note: "a note", link: "a link" };
 
 const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: Details[K]) => string } } = {
   recording_acknowledged: { read: none, say: () => "Accepted that this workspace is recorded" },
   session_started: { read: none, say: () => "Opened the workspace" },
   session_ended: { read: none, say: () => "Left the workspace" },
   block_added: {
-    read: (f) => ({ block: f.block("block"), x: f.number("x"), y: f.number("y"), w: f.number("w"), h: f.number("h") }),
+    read: placed,
     say: (d) => `Added ${A_BLOCK[d.block]}`,
+  },
+  block_copied: {
+    read: (f) => ({ ...placed(f), title: f.text("title"), source: f.text("source"), from: f.text("from") }),
+    say: (d) => `Copied “${d.title}” from ${d.from}`,
   },
   block_removed: { read: none, say: () => "Removed it" },
   block_moved: { read: (f) => ({ x: f.number("x"), y: f.number("y") }), say: () => "Moved it" },
@@ -129,6 +158,17 @@ const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: De
     read: (f) => ({ excerpt: f.text("excerpt"), chars: f.number("chars"), model: f.text("model") }),
     say: (d) => `Claude replied ${sayExcerpt(d)}`,
   },
+  share_started: { read: (f) => ({ share: f.text("share") }), say: () => "Started sharing a tab" },
+  share_stopped: {
+    read: (f) => ({ share: f.text("share"), pictures: f.number("pictures"), seconds: f.number("seconds") }),
+    say: (d) => `Stopped sharing the tab: ${pictures(d.pictures)} in ${fmtLength(d.seconds * 1000)}`,
+  },
+  share_refused: {
+    read: (f) => ({ picked: f.text("picked") }),
+    say: (d) => `Picked ${sayPicked(d.picked)} to share, not a tab, so nothing was shared`,
+  },
+  canvas_shared: { read: classmate, say: (d) => `Shared this canvas with ${d.name}` },
+  canvas_unshared: { read: classmate, say: (d) => `Stopped sharing this canvas with ${d.name}` },
 };
 
 export const LEDGER_KINDS = Object.keys(KINDS) as LedgerKind[];
