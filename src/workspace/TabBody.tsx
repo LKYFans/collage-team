@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { singleFlight } from "@/live/singleFlight";
+import { WIcon } from "./icons";
 import { fmtAt, pictures, sayPicked } from "./ledger";
 import { loadLatestShot, watchShots, type Seen } from "./tabShots";
 import type { Drawn } from "./types";
@@ -99,11 +100,11 @@ export function MyTab({ block, session }: { block: Drawn; session: () => string 
     return (
       <div className="wk-tab">
         <div className="wk-tabbar">
-          <strong className="wk-sharing" role="status">
+          <strong className="wk-chip ok" role="status">
             Sharing
           </strong>
           <span>{pictures(count)}</span>
-          <button type="button" className="wk-btn primary" onClick={stop}>
+          <button type="button" className="wk-b mini" onClick={stop}>
             Stop sharing
           </button>
         </div>
@@ -116,9 +117,14 @@ export function MyTab({ block, session }: { block: Drawn; session: () => string 
     <div className="wk-tab">
       {able ? (
         <div className="wk-taboffer">
-          <p>Pictures of the tab are kept while you share it. Your team, the course staff and anyone you share your canvas with can see them.</p>
-          <button type="button" className="wk-btn primary" disabled={busy} onClick={() => void start()}>
-            Share my Claude tab
+          {shot ? null : (
+            <>
+              <strong>Use your own Claude account</strong>
+              <p>Pictures of the tab are kept while you share it. Your team, your instructor and anyone you share your workspace with can see them.</p>
+            </>
+          )}
+          <button type="button" className="wk-b p" disabled={busy} onClick={() => void start()}>
+            <WIcon name="ScreenShare" /> {shot ? "Share again" : "Share my Claude tab"}
           </button>
         </div>
       ) : (
@@ -130,7 +136,12 @@ export function MyTab({ block, session }: { block: Drawn; session: () => string 
         </p>
       ) : null}
       {error || unread ? <p role="alert">{error ?? unread}</p> : null}
-      {shot ? <TabPicture title={block.title} shot={shot} /> : null}
+      {shot ? (
+        <>
+          <p>Last picture, {fmtAt(shot.taken_at)}</p>
+          <TabPicture title={block.title} shot={shot} />
+        </>
+      ) : null}
     </div>
   );
 }

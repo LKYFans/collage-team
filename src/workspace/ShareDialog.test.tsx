@@ -1,4 +1,5 @@
-// Who a canvas is shared with: found by name, added, and taken back.
+// Who a canvas is shared with: found by name, added, and taken back. The team
+// and the instructor always see it, so a teammate is in neither list to change.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -22,14 +23,14 @@ const { ShareDialog, findByName } = await import("./ShareDialog");
 
 let box: HTMLDivElement;
 let root: Root;
-const names = (list: string) => [...box.querySelectorAll(`ul[aria-label="${list}"] li span`)].map((s) => s.textContent);
+const names = (list: string) => [...box.querySelectorAll(`ul[aria-label="${list}"] li span:not(.wk-av)`)].map((s) => s.textContent);
 const press = (label: string) => act(async () => box.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
 
 beforeEach(async () => {
   shared = new Set();
   box = document.body.appendChild(document.createElement("div"));
   root = createRoot(box);
-  await act(async () => root.render(<ShareDialog workspaceId="w" session={() => "s"} onClose={() => undefined} />));
+  await act(async () => root.render(<ShareDialog workspaceId="w" session={() => "s"} team={{ name: "Team 4", members: [CLASS[2]] }} onClose={() => undefined} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -38,18 +39,18 @@ afterEach(async () => {
 });
 
 it("moves a classmate to the list it is shared with, and back", async () => {
-  expect(box.textContent).toContain("Nobody yet");
-  await press("Share with Cy Young");
+  expect(names("Who can view")).toEqual(["Team 4", "Your instructor"]);
+  await press("Add Cy Young");
   expect(shareWorkspace).toHaveBeenCalledWith("w", "cy", "s");
-  expect([names("Shared with"), names("Classmates")]).toEqual([["Cy Young"], ["Di Prince", "Young Cho"]]);
+  expect([names("Who can view"), names("Classmates")]).toEqual([["Team 4", "Your instructor", "Cy Young"], ["Di Prince"]]);
   await press("Remove Cy Young");
   expect(stopSharingWorkspace).toHaveBeenCalledWith("w", "cy", "s");
-  expect(names("Classmates")).toEqual(["Cy Young", "Di Prince", "Young Cho"]);
+  expect(names("Classmates")).toEqual(["Cy Young", "Di Prince"]);
 });
 
 it("says why when the database refuses", async () => {
   shareWorkspace.mockRejectedValueOnce(new Error("Cy Young is on your team, so they already see your canvas"));
-  await press("Share with Cy Young");
+  await press("Add Cy Young");
   expect(box.querySelector('[role="alert"]')!.textContent).toContain("already see your canvas");
 });
 

@@ -1,8 +1,9 @@
 // A student's workspace on a project (0074): a canvas of blocks, and the
 // messages of the Claude chats on it. A shared tab (0078) keeps pictures. A
-// canvas can be shared with classmates, and a block copied from one (0079).
+// canvas can be shared with classmates, and a block copied from one (0079). A
+// stroke of the pen is a block too (0080).
 
-export const BLOCK_KINDS = ["chat", "tab", "doc", "note", "link"] as const;
+export const BLOCK_KINDS = ["chat", "tab", "doc", "note", "link", "ink"] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 export interface Workspace {
@@ -23,7 +24,10 @@ export interface Block {
   h: number;
   z: number;
   title: string;
-  /** A doc's or note's text, or a link's address. Always "" on a chat or a shared tab. */
+  /**
+   * A doc's document (doc.ts), a note's text, a link's address, or a stroke's
+   * line from its box's top left corner. Always "" on a chat or a shared tab.
+   */
   body: string;
   /** Whose canvas it was copied from (0079), as they were called then. Null or absent when it wasn't. */
   copied_from_name?: string | null;

@@ -14,15 +14,18 @@ import {
   RefusedError,
   addBlock,
   copyBlock,
+  drawInk,
   loadBlocks,
   logEvent,
   removeBlock,
+  restoreBlock,
   reportLeaving,
   saveBlock,
   watchBlocks,
   type NewBlock,
 } from "./data";
 import { BlockSaver } from "./saver";
+import type { Box } from "./canvas";
 import type { Block, BlockPatch } from "./types";
 
 const messageOf = (e: unknown) => String((e as Error)?.message ?? e);
@@ -96,7 +99,12 @@ export interface MyCanvas extends Canvas {
   copy: (id: string) => Promise<Block>;
   /** Change a block, saved within `wait` ms. */
   edit: (id: string, patch: BlockPatch, wait: number) => void;
-  remove: (id: string) => Promise<void>;
+  /** Whether it came off. */
+  remove: (id: string) => Promise<boolean>;
+  /** Put a removed block back where it was. Null when it couldn't be. */
+  restore: (id: string) => Promise<Block | null>;
+  /** A stroke of the pen. */
+  draw: (box: Box, path: string) => Promise<Block | null>;
   /** Report a block, or its link, being looked at. */
   report: (what: "block_opened" | "block_closed" | "link_opened", id: string) => void;
   /** Save everything typed so far. */
@@ -205,12 +213,34 @@ export function useMyCanvas(workspaceId: string): MyCanvas {
         await removeBlock(id, sitting.current);
         saver.drop(id);
         change((all) => all.filter((b) => b.id !== id));
+        return true;
       } catch (e) {
         await reloadRef.current();
         setError(messageOf(e));
+        return false;
       }
     },
     [saver, change, setError],
+  );
+
+  const put = useCallback(
+    async (make: () => Promise<Block>) => {
+      try {
+        const row = await make();
+        change((all) => [...all.filter((b) => b.id !== row.id), row]);
+        setError(null);
+        return row;
+      } catch (e) {
+        setError(messageOf(e));
+        return null;
+      }
+    },
+    [change, setError],
+  );
+  const restore = useCallback<MyCanvas["restore"]>((id) => put(() => restoreBlock(id, sitting.current)), [put]);
+  const draw = useCallback<MyCanvas["draw"]>(
+    (box, path) => put(() => drawInk(workspaceId, sitting.current, box, path)),
+    [put, workspaceId],
   );
 
   return {
@@ -222,6 +252,8 @@ export function useMyCanvas(workspaceId: string): MyCanvas {
     copy,
     edit,
     remove,
+    restore,
+    draw,
     report,
     flush,
   };

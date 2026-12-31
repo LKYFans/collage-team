@@ -59,6 +59,24 @@ describe("a canvas, rebuilt", () => {
     expect(rebuild(EMPTY, [added("n", "note"), step("block_removed", "n"), step("block_moved", "n", { x: 1, y: 1 })])).toEqual([]);
   });
 
+  it("puts a removed block back as it was, where its row says", () => {
+    const doc = only(rebuild(EMPTY, [
+      added("d", "doc", { title: "Report" }),
+      wrote("d", "Kept"),
+      step("block_removed", "d"),
+      step("block_restored", "d", { block: "doc", x: 30, y: 40, w: 400, h: 300 }),
+    ]));
+    expect(doc).toMatchObject({ id: "d", title: "Report", body: "Kept", x: 30, y: 40, textLost: false });
+    // Removed before the rows that were read: it is back, but what it said isn't known.
+    const late = only(rebuild(EMPTY, [step("block_restored", "n", { block: "note", x: 0, y: 0, w: 200, h: 200 }, { title: "Note" })]));
+    expect(late).toMatchObject({ id: "n", kind: "note", title: "Note", textLost: true });
+  });
+
+  it("draws a stroke from the line on its own row", () => {
+    const ink = only(rebuild(EMPTY, [step("block_added", "i", { block: "ink", x: 5, y: 6, w: 20, h: 9, path: "M0 0 L20 9" }, { title: "Drawing" })]));
+    expect(ink).toMatchObject({ kind: "ink", x: 5, y: 6, w: 20, h: 9, body: "M0 0 L20 9" });
+  });
+
   it("puts the block last worked on in front, and leaves it there when a reply lands on another", () => {
     const front = (canvas: ReplayBlock[]) => [...canvas].sort((a, b) => b.z - a.z)[0].id;
     let canvas = rebuild(EMPTY, [added("c", "chat"), added("d", "doc")]);

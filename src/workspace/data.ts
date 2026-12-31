@@ -7,7 +7,9 @@
 // row: coming in, leaving, opening a block or a link.
 
 import { selectAll, selectAllIn } from "@/checkins/data";
+import { put, signedUrls } from "@/checkins/storage";
 import { sendOnLeaving } from "@/lib/supabaseClient";
+import type { Box } from "./canvas";
 import { db, unwrap, unwrapWrite } from "./db";
 import { readLedgerRow, type LedgerEvent, type LedgerRow } from "./ledger";
 import { textsToRead, type Step } from "./replay";
@@ -77,6 +79,31 @@ export async function saveBlock(id: string, session: string, patch: BlockPatch):
 export async function removeBlock(id: string, session: string): Promise<void> {
   const removed_at = new Date().toISOString();
   unwrap(await db().from("workspace_blocks").update({ removed_at, session_id: session }).eq("id", id).select("id").single());
+}
+
+/** Back onto the canvas, where and as it was: undoing a removal (0080). */
+export async function restoreBlock(id: string, session: string): Promise<Block> {
+  return unwrapWrite(
+    await db().from("workspace_blocks").update({ removed_at: null, session_id: session }).eq("id", id).select(BLOCK).single(),
+  ) as Block;
+}
+
+/** A stroke of the pen (0080): its box, and its line from the box's top left corner. */
+export async function drawInk(workspaceId: string, session: string, box: Box, path: string): Promise<Block> {
+  return unwrap(await db().rpc("draw_ink", { wid: workspaceId, session, x: box.x, y: box.y, w: box.w, h: box.h, path })) as Block;
+}
+
+/** Keep a picture for a doc (0080). Where it is in the bucket, which is what the doc holds. */
+export async function addDocPicture(workspaceId: string, picture: Blob): Promise<string> {
+  const path = `${workspaceId}/${crypto.randomUUID()}.${picture.type === "image/png" ? "png" : "jpg"}`;
+  const failed = await put("doc-pictures", path, picture, picture.type);
+  if (failed) throw new Error(failed.message);
+  return path;
+}
+
+/** Links to show docs' pictures with, by where each is in the bucket. One that can't be read is left out. */
+export async function signDocPictures(paths: string[]): Promise<Map<string, string>> {
+  return (await signedUrls("doc-pictures", [...new Set(paths)])).urls;
 }
 
 /** Copy a block on somebody else's canvas onto the signed-in student's own for the same project. */

@@ -1,0 +1,661 @@
+/* What the workspace and the ledger are both made of: the design system's
+   values, and its buttons, fields, pills, chips, popups, menus and tooltips.
+   Everything is prefixed wk- and lives under .wk, which either app's shell
+   wraps round these screens. workspace.css and ledger.css build on it. */
+
+@font-face {
+  font-family: "WK Copernicus";
+  src: url(/fonts/copernicus-600.ttf);
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WK Copernicus";
+  src: url(/fonts/copernicus-700.ttf);
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WK Geist";
+  src: url(/fonts/geist.ttf);
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.wk {
+  --wk-navy-50: #e8ebf0;
+  --wk-navy: #002341;
+  --wk-navy-600: #021a33;
+  --wk-navy-700: #01142a;
+  --wk-cream-100: #fffcf3;
+  --wk-cream-200: #fcf7ec;
+  --wk-cream-250: #f4edda;
+  --wk-cream-300: #f3ebdb;
+  --wk-cream-400: #e3d7bb;
+  --wk-border-hover: #c2b597;
+  --wk-hover: rgba(138, 109, 59, 0.12);
+  --wk-press: rgba(138, 109, 59, 0.18);
+  --wk-on-white: #f5f5f5;
+  --wk-picked: #e6dcc7;
+  --wk-link: #475f85;
+  --wk-white: #fff;
+  --wk-text: #262626;
+  --wk-text-2: #525252;
+  --wk-soft: #666666;
+  --wk-ok-text: #15803d;
+  --wk-ok-light: #dcfce7;
+  --wk-ok-line: #bbf7d0;
+  --wk-error: #b91c1c;
+  --wk-ai: #8040bf;
+  --wk-r: 8px;
+  --wk-r-table: 10px;
+  --wk-r-card: 16px;
+  --wk-sh-field: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --wk-sh-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --wk-sh-over: 0 2px 4px -2px rgba(0, 0, 0, 0.1), 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --wk-ease: cubic-bezier(0.2, 0, 0, 1);
+  --wk-display: "WK Copernicus", Heebo, Georgia, serif;
+  --wk-sans: "WK Geist", Heebo, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  color: var(--wk-text);
+  font: 16px/1.5 var(--wk-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.wk *,
+.wk *::before,
+.wk *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.wk [hidden] {
+  display: none !important;
+}
+.wk h1,
+.wk h2,
+.wk h3,
+.wk p,
+.wk ul,
+.wk ol,
+.wk dl,
+.wk figure {
+  margin: 0;
+}
+.wk ul,
+.wk ol {
+  padding: 0;
+  list-style: none;
+}
+.wk h2 {
+  font: 600 30px/1.33 var(--wk-display);
+  letter-spacing: -0.01em;
+  color: var(--wk-text);
+}
+.wk h3 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--wk-text);
+}
+.wk button,
+.wk input,
+.wk textarea,
+.wk select {
+  font: inherit;
+  color: inherit;
+}
+.wk button {
+  cursor: pointer;
+}
+.wk :focus-visible {
+  outline: 2px solid var(--wk-navy);
+  outline-offset: 2px;
+}
+.wk-i {
+  flex: none;
+  display: block;
+}
+.wk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ------------------------------------------------------------- buttons */
+.wk-b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r);
+  background: var(--wk-cream-100);
+  color: #404040;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color 0.1s var(--wk-ease),
+    border-color 0.1s var(--wk-ease),
+    color 0.1s var(--wk-ease);
+}
+.wk-b:hover {
+  background: var(--wk-hover);
+}
+.wk-b:active {
+  background: var(--wk-press);
+}
+.wk-b.p {
+  border-color: var(--wk-navy);
+  background: var(--wk-navy);
+  color: var(--wk-cream-200);
+}
+.wk-b.p:hover {
+  border-color: var(--wk-navy-600);
+  background: var(--wk-navy-600);
+}
+.wk-b.p:active {
+  border-color: var(--wk-navy-700);
+  background: var(--wk-navy-700);
+}
+.wk .wk-b:disabled,
+.wk .wk-ib:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wk-b:disabled:hover {
+  background: var(--wk-cream-100);
+}
+.wk-b.p:disabled:hover {
+  border-color: var(--wk-navy);
+  background: var(--wk-navy);
+}
+.wk-b.mini {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.wk-b.mini .wk-i {
+  width: 16px;
+  height: 16px;
+}
+.wk-ib {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wk-r);
+  background: none;
+  color: var(--wk-soft);
+  transition:
+    background-color 0.1s var(--wk-ease),
+    color 0.1s var(--wk-ease);
+}
+.wk-ib:hover {
+  background: var(--wk-hover);
+  color: #404040;
+}
+.wk-ib:active {
+  background: var(--wk-press);
+}
+.wk-ib.c {
+  width: 32px;
+  height: 32px;
+}
+/* A button that reads as a link, in a sentence. */
+.wk-ln {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wk-link);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.wk-ln:hover {
+  color: var(--wk-navy);
+}
+
+/* -------------------------------------------------------------- fields */
+.wk-f {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r);
+  background: var(--wk-white);
+  box-shadow: var(--wk-sh-field);
+  transition: border-color 0.1s var(--wk-ease);
+}
+.wk-f:hover {
+  border-color: var(--wk-border-hover);
+}
+.wk .wk-f:focus,
+.wk .wk-f:focus-visible {
+  outline: 0;
+  border-color: var(--wk-navy);
+  box-shadow: 0 0 0 3px rgba(0, 35, 65, 0.1);
+}
+.wk-f::placeholder {
+  color: var(--wk-soft);
+  opacity: 1;
+}
+.wk-f[readonly] {
+  border-color: transparent;
+  background: var(--wk-cream-250);
+  box-shadow: none;
+}
+.wk-lab {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wk-text);
+}
+.wk-err {
+  color: var(--wk-error);
+  font-size: 14px;
+  font-weight: 500;
+}
+/* A search box with its magnifying glass. */
+.wk-s {
+  position: relative;
+  display: block;
+}
+.wk-s .wk-i {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 12px;
+  color: var(--wk-soft);
+  pointer-events: none;
+}
+.wk-s .wk-f {
+  padding-inline-start: 44px;
+}
+/* A select with the design's arrow in place of the browser's. */
+.wk-dd {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.wk-dd select {
+  appearance: none;
+  padding-inline-end: 40px;
+  color: var(--wk-text);
+  cursor: pointer;
+}
+.wk-dd .wk-i {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 12px;
+  color: var(--wk-soft);
+  pointer-events: none;
+}
+.wk-ck {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wk-ck input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--wk-navy);
+}
+
+/* ------------------------------------------------- pills, chips, faces */
+.wk-pills {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r-table);
+  background: var(--wk-cream-200);
+}
+.wk-pills button {
+  min-height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--wk-r);
+  background: none;
+  color: var(--wk-text-2);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.1s var(--wk-ease);
+}
+.wk-pills button:not([aria-pressed="true"]):hover {
+  background: var(--wk-hover);
+}
+.wk-pills [aria-pressed="true"] {
+  background: var(--wk-navy);
+  color: var(--wk-cream-200);
+  cursor: default;
+}
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  background: #efebdd;
+  color: #404040;
+  box-shadow: inset 0 0 0 1px #e6e0d4;
+}
+.wk-chip::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.wk-chip.ok {
+  background: var(--wk-ok-light);
+  color: var(--wk-ok-text);
+  box-shadow: inset 0 0 0 1px var(--wk-ok-line);
+}
+.wk-av {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--wk-navy-50);
+  color: var(--wk-navy);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+[aria-current] > .wk-av,
+[aria-pressed="true"] > .wk-av {
+  background: var(--wk-cream-200);
+}
+.wk-card {
+  background: var(--wk-cream-200);
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r-card);
+  box-shadow: var(--wk-sh-card);
+}
+
+/* ---------------------------------------------- a page's one title row */
+.wk-hd {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.wk-hd .end,
+.wk-row .end {
+  margin-inline-start: auto;
+}
+.wk-ti {
+  display: grid;
+  gap: 4px;
+  margin-inline-end: auto;
+}
+.wk-ti p {
+  color: var(--wk-text-2);
+}
+.wk-ti p b {
+  font-weight: 600;
+}
+.wk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wk-tell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* -------------------------------------------------------------- popups */
+dialog.wk-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r-card);
+  background: var(--wk-cream-200);
+  box-shadow: var(--wk-sh-over);
+}
+dialog.wk-dialog.wide {
+  width: min(520px, calc(100vw - 32px));
+}
+dialog.wk-dialog::backdrop {
+  background: rgba(0, 35, 65, 0.4);
+}
+dialog.wk-dialog[open],
+.wk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.wk-dh {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.wk .wk-dh h2 {
+  flex: 1;
+  font: 600 24px/1.33 var(--wk-display);
+}
+.wk-di {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--wk-navy);
+  color: var(--wk-cream-200);
+}
+.wk-dialog .wk-lab {
+  margin-bottom: -8px;
+}
+.wk-dialog .wk-err {
+  margin-top: -8px;
+}
+.wk-dialog .wk-row {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.wk-dialog .wk-dd,
+.wk-dialog .wk-dd select {
+  width: 100%;
+}
+@media (max-width: 599px) {
+  .wk-dialog .wk-row {
+    flex-direction: column-reverse;
+  }
+  .wk-dialog .wk-row .wk-b {
+    width: 100%;
+  }
+}
+
+/* What is recorded, who sees it, how long it is kept. */
+.wk-rcd {
+  display: grid;
+  gap: 4px;
+}
+.wk-rcd dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.wk-rcd dt .wk-i {
+  color: var(--wk-text-2);
+}
+.wk-rcd dd {
+  margin: 0 0 12px;
+  padding-inline-start: 28px;
+}
+.wk-rcd dd:last-child {
+  margin-bottom: 0;
+}
+
+/* --------------------------------------------------------------- menus */
+.wk-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 176px;
+  max-height: min(420px, 80vh);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r-table);
+  background: var(--wk-white);
+  box-shadow: var(--wk-sh-card);
+}
+.wk-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--wk-r);
+  background: none;
+  text-align: start;
+  white-space: nowrap;
+}
+.wk-menu button > span:not(.wk-av) {
+  flex: 1;
+}
+.wk-menu button:hover,
+.wk-menu button:focus {
+  background: var(--wk-on-white);
+}
+.wk-menu [aria-checked="true"] {
+  background: var(--wk-picked);
+  color: var(--wk-navy);
+  font-weight: 600;
+  cursor: default;
+}
+.wk-menu hr {
+  width: auto;
+  margin: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--wk-cream-400);
+}
+.wk-menu p {
+  padding: 8px 12px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wk-text-2);
+}
+.wk-menu.wide {
+  min-width: 264px;
+}
+.wk-menu.wide button {
+  min-height: 48px;
+  gap: 12px;
+}
+
+/* --------------------------------------------------------------- toast */
+.wk-toast {
+  position: fixed;
+  z-index: 70;
+  inset-inline-start: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  max-width: calc(100vw - 32px);
+  padding: 4px 8px 4px 16px;
+  border: 1px solid var(--wk-cream-400);
+  border-radius: var(--wk-r-table);
+  background: var(--wk-white);
+  box-shadow: var(--wk-sh-over);
+}
+
+/* ------- tooltips: grey with white text, the name first, the key after */
+.wk [data-tip] {
+  position: relative;
+}
+.wk [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 20;
+  padding: 4px 8px;
+  border-radius: var(--wk-r);
+  background: #666;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: pre;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s var(--wk-ease);
+}
+.wk [data-tip]:hover::after,
+.wk [data-tip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+.wk [data-at="end"]::after {
+  inset-inline-start: calc(100% + 12px);
+  top: 50%;
+  translate: 0 -50%;
+}
+.wk [data-at="above"]::after {
+  bottom: calc(100% + 12px);
+  inset-inline-end: 0;
+}
+.wk [data-at="below"]::after {
+  top: calc(100% + 12px);
+  inset-inline-end: 0;
+}
+.wk [data-at="start"]::after {
+  top: calc(100% + 12px);
+  inset-inline-start: 0;
+}
+@media (hover: none) {
+  .wk [data-tip]:hover::after {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk * {
+    transition: none !important;
+  }
+}
+@media (max-width: 820px) {
+  .wk h2 {
+    font-size: 24px;
+  }
+}

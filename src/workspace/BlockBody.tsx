@@ -1,32 +1,26 @@
 "use client";
 
-// What is inside a doc, a note or a link. Without the handlers it is somebody
-// else's: the same words, not to be changed.
+// What is inside a note or a link, and the popup a link is added with. Without
+// the handlers it is somebody else's: the same words, not to be changed.
 
 import { useState } from "react";
 import { WIcon } from "./icons";
 import type { Drawn } from "./types";
+import { Dialog } from "./ui";
 
-/** The most each may hold, as 0074 checks. */
-const MOST = { doc: 200_000, note: 5_000 };
+/** The most a note may hold, as 0074 checks. */
+const MOST_NOTE = 5_000;
 
-export function TextBody({
-  block,
-  fresh,
-  onText,
-}: {
-  block: Drawn & { kind: "doc" | "note" };
-  fresh: boolean;
-  onText?: (text: string) => void;
-}) {
+export function NoteBody({ block, fresh = false, onText }: { block: Drawn; fresh?: boolean; onText?: (text: string) => void }) {
   return (
     <textarea
-      className="wk-text"
+      className="wk-note"
       data-scrolls
       aria-label={`Text of ${block.title}`}
+      placeholder={onText ? "Write a note" : undefined}
       value={block.body}
       readOnly={!onText}
-      maxLength={MOST[block.kind]}
+      maxLength={MOST_NOTE}
       autoFocus={fresh}
       onChange={(e) => onText?.(e.target.value)}
     />
@@ -46,68 +40,82 @@ export function webAddress(typed: string): string | null {
   }
 }
 
-const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
 
-export function LinkBody({
-  block,
-  fresh,
-  onLink,
-  onOpen,
-}: {
-  block: Drawn;
-  fresh: boolean;
-  onLink?: (url: string) => void;
-  onOpen?: () => void;
-}) {
-  const [changing, setChanging] = useState(false);
-  const [bad, setBad] = useState(false);
+/** A Google Doc, Sheet or Slides file opens in place; any other site is a card with a button. */
+export const isGoogleDoc = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "docs.google.com";
+  } catch {
+    return false;
+  }
+};
 
-  if (onLink && (changing || !block.body)) {
+/** What a new link's box is called. */
+export const linkTitle = (url: string) => (isGoogleDoc(url) ? "Google Doc" : hostOf(url));
+
+export function LinkBody({ block, onOpen }: { block: Drawn; fresh?: boolean; onOpen?: () => void }) {
+  if (!block.body) return <div className="wk-web">No link yet</div>;
+  if (isGoogleDoc(block.body)) {
     return (
+      <div className="wk-gdoc">
+        <iframe src={block.body} title={block.title} loading="lazy" referrerPolicy="no-referrer" allow="clipboard-read; clipboard-write" />
+        <a className="wk-ln" href={block.body} target="_blank" rel="noreferrer" onClick={onOpen}>
+          Open in Google Docs <WIcon name="OpenInNew" size={16} />
+        </a>
+      </div>
+    );
+  }
+  return (
+    <div className="wk-web">
+      <strong>{hostOf(block.body)}</strong>
+      <span className="wk-url">{block.body}</span>
+      <a className="wk-b" href={block.body} target="_blank" rel="noreferrer" onClick={onOpen}>
+        Open site <WIcon name="OpenInNew" size={16} />
+      </a>
+    </div>
+  );
+}
+
+/** Asks for the address of a link to add. */
+export function LinkDialog({ onLink, onClose }: { onLink: (url: string) => void; onClose: () => void }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <Dialog title="Add a link" icon="Link" onClose={onClose}>
       <form
-        className="wk-link"
+        className="wk-form"
         onSubmit={(e) => {
           e.preventDefault();
           const url = webAddress(String(new FormData(e.currentTarget).get("url") ?? ""));
-          setBad(!url);
-          if (!url) return;
-          setChanging(false);
-          if (url !== block.body) onLink(url);
+          if (url) onLink(url);
+          else setBad(true);
         }}
       >
-        <label htmlFor={`wk-url-${block.id}`}>Web address</label>
-        <div className="wk-linkrow">
-          <input
-            id={`wk-url-${block.id}`}
-            name="url"
-            inputMode="url"
-            autoComplete="off"
-            defaultValue={block.body}
-            autoFocus={fresh || changing}
-            aria-invalid={bad}
-          />
-          <button type="submit" className="wk-btn primary">
-            Set link
+        <label className="wk-lab" htmlFor="wk-new-link">
+          Website or Google Doc
+        </label>
+        <input id="wk-new-link" name="url" className="wk-f" inputMode="url" autoComplete="off" placeholder="https://" autoFocus aria-invalid={bad} />
+        {bad ? (
+          <div className="wk-err" role="alert">
+            Paste a full link, such as https://example.org
+          </div>
+        ) : null}
+        <div className="wk-row">
+          <button type="button" className="wk-b" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="wk-b p">
+            Add link
           </button>
         </div>
-        {bad ? <div role="alert">That isn’t a web address</div> : null}
       </form>
-    );
-  }
-  if (!block.body) return <div className="wk-link">No link yet</div>;
-  return (
-    <div className="wk-link">
-      <div className="wk-linkrow">
-        <a className="wk-btn primary" href={block.body} target="_blank" rel="noreferrer" onClick={onOpen}>
-          Open {hostOf(block.body)} <WIcon name="out" size={16} />
-        </a>
-        {onLink ? (
-          <button type="button" className="wk-btn" onClick={() => setChanging(true)}>
-            Change
-          </button>
-        ) : null}
-      </div>
-      <div className="wk-url">{block.body}</div>
-    </div>
+    </Dialog>
   );
 }

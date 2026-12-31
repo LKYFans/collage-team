@@ -32,6 +32,34 @@ export interface ReplayBlock extends Drawn {
 
 export const EMPTY: ReplayBlock[] = [];
 
+/** A canvas, and the blocks taken off it, as each was when it went: one can be put back (0080). */
+interface Desk {
+  canvas: ReplayBlock[];
+  gone: Map<string, ReplayBlock>;
+}
+
+/** The desk with one row done to it. Only a removal or a putting back touches what is gone. */
+function step(desk: Desk, s: Step): Desk {
+  const id = s.event.blockId;
+  if (id !== null && s.event.kind === "block_removed") {
+    const was = desk.canvas.find((b) => b.id === id);
+    if (!was) return desk;
+    return { canvas: desk.canvas.filter((b) => b.id !== id), gone: new Map(desk.gone).set(id, was) };
+  }
+  if (id !== null && s.event.kind === "block_restored") {
+    if (desk.canvas.some((b) => b.id === id)) return desk;
+    const { block: kind, ...box } = s.event.detail;
+    const z = desk.canvas.reduce((n, b) => Math.max(n, b.z), 0) + 1;
+    // One removed before the rows read began comes back empty: what it said then isn't in them.
+    const was = desk.gone.get(id) ?? { id, kind, title: s.event.blockTitle ?? "", body: "", textLost: kind === "doc" || kind === "note", messages: [] };
+    const gone = new Map(desk.gone);
+    gone.delete(id);
+    return { canvas: [...desk.canvas, { ...was, ...box, z }], gone };
+  }
+  const canvas = apply(desk.canvas, s);
+  return canvas === desk.canvas ? desk : { canvas, gone: desk.gone };
+}
+
 /** The canvas with one row done to it. A row about a block that isn't there changes nothing. */
 function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
   const id = event.blockId;
@@ -44,15 +72,18 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
 
   switch (event.kind) {
     case "block_added": {
-      const { block: kind, ...box } = event.detail;
-      return [...canvas, { id, kind, ...box, z, title: event.blockTitle ?? "", body: "", textLost: false, messages: [] }];
+      const { block: kind, path, ...box } = event.detail;
+      // A stroke's line is on its own row, and nowhere else.
+      return [...canvas, { id, kind, ...box, z, title: event.blockTitle ?? "", body: path ?? "", textLost: false, messages: [] }];
     }
     case "block_copied": {
       const { block: kind, x, y, w, h, title, from } = event.detail;
       return [...canvas, { id, kind, x, y, w, h, z, title, copied_from_name: from, body: text ?? "", textLost: text === null, messages: [] }];
     }
+    // Both are `step`'s: they need what was taken off.
     case "block_removed":
-      return canvas.filter((b) => b.id !== id);
+    case "block_restored":
+      return canvas;
     case "block_moved":
     case "block_resized":
       return change(() => ({ ...event.detail, z }));
@@ -85,7 +116,8 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
 }
 
 /** The canvas `from` becomes once these rows, oldest first, have happened to it. */
-export const rebuild = (from: ReplayBlock[], steps: Step[]): ReplayBlock[] => steps.reduce(apply, from);
+export const rebuild = (from: ReplayBlock[], steps: Step[]): ReplayBlock[] =>
+  steps.reduce(step, { canvas: from, gone: new Map() }).canvas;
 
 export interface Replay {
   /** The session's rows, oldest first. */
@@ -105,12 +137,12 @@ export function replay(steps: Step[], session: string): Replay {
   const canvases: ReplayBlock[][] = [];
   const at = steps.findIndex((s) => s.event.sessionId === session);
   if (at < 0) return { rows, canvases };
-  let canvas = rebuild(EMPTY, steps.slice(0, at));
-  for (const step of steps.slice(at)) {
-    canvas = apply(canvas, step);
-    if (step.event.sessionId !== session) continue;
-    rows.push(step.event);
-    canvases.push(canvas);
+  let desk = steps.slice(0, at).reduce(step, { canvas: EMPTY, gone: new Map() });
+  for (const s of steps.slice(at)) {
+    desk = step(desk, s);
+    if (s.event.sessionId !== session) continue;
+    rows.push(s.event);
+    canvases.push(desk.canvas);
   }
   return { rows, canvases };
 }
