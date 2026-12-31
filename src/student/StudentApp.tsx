@@ -1239,8 +1239,8 @@ export function StudentApp({
     );
   }
 
-  // A team evaluation opens on its own screen too: a page per teammate to
-  // fill in, then — once released — their results.
+  // A team evaluation opens on its own screen too: a grid to rate the
+  // team and the written answers, then — once released — their results.
   if (screen === "detail" && selected?.activity.type === "teameval") {
     return shell(
       <TeamEvalAssignment

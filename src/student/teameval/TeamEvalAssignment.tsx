@@ -2,15 +2,15 @@
 
 // A team evaluation, from the student's side.
 //
-// Filling it in goes a person at a time: a page for each teammate — every
-// category, each with what a 5 down to a 1 means, then the questions about
-// them — and last a page for themselves, with their reflection, where they
-// submit. Each set of questions says who reads the answers: the teammate
-// they're about, or the instructor alone. Last of all, an optional note to
-// the instructor that reaches them without the student's name (0060). It
-// saves as they go (save_team_eval, as a draft); Submit asks once before
-// handing it in, or says who's still to finish. Once submitted it is read
-// only (0060).
+// Filling it in is two screens: one grid that rates everyone, themselves
+// included, in every category (RatingGrid), then the written answers — the
+// questions about each teammate, their own reflection, and last an optional
+// note to the instructor that reaches them without the student's name (0060).
+// Each set of questions says who reads the answers: the teammate they're
+// about, or the instructor alone. An evaluation that asks nothing in writing
+// is the grid alone. It saves as they go (save_team_eval, as a draft); Submit
+// asks once before handing it in, or says who's still to finish and goes to
+// the first thing missed. Once submitted it is read only (0060).
 //
 // Once the instructor releases results: a card per category, laid out the
 // way CATME does it — what each score from 5 down to 1 means, with an arrow
@@ -25,8 +25,9 @@ import { ConfirmDialog } from "@/student/ConfirmDialog";
 import { loadMyTeamEvalResults, loadStudentTeamEval, saveMyTeamEval } from "@/teameval/data";
 import { draftFrom, draftPayload, fmtAvg, leftFor, notesFor, pagesFor, questionsFor, readersOf, type EvalDraft } from "@/teameval/model";
 import { AutoTextarea } from "@/teameval/AutoTextarea";
-import { COMMENT_MAX, type StudentTeamEval, type TeamEvalCategory, type TeamEvalMember, type TeamEvalResults } from "@/teameval/types";
+import { COMMENT_MAX, type StudentTeamEval, type TeamEvalCategory, type TeamEvalMember, type TeamEvalQuestion, type TeamEvalResults } from "@/teameval/types";
 import { Ic } from "@/live/ui";
+import { RatingGrid, ratingId } from "./RatingGrid";
 import "@/live/live.css";
 import "@/teameval/teameval.css";
 
@@ -43,6 +44,8 @@ type Loaded =
   | { kind: "ready"; ev: StudentTeamEval; results: TeamEvalResults | null };
 
 type Screen = "intro" | "page" | "done" | "results";
+/** The two screens of the form, in order. */
+type Step = "ratings" | "written";
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 const AUTOSAVE_MS = 1200;
@@ -64,14 +67,16 @@ function readersNote(ev: StudentTeamEval, person: TeamEvalMember): { icon: strin
   return { icon: "eye", text: `Shared with ${person.name} · ${how}`, shared: true };
 }
 
-const pageName = (p: TeamEvalMember) => (p.is_me ? "Yourself" : p.name);
+const personName = (p: TeamEvalMember) => (p.is_me ? "Yourself" : p.name);
+const STEP_TITLE: Record<Step, string> = { ratings: "Rate your team", written: "Written answers" };
+const answerId = (person: TeamEvalMember, q: TeamEvalQuestion) => `te-answer-${person.student_id}-${q.id}`;
 
 export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   const { activity } = assignment;
   const me = enrolment.student.id;
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [screen, setScreen] = useState<Screen>("intro");
-  const [at, setAt] = useState(0);
+  const [step, setStep] = useState<Step>("ratings");
   const [draft, setDraft] = useState<EvalDraft>({ ratings: {}, comments: {} });
   const [save, setSave] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +85,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   const [ask, setAsk] = useState<null | "submit" | "left">(null);
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -112,11 +117,20 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   /** Once handed in it's read only: no changes after Submit, before the due date or after (0060). */
   const editable = !submitted;
   const team = useMemo(() => ev?.team ?? [], [ev]);
-  /** A page per teammate, then themselves. */
-  const pages = useMemo(() => pagesFor(team), [team]);
-  const left = useMemo(() => (ev ? pages.map((p) => leftFor(p, ev, draft)) : []), [pages, draft, ev]);
+  /** Each teammate, then themselves. */
+  const people = useMemo(() => pagesFor(team), [team]);
+  const left = useMemo(() => (ev ? people.map((p) => leftFor(p, ev, draft)) : []), [people, draft, ev]);
   const totalLeft = left.reduce((a, b) => a + b, 0);
-  const donePages = left.filter((n) => n === 0).length;
+  /** Everything there is to rate or answer. */
+  const total = useMemo(
+    () => (ev ? people.reduce((n, p) => n + leftFor(p, ev, { ratings: {}, comments: {} }), 0) : 0),
+    [people, ev],
+  );
+  const steps = useMemo<Step[]>(() => {
+    const written =
+      ev && (notesFor(ev.questions).length > 0 || people.some((p) => questionsFor(ev.questions, ev.settings, p.is_me).length > 0));
+    return written ? ["ratings", "written"] : ["ratings"];
+  }, [ev, people]);
   /** Anything filled in yet — a score or an answer, not an emptied box. */
   const started = useMemo(() => {
     const { ratings, comments } = draftPayload(draft);
@@ -167,13 +181,30 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   const setAnswer = (subject: string, question: string, body: string) =>
     change((d) => ({ ...d, comments: { ...d.comments, [subject]: { ...d.comments[subject], [question]: body } } }));
 
-  const go = (next: number) => {
-    setAt(next);
+  /** Open a screen of the form at its top, or at one thing on it. */
+  const go = (next: Step, targetId?: string) => {
+    setStep(next);
     setScreen("page");
-    scrollRef.current?.scrollTo({ top: 0 });
+    requestAnimationFrame(() => {
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (target) target.focus();
+      else headRef.current?.scrollIntoView({ block: "start" });
+    });
   };
-  /** Where Continue picks up: the first person with something left. */
-  const firstOpen = Math.max(0, left.findIndex((n) => n > 0));
+  /** The first thing not filled in: a score, then an answer. */
+  const firstGap = (): { person: TeamEvalMember; step: Step; id: string } | null => {
+    if (!ev) return null;
+    for (const person of people) {
+      const c = ev.categories.find((x) => draft.ratings[person.student_id]?.[x.id] === undefined);
+      if (c) return { person, step: "ratings", id: ratingId(person, c) };
+    }
+    for (const person of people) {
+      const q = questionsFor(ev.questions, ev.settings, person.is_me).find((x) => !draft.comments[person.student_id]?.[x.id]?.trim());
+      if (q) return { person, step: "written", id: answerId(person, q) };
+    }
+    return null;
+  };
+  const gap = firstGap();
 
   const submit = async () => {
     window.clearTimeout(timer.current);
@@ -191,7 +222,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
       setAsk(null);
     }
   };
-  /** The last page's button: hand it in (after asking), or say what's left. */
+  /** The last screen's button: hand it in (after asking), or say what's left. */
   const finish = () => setAsk(totalLeft > 0 ? "left" : "submit");
 
   /** Where Overview and Done go: the results once they're out. */
@@ -226,7 +257,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
 
     if (screen === "results" && loaded.kind === "ready" && loaded.results?.released) {
       return (
-        <div className="lq-sscroll" ref={scrollRef}>
+        <div className="lq-sscroll">
           <Results ev={ev} results={loaded.results} title={activity.title} />
         </div>
       );
@@ -235,7 +266,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
     if (screen === "intro" || screen === "done") {
       const brief = activity.source_text?.trim() ?? "";
       return (
-        <div className="lq-sscroll" ref={scrollRef}>
+        <div className="lq-sscroll">
           <div className="lq-scard te-intro">
             <h2 className="lq-h2">{activity.title}</h2>
             {due ? <p>Due {due}</p> : null}
@@ -255,10 +286,10 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
               <>
                 <div className="te-progressline">
                   <div className="te-progress" aria-hidden="true">
-                    <span style={{ width: `${pages.length ? (100 * donePages) / pages.length : 0}%` }} />
+                    <span style={{ width: `${total ? (100 * (total - totalLeft)) / total : 0}%` }} />
                   </div>
                   <span>
-                    {donePages} of {pages.length} done
+                    {total - totalLeft} of {total} answered
                   </span>
                 </div>
               </>
@@ -267,14 +298,14 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
               <button
                 type="button"
                 className="fv-btn primary te-start"
-                // All filled in but not handed in: the last page, where Submit is.
-                onClick={() => go(totalLeft === 0 ? pages.length - 1 : firstOpen)}
+                // All filled in but not handed in: the last screen, where Submit is.
+                onClick={() => go(gap?.step ?? steps[steps.length - 1])}
               >
                 {started ? "Continue" : "Start"}
                 <Ic name="arrowRight" size={15} />
               </button>
             ) : (
-              <button type="button" className="fv-btn outline te-start" onClick={() => go(0)}>
+              <button type="button" className="fv-btn outline te-start" onClick={() => go("ratings")}>
                 View
               </button>
             )}
@@ -283,90 +314,37 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
       );
     }
 
-    // One person.
-    const person = pages[at];
-    if (!person) return null;
-    const ro = !editable;
-    const qs = questionsFor(ev.questions, ev.settings, person.is_me);
-    const reads = readersNote(ev, person);
-    const notes = person.is_me ? notesFor(ev.questions) : [];
+    const at = steps.indexOf(step);
     return (
-      <div className="lq-sscroll" ref={scrollRef}>
-        <div className="te-stephead">
-          <div className="te-progress" aria-hidden="true">
-            <span style={{ width: `${(100 * (at + 1)) / pages.length}%` }} />
-          </div>
-          <span>
-            {at + 1} of {pages.length}
-          </span>
+      <div className="lq-sscroll">
+        <div className="te-stephead" ref={headRef}>
+          <h2 className="lq-h2">{STEP_TITLE[step]}</h2>
+          {steps.length > 1 ? (
+            <>
+              <div className="te-progress" aria-hidden="true">
+                <span style={{ width: `${(100 * (at + 1)) / steps.length}%` }} />
+              </div>
+              <span>
+                {at + 1} of {steps.length}
+              </span>
+            </>
+          ) : null}
         </div>
 
-        <h2 className="lq-h2 te-steptitle">{person.is_me ? "Yourself" : person.name}</h2>
-
-        {ev.categories.map((c) => (
-          <CategoryCard
-            key={c.id}
-            category={c}
-            who={person.is_me ? "yourself" : person.name}
-            value={draft.ratings[person.student_id]?.[c.id] ?? null}
-            readOnly={ro}
-            onScore={(n) => setScore(person.student_id, c.id, n)}
-          />
-        ))}
-
-        {qs.length ? (
-          <section className={`lq-scard te-qbox${person.is_me ? " te-mine" : ""}`}>
-            <div className="te-qboxhead">
-              <h3 className="te-boxtitle">{person.is_me ? "Reflection" : `About ${person.name}`}</h3>
-              <span className={`te-reads${reads.shared ? " peer" : ""}`}>
-                <Ic name={reads.icon} size={13} />
-                {reads.text}
-              </span>
-            </div>
-            {qs.map((q) => (
-              <label key={q.id} className="te-qfield">
-                <span>{q.prompt}</span>
-                <AutoTextarea
-                  className="fv-in te-ta"
-                  rows={person.is_me ? 5 : 3}
-                  max={COMMENT_MAX}
-                  value={draft.comments[person.student_id]?.[q.id] ?? ""}
-                  readOnly={ro}
-                  onChange={(v) => setAnswer(person.student_id, q.id, v)}
-                />
-              </label>
-            ))}
-          </section>
-        ) : null}
-
-        {notes.length ? (
-          <section className="lq-scard te-qbox te-notebox">
-            <div className="te-qboxhead">
-              <h3 className="te-boxtitle">To your instructor</h3>
-              <span className="te-reads">
-                <Ic name="eyeOff" size={13} />
-                Anonymous · optional
-              </span>
-            </div>
-            {ro ? (
-              // Submitting took the student's name off it, so it can't be shown back to them.
-              <p>Sent anonymously</p>
-            ) : (
-              notes.map((q) => (
-                <label key={q.id} className="te-qfield">
-                  <span>{q.prompt}</span>
-                  <AutoTextarea
-                    className="fv-in te-ta"
-                    rows={3}
-                    max={COMMENT_MAX}
-                    value={draft.comments[person.student_id]?.[q.id] ?? ""}
-                    onChange={(v) => setAnswer(person.student_id, q.id, v)}
-                  />
-                </label>
-              ))
-            )}
-          </section>
-        ) : null}
+        {step === "ratings" ? (
+          <RatingGrid people={people} categories={ev.categories} ratings={draft.ratings} readOnly={!editable} onScore={setScore} />
+        ) : (
+          people.map((p) => (
+            <PersonQuestions
+              key={p.student_id}
+              ev={ev}
+              person={p}
+              answers={draft.comments[p.student_id] ?? {}}
+              readOnly={!editable}
+              onAnswer={setAnswer}
+            />
+          ))
+        )}
       </div>
     );
   };
@@ -375,28 +353,28 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   const footer = () => {
     if (!ev || team.length === 0) return null;
     if (screen === "page") {
-      const last = at === pages.length - 1;
+      const at = steps.indexOf(step);
+      const back = steps[at - 1];
+      const next = steps[at + 1];
       return (
         <div className="lq-sfoot te-sfoot">
-          <button type="button" className="fv-btn outline sm" onClick={() => (at === 0 ? setScreen(home) : go(at - 1))}>
-            <Ic name="chevronLeft" size={14} /> {at === 0 ? "Overview" : pageName(pages[at - 1])}
+          <button type="button" className="fv-btn outline sm" onClick={() => (back ? go(back) : setScreen(home))}>
+            <Ic name="chevronLeft" size={14} /> {back ? STEP_TITLE[back] : "Overview"}
           </button>
           <span className="te-savestate" aria-live="polite">
             {!editable ? "Submitted · read only" : save === "saving" ? "Saving…" : save === "saved" ? "Saved" : save === "failed" ? "Not saved" : ""}
           </span>
-          {last ? (
-            editable ? (
-              <button type="button" className="fv-btn primary sm" disabled={submitting} onClick={finish}>
-                {submitting ? "Submitting…" : "Submit"}
-              </button>
-            ) : (
-              <button type="button" className="fv-btn primary sm" onClick={() => setScreen(home)}>
-                Done
-              </button>
-            )
+          {next ? (
+            <button type="button" className="fv-btn primary sm" onClick={() => go(next)}>
+              {STEP_TITLE[next]} <Ic name="chevronRight" size={14} />
+            </button>
+          ) : editable ? (
+            <button type="button" className="fv-btn primary sm" disabled={submitting} onClick={finish}>
+              {submitting ? "Submitting…" : "Submit"}
+            </button>
           ) : (
-            <button type="button" className="fv-btn primary sm" onClick={() => go(at + 1)}>
-              {pageName(pages[at + 1])} <Ic name="chevronRight" size={14} />
+            <button type="button" className="fv-btn primary sm" onClick={() => setScreen(home)}>
+              Done
             </button>
           )}
         </div>
@@ -406,7 +384,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
       return (
         <div className="lq-sfoot te-sfoot">
           <span />
-          <button type="button" className="fv-btn ghost sm" onClick={() => go(0)}>
+          <button type="button" className="fv-btn ghost sm" onClick={() => go("ratings")}>
             My answers
           </button>
         </div>
@@ -418,7 +396,7 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   const pill = released ? "Results" : submitted ? "Submitted" : pastDue ? "Late" : null;
 
   return (
-    <div className="lq-stu lq-shost te-stu">
+    <div className={`lq-stu lq-shost te-stu${screen === "page" && step === "ratings" ? " te-wide" : ""}`}>
       <div className="lq-spanel">
         <header className="lq-sbar">
           <div className="lq-sbartitle">
@@ -453,25 +431,25 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
           onCancel={() => setAsk(null)}
         />
       ) : null}
-      {ask === "left" ? (
+      {ask === "left" && gap ? (
         <ConfirmDialog
           title="Not finished yet"
           body={
             <ul className="te-leftlist">
-              {pages.map((p, i) =>
+              {people.map((p, i) =>
                 left[i] ? (
                   <li key={p.student_id}>
-                    {pageName(p)} · {left[i]} left
+                    {personName(p)} · {left[i]} left
                   </li>
                 ) : null,
               )}
             </ul>
           }
-          confirmLabel={`Go to ${pageName(pages[firstOpen])}`}
+          confirmLabel={`Go to ${personName(gap.person)}`}
           tone="primary"
           onConfirm={() => {
             setAsk(null);
-            go(firstOpen);
+            go(gap.step, gap.id);
           }}
           onCancel={() => setAsk(null)}
         />
@@ -480,42 +458,73 @@ export function TeamEvalAssignment({ assignment, enrolment, onBack }: Props) {
   );
 }
 
-// ------------------------------------------------------- one category
+// ------------------------------------------------- one person's questions
 
-/** One category for one person: what each score means, and pick one. */
-function CategoryCard({
-  category,
-  who,
-  value,
+/** The questions about one person; on the student's own, the note to the instructor too. */
+function PersonQuestions({
+  ev,
+  person,
+  answers,
   readOnly,
-  onScore,
+  onAnswer,
 }: {
-  category: TeamEvalCategory;
-  who: string;
-  value: number | null;
+  ev: StudentTeamEval;
+  person: TeamEvalMember;
+  /** question → answer */
+  answers: Record<string, string>;
   readOnly: boolean;
-  onScore: (n: number) => void;
+  onAnswer: (person: string, question: string, body: string) => void;
 }) {
+  const qs = questionsFor(ev.questions, ev.settings, person.is_me);
+  const reads = readersNote(ev, person);
+  const notes = person.is_me ? notesFor(ev.questions) : [];
+  const field = (q: TeamEvalQuestion, rows: number) => (
+    <label key={q.id} className="te-qfield">
+      <span>{q.prompt}</span>
+      <AutoTextarea
+        id={answerId(person, q)}
+        className="fv-in te-ta"
+        rows={rows}
+        max={COMMENT_MAX}
+        value={answers[q.id] ?? ""}
+        readOnly={readOnly}
+        onChange={(v) => onAnswer(person.student_id, q.id, v)}
+      />
+    </label>
+  );
   return (
-    <section className="lq-scard te-ratecard">
-      <h3 className="te-ratename">{category.name}</h3>
-      <div className="te-opts" role="radiogroup" aria-label={`${category.name}: ${who}`}>
-        {SCORES.map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            className={`te-opt s${n}${value === n ? " on" : ""}`}
-            disabled={readOnly && value !== n}
-            onClick={() => !readOnly && onScore(n)}
-          >
-            <span className={`te-score s${n}`}>{n}</span>
-            <span className="te-optdesc">{category.levels[n - 1] || "—"}</span>
-          </button>
-        ))}
-      </div>
-    </section>
+    <>
+      {qs.length ? (
+        <section className={`lq-scard te-qbox${person.is_me ? " te-mine" : ""}`}>
+          <div className="te-qboxhead">
+            <h3 className="te-boxtitle">{person.is_me ? "Reflection" : `About ${person.name}`}</h3>
+            <span className={`te-reads${reads.shared ? " peer" : ""}`}>
+              <Ic name={reads.icon} size={13} />
+              {reads.text}
+            </span>
+          </div>
+          {qs.map((q) => field(q, person.is_me ? 5 : 3))}
+        </section>
+      ) : null}
+
+      {notes.length ? (
+        <section className="lq-scard te-qbox te-notebox">
+          <div className="te-qboxhead">
+            <h3 className="te-boxtitle">To your instructor</h3>
+            <span className="te-reads">
+              <Ic name="eyeOff" size={13} />
+              Anonymous · optional
+            </span>
+          </div>
+          {readOnly ? (
+            // Submitting took the student's name off it, so it can't be shown back to them.
+            <p>Sent anonymously</p>
+          ) : (
+            notes.map((q) => field(q, 3))
+          )}
+        </section>
+      ) : null}
+    </>
   );
 }
 
