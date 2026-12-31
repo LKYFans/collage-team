@@ -24,6 +24,7 @@ export const MAX_ZOOM = 2;
 /** A new block's size, and the smallest it can be made. Within the bounds 0074 checks. */
 export const SIZES: Record<BlockKind, { start: Size; least: Size }> = {
   chat: { start: { w: 420, h: 520 }, least: { w: 300, h: 280 } },
+  tab: { start: { w: 640, h: 480 }, least: { w: 320, h: 260 } },
   doc: { start: { w: 520, h: 560 }, least: { w: 260, h: 200 } },
   note: { start: { w: 260, h: 220 }, least: { w: 200, h: 140 } },
   link: { start: { w: 360, h: 170 }, least: { w: 260, h: 150 } },

@@ -476,6 +476,89 @@
   margin-inline: max(24px, calc(50% - 380px));
 }
 
+/* A shared tab: the tab live, or the last picture of it. */
+.wk-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.wk-tab p {
+  flex: none;
+  margin: 0;
+}
+.wk-tab p[role="alert"] {
+  padding: 8px 12px;
+  border: 1px solid var(--ct-navy);
+  border-radius: 9px;
+  font-weight: 600;
+}
+.wk-taboffer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.wk-taboffer p {
+  flex: 1 1 220px;
+}
+.wk-tabbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-tabbar .wk-btn {
+  margin-left: auto;
+}
+.wk-sharing {
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--ct-navy);
+  color: var(--ct-card);
+}
+.wk-tab video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+.wk-shot {
+  margin: 0;
+  font-size: 15px;
+}
+.wk-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--ct-line);
+}
+.wk-shot figcaption {
+  font-variant-numeric: tabular-nums;
+}
+/* In a block it takes the room there is, whole. */
+.wk-tab .wk-shot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-tab .wk-shot img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  object-fit: contain;
+  object-position: top;
+}
+
 @media (max-width: 760px) {
   /* The student panel stacks and the document scrolls here, so the canvas says
      how tall it is. */

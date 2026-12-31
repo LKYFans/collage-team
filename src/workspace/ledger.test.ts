@@ -48,6 +48,14 @@ describe("a row in words", () => {
     expect(say("doc_edited", { delta: 0, chars: 9 })).toBe("Edited the doc, 9 characters in all");
   });
 
+  it("says what came of sharing a tab", () => {
+    expect(say("share_started", { share: "s" })).toBe("Started sharing a tab");
+    expect(say("share_stopped", { share: "s", pictures: 212, seconds: 1560 })).toBe("Stopped sharing the tab: 212 pictures in 26 min");
+    expect(say("share_stopped", { share: "s", pictures: 1, seconds: 9 })).toBe("Stopped sharing the tab: 1 picture in 9 s");
+    expect(say("share_refused", { picked: "monitor" })).toBe("Picked the whole screen to share, not a tab, so nothing was shared");
+    expect(say("share_refused", { picked: "window" })).toContain("Picked a whole window");
+  });
+
   it("opens a prompt with its first words on one line, and says when there are more", () => {
     expect(say("prompt_sent", { excerpt: "What is\n a lever?", chars: 17 })).toBe("Asked Claude “What is a lever?”");
     expect(say("ai_replied", { excerpt: "A rigid", chars: 900, model: "m" })).toBe("Claude replied “A rigid…”");

@@ -15,9 +15,11 @@ import { LinkBody, TextBody } from "@/workspace/BlockBody";
 import { ChatBody } from "@/workspace/ChatBody";
 import { CanvasView, nextTitle, type CanvasEdit } from "@/workspace/CanvasView";
 import { StudentLedger } from "@/workspace/StudentLedger";
+import { MyTab } from "@/workspace/TabBody";
+import { WatchedCanvas } from "@/workspace/WatchedCanvas";
 import { acceptRecording, loadWorkspace } from "@/workspace/data";
 import type { Block, Workspace as Row } from "@/workspace/types";
-import { useMyCanvas, useWatchedCanvas } from "@/workspace/useCanvas";
+import { useMyCanvas } from "@/workspace/useCanvas";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { SIcon } from "../icons";
 import { onTeam, useProjectTeam } from "./TeamVideo";
@@ -121,12 +123,13 @@ function Notice({ projectId, onAccepted }: { projectId: string; onAccepted: (row
         <li>Every prompt you send Claude, and every reply</li>
         <li>Each block you add, move, rename, write in or remove, and each link you open</li>
         <li>What each doc and note said along the way, as you write it</li>
+        <li>Pictures of any browser tab you share in it, every few seconds while the tab changes</li>
         <li>When you did it</li>
       </ul>
       <h3>Who can see it</h3>
       <ul>
-        <li>The course staff: your canvas, your chats and this record, which they can replay</li>
-        <li>Your teammates: your canvas and your chats</li>
+        <li>The course staff: your canvas, your chats, the pictures of tabs you share and this record, which they can replay</li>
+        <li>Your teammates: your canvas, your chats and the pictures of tabs you share</li>
         <li>You: your own record, under My ledger</li>
         <li>Anthropic, which runs Claude: what you write in a Claude chat</li>
       </ul>
@@ -214,6 +217,8 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
                 />
               ) : b.kind === "chat" ? (
                 <ChatBody block={b} fresh={fresh} asker="You" session={mine.session} />
+              ) : b.kind === "tab" ? (
+                <MyTab block={b} session={mine.session} />
               ) : (
                 <TextBody
                   block={{ ...b, kind: b.kind }}
@@ -243,7 +248,7 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
       ) : null}
       {mate ? (
         <div className="wk-pane">
-          <TheirCanvas key={mate.id} projectId={row.project_id} studentId={mate.id} name={firstName(mate.name)} />
+          <WatchedCanvas key={mate.id} projectId={row.project_id} studentId={mate.id} name={firstName(mate.name)} />
         </div>
       ) : null}
 
@@ -277,49 +282,5 @@ function Desk({ row, enrolment, back }: { row: Row; enrolment: Enrolment; back: 
         />
       ) : null}
     </section>
-  );
-}
-
-// ----------------------------------------------------- a teammate's canvas
-
-function TheirCanvas({ projectId, studentId, name }: { projectId: string; studentId: string; name: string }) {
-  const [load, setLoad] = useState<{ row: Row | null } | { error: string } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const read = () =>
-      loadWorkspace(projectId, studentId).then(
-        (row) => alive && setLoad({ row }),
-        (e: unknown) => alive && setLoad({ error: messageOf(e) }),
-      );
-    void read();
-    // They may open it while this waits.
-    window.addEventListener("focus", read);
-    return () => {
-      alive = false;
-      window.removeEventListener("focus", read);
-    };
-  }, [projectId, studentId]);
-  if (!load) return <p>Loading…</p>;
-  if ("error" in load) return <p role="alert">{load.error}</p>;
-  if (!load.row) return <p>{name} hasn’t opened a workspace yet.</p>;
-  return <Watched key={load.row.id} workspaceId={load.row.id} name={name} />;
-}
-
-function Watched({ workspaceId, name }: { workspaceId: string; name: string }) {
-  const { blocks, error } = useWatchedCanvas(workspaceId);
-  if (!blocks) return error ? <p role="alert">{error}</p> : <p>Loading…</p>;
-  return (
-    <CanvasView
-      blocks={blocks}
-      body={(b) =>
-        b.kind === "link" ? (
-          <LinkBody block={b} fresh={false} />
-        ) : b.kind === "chat" ? (
-          <ChatBody block={b} fresh={false} asker={name} />
-        ) : (
-          <TextBody block={{ ...b, kind: b.kind }} fresh={false} />
-        )
-      }
-    />
   );
 }

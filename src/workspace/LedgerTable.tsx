@@ -2,11 +2,14 @@
 
 // The ledger as a table, newest first: when, who (for a team), what, and on
 // which block. The instructor reads any student's or team's here, and a student
-// reads their own. A prompt's row, or its reply's, opens both in full beside it.
+// reads their own. A prompt's row, or its reply's, opens both in full beside it,
+// and a shared tab's opens its pictures.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { loadLedger, loadTurn, settleLedger, type LedgerPage, type LedgerTurn, type LedgerWho } from "./data";
+import { loadLedger, loadTurn, settleLedger, type LedgerPage, type LedgerWho } from "./data";
 import { fmtAt, sayEvent, type LedgerEvent } from "./ledger";
+import { TabPicture } from "./TabBody";
+import { loadShareShots } from "./tabShots";
 import type { AiMessage } from "./types";
 import "./ledger.css";
 
@@ -128,7 +131,7 @@ export function LedgerTable({
               </thead>
               <tbody>
                 {page.events.map((e) => {
-                  const full = e.messageId !== null;
+                  const full = e.messageId !== null || shareOf(e) !== null;
                   return (
                     <tr key={e.id} className={open?.id === e.id ? "on" : undefined}>
                       <td className="wk-when">{fmtAt(e.at)}</td>
@@ -163,35 +166,47 @@ export function LedgerTable({
           </div>
         )}
       </section>
-      {open ? <TurnPanel key={open.id} event={open} name={nameOf?.(open.studentId)} button={button} onClose={close} /> : null}
+      {open ? (
+        <Panel key={open.id} title={[nameOf?.(open.studentId), open.blockTitle].filter(Boolean).join(" · ")} button={button} onClose={close}>
+          {shareOf(open) ? <Shots share={shareOf(open)!} title={open.blockTitle ?? ""} /> : <Turn event={open} />}
+        </Panel>
+      ) : null}
     </div>
   );
 }
 
-function TurnPanel({
-  event,
-  name,
-  button,
-  onClose,
-}: {
-  event: LedgerEvent;
-  name?: string;
-  button: string;
-  onClose: () => void;
-}) {
-  const [turn, setTurn] = useState<LedgerTurn | null>(null);
+/** The share a row is about, whose pictures it opens. */
+const shareOf = (e: LedgerEvent) => (e.kind === "share_started" || e.kind === "share_stopped" ? e.detail.share : null);
+
+/** What is behind a row, read once: undefined until it is there. */
+function useBehind<T>(read: () => Promise<T>): { got: T | undefined; error: string | null } {
+  const [got, setGot] = useState<T>();
   const [error, setError] = useState<string | null>(null);
+  const readRef = useRef(read);
   useEffect(() => {
     let alive = true;
-    loadTurn(event).then(
-      (t) => alive && setTurn(t),
+    readRef.current().then(
+      (t) => alive && setGot(t),
       (e: unknown) => alive && setError(messageOf(e)),
     );
     return () => {
       alive = false;
     };
-  }, [event]);
+  }, []);
+  return { got, error };
+}
 
+function Panel({
+  title,
+  button,
+  onClose,
+  children,
+}: {
+  title: string;
+  button: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => head.current?.focus(), []);
   const closeRef = useRef(onClose);
@@ -208,22 +223,42 @@ function TurnPanel({
     <aside className="wk-turn" aria-labelledby="wk-turn-title">
       <div className="wk-ledgerhead">
         <h2 id="wk-turn-title" ref={head} tabIndex={-1}>
-          {[name, event.blockTitle].filter(Boolean).join(" · ")}
+          {title}
         </h2>
         <button type="button" className={button} onClick={onClose}>
           Close
         </button>
       </div>
-      <div className="wk-turnbody">
-        {error ? <div role="alert">{error}</div> : !turn ? <div>Loading…</div> : null}
-        {turn ? (
-          <>
-            <Said by="Prompt" message={turn.prompt} />
-            <Said by="Claude's reply" message={turn.reply} />
-          </>
-        ) : null}
-      </div>
+      <div className="wk-turnbody">{children}</div>
     </aside>
+  );
+}
+
+function Turn({ event }: { event: LedgerEvent }) {
+  const { got: turn, error } = useBehind(() => loadTurn(event));
+  if (error) return <div role="alert">{error}</div>;
+  if (!turn) return <div>Loading…</div>;
+  return (
+    <>
+      <Said by="Prompt" message={turn.prompt} />
+      <Said by="Claude's reply" message={turn.reply} />
+    </>
+  );
+}
+
+function Shots({ share, title }: { share: string; title: string }) {
+  const { got: shots, error } = useBehind(() => loadShareShots(share));
+  if (error) return <div role="alert">{error}</div>;
+  if (!shots) return <div>Loading…</div>;
+  if (!shots.length) return <div>No pictures</div>;
+  return (
+    <ol className="wk-shots" aria-label="Pictures">
+      {shots.map((s) => (
+        <li key={s.id}>
+          <TabPicture title={title} shot={s} opens />
+        </li>
+      ))}
+    </ol>
   );
 }
 

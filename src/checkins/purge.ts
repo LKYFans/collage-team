@@ -442,8 +442,11 @@ export async function purgeActivityStorage(activityId: string): Promise<PurgeCou
  * app — and it is not swept here YET. It is left out so that nothing claims it
  * was: a project's videos go when the project is deleted (deleteProject), and
  * teaching this sweep to count and clear them is the follow-up, not a default.
+ *
+ * `tab-shots` (0078) is part of the ledger, which is kept, and no browser may
+ * delete from it.
  */
-export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports" | "project-videos">;
+export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports" | "project-videos" | "tab-shots">;
 
 export type ClearStep = "scan" | "objects" | "rows";
 

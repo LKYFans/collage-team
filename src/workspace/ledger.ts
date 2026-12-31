@@ -30,6 +30,10 @@ interface Details {
   /** The opening of the message; the whole of it is in ai_messages. */
   prompt_sent: { excerpt: string; chars: number };
   ai_replied: { excerpt: string; chars: number; model: string };
+  /** `share` finds its pictures in tab_shots (0078). */
+  share_started: { share: string };
+  share_stopped: { share: string; pictures: number; seconds: number };
+  share_refused: { picked: string };
 }
 
 export type LedgerKind = keyof Details;
@@ -98,7 +102,22 @@ const sayExcerpt = ({ excerpt, chars }: { excerpt: string; chars: number }) => {
   return `“${line}${chars > Array.from(excerpt).length ? "…" : ""}”`;
 };
 
-const A_BLOCK: Record<BlockKind, string> = { chat: "a Claude chat", doc: "a doc", note: "a note", link: "a link" };
+/** "45 s", "26 min" or "1 h 5 min". */
+export function fmtLength(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+}
+
+export const pictures = (n: number) => `${count(n)} ${n === 1 ? "picture" : "pictures"}`;
+
+/** What was picked to share, when it wasn't a tab. */
+export const sayPicked = (picked: string) =>
+  picked === "monitor" ? "the whole screen" : picked === "window" ? "a whole window" : "something else";
+
+const A_BLOCK: Record<BlockKind, string> = { chat: "a Claude chat", tab: "a shared tab", doc: "a doc", note: "a note", link: "a link" };
 
 const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: Details[K]) => string } } = {
   recording_acknowledged: { read: none, say: () => "Accepted that this workspace is recorded" },
@@ -128,6 +147,15 @@ const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: De
   ai_replied: {
     read: (f) => ({ excerpt: f.text("excerpt"), chars: f.number("chars"), model: f.text("model") }),
     say: (d) => `Claude replied ${sayExcerpt(d)}`,
+  },
+  share_started: { read: (f) => ({ share: f.text("share") }), say: () => "Started sharing a tab" },
+  share_stopped: {
+    read: (f) => ({ share: f.text("share"), pictures: f.number("pictures"), seconds: f.number("seconds") }),
+    say: (d) => `Stopped sharing the tab: ${pictures(d.pictures)} in ${fmtLength(d.seconds * 1000)}`,
+  },
+  share_refused: {
+    read: (f) => ({ picked: f.text("picked") }),
+    say: (d) => `Picked ${sayPicked(d.picked)} to share, not a tab, so nothing was shared`,
   },
 };
 

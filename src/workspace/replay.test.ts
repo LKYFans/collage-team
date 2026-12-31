@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readLedgerRow } from "./ledger";
-import { EMPTY, editsToRead, rebuild, replay, waitAfter, type ReplayBlock, type Step } from "./replay";
+import { EMPTY, editsToRead, rebuild, replay, stops, waitAfter, type ReplayBlock, type Step } from "./replay";
 
 let clock = 0;
 /** The next row, a second after the last. */
@@ -105,6 +105,23 @@ describe("one session", () => {
   it("needs the words of its own edits, and of each block's last one before it", () => {
     const [, , , second, , third] = steps.map((s) => s.event.id);
     expect(editsToRead(steps.map((s) => s.event), "s2")).toEqual([second, third]);
+  });
+});
+
+describe("the pictures of a shared tab", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 9, 5, 15, 0, s)).toISOString();
+  const row = (s: number) => ({ ...step("share_started", "t", { share: "sh" }).event, at: at(s) });
+  const shot = (id: string, s: number) => ({ id, block_id: "t", taken_at: at(s), path: "", width: 1280, height: 720 });
+
+  it("are stops between the rows, each under the last thing done", () => {
+    const got = stops([row(10), row(20), row(30)], [shot("before", 5), shot("a", 12), shot("b", 15), shot("c", 20), shot("d", 40)]);
+    expect(got.map((s) => [s.row, s.shot?.id ?? null])).toEqual([
+      [0, null], [0, "a"], [0, "b"], [1, null], [1, "c"], [2, null], [2, "d"],
+    ]);
+  });
+
+  it("leave a session without any as its rows", () => {
+    expect(stops([row(1), row(1), row(2)], []).map((s) => s.row)).toEqual([0, 1, 2]);
   });
 });
 

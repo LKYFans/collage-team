@@ -9,10 +9,13 @@
 //     words arrive a stretch at a time, as its rows do.
 //   - Bringing a block to the front is never logged. The student works on what
 //     is in front, so the block they last did something to is put there.
+//
+// A shared tab's pictures (0078) have no rows, because there can be hundreds.
+// They are stops of their own between the rows: see `stops`.
 
 import type { Box } from "./canvas";
 import type { LedgerEvent } from "./ledger";
-import type { Drawn } from "./types";
+import type { Drawn, Shot } from "./types";
 
 /** A row, and on an edit's row what the block said after it: null when that wasn't kept (logged before 0076). */
 export interface Step {
@@ -59,6 +62,9 @@ function apply(canvas: ReplayBlock[], { event, text }: Step): ReplayBlock[] {
     case "block_opened":
     case "block_closed":
     case "link_opened":
+    case "share_started":
+    case "share_stopped":
+    case "share_refused":
       return change(() => ({ z }));
     case "prompt_sent":
       return change((b) => ({ messages: said(b), z }));
@@ -103,6 +109,26 @@ export function replay(steps: Step[], session: string): Replay {
   return { rows, canvases };
 }
 
+/** Somewhere a replay can be at: a row, or a picture taken while a row was the last thing done. */
+export interface Stop {
+  at: string;
+  /** Which of the session's rows it is, or follows. */
+  row: number;
+  shot: Shot | null;
+}
+
+/** A session's rows and the pictures taken during it, in the order they happened. */
+export function stops(rows: LedgerEvent[], shots: Shot[]): Stop[] {
+  const all: Stop[] = [
+    ...rows.map((r, row) => ({ at: r.at, row, shot: null })),
+    ...shots.map((shot) => ({ at: shot.taken_at, row: -1, shot })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  let row = -1;
+  for (const s of all) row = s.row = s.shot ? row : s.row;
+  // What was taken before the first row was already on screen when it began.
+  return all.filter((s) => s.row >= 0);
+}
+
 const isEdit = (e: LedgerEvent) => e.kind === "doc_edited" || e.kind === "note_edited";
 
 /**
@@ -121,7 +147,7 @@ export const everywhere = (canvases: ReplayBlock[][]): Box[] => canvases.flat();
 const SHORTEST_MS = 400;
 const LONGEST_MS = 3000;
 
-/** How long to stay on a row before the next, at normal speed: as long as the student did, within reason. */
-export function waitAfter(row: LedgerEvent, next: LedgerEvent): number {
+/** How long to stay on a stop before the next, at normal speed: as long as the student did, within reason. */
+export function waitAfter(row: { at: string }, next: { at: string }): number {
   return Math.min(LONGEST_MS, Math.max(SHORTEST_MS, Date.parse(next.at) - Date.parse(row.at)));
 }

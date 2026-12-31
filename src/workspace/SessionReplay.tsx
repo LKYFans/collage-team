@@ -2,8 +2,8 @@
 
 // One session of a student's, played back on the canvas from its rows in the
 // ledger (replay.ts). The canvas shows what the current row left, the list
-// beside it says which row that is, and the slider runs over the rows: nothing
-// changes between two of them, so there is nothing between them to stop at.
+// beside it says which row that is, and the slider runs over the rows. Between
+// two of them only a shared tab changes, so each of its pictures is a stop too.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LinkBody, TextBody } from "./BlockBody";
@@ -11,7 +11,10 @@ import { CanvasView } from "./CanvasView";
 import { MessageList } from "./ChatBody";
 import { loadSession, type SessionRecord } from "./data";
 import { fmtAt, sayEvent, type LedgerEvent } from "./ledger";
-import { everywhere, replay, waitAfter, type Replay, type ReplayBlock } from "./replay";
+import { shotAt } from "./picture";
+import { everywhere, replay, stops, waitAfter, type Replay, type ReplayBlock } from "./replay";
+import { TabPicture } from "./TabBody";
+import type { Seen } from "./tabShots";
 import type { AiMessage } from "./types";
 import "./workspace.css";
 import "./ledger.css";
@@ -65,7 +68,7 @@ export function SessionReplay({
       </div>
       {error ? <div role="alert">{error}</div> : null}
       {played && record ? (
-        <Player played={played} messages={record.messages} asker={asker} button={button} />
+        <Player played={played} messages={record.messages} shots={record.shots} asker={asker} button={button} />
       ) : error ? null : (
         <div>Loading…</div>
       )}
@@ -76,42 +79,54 @@ export function SessionReplay({
 function Player({
   played: { rows, canvases },
   messages,
+  shots,
   asker,
   button,
 }: {
   played: Replay;
   messages: Map<number, AiMessage>;
+  shots: Seen[];
   asker: string;
   button: string;
 }) {
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const last = rows.length - 1;
+  const all = useMemo(() => stops(rows, shots), [rows, shots]);
+  const last = all.length - 1;
   const frame = useMemo(() => everywhere(canvases), [canvases]);
 
   useEffect(() => {
     if (!playing) return;
     if (at === last) return setPlaying(false);
-    const timer = setTimeout(() => setAt(at + 1), waitAfter(rows[at], rows[at + 1]) / speed);
+    const timer = setTimeout(() => setAt(at + 1), waitAfter(all[at], all[at + 1]) / speed);
     return () => clearTimeout(timer);
-  }, [playing, at, last, rows, speed]);
+  }, [playing, at, last, all, speed]);
+
+  // The next few pictures, fetched before they are wanted.
+  useEffect(() => {
+    for (const { shot } of all.slice(at + 1, at + 4)) {
+      const url = shots.find((s) => s.id === shot?.id)?.url;
+      if (url) new Image().src = url;
+    }
+  }, [all, at, shots]);
 
   /** By hand, which stops it playing. */
   const go = (to: number) => {
     setPlaying(false);
     setAt(Math.min(last, Math.max(0, to)));
   };
-  const row = rows[at];
+  const now = all[at];
+  const row = rows[now.row];
 
   return (
     <div className="wk-player">
       <div className="wk-screen">
         <CanvasView
-          blocks={canvases[at]}
+          blocks={canvases[now.row]}
           frame={frame}
-          mark={row.blockId}
-          body={(b) => <Body block={b} messages={messages} asker={asker} />}
+          mark={now.shot?.block_id ?? row.blockId}
+          body={(b) => <Body block={b} messages={messages} shot={shotAt(shots, b.id, now.at)} asker={asker} />}
         />
         <div className="wk-controls" role="group" aria-label="Playback">
           <button type="button" className={button} disabled={at === 0} onClick={() => go(at - 1)}>
@@ -133,13 +148,13 @@ function Player({
           <input
             type="range"
             aria-label="Action"
-            aria-valuetext={`${at + 1} of ${rows.length}: ${sayEvent(row)}`}
+            aria-valuetext={`${at + 1} of ${all.length}: ${now.shot ? `Picture of the shared tab, ${fmtAt(now.at)}` : sayEvent(row)}`}
             min={0}
             max={last}
             value={at}
             onChange={(e) => go(Number(e.target.value))}
           />
-          <output aria-label="Where it is">{`${at + 1} of ${rows.length}`}</output>
+          <output aria-label="Where it is">{`${at + 1} of ${all.length}`}</output>
           <div className="wk-tabs" role="group" aria-label="Speed">
             {SPEEDS.map((s) => (
               <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}>
@@ -149,12 +164,25 @@ function Player({
           </div>
         </div>
       </div>
-      <Rows rows={rows} at={at} onPick={go} />
+      <Rows rows={rows} at={now.row} onPick={(i) => go(all.findIndex((s) => s.row === i))} />
     </div>
   );
 }
 
-function Body({ block, messages, asker }: { block: ReplayBlock; messages: Map<number, AiMessage>; asker: string }) {
+function Body({
+  block,
+  messages,
+  shot,
+  asker,
+}: {
+  block: ReplayBlock;
+  messages: Map<number, AiMessage>;
+  shot: Seen | null;
+  asker: string;
+}) {
+  if (block.kind === "tab") {
+    return <div className="wk-tab">{shot ? <TabPicture title={block.title} shot={shot} /> : <p>Nothing shared yet</p>}</div>;
+  }
   if (block.kind === "link") return <LinkBody block={block} fresh={false} />;
   if (block.kind === "chat") {
     const said = block.messages.flatMap((id) => messages.get(id) ?? []);
