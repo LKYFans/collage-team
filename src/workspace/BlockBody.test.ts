@@ -13,3 +13,14 @@ describe("a web address", () => {
     }
   });
 });
+
+describe("a link", () => {
+  it("opens in place when it is a Google Doc, and is named for its site otherwise", async () => {
+    const { isGoogleDoc, linkTitle } = await import("./BlockBody");
+    expect(isGoogleDoc("https://docs.google.com/document/d/1/edit")).toBe(true);
+    expect(isGoogleDoc("https://docs.google.com.evil.example/document")).toBe(false);
+    expect(isGoogleDoc("http://docs.google.com/document/d/1")).toBe(false);
+    expect(linkTitle("https://docs.google.com/document/d/1/edit")).toBe("Google Doc");
+    expect(linkTitle("https://www.lse.ac.uk/study")).toBe("lse.ac.uk");
+  });
+});

@@ -3,9 +3,11 @@
 // Who a student's canvas is shared with (0079), and who else in the class it
 // could be: pick somebody by name, or take it back from them.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { WIcon } from "./icons";
 import { loadClassmates, shareWorkspace, stopSharingWorkspace } from "./data";
 import type { Classmate } from "./types";
+import { Avatar, Dialog } from "./ui";
 
 const messageOf = (e: unknown) => String((e as Error)?.message ?? e);
 
@@ -18,10 +20,13 @@ export function findByName<T extends Classmate>(people: T[], typed: string): T[]
 export function ShareDialog({
   workspaceId,
   session,
+  team,
   onClose,
 }: {
   workspaceId: string;
   session: () => string;
+  /** The student's team on this project, who can always view. */
+  team?: { name: string; members: Classmate[] } | null;
   onClose: () => void;
 }) {
   const [people, setPeople] = useState<(Classmate & { shared: boolean })[] | null>(null);
@@ -29,8 +34,6 @@ export function ShareDialog({
   const [typed, setTyped] = useState("");
   /** Who is being shared with, or taken back from, right now. */
   const [busy, setBusy] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
 
   const read = useCallback(async () => setPeople(await loadClassmates(workspaceId)), [workspaceId]);
   useEffect(() => {
@@ -49,47 +52,58 @@ export function ShareDialog({
     setBusy(null);
   };
 
-  const row = (who: Classmate, label: string, to: typeof shareWorkspace) => (
+  const row = (who: Classmate, label: "Add" | "Remove", to: typeof shareWorkspace) => (
     <li key={who.id}>
+      <Avatar name={who.name} />
       <span>{who.name}</span>
-      <button type="button" className="wk-btn" aria-label={`${label} ${who.name}`} disabled={busy !== null} onClick={() => void change(who, to)}>
-        {label.split(" ")[0]}
+      <button type="button" className="wk-b mini" aria-label={`${label} ${who.name}`} disabled={busy !== null} onClick={() => void change(who, to)}>
+        {label}
       </button>
     </li>
   );
-  const shared = people?.filter((p) => p.shared) ?? [];
-  const others = people?.filter((p) => !p.shared) ?? [];
+  const always = (name: string, who: string) => (
+    <li key={who}>
+      <Avatar name={name} />
+      <span>{name}</span>
+      <strong>Always</strong>
+    </li>
+  );
+  const mates = new Set(team?.members.map((m) => m.id));
+  const shared = people?.filter((p) => p.shared && !mates.has(p.id)) ?? [];
+  const others = people?.filter((p) => !p.shared && !mates.has(p.id)) ?? [];
   const found = findByName(others, typed);
 
   return (
-    <dialog className="wk-dialog" ref={dialog} aria-labelledby="wk-share-title" onClose={onClose}>
-      <div className="wk-dialoghead">
-        <h2 id="wk-share-title">Share my canvas</h2>
-        <button type="button" className="wk-btn primary" onClick={() => dialog.current?.close()}>
-          Done
-        </button>
-      </div>
-      <p>They can see everything on it, chats and pictures too, and copy your docs, notes and links. They can’t change it.</p>
+    <Dialog title="Share my workspace" icon="PersonAdd" wide onClose={onClose}>
+      <label className="wk-s">
+        <WIcon name="Search" />
+        <input
+          className="wk-f"
+          type="search"
+          autoComplete="off"
+          placeholder="Add a classmate"
+          aria-label="Add a classmate"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      </label>
       {error ? (
-        <div className="wk-alert" role="alert">
+        <div className="wk-err" role="alert">
           {error}
         </div>
       ) : null}
+      <h3 className="wk-lab">Who can view</h3>
+      <ul className="wk-people" aria-label="Who can view">
+        {team ? always(team.name, "team") : null}
+        {always("Your instructor", "staff")}
+        {shared.map((p) => row(p, "Remove", stopSharingWorkspace))}
+      </ul>
       {people ? (
         <>
-          <h3>Shared with</h3>
-          {shared.length ? (
-            <ul aria-label="Shared with">{shared.map((p) => row(p, "Remove", stopSharingWorkspace))}</ul>
-          ) : (
-            <p>Nobody yet</p>
-          )}
-          <h3>
-            <label htmlFor="wk-share-find">Find a classmate</label>
-          </h3>
-          <input id="wk-share-find" type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <h3 className="wk-lab">Classmates</h3>
           {found.length ? (
-            <ul className="wk-classmates" aria-label="Classmates">
-              {found.map((p) => row(p, "Share with", shareWorkspace))}
+            <ul className="wk-people scroll" aria-label="Classmates">
+              {found.map((p) => row(p, "Add", shareWorkspace))}
             </ul>
           ) : (
             <p>{others.length ? "No classmate with that name" : "No other classmates"}</p>
@@ -98,6 +112,12 @@ export function ShareDialog({
       ) : error ? null : (
         <p>Loading…</p>
       )}
-    </dialog>
+      <p>People you add can view everything and copy your docs, notes and links.</p>
+      <div className="wk-row">
+        <button type="button" className="wk-b p" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Dialog>
   );
 }

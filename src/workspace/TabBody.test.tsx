@@ -39,7 +39,7 @@ let root: Root;
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const show = () => act(async () => root.render(<MyTab block={{ id: "b", kind: "tab", title: "Shared tab 1" } as Drawn} session={() => "sitting"} />));
 const press = async (name: string) => {
-  const b = [...box.querySelectorAll("button")].find((x) => x.textContent === name);
+  const b = [...box.querySelectorAll("button")].find((x) => x.textContent?.trim() === name);
   if (!b) throw new Error(`no “${name}” in: ${box.textContent}`);
   await act(async () => b.click());
 };
@@ -83,7 +83,7 @@ describe("before a tab is shared", () => {
 
   it("says pictures are kept and who sees them, beside the button", async () => {
     await show();
-    expect(box.textContent).toContain("Pictures of the tab are kept while you share it. Your team, the course staff and anyone you share your canvas with can see them.");
+    expect(box.textContent).toContain("Pictures of the tab are kept while you share it. Your team, your instructor and anyone you share your workspace with can see them.");
   });
 
   it("lets go of a window at once, logs it and says to pick a tab", async () => {

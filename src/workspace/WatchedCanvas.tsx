@@ -4,14 +4,16 @@
 // shared, or a student's for the course staff. It follows along and changes
 // nothing. A student can copy blocks off it; staff have no canvas to copy to.
 
-import { useEffect, useState } from "react";
-import { LinkBody, TextBody } from "./BlockBody";
+import { useEffect, useState, type ReactNode } from "react";
+import { LinkBody, NoteBody } from "./BlockBody";
 import { CanvasView } from "./CanvasView";
 import { ChatBody } from "./ChatBody";
 import { loadWorkspace } from "./data";
+import { DocRead } from "./DocBody";
 import { WatchedTab } from "./TabBody";
 import type { Block, Workspace } from "./types";
 import { useWatchedCanvas } from "./useCanvas";
+import "./wk.css";
 import "./workspace.css";
 
 const messageOf = (e: unknown) => String((e as Error)?.message ?? e);
@@ -21,11 +23,14 @@ export function WatchedCanvas({
   studentId,
   name,
   onCopy,
+  chrome,
 }: {
   projectId: string;
   studentId: string;
   name: string;
   onCopy?: (block: Block) => Promise<void>;
+  /** The panels along the top, over the canvas. */
+  chrome?: ReactNode;
 }) {
   const [load, setLoad] = useState<{ row: Workspace | null } | { error: string } | null>(null);
   useEffect(() => {
@@ -43,30 +48,44 @@ export function WatchedCanvas({
       window.removeEventListener("focus", read);
     };
   }, [projectId, studentId]);
-  if (!load) return <p>Loading…</p>;
-  if ("error" in load) return <p role="alert">{load.error}</p>;
-  if (!load.row) return <p>{name} hasn’t opened a workspace yet.</p>;
-  return <Watched key={load.row.id} workspaceId={load.row.id} name={name} onCopy={onCopy} />;
+  if (!load) return <Wait chrome={chrome}><p>Loading…</p></Wait>;
+  if ("error" in load) return <Wait chrome={chrome}><p role="alert">{load.error}</p></Wait>;
+  if (!load.row) return <Wait chrome={chrome}><p>{name} hasn’t opened a workspace yet</p></Wait>;
+  return <Watched key={load.row.id} workspaceId={load.row.id} name={name} onCopy={onCopy} chrome={chrome} />;
 }
 
-function Watched({ workspaceId, name, onCopy }: { workspaceId: string; name: string; onCopy?: (block: Block) => Promise<void> }) {
+function Watched({ workspaceId, name, onCopy, chrome }: { workspaceId: string; name: string; onCopy?: (block: Block) => Promise<void>; chrome?: ReactNode }) {
   const { blocks, error } = useWatchedCanvas(workspaceId);
-  if (!blocks) return error ? <p role="alert">{error}</p> : <p>Loading…</p>;
+  if (!blocks) return <Wait chrome={chrome}>{error ? <p role="alert">{error}</p> : <p>Loading…</p>}</Wait>;
   return (
     <CanvasView
       blocks={blocks}
       onCopy={onCopy}
+      chrome={chrome}
+      empty={`${name} has nothing on the canvas`}
       body={(b) =>
         b.kind === "link" ? (
-          <LinkBody block={b} fresh={false} />
+          <LinkBody block={b} />
         ) : b.kind === "chat" ? (
           <ChatBody block={b} fresh={false} asker={name} />
         ) : b.kind === "tab" ? (
           <WatchedTab block={b} />
+        ) : b.kind === "doc" ? (
+          <DocRead body={b.body} title={b.title} />
         ) : (
-          <TextBody block={{ ...b, kind: b.kind }} fresh={false} />
+          <NoteBody block={b} />
         )
       }
     />
+  );
+}
+
+/** The stage with nothing on it yet but the panels and a word. */
+function Wait({ chrome, children }: { chrome?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="wk-stage">
+      {chrome}
+      <div className="wk-empty">{children}</div>
+    </div>
   );
 }

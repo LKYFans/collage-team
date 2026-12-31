@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ZOOM, MIN_ZOOM, SIZES, fit, place, reveal, zoomAt, type Box, type View } from "./canvas";
+import { GAP, MAX_ZOOM, MIN_ZOOM, SIZES, fit, place, reveal, stroke, tidy, zoomAt, type Box, type View } from "./canvas";
 
 const screen = { w: 1000, h: 600 };
 const onScreen = (v: View, p: { x: number; y: number }) => ({ x: p.x * v.zoom + v.x, y: p.y * v.zoom + v.y });
@@ -38,6 +38,15 @@ describe("fitting", () => {
     }
   });
 
+  it("keeps clear of the panels", () => {
+    const pad = { l: 108, r: 24, t: 80, b: 80 };
+    const v = fit([{ x: 0, y: 0, w: 1500, h: 1000 }], screen, pad);
+    expect(onScreen(v, { x: 0, y: 0 }).x).toBeGreaterThanOrEqual(pad.l);
+    expect(onScreen(v, { x: 1500, y: 1000 }).x).toBeLessThanOrEqual(screen.w - pad.r);
+    expect(onScreen(v, { x: 0, y: 0 }).y).toBeGreaterThanOrEqual(pad.t);
+    expect(onScreen(v, { x: 1500, y: 1000 }).y).toBeLessThanOrEqual(screen.h - pad.b);
+  });
+
   it("doesn't blow one small note up to fill the screen", () => {
     expect(fit([{ x: 0, y: 0, w: 200, h: 140 }], screen).zoom).toBe(1);
   });
@@ -48,7 +57,7 @@ describe("a new block", () => {
 
   it("goes in the middle of the screen, and beside what is there", () => {
     const first = place(SIZES.doc.start, [], view, screen);
-    expect(first).toEqual({ x: -260, y: -280, w: 520, h: 560 });
+    expect(first).toEqual({ x: -240, y: -200, w: 480, h: 400 });
     const boxes: Box[] = [first];
     for (let i = 0; i < 5; i++) {
       const next = place(SIZES.note.start, boxes, view, screen);
@@ -65,5 +74,52 @@ describe("a new block", () => {
     const at = onScreen(reveal(view, off, screen), { x: off.x + off.w, y: off.y });
     expect(at.x).toBeLessThanOrEqual(screen.w);
     expect(reveal(view, { x: 0, y: 0, w: 260, h: 220 }, screen)).toEqual(view);
+  });
+});
+
+describe("tidying", () => {
+  const boxes = [
+    { id: "a", x: 900, y: -50, w: 480, h: 400 },
+    { id: "b", x: 0, y: 0, w: 420, h: 420 },
+    { id: "c", x: 30, y: 30, w: 210, h: 190 },
+    { id: "d", x: -400, y: 700, w: 400, h: 210 },
+  ];
+
+  it("leaves nothing over anything else, a gap apart", () => {
+    const at = tidy(boxes, screen);
+    const tidied = boxes.map((b) => ({ ...b, ...at.get(b.id)! }));
+    for (const a of tidied) {
+      for (const b of tidied) {
+        if (a === b) continue;
+        const apart = a.x >= b.x + b.w + GAP || b.x >= a.x + a.w + GAP || a.y >= b.y + b.h + GAP || b.y >= a.y + a.h + GAP;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  it("uses more columns on a wide screen than a tall one", () => {
+    const across = (s: { w: number; h: number }) => new Set([...tidy(boxes, s).values()].map((p) => p.x)).size;
+    expect(across({ w: 2000, h: 400 })).toBeGreaterThan(across({ w: 400, h: 2000 }));
+  });
+});
+
+describe("a stroke of the pen", () => {
+  it("is kept as its box and a line from the box's corner", () => {
+    expect(stroke([{ x: 100.4, y: 50 }, { x: 120, y: 80.2 }, { x: 90, y: 110 }])).toEqual({
+      box: { x: 90, y: 50, w: 30, h: 60 },
+      path: "M10 0 L30 30 L0 60",
+    });
+  });
+
+  it("is nothing when it is only a dot", () => {
+    expect(stroke([{ x: 5, y: 5 }])).toBeNull();
+    expect(stroke([{ x: 5, y: 5 }, { x: 5.2, y: 5.1 }])).toBeNull();
+  });
+
+  it("is what the database takes, however long", () => {
+    const long = Array.from({ length: 30_000 }, (_, i) => ({ x: (i * 7) % 3900, y: (i * 13) % 3900 }));
+    const made = stroke(long)!;
+    expect(made.path.length).toBeLessThanOrEqual(20_000);
+    expect(made.path).toMatch(/^M-?[0-9]{1,4} -?[0-9]{1,4}( L-?[0-9]{1,4} -?[0-9]{1,4})+$/);
   });
 });

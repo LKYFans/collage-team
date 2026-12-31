@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_PROMPT } from "./chat";
+import { WIcon } from "./icons";
 import { sendPrompt } from "./chatClient";
 import { loadMessages } from "./data";
 import type { AiMessage, Block } from "./types";
@@ -25,12 +26,15 @@ export function ChatBody({
   fresh,
   asker,
   session,
+  onFirst,
 }: {
   block: Block;
   fresh: boolean;
   /** Whose prompts these are: "You", or a teammate's name. */
   asker: string;
   session?: () => string;
+  /** The chat's first prompt was sent: it can be named for it. */
+  onFirst?: (prompt: string) => void;
 }) {
   const [messages, setMessages] = useState<AiMessage[] | null>(null);
   const [unread, setUnread] = useState<string | null>(null);
@@ -68,6 +72,7 @@ export function ChatBody({
     const before = messages?.at(-1)?.id ?? 0;
     try {
       take(await sendPrompt({ blockId: block.id, session: session(), prompt }));
+      if (messages?.length === 0) onFirst?.(prompt);
     } catch (e) {
       // The connection can drop after the turn was recorded: then it is there to read.
       const since = await loadMessages(block.id, before).catch(() => []);
@@ -85,7 +90,9 @@ export function ChatBody({
     <div className="wk-chat">
       <MessageList title={block.title} messages={messages ?? []} sending={sending} asker={asker}>
         {messages === null && !error ? <p>Loading…</p> : null}
-        {messages?.length === 0 && !session ? <p>No messages yet</p> : null}
+        {messages?.length === 0 && sending === null ? (
+          <p className="wk-hello">{session ? "How can I help you today?" : "No messages yet"}</p>
+        ) : null}
       </MessageList>
       {error ? (
         <div className="wk-chaterror" role="alert">
@@ -100,12 +107,15 @@ export function ChatBody({
             void send();
           }}
         >
-          <label htmlFor={`wk-ask-${block.id}`}>Message Claude</label>
+          <label className="wk-sr" htmlFor={`wk-ask-${block.id}`}>
+            Message Claude
+          </label>
           <div className="wk-askrow">
             <textarea
               id={`wk-ask-${block.id}`}
               data-scrolls
-              rows={2}
+              rows={1}
+              placeholder="Message Claude"
               value={draft}
               maxLength={MAX_PROMPT}
               autoFocus={fresh}
@@ -117,8 +127,8 @@ export function ChatBody({
                 void send();
               }}
             />
-            <button type="submit" className="wk-btn primary" disabled={sending !== null || !draft.trim()}>
-              Send
+            <button type="submit" className="wk-ib send" aria-label="Send" disabled={sending !== null || !draft.trim()}>
+              <WIcon name="Send" />
             </button>
           </div>
         </form>
@@ -158,7 +168,7 @@ export function MessageList({
       {sending !== null ? (
         <>
           <Message by={asker} mine text={sending} />
-          <p>Claude is answering…</p>
+          <p className="wk-wait">Claude is answering…</p>
         </>
       ) : null}
       {children}
@@ -168,8 +178,8 @@ export function MessageList({
 
 function Message({ by, mine, text }: { by: string; mine: boolean; text: string }) {
   return (
-    <article className={`wk-msg${mine ? " mine" : ""}`}>
-      <h3>{by}</h3>
+    <article className={`wk-msg${mine ? " me" : " ai"}`}>
+      <h3 className="wk-sr">{by}</h3>
       <div>{text}</div>
     </article>
   );

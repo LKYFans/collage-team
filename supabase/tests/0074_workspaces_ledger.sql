@@ -309,7 +309,8 @@ begin
                         from (select * from ledger_events where student_id = ada_s order by id desc limit 2) z),
     'doc_edited as Team 2, block_removed as Team 2', 'the last edits are logged first, and both carry her new team');
   perform pg_temp.eq((select removed_at = now() from workspace_blocks where id = doc)::text, 'true', 'at the database''s time, whatever she sent');
-  perform pg_temp.refused(ada, format('update workspace_blocks set removed_at = null where id = %L', doc), 'it doesn''t come back', 'was removed');
+  -- 0080 lets it be put back, and nothing else: see supabase/tests/0080_canvas_tools.sql.
+  perform pg_temp.refused(ada, format('update workspace_blocks set title = %L where id = %L', 'Changed', doc), 'once removed it can''t be changed', 'was removed');
   perform pg_temp.ok(ada, format('update workspace_blocks set removed_at = now() where id = %L', chat), 'she removes the chat');
   perform pg_temp.refused(ada, format(turn, secret, chat, sitting), 'a removed chat takes no more turns', 'was removed');
   perform pg_temp.eq(pg_temp.val(o, 'select count(*) from ai_messages'), '2', 'and the instructor still reads what was said in it');

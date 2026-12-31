@@ -446,7 +446,7 @@ export async function purgeActivityStorage(activityId: string): Promise<PurgeCou
  * `tab-shots` (0078) is part of the ledger, which is kept, and no browser may
  * delete from it.
  */
-export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports" | "project-videos" | "tab-shots">;
+export type ClearBucket = Exclude<Bucket, "activity-files" | "feedback" | "imports" | "project-videos" | "tab-shots" | "doc-pictures">;
 
 export type ClearStep = "scan" | "objects" | "rows";
 

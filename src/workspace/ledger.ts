@@ -16,10 +16,13 @@ interface Details {
   recording_acknowledged: None;
   session_started: None;
   session_ended: None;
-  block_added: { block: BlockKind; x: number; y: number; w: number; h: number };
+  /** `path` is a stroke's line (0080): the only place a replay finds it. */
+  block_added: { block: BlockKind; x: number; y: number; w: number; h: number; path?: string };
   /** `title` and `from` are the block's name and its student's when it was copied (0079). */
   block_copied: { block: BlockKind; x: number; y: number; w: number; h: number; title: string; source: string; from: string };
   block_removed: None;
+  /** Put back after it was removed (0080), where and as it was. */
+  block_restored: { block: BlockKind; x: number; y: number; w: number; h: number };
   block_moved: { x: number; y: number };
   block_resized: { w: number; h: number };
   block_renamed: { from: string; to: string };
@@ -79,6 +82,9 @@ class Fields {
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`ledger detail: ${key} isn't a number`);
     return v;
   }
+  has(key: string): boolean {
+    return this.raw[key] !== undefined;
+  }
   block(key: string): BlockKind {
     const v = BLOCK_KINDS.find((k) => k === this.raw[key]);
     if (!v) throw new Error(`ledger detail: ${key} isn't a kind of block`);
@@ -95,18 +101,6 @@ const url = (f: Fields) => ({ url: f.text("url") });
 // ------------------------------------------------------------- saying
 
 const count = (n: number) => n.toLocaleString("en-US");
-const characters = (n: number) => `${count(n)} ${n === 1 ? "character" : "characters"}`;
-
-const sayEdit = (what: string, { delta, chars }: Edited) =>
-  delta === 0
-    ? `Edited the ${what}, ${characters(chars)} in all`
-    : `Edited the ${what}: ${characters(Math.abs(delta))} ${delta > 0 ? "added" : "removed"}, ${count(chars)} in all`;
-
-const sayExcerpt = ({ excerpt, chars }: { excerpt: string; chars: number }) => {
-  const line = excerpt.replace(/\s+/g, " ").trim();
-  // Postgres counts characters, where a JS string counts UTF-16 units.
-  return `“${line}${chars > Array.from(excerpt).length ? "…" : ""}”`;
-};
 
 /** "45 s", "26 min" or "1 h 5 min". */
 export function fmtLength(ms: number): string {
@@ -123,52 +117,63 @@ export const pictures = (n: number) => `${count(n)} ${n === 1 ? "picture" : "pic
 export const sayPicked = (picked: string) =>
   picked === "monitor" ? "the whole screen" : picked === "window" ? "a whole window" : "something else";
 
-const A_BLOCK: Record<BlockKind, string> = { chat: "a Claude chat", tab: "a shared tab", doc: "a doc", note: "a note", link: "a link" };
+const ADDED: Record<BlockKind, string> = {
+  chat: "Added to canvas",
+  tab: "Added to canvas",
+  doc: "Added to canvas",
+  link: "Added to canvas",
+  note: "Added a note",
+  ink: "Drew on the canvas",
+};
 
+// What each row says is the action alone, in a few words: the ledger's table
+// puts what it was done to in the next column, and the same action several
+// times running in one row with a count.
 const KINDS: { [K in LedgerKind]: { read: (f: Fields) => Details[K]; say: (d: Details[K]) => string } } = {
-  recording_acknowledged: { read: none, say: () => "Accepted that this workspace is recorded" },
+  recording_acknowledged: { read: none, say: () => "Accepted the recording notice" },
   session_started: { read: none, say: () => "Opened the workspace" },
   session_ended: { read: none, say: () => "Left the workspace" },
   block_added: {
-    read: placed,
-    say: (d) => `Added ${A_BLOCK[d.block]}`,
+    read: (f) => ({ ...placed(f), ...(f.has("path") ? { path: f.text("path") } : {}) }),
+    say: (d) => ADDED[d.block],
   },
   block_copied: {
     read: (f) => ({ ...placed(f), title: f.text("title"), source: f.text("source"), from: f.text("from") }),
-    say: (d) => `Copied “${d.title}” from ${d.from}`,
+    say: (d) => `Copied from ${d.from}`,
   },
-  block_removed: { read: none, say: () => "Removed it" },
-  block_moved: { read: (f) => ({ x: f.number("x"), y: f.number("y") }), say: () => "Moved it" },
-  block_resized: { read: (f) => ({ w: f.number("w"), h: f.number("h") }), say: () => "Resized it" },
+  block_removed: { read: none, say: () => "Removed from canvas" },
+  block_restored: { read: placed, say: () => "Put back on canvas" },
+  block_moved: { read: (f) => ({ x: f.number("x"), y: f.number("y") }), say: () => "Moved on canvas" },
+  block_resized: { read: (f) => ({ w: f.number("w"), h: f.number("h") }), say: () => "Resized" },
   block_renamed: {
     read: (f) => ({ from: f.text("from"), to: f.text("to") }),
-    say: (d) => `Renamed it from “${d.from}” to “${d.to}”`,
+    say: (d) => `Renamed from “${d.from}”`,
   },
-  block_opened: { read: none, say: () => "Opened it full screen" },
-  block_closed: { read: none, say: () => "Closed full screen" },
-  doc_edited: { read: edited, say: (d) => sayEdit("doc", d) },
-  note_edited: { read: edited, say: (d) => sayEdit("note", d) },
-  link_set: { read: url, say: (d) => (d.url ? `Set the link to ${d.url}` : "Cleared the link") },
-  link_opened: { read: url, say: (d) => `Opened the link ${d.url}` },
+  block_opened: { read: none, say: () => "Opened full screen" },
+  block_closed: { read: none, say: () => "Went back to the canvas" },
+  doc_edited: { read: edited, say: () => "Edited the doc" },
+  note_edited: { read: edited, say: () => "Wrote on a note" },
+  link_set: { read: url, say: (d) => (d.url ? "Set the link" : "Cleared the link") },
+  link_opened: { read: url, say: () => "Opened the link" },
   prompt_sent: {
     read: (f) => ({ excerpt: f.text("excerpt"), chars: f.number("chars") }),
-    say: (d) => `Asked Claude ${sayExcerpt(d)}`,
+    say: () => "Sent a prompt",
   },
   ai_replied: {
     read: (f) => ({ excerpt: f.text("excerpt"), chars: f.number("chars"), model: f.text("model") }),
-    say: (d) => `Claude replied ${sayExcerpt(d)}`,
+    say: () => "Claude replied",
   },
-  share_started: { read: (f) => ({ share: f.text("share") }), say: () => "Started sharing a tab" },
+  share_started: { read: (f) => ({ share: f.text("share") }), say: () => "Shared a Claude tab" },
   share_stopped: {
     read: (f) => ({ share: f.text("share"), pictures: f.number("pictures"), seconds: f.number("seconds") }),
-    say: (d) => `Stopped sharing the tab: ${pictures(d.pictures)} in ${fmtLength(d.seconds * 1000)}`,
+    say: () => "Stopped sharing the tab",
   },
   share_refused: {
     read: (f) => ({ picked: f.text("picked") }),
-    say: (d) => `Picked ${sayPicked(d.picked)} to share, not a tab, so nothing was shared`,
+    say: (d) => `Picked ${sayPicked(d.picked)} to share, so nothing was shared`,
   },
-  canvas_shared: { read: classmate, say: (d) => `Shared this canvas with ${d.name}` },
-  canvas_unshared: { read: classmate, say: (d) => `Stopped sharing this canvas with ${d.name}` },
+  canvas_shared: { read: classmate, say: (d) => `Shared the canvas with ${d.name}` },
+  canvas_unshared: { read: classmate, say: (d) => `Stopped sharing the canvas with ${d.name}` },
 };
 
 export const LEDGER_KINDS = Object.keys(KINDS) as LedgerKind[];
@@ -214,11 +219,21 @@ export function readLedgerRow(raw: LedgerRow): LedgerEvent {
   return { ...row, kind: "unrecognised", detail: { kind: raw.kind } };
 }
 
-/** What happened, in words. */
+/** What happened, in a few words. */
 export function sayEvent(event: LedgerEvent): string {
   if (event.kind === "unrecognised") return `Did something this page can't describe (${event.detail.kind})`;
   const say = KINDS[event.kind].say as (d: LedgerEvent["detail"]) => string;
   return say(event.detail);
+}
+
+/** A prompt or a reply: what the ledger counts as AI use. */
+export const isAi = (event: LedgerEvent) => event.kind === "prompt_sent" || event.kind === "ai_replied";
+
+/** The opening of a prompt or a reply, on one line, with "…" when there is more of it. */
+export function sayExcerpt({ excerpt, chars }: { excerpt: string; chars: number }): string {
+  const line = excerpt.replace(/\s+/g, " ").trim();
+  // Postgres counts characters, where a JS string counts UTF-16 units.
+  return `${line}${chars > Array.from(excerpt).length ? "…" : ""}`;
 }
 
 /** When it happened, to the second: a prompt and what came of it are often in the same minute. */
