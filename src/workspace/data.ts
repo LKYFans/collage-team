@@ -244,6 +244,8 @@ export async function loadTurn(event: LedgerEvent): Promise<LedgerTurn> {
 /** How much one student did on a project while on one team. */
 export interface LedgerTally {
   student_id: string;
+  /** As the ledger last had it. Absent on a database without 0077, where nobody with a ledger is off the roster. */
+  student_name?: string;
   team_id: string | null;
   team_name: string | null;
   actions: number;
@@ -252,6 +254,20 @@ export interface LedgerTally {
 
 export async function loadLedgerTallies(projectId: string): Promise<LedgerTally[]> {
   return (unwrap(await db().rpc("ledger_overview", { pid: projectId })) ?? []) as LedgerTally[];
+}
+
+/** A project that was deleted and left a ledger. */
+export interface PastLedger {
+  project_id: string;
+  title: string;
+  last_at: string;
+}
+
+/** The course's deleted projects with a ledger, the one last worked on first. None on a database without 0077, which keeps none. */
+export async function loadPastLedgers(courseId: string): Promise<PastLedger[]> {
+  const res = await db().rpc("past_ledgers", { cid: courseId });
+  if (res.error?.code === "PGRST202") return [];
+  return unwrap(res) as PastLedger[];
 }
 
 // ------------------------------------------------------------- sessions

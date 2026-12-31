@@ -313,10 +313,6 @@ begin
   perform pg_temp.ok(ada, format('update workspace_blocks set removed_at = now() where id = %L', chat), 'she removes the chat');
   perform pg_temp.refused(ada, format(turn, secret, chat, sitting), 'a removed chat takes no more turns', 'was removed');
   perform pg_temp.eq(pg_temp.val(o, 'select count(*) from ai_messages'), '2', 'and the instructor still reads what was said in it');
-
-  -- ---- taking a student off the roster takes their record with them
-  delete from students where id = ada_s;
-  perform pg_temp.eq((select count(*)::text from ledger_events where project_id = p), '0', 'a student deleted from the roster leaves no rows');
 end $$;
 
 rollback;

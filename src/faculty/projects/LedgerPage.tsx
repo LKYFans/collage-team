@@ -5,7 +5,8 @@
 // ledger is the same rows for everybody who was on it at the time, with a
 // column of names. A student's can be read as sessions too, and one session
 // replayed, which takes the whole page. A team that has since been re-formed keeps its rows, so it
-// stays on the list, marked earlier.
+// stays on the list, marked earlier, and so does a student taken off the roster,
+// marked removed. A deleted project's ledger (0077) is read here too.
 
 import { useEffect, useMemo, useState } from "react";
 import type { Student, TeamWithMembers } from "@/checkins/types";
@@ -22,23 +23,39 @@ interface Choice {
   prompts: number;
 }
 
-/** Everyone with a ledger to pick, and how many prompts are in it. */
+/**
+ * Everyone with a ledger to pick, and how many prompts are in it. The class's
+ * teams and roster as they are now, then whoever the ledger has that they
+ * don't: a team since re-formed, a student since removed. A deleted project
+ * has no teams of its own to compare with, so on one only those who left
+ * something are listed, and every team by the name it had.
+ */
 export function ledgerChoices(
   teams: Pick<TeamWithMembers, "id" | "name">[],
   roster: Pick<Student, "id" | "name">[],
   tallies: LedgerTally[],
+  deleted = false,
 ): { teams: Choice[]; students: Choice[] } {
   const count = (mine: (t: LedgerTally) => boolean) => tallies.reduce((n, t) => n + (mine(t) ? t.prompts : 0), 0);
-  const now = new Set(teams.map((t) => t.id));
+  const onTeams = new Set(teams.map((t) => t.id));
+  const onRoster = new Set(roster.map((s) => s.id));
+  const left = new Set(tallies.map((t) => t.student_id));
   const earlier = new Map<string, string>();
-  for (const t of tallies) if (t.team_id && !now.has(t.team_id)) earlier.set(t.team_id, `${t.team_name ?? "Team"} (earlier)`);
+  const removed = new Map<string, string>();
+  for (const t of tallies) {
+    if (t.team_id && !onTeams.has(t.team_id)) earlier.set(t.team_id, `${t.team_name ?? "Team"}${deleted ? "" : " (earlier)"}`);
+    if (!onRoster.has(t.student_id)) removed.set(t.student_id, `${t.student_name ?? "Student"} (removed)`);
+  }
   return {
     teams: [...teams.map((t) => [t.id, t.name] as const), ...earlier].map(([id, name]) => ({
       id,
       name,
       prompts: count((t) => t.team_id === id),
     })),
-    students: roster.map((s) => ({ id: s.id, name: s.name, prompts: count((t) => t.student_id === s.id) })),
+    students: [
+      ...roster.filter((s) => !deleted || left.has(s.id)).map((s) => [s.id, s.name] as const),
+      ...removed,
+    ].map(([id, name]) => ({ id, name, prompts: count((t) => t.student_id === id) })),
   };
 }
 
@@ -47,13 +64,16 @@ export function LedgerPage({
   teams,
   roster,
   pick,
+  deleted = false,
   onPick,
   onBack,
 }: {
+  /** With `deleted`, a project that is gone and left only this. */
   project: { id: string; title: string };
   teams: TeamWithMembers[];
   roster: Student[];
   pick: LedgerPick;
+  deleted?: boolean;
   onPick: (who: LedgerPick) => void;
   onBack: () => void;
 }) {
@@ -75,8 +95,11 @@ export function LedgerPage({
     };
   }, [project.id, reads]);
 
-  const choices = useMemo(() => ledgerChoices(teams, roster, tallies ?? []), [teams, roster, tallies]);
-  const names = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [roster]);
+  const choices = useMemo(() => ledgerChoices(teams, roster, tallies ?? [], deleted), [teams, roster, tallies, deleted]);
+  const names = useMemo(
+    () => new Map([...(tallies ?? []).map((t) => [t.student_id, t.student_name ?? ""] as const), ...roster.map((s) => [s.id, s.name] as const)]),
+    [roster, tallies],
+  );
 
   // The first team until somebody is picked, or the first student on a project
   // with no teams.
@@ -88,7 +111,11 @@ export function LedgerPage({
   const whoOf = (id: string): LedgerWho => (tab === "teams" ? { team: id } : { student: id });
   const session = pick !== "first" && "session" in pick ? pick.session : null;
 
-  const top = <TopBar onBack={onBack} label={`Back to ${project.title}`} title={`${project.title}: ledger`} />;
+  const top = deleted ? (
+    <TopBar onBack={onBack} label="Back to projects" title={`${project.title} (deleted): ledger`} />
+  ) : (
+    <TopBar onBack={onBack} label={`Back to ${project.title}`} title={`${project.title}: ledger`} />
+  );
   if (error) {
     return (
       <div className="fv-panel te-fac pj">
@@ -155,14 +182,14 @@ export function LedgerPage({
             projectId={project.id}
             studentId={picked.id}
             title={picked.name}
-            asker={picked.name}
+            asker={names.get(picked.id) ?? picked.name}
             button="fv-btn outline sm"
             onRefreshed={() => setReads((n) => n + 1)}
             session={session}
             onSession={(s) => onPick(s ? { student: picked.id, session: s } : { student: picked.id })}
           />
         ) : (
-          <div>{list.length ? "Loading…" : "No students on the roster"}</div>
+          <div>{list.length || !tallies ? "Loading…" : "No students on the roster"}</div>
         )}
       </div>
     </div>

@@ -39,12 +39,13 @@ const roster = [{ id: "ada", name: "Ada" }, { id: "bo", name: "Bo" }] as Student
 let box: HTMLDivElement;
 let root: Root;
 const onPick = vi.fn();
-const show = (pick: LedgerPick, on = teams) =>
+const show = (pick: LedgerPick, on = teams, over: Partial<Parameters<typeof LedgerPage>[0]> = {}) =>
   act(async () =>
     root.render(
-      <LedgerPage project={{ id: "p", title: "Term project" }} teams={on} roster={roster} pick={pick} onPick={onPick} onBack={() => undefined} />,
+      <LedgerPage project={{ id: "p", title: "Term project" }} teams={on} roster={roster} pick={pick} onPick={onPick} onBack={() => undefined} {...over} />,
     ),
   );
+const picks = () => [...box.querySelectorAll("nav li")].map((l) => l.textContent);
 const press = (name: string) =>
   act(async () => {
     const b = [...box.querySelectorAll("button")].find((x) => x.textContent?.trim() === name);
@@ -98,6 +99,30 @@ describe("a project's ledger", () => {
     // One student's ledger needs no column of names.
     expect(rows()).toEqual([["Opened it full screen", "Claude chat 1"]]);
     expect([...box.querySelectorAll("nav li")].map((l) => l.textContent)).toEqual(["Ada6 prompts", "Bo1 prompt"]);
+  });
+
+  it("keeps a student who was taken off the roster, by the name the ledger has, marked removed", async () => {
+    tallies.push({ student_id: "cy", student_name: "Cy", team_id: "t1", team_name: "Team 1", actions: 3, prompts: 5 });
+    pages.push({ events: [event(1, { student_id: "cy" })], older: null }, { events: [event(1, { student_id: "cy" })], older: null });
+    await show("first");
+    expect(rows()[0][0]).toBe("Cy");
+    await show({ student: "cy" });
+    expect(picks()).toEqual(["Ada6 prompts", "Bo1 prompt", "Cy (removed)5 prompts"]);
+    expect(loadLedger).toHaveBeenLastCalledWith("p", { student: "cy" }, null);
+    expect(box.querySelector("section h2")?.textContent).toBe("Cy (removed)");
+  });
+
+  it("reads a deleted project's ledger, with only those who left something in it", async () => {
+    tallies = [
+      { student_id: "ada", student_name: "Ada", team_id: "t1", team_name: "Team 1", actions: 9, prompts: 2 },
+      { student_id: "cy", student_name: "Cy", team_id: "t1", team_name: "Team 1", actions: 3, prompts: 5 },
+    ];
+    await show("first", [], { deleted: true });
+    expect(box.querySelector("h1")?.textContent).toBe("Term project (deleted): ledger");
+    expect(picks()).toEqual(["Team 17 prompts"]);
+    expect(loadLedger).toHaveBeenLastCalledWith("p", { team: "t1" }, null);
+    await show({ student: "cy" }, [], { deleted: true });
+    expect(picks()).toEqual(["Ada2 prompts", "Cy (removed)5 prompts"]);
   });
 
   it("opens a project with no teams on its first student", async () => {

@@ -25,6 +25,8 @@ export interface ProjectWhere {
   board: boolean;
   /** The open project's ledger (0074), and whose. */
   ledger: LedgerPick | null;
+  /** The open project was deleted, and its ledger is all there is of it (0077). */
+  deleted: boolean;
 }
 
 /** Where you are on one project's own pages: its teams, a team, a grader's sheet, its editor or its Rubric page. */
@@ -37,9 +39,17 @@ export interface ProjectPlace {
 }
 
 /** The query keys these pages own. FacultyApp drops them on every other page. */
-export const PROJECT_PARAMS = ["proj", "team", "slot", "edit", "board", "ledger"] as const;
+export const PROJECT_PARAMS = ["proj", "team", "slot", "edit", "board", "ledger", "deleted"] as const;
 
-export const AT_LIST: ProjectWhere = { project: null, team: null, slot: null, edit: null, board: false, ledger: null };
+export const AT_LIST: ProjectWhere = {
+  project: null,
+  team: null,
+  slot: null,
+  edit: null,
+  board: false,
+  ledger: null,
+  deleted: false,
+};
 
 /** A project's team list. */
 export const ON_TEAMS: ProjectPlace = { team: null, slot: null, edit: null, board: false, ledger: null };
@@ -89,7 +99,11 @@ export function readProjectWhere(search: string): ProjectWhere {
   const q = new URLSearchParams(search);
   if (q.get("edit") === "new") return { ...AT_LIST, edit: "new" };
   const project = q.get("proj") || null;
-  return project ? { project, ...readPlace(q) } : AT_LIST;
+  if (!project) return AT_LIST;
+  const place = readPlace(q);
+  return q.get("deleted") === "1"
+    ? { ...AT_LIST, project, ledger: place.ledger ?? "first", deleted: true }
+    : { project, ...place, deleted: false };
 }
 
 /** The query string for `w`, keeping every key this tab doesn't own. */
@@ -98,6 +112,7 @@ export function projectSearch(search: string, w: ProjectWhere): string {
   for (const k of PROJECT_PARAMS) q.delete(k);
   if (w.project) {
     q.set("proj", w.project);
+    if (w.deleted) q.set("deleted", "1");
     writePlace(q, { ...w, edit: w.edit === "new" ? null : w.edit });
   } else if (w.edit) {
     q.set("edit", w.edit);

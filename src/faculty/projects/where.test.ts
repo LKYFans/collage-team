@@ -6,14 +6,7 @@ describe("where the Projects tab is, on the URL", () => {
     expect(readProjectWhere("?s=projects")).toEqual(AT_LIST);
     expect(readProjectWhere("?s=projects&proj=p1")).toEqual({ ...AT_LIST, project: "p1" });
     expect(readProjectWhere("?s=projects&proj=p1&team=t1")).toEqual({ ...AT_LIST, project: "p1", team: "t1" });
-    expect(readProjectWhere("?s=projects&proj=p1&team=t1&slot=2")).toEqual({
-      project: "p1",
-      team: "t1",
-      slot: 2,
-      edit: null,
-      board: false,
-      ledger: null,
-    });
+    expect(readProjectWhere("?s=projects&proj=p1&team=t1&slot=2")).toEqual({ ...AT_LIST, project: "p1", team: "t1", slot: 2 });
     expect(readProjectWhere("?s=projects&edit=new")).toEqual({ ...AT_LIST, edit: "new" });
     expect(readProjectWhere("?s=projects&proj=p1&edit=edit")).toEqual({ ...AT_LIST, project: "p1", edit: "edit" });
   });
@@ -39,7 +32,7 @@ describe("where the Projects tab is, on the URL", () => {
   });
 
   it("writes its own keys and leaves everyone else's", () => {
-    const at = { project: "p1", team: "t1", slot: 2, edit: null, board: false, ledger: null };
+    const at = { ...AT_LIST, project: "p1", team: "t1", slot: 2 };
     expect(projectSearch("?s=projects&c=c1&join=ABC", at)).toBe(
       "?s=projects&c=c1&join=ABC&proj=p1&team=t1&slot=2",
     );
@@ -69,6 +62,11 @@ describe("where the Projects tab is, on the URL", () => {
       expect(search).toBe(`?s=projects&proj=p1&ledger=${param}`);
       expect(readProjectWhere(search)).toEqual({ ...on, ledger });
     }
+    // Of a project that was deleted there is nothing else to open.
+    const gone = { ...on, ledger: { student: "s1" }, deleted: true };
+    expect(readProjectWhere(projectSearch("", gone))).toEqual(gone);
+    expect(readProjectWhere("?proj=p1&team=t1&deleted=1")).toEqual({ ...on, ledger: "first", deleted: true });
+    expect(projectSearch("?proj=p1&ledger=1&deleted=1", AT_LIST)).toBe("");
     // It is a page of its own, and needs a project.
     expect(readProjectWhere("?proj=p1&team=t1&slot=2&ledger=1")).toEqual({ ...on, ledger: "first" });
     expect(readProjectWhere("?ledger=1")).toEqual(AT_LIST);

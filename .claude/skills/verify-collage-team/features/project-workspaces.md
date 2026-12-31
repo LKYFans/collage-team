@@ -8,6 +8,7 @@ Each student has a workspace on every project fair of their course: a canvas the
 - `workspace-chat` a Claude chat block: the prompt goes to `/api/workspace-chat`, and the reply is shown only once both are recorded. 100 prompts per student in any 24 hours.
 - `project-ledger` the instructor's `Ledger`: `Teams` or `Students`, prompts counted beside each name, 50 rows at a time, and a prompt or reply opened in full. Same journey.
 - `session-replay` one student's ledger as `Sessions` (date, start, length, prompts), and any of them replayed: the canvas as it was after each row, rebuilt from the ledger, with that row highlighted beside it (0076). The student has the same under `My ledger`. Journey: `ck drive session-replay`.
+- `kept-ledger` a student taken off the roster stays under `Students`, marked `(removed)`, with their rows, prompts and replays; a deleted project's ledger is under `Deleted projects` on the Projects list (0077). Only deleting the course deletes it. Journey: `ck drive kept-ledger`.
 
 ## How to get to it (user POV)
 
@@ -30,6 +31,7 @@ Preconditions:
 - **A teammate looks on.** In the group `Whose canvas`, press the first name. No toolbar to add, no `Rename`, `Move`, `Resize` or `Remove`, and the text is read-only. It changes as the owner types.
 - **The instructor reads.** `f.getByRole("button", { name: "Ledger" }).click()` opens the first team, with a `Student` column. `Students` in the navigation `Whose ledger` lists the class. Pressing an `Asked Claude …` or `Claude replied …` row opens the panel with the whole prompt and reply.
 - **Replay a session.** With a student picked, `Sessions`, then the row's `Replay …` button (named by its date and start). `Previous`, `Play` / `Pause`, `Next`, the slider `Action` (`slider.fill("4")` is the fifth row) and the group `Speed`. The current row is the `aria-current="step"` button in the list `Actions in this session`; pressing any row goes there. `Back to sessions` leaves. The address keeps the open session.
+- **A deleted project's ledger.** On `Projects`, under the heading `Deleted projects`, `Ledger of Term project`. The same page, titled `Term project (deleted): ledger`, listing only the teams and students who left something.
 
 ## Gotchas
 

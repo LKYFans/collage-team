@@ -130,6 +130,10 @@ function Notice({ projectId, onAccepted }: { projectId: string; onAccepted: (row
         <li>You: your own record, under My ledger</li>
         <li>Anthropic, which runs Claude: what you write in a Claude chat</li>
       </ul>
+      <h3>How long it is kept</h3>
+      <ul>
+        <li>Until the whole course is deleted, even if this project is deleted or you leave the class</li>
+      </ul>
       {error ? <p role="alert">{error}</p> : null}
       <button type="button" className="wk-btn primary" disabled={busy} onClick={() => void accept()}>
         {busy ? "Opening…" : "Accept and open my workspace"}

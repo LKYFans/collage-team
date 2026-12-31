@@ -18,9 +18,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listProjects, ProjectsNotInstalledError } from "@/projects/data";
 import { progressOf } from "@/projects/model";
 import type { ProjectsOverview } from "@/projects/types";
+import { loadPastLedgers, type PastLedger } from "@/workspace/data";
 import type { FacultyData } from "../FacultyApp";
 import { projectOwnTeams } from "../ownTeams";
 import { FIcon } from "../icons";
+import { LedgerPage } from "./LedgerPage";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectView, type TeamsHost } from "./ProjectView";
 import { AT_LIST, readProjectWhere, writeProjectWhere, type ProjectPlace, type ProjectWhere } from "./where";
@@ -86,12 +88,15 @@ export function ProjectsScreen({
 
   // ---------------------------------------------------------- the list
   const [overview, setOverview] = useState<ProjectsOverview | null>(null);
+  /** Projects since deleted, whose ledgers were kept (0077). */
+  const [past, setPast] = useState<PastLedger[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const atList = ready && !where.project && where.edit !== "new";
+  const atList = ready && ((!where.project && where.edit !== "new") || where.deleted);
   const courseId = data.course.id;
   const loadList = useCallback(async () => {
     try {
       setOverview(await listProjects(courseId));
+      setPast(await loadPastLedgers(courseId));
       setListError(null);
     } catch (e) {
       setListError(e instanceof Error ? e.message : String(e));
@@ -105,7 +110,7 @@ export function ProjectsScreen({
   const project = where.project;
   const goPlace = useCallback(
     (p: ProjectPlace, mode: "push" | "replace" = "push") => {
-      if (project) go({ ...p, project }, mode);
+      if (project) go({ ...p, project, deleted: false }, mode);
     },
     [project, go],
   );
@@ -145,7 +150,25 @@ export function ProjectsScreen({
     );
   }
 
-  if (project) {
+  const gone = where.deleted ? past?.find((p) => p.project_id === project) : null;
+  if (gone) {
+    return (
+      <LedgerPage
+        project={{ id: gone.project_id, title: gone.title }}
+        deleted
+        teams={[]}
+        roster={data.roster}
+        pick={where.ledger ?? "first"}
+        onPick={(ledger) => go({ ...where, ledger }, ledger !== "first" && "session" in ledger ? "push" : "replace")}
+        onBack={() => go(AT_LIST)}
+      />
+    );
+  }
+  if (project && where.deleted && (!past || listError)) {
+    return <div className="fv-panel te-fac pj">{listError ? <div role="alert">{listError}</div> : "Loading…"}</div>;
+  }
+
+  if (project && !where.deleted) {
     return (
       <ProjectView
         data={data}
@@ -182,12 +205,14 @@ export function ProjectsScreen({
     <ProjectList
       data={data}
       overview={overview}
+      past={past ?? []}
       error={listError}
       onNew={() => {
         newOpened.current = true;
         go({ ...AT_LIST, edit: "new" });
       }}
       onOpen={(id) => go({ ...AT_LIST, project: id })}
+      onPast={(id) => go({ ...AT_LIST, project: id, ledger: "first", deleted: true })}
     />
   );
 }
@@ -197,15 +222,19 @@ export function ProjectsScreen({
 function ProjectList({
   data,
   overview,
+  past,
   error,
   onNew,
   onOpen,
+  onPast,
 }: {
   data: FacultyData;
   overview: ProjectsOverview | null;
+  past: PastLedger[];
   error: string | null;
   onNew: () => void;
   onOpen: (id: string) => void;
+  onPast: (id: string) => void;
 }) {
   const notInstalled = error === new ProjectsNotInstalledError().message;
   const teamIds = data.teams.map((t) => t.id);
@@ -292,6 +321,27 @@ function ProjectList({
               );
             })}
           </ul>
+        ) : null}
+
+        {past.length ? (
+          <section className="pj-past" aria-labelledby="pj-past">
+            <h2 id="pj-past">Deleted projects</h2>
+            <ul>
+              {past.map((p) => (
+                <li key={p.project_id}>
+                  <span>{p.title}</span>
+                  <button
+                    type="button"
+                    className="fv-btn outline sm"
+                    aria-label={`Ledger of ${p.title}`}
+                    onClick={() => onPast(p.project_id)}
+                  >
+                    Ledger
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
       </div>
     </div>

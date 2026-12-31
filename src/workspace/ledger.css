@@ -35,6 +35,8 @@
   outline: none;
 }
 .wk-ledgerhead .wk-tabs {
+  flex: none;
+  flex-wrap: nowrap;
   margin-right: auto;
 }
 .wk-ledgernote {

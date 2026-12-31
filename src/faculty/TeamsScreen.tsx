@@ -275,21 +275,19 @@ function rosterAfterImport(
 
 /** What the first confirmation says about the work that would go. */
 function wipeCostLine(cost: RosterRemoval | null, failed: boolean): string {
+  // Not counted: a database without 0074 has none.
+  const ledgers = "The ledgers of what they did in their project workspaces are kept.";
   if (failed) {
-    return (
-      "Their work could not be counted. It goes with them and cannot be brought back."
-    );
+    return `Their work could not be counted. It goes with them and cannot be brought back. ${ledgers}`;
   }
   if (cost === null) return "Counting what would go with them…";
-  // Not counted: a database without 0074 has none.
-  const ledgers = "Any project workspaces go with them, and the ledgers of what was done there.";
   if (!cost.work && !cost.files) return `Nothing has been handed in yet. ${ledgers}`;
   return (
     `Their work goes with them: ${plural(cost.work, "mark or submission", "marks and submissions")}` +
     (cost.files
       ? `, and ${plural(cost.files, "recording or handed-in file", "recordings and handed-in files")} of theirs`
       : "") +
-    `. ${ledgers} None of it can be brought back.`
+    `. None of it can be brought back. ${ledgers}`
   );
 }
 

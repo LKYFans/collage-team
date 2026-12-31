@@ -463,6 +463,16 @@ select '0076 replaying a session from the ledger',
              and exists (select 1 from pg_trigger where tgname = 'trg_keep_ledger_text')
             then 'applied'
             else 'NOT APPLIED — run 0076_ledger_replay.sql (after 0075)' end
+union all
+select '0077 the ledger outlives the student and the project',
+       case when to_regprocedure('public.past_ledgers(uuid)') is not null
+             and exists (select 1 from information_schema.columns
+                          where table_schema = 'public' and table_name = 'ledger_events'
+                            and column_name = 'student_name')
+             and not exists (select 1 from pg_constraint
+                              where conname in ('ledger_events_student_id_fkey', 'ledger_events_project_id_fkey'))
+            then 'applied'
+            else 'NOT APPLIED — run 0077_ledger_is_kept.sql (after 0076)' end
 order by 1;
 
 -- ------------------------------------------------------- and the buckets
