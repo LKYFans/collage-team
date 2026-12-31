@@ -68,12 +68,15 @@ export function StudentProjects({
   openId,
   onOpen,
   onBack,
+  onWorkspace,
 }: {
   enrolment: Enrolment;
   /** The project open, or null for the list. */
   openId: string | null;
   onOpen: (id: string) => void;
   onBack: () => void;
+  /** Open their workspace on the open project (0074). */
+  onWorkspace: () => void;
 }) {
   const courseId = enrolment.course.id;
   const [projects, setProjects] = useState<StudentProject[] | null>(null);
@@ -139,6 +142,7 @@ export function StudentProjects({
               enrolment={enrolment}
               results={results.get(p.project.id)}
               failed={failed.get(p.project.id) ?? null}
+              onWorkspace={onWorkspace}
             />
           ) : null}
         </div>
@@ -213,6 +217,7 @@ export function ProjectDetail({
   failed,
   due = null,
   brief = null,
+  onWorkspace,
 }: {
   p: StudentProject;
   enrolment: Enrolment;
@@ -223,6 +228,8 @@ export function ProjectDetail({
   due?: string | null;
   /** The instructions, above the video. A video activity's; a project fair has none. */
   brief?: string | null;
+  /** Open their workspace on it. A project fair's; a video activity has none. */
+  onWorkspace?: () => void;
 }) {
   const { project, categories } = p;
   const released = Boolean(project.released_at);
@@ -248,6 +255,12 @@ export function ProjectDetail({
           .filter(Boolean)
           .join(" · ")}
       </div>
+
+      {onWorkspace ? (
+        <button type="button" className="sv-btn primary" style={{ marginTop: 16 }} onClick={onWorkspace}>
+          Open workspace
+        </button>
+      ) : null}
 
       {instructions ? (
         <div className="sv-card sv-pjbrief">

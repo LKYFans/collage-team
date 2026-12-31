@@ -33,6 +33,7 @@ import { TeamEvalAssignment } from "./teameval/TeamEvalAssignment";
 import { StudentProjects } from "./projects/StudentProjects";
 import { MyCourses } from "./MyCourses";
 import { VideoAssignment } from "./projects/VideoAssignment";
+import { Workspace } from "./projects/Workspace";
 import { watchLive } from "@/live/data";
 import { spread } from "@/live/singleFlight";
 
@@ -40,12 +41,15 @@ import { spread } from "@/live/singleFlight";
  * "courses" is the list of a student's classes, shown only to a student on
  * more than one; every other screen is inside one class.
  */
-type Screen = "courses" | "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects";
+type Screen = "courses" | "list" | "detail" | "work" | "submit" | "tr" | "trDetail" | "projects" | "workspace";
 
-const SCREENS: string[] = ["courses", "list", "detail", "work", "submit", "tr", "trDetail", "projects"];
+const SCREENS: string[] = ["courses", "list", "detail", "work", "submit", "tr", "trDetail", "projects", "workspace"];
 
 /** The screens whose `a` is an assignment rather than a team folder. */
 const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
+
+/** The screens about a project (`proj`): the Projects tab, and the student's workspace on one (0074). */
+const OF_PROJECT: string[] = ["projects", "workspace"];
 
 /**
  * Where you are, written on the URL: /ck?s=<screen>&a=<activity>&m=<half>.
@@ -61,7 +65,8 @@ const OF_ASSIGNMENT: string[] = ["detail", "work", "submit"];
  *
  * Projects (0063) are ?s=projects&proj=<project>, the faculty app's own
  * spelling again: one link opens the project's grading for the staff and its
- * rubric and released results for a student.
+ * rubric and released results for a student. ?s=workspace&proj=<project> is
+ * the student's own workspace on it.
  *
  * ?c=<course> is the faculty app's spelling too, and the class a link is
  * about. It only matters to a student on more than one class: with one, there
@@ -78,12 +83,14 @@ function readWhere(): {
   const q = new URLSearchParams(window.location.search);
   const s = q.get("s") ?? "";
   const m = q.get("m");
-  const screen = SCREENS.includes(s) ? (s as Screen) : null;
+  const proj = q.get("proj") || null;
+  // A workspace is on a project; a link that lost its project gets the list of them.
+  const screen = s === "workspace" && !proj ? "projects" : SCREENS.includes(s) ? (s as Screen) : null;
   return {
     screen,
     id: q.get("a"),
     workMode: m === "indiv" || m === "team" ? m : null,
-    projId: screen === "projects" ? q.get("proj") || null : null,
+    projId: OF_PROJECT.includes(s) ? proj : null,
     courseId: q.get("c") || null,
   };
 }
@@ -93,7 +100,7 @@ function pageOf(screen: Screen, selId: string | null, trId: string | null, projI
   const id =
     screen === "trDetail"
       ? trId
-      : screen === "projects"
+      : OF_PROJECT.includes(screen)
         ? projId
         : OF_ASSIGNMENT.includes(screen)
           ? selId
@@ -126,7 +133,7 @@ function writeWhere(
   // the wrong one half the time.
   if (at.screen === "work") q.set("m", at.workMode);
   else q.delete("m");
-  if (at.screen === "projects" && at.projId) q.set("proj", at.projId);
+  if (OF_PROJECT.includes(at.screen) && at.projId) q.set("proj", at.projId);
   else q.delete("proj");
   if (at.courseId && at.screen !== "courses") q.set("c", at.courseId);
   else q.delete("c");
@@ -645,7 +652,7 @@ export function StudentApp({
         // meant that assignment.
         const target = url.screen ?? "detail";
         setScreen(target);
-        if (target === "projects") {
+        if (OF_PROJECT.includes(target)) {
           setProjId(url.projId);
           landing.current = pageOf(target, null, null, url.projId);
           return;
@@ -705,7 +712,7 @@ export function StudentApp({
       setScreen(target);
       setTrId(target === "trDetail" ? at.id : null);
       setProjId(at.projId);
-      if (target !== "trDetail" && target !== "projects") setSelId(at.id);
+      if (target !== "trDetail" && !OF_PROJECT.includes(target)) setSelId(at.id);
       if (at.workMode) setWorkMode(at.workMode);
       if (at.courseId && at.courseId !== courseNow.current) setCourseId(at.courseId);
     };
@@ -994,7 +1001,7 @@ export function StudentApp({
         <nav className="sv-nav">
           <button
             className={
-              "sv-navbtn" + (screen === "tr" || screen === "trDetail" || screen === "projects" ? "" : " on")
+              "sv-navbtn" + (screen === "tr" || screen === "trDetail" || OF_PROJECT.includes(screen) ? "" : " on")
             }
             onClick={() => {
               setScreen("list");
@@ -1018,7 +1025,7 @@ export function StudentApp({
             <span className="lbl">Team files</span>
           </button>
           <button
-            className={"sv-navbtn" + (screen === "projects" ? " on" : "")}
+            className={"sv-navbtn" + (OF_PROJECT.includes(screen) ? " on" : "")}
             onClick={() => {
               setScreen("projects");
               setProjId(null);
@@ -1343,13 +1350,20 @@ export function StudentApp({
     );
   }
 
-  if (screen === "projects") {
+  if (screen === "workspace" && projId) {
+    return shell(
+      <Workspace key={projId} enrolment={enrolment} projectId={projId} onBack={() => setScreen("projects")} />,
+    );
+  }
+
+  if (OF_PROJECT.includes(screen)) {
     return shell(
       <StudentProjects
         enrolment={enrolment}
         openId={projId}
         onOpen={(id) => setProjId(id)}
         onBack={() => setProjId(null)}
+        onWorkspace={() => setScreen("workspace")}
       />,
     );
   }

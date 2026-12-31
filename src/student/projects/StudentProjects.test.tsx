@@ -122,7 +122,7 @@ const onBack = vi.fn(() => {
 /** The student signed in: Ada, unless a test says otherwise. */
 let who: Enrolment = enrolment;
 function render() {
-  root.render(<StudentProjects enrolment={who} openId={openId} onOpen={onOpen} onBack={onBack} />);
+  root.render(<StudentProjects enrolment={who} openId={openId} onOpen={onOpen} onBack={onBack} onWorkspace={() => undefined} />);
 }
 
 const settle = () =>

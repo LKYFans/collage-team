@@ -30,6 +30,7 @@ export function LedgerTable({
   title,
   nameOf,
   button,
+  before,
   onRefreshed,
 }: {
   projectId: string;
@@ -40,6 +41,8 @@ export function LedgerTable({
   nameOf?: (studentId: string) => string;
   /** The host app's small outlined button. */
   button: string;
+  /** What to wait for before reading from the top: the reader's own unsaved work. */
+  before?: () => Promise<void>;
   /** The ledger was read again from the top. */
   onRefreshed?: () => void;
 }) {
@@ -52,6 +55,8 @@ export function LedgerTable({
   const read = useRef(0);
   const whoRef = useRef(who);
   whoRef.current = who;
+  const beforeRef = useRef(before);
+  beforeRef.current = before;
 
   const load = useCallback(
     async (from: LedgerPage | null) => {
@@ -59,7 +64,10 @@ export function LedgerTable({
       setBusy(true);
       setError(null);
       try {
-        if (!from) await settleLedger(projectId);
+        if (!from) {
+          await beforeRef.current?.();
+          await settleLedger(projectId);
+        }
         const next = await loadLedger(projectId, whoRef.current, from?.older ?? null);
         if (mine !== read.current) return;
         setPage(from ? { events: [...from.events, ...next.events], older: next.older } : next);

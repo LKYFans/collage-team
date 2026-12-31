@@ -64,7 +64,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
  * A team this student is on and who is on it: the class's team, or one made
  * for chosen activities and projects (0073). Null for a team they are not on.
  */
-function onTeam(enrolment: Enrolment, teamId: string): { name: string; members: Enrolment["teammates"] } | null {
+export function onTeam(enrolment: Enrolment, teamId: string): { name: string; members: Enrolment["teammates"] } | null {
   if (enrolment.team?.id === teamId) return { name: enrolment.team.name, members: enrolment.teammates };
   return enrolment.teams.find((t) => t.id === teamId) ?? null;
 }
